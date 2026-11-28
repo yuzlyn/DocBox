@@ -1456,7 +1456,8 @@ object ChapterHtml {
   }
 
   function isWordChar(c) {
-    return /[A-Za-z0-9À-ÖØ-öø-ÿ'’\-]/.test(c);
+    // 法文的 œ／æ 不在 Latin-1 區段；少了它們，"cœur" 會只選到 "c"。
+    return /[A-Za-z0-9À-ÖØ-öø-ÿœŒæÆ'’\-]/.test(c);
   }
 
   function isHanChar(c) {
