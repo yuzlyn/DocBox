@@ -300,6 +300,16 @@ fun ThemeSettingsScreen(
                     )
                 }
             }
+
+            // 先说清边界：切换的是「哪个别名当启动入口」，桌面与抽屉会跟着换，
+            // 但系统「应用信息」读的是 <application android:icon>，那是编译期资源，
+            // 运行时没有 API 能改。不写这一句，用户会以为切换失败，反复点同一格。
+            Spacer(modifier = Modifier.height(Space.s150))
+            Text(
+                text = strings.launcherIconHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         DetailSection(strings.cardShape) {

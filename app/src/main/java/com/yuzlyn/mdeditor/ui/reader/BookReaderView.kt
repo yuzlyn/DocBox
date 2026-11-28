@@ -76,6 +76,12 @@ fun BookReaderView(
     onLocation: (chapter: Int, fraction: Float) -> Unit,
     onCenterTap: () -> Unit,
     onLoaded: () -> Unit,
+    /** 長按選取回報；`null` 代表選取被收掉。矩形是 WebView 的 CSS px（等於 dp）。 */
+    onSelection: (ReaderSelection?) -> Unit = {},
+    /** 長按成立的那一瞬間：只給觸覺回饋，選單要等手指放開才出現。 */
+    onSelectionStart: () -> Unit = {},
+    /** Kotlin 這邊要主動收掉選取、全選或讀取全文時走它。 */
+    selectionController: ReaderSelectionController? = null,
     modifier: Modifier = Modifier
 ) {
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
@@ -89,7 +95,9 @@ fun BookReaderView(
             onProgress = onProgress,
             onLocation = onLocation,
             onCenterTap = onCenterTap,
-            onLoaded = onLoaded
+            onLoaded = onLoaded,
+            onSelection = onSelection,
+            onSelectionStart = onSelectionStart
         )
     )
     val currentStyle = rememberUpdatedState(style)
@@ -124,6 +132,7 @@ fun BookReaderView(
             },
             onRelease = { view ->
                 webViewRef.value = null
+                selectionController?.detach(view)
                 runCatching { view.removeJavascriptInterface("Android") }
                 runCatching { view.stopLoading() }
                 runCatching { view.destroy() }
@@ -133,12 +142,22 @@ fun BookReaderView(
 
     val webView = webViewRef.value
 
+    // 選取控制器只是把「Kotlin → 頁內腳本」的三個動作接上；WebView 換掉就重接，
+    // 免得舊的 view 已經 destroy、呼叫 evaluateJavascript 卻沒有對象。
+    LaunchedEffect(webView) {
+        val view = webView ?: return@LaunchedEffect
+        selectionController?.attach(view)
+    }
+
     // 只在「換書／換排版方向／換翻頁方式／換引號排法」時才重新載入，而且只載入**一章**。
     // **章號刻意不在 key 裡**：跨章由頁內腳本就地換內容，不該重載文件。
     // 引號排法是生成 HTML 時就改掉的，改不了已成形的 DOM，所以切換時只能重載；
     // 位置靠 `initialFraction`（呼叫端傳的是當前位置）接回去。
     LaunchedEffect(webView, style.vertical, style.mode, style.cornerQuotes) {
         if (webView == null) return@LaunchedEffect
+        // 換文件等於舊的 Range 全部失效；先收掉 Compose 那邊的選單，
+        // 否則它會浮在一個已經不存在的選取位置上。
+        hooks.value.onSelection(null)
         val target = currentChapter.value
         val content = withContext(Dispatchers.IO) {
             runCatching { book.readChapter(target) }.getOrElse {
@@ -233,7 +252,10 @@ private fun WebView.configureForReading() {
     isVerticalScrollBarEnabled = false
     isHorizontalScrollBarEnabled = false
     overScrollMode = WebView.OVER_SCROLL_NEVER
-    setOnLongClickListener { true }
+    // 不裝 setOnLongClickListener：長按選取由頁內腳本處理（見 ChapterHtml 的 selection 區塊）。
+    // 從前這裡回 true 把長按整個吃掉，等於連選字都起不來。
+    // 但原生右鍵選單（開啟連結、儲存圖片）仍要擋掉：它和我們自己的複製／查詞選單會同時出現。
+    setOnCreateContextMenuListener { _, _, _ -> }
 }
 
 /** 給 WebView 執行緒回呼主執行緒用的一包資料。 */
@@ -245,7 +267,9 @@ private class ReaderHooks(
     val onProgress: (Int, Int, Float) -> Unit,
     val onLocation: (Int, Float) -> Unit,
     val onCenterTap: () -> Unit,
-    val onLoaded: () -> Unit
+    val onLoaded: () -> Unit,
+    val onSelection: (ReaderSelection?) -> Unit,
+    val onSelectionStart: () -> Unit
 )
 
 /** 頁內腳本呼叫的入口；全部切回主執行緒，才能直接改 Compose 狀態。 */
@@ -382,6 +406,32 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
         Log.d("ReaderLayout", "onTap zone=$zone")
         if (zone != "center") return
         main.post { hooks.value.onCenterTap() }
+    }
+
+    /**
+     * 長按選取的結果。
+     *
+     * 空字串＝選取被收掉（換章、點空白處、換字級重排）。矩形是 CSS px，
+     * 這個 WebView 沒有額外縮放，所以 1 CSS px 就等於 1dp；呼叫端只負責
+     * 加上 WebView 在畫面上的原點。
+     */
+    @JavascriptInterface
+    fun onSelection(text: String?, left: Float, top: Float, right: Float, bottom: Float) {
+        val selected = text?.takeIf { it.isNotBlank() }
+        val value = selected?.let { ReaderSelection(it, left, top, right, bottom) }
+        main.post { hooks.value.onSelection(value) }
+    }
+
+    /**
+     * 長按成立。
+     *
+     * 跟 [onSelection] 分開：長按當下要立刻震一下，但選單不能這時就跳出來——
+     * 手指還按著，選單浮在附近會把後續的拖曳事件從 WebView 搶走。
+     * 選單等放手（[onSelection] 帶回最終範圍）再畫。
+     */
+    @JavascriptInterface
+    fun onSelectionStart() {
+        main.post { hooks.value.onSelectionStart() }
     }
 
     /**
@@ -535,5 +585,83 @@ internal class ResourceCache(private val book: Book) {
 
     private companion object {
         const val MAX_BYTES = 12L * 1024 * 1024
+    }
+}
+
+/**
+ * 閱讀器的一次長按選取。
+ *
+ * 座標單位是 CSS px。這個 WebView 的 viewport 是 `width=device-width`、
+ * 沒有額外縮放，所以 1 CSS px 等於 1dp；Compose 那邊換算時不必再乘係數。
+ */
+data class ReaderSelection(
+    val text: String,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+)
+
+/**
+ * 把「收掉選取／全選／讀取全文」三個動作接到目前的 WebView 上。
+ *
+ * 為什麼要這個小物件：選單畫在 Compose 裡，動作卻要打在頁內腳本上。
+ * 把 evaluateJavascript 藏在這裡，ReaderScreen 就不必持有 WebView，
+ * 也不會在換書、轉向時拿到已經 destroy 的舊 view。
+ */
+class ReaderSelectionController {
+
+    private var clearImpl: (() -> Unit)? = null
+    private var selectAllImpl: (() -> Unit)? = null
+    private var readTextImpl: (((String?) -> Unit) -> Unit)? = null
+    private var attachedView: WebView? = null
+
+    internal fun attach(view: WebView) {
+        attachedView = view
+        clearImpl = {
+            view.evaluateJavascript("window.__reader && window.__reader.clearSelection()", null)
+        }
+        selectAllImpl = {
+            view.evaluateJavascript("window.__reader && window.__reader.selectAll()", null)
+        }
+        readTextImpl = { onResult ->
+            view.evaluateJavascript("window.__reader && window.__reader.selectionText()") { raw ->
+                // evaluateJavascript 回的是 JSON 字串（含引號與轉義），交給 JSONTokener 還原。
+                val text = if (raw.isNullOrBlank() || raw == "null") {
+                    null
+                } else {
+                    runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
+                }
+                onResult(text)
+            }
+        }
+    }
+
+    /**
+     * 只清掉「還是這一個 view」的接線。
+     *
+     * 換書時舊 AndroidView 的 onRelease 可能比新 view 的 attach 晚一步跑；
+     * 無條件清空會把剛接好的新 view 一起斷掉，選取選單就再也沒有反應。
+     */
+    internal fun detach(view: WebView) {
+        if (attachedView !== view) return
+        attachedView = null
+        clearImpl = null
+        selectAllImpl = null
+        readTextImpl = null
+    }
+
+    fun clear() {
+        clearImpl?.invoke()
+    }
+
+    fun selectAll() {
+        selectAllImpl?.invoke()
+    }
+
+    /** 讀取完整選取文字；沒有選取或頁面已釋放時回 null。 */
+    fun readText(onResult: (String?) -> Unit) {
+        val impl = readTextImpl
+        if (impl == null) onResult(null) else impl(onResult)
     }
 }

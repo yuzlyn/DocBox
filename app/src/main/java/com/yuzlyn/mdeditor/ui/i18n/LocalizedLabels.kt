@@ -1,6 +1,9 @@
 package com.yuzlyn.mdeditor.ui.i18n
 
 import com.yuzlyn.mdeditor.data.ImageInsertError
+import com.yuzlyn.mdeditor.data.dictionary.DictionaryError
+import com.yuzlyn.mdeditor.data.dictionary.DictionaryInfo
+import com.yuzlyn.mdeditor.data.dictionary.DictionaryKind
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.book.BookError
 import com.yuzlyn.mdeditor.data.book.BookException
@@ -48,6 +51,28 @@ fun ReadingTheme.label(strings: AppStrings): String = when (this) {
     ReadingTheme.NIGHT -> strings.readerThemeDim
     ReadingTheme.INK -> strings.readerThemeInk
 }
+
+/** 查詞面板上的四個分頁。 */
+fun DictionaryKind.label(strings: AppStrings): String = when (this) {
+    DictionaryKind.EN_ZH -> strings.dictionaryKindEnZh
+    DictionaryKind.EN_EN -> strings.dictionaryKindEnEn
+    DictionaryKind.FR_ZH -> strings.dictionaryKindFrZh
+    DictionaryKind.ZH_ZH -> strings.dictionaryKindZhZh
+}
+
+/**
+ * 辭書在介面上的名字。
+ *
+ * 內建辭書的 `name` 是 null（資料層不寫死任何語言），這裡按類型換成
+ * 「內建英漢」這類名字；匯入的辭書用檔案裡帶的書名。
+ */
+fun DictionaryInfo.displayName(strings: AppStrings): String =
+    name?.takeIf { it.isNotBlank() } ?: when (kind) {
+        DictionaryKind.EN_ZH -> strings.dictionaryBuiltinEnZh
+        DictionaryKind.EN_EN -> strings.dictionaryBuiltinEnEn
+        DictionaryKind.FR_ZH -> strings.dictionaryBuiltinFrZh
+        DictionaryKind.ZH_ZH -> strings.dictionaryBuiltinZhZh
+    }
 
 // ── 資料層的錯誤 ────────────────────────────────────────────────────────
 //
@@ -106,6 +131,25 @@ fun AppStrings.imageInsertError(
     ImageInsertError.IMAGES_DIR_FAILED -> imageErrDir
     ImageInsertError.CREATE_FAILED -> imageErrCreate
     ImageInsertError.COPY_FAILED -> imageErrCopy
+}.withDetail(detail)
+
+/**
+ * 詞庫的錯誤碼。
+ *
+ * 這裡接細節（檔名、行號）：匯入失敗最常見的原因就是「選錯檔案」或「某一行的分隔符
+ * 不對」，把檔名說出來，使用者才有辦法自己修。
+ */
+fun AppStrings.dictionaryError(
+    error: DictionaryError,
+    detail: String? = null
+): String = when (error) {
+    DictionaryError.UNREADABLE -> dictErrUnreadable
+    DictionaryError.UNSUPPORTED -> dictErrUnsupported
+    DictionaryError.EMPTY -> dictErrEmpty
+    DictionaryError.TOO_LARGE -> dictErrTooLarge
+    DictionaryError.BAD_JSON -> dictErrBadJson
+    DictionaryError.NO_ENTRIES -> dictErrNoEntries
+    DictionaryError.STORE_FAILED -> dictErrStore
 }.withDetail(detail)
 
 /**

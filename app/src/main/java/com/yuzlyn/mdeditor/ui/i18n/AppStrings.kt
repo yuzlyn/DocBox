@@ -70,6 +70,8 @@ class AppStrings {
     lateinit var pasteSelection: String
     /** 複製完成後工具列上的短暫回饋。 */
     lateinit var copied: String
+    /** 直排編輯器選取工具列上的摘要：字數、行數。 */
+    lateinit var selectionSummary: (Int, Int) -> String
     lateinit var done: String
     lateinit var create: String
     lateinit var newNote: String
@@ -98,6 +100,8 @@ class AppStrings {
     lateinit var seedColors: String
     /** 「設定 → 主題」裡的圖標字形選擇。 */
     lateinit var launcherIcon: String
+    /** 說明「桌面圖標會換、系統應用程式資訊的圖標不會換」，避免被當成切換失效。 */
+    lateinit var launcherIconHint: String
     lateinit var glyphXia: String
     lateinit var glyphWeibo: String
     lateinit var glyphZengzhong: String
@@ -193,6 +197,52 @@ class AppStrings {
     lateinit var readerCornerQuotes: String
     /** 上面那個開關的說明，示範兩種引號長什麼樣。 */
     lateinit var readerCornerQuotesHint: String
+
+    // ── 詞庫與查詞 ──────────────────────────────────────────────────
+    /** 閱讀器長按選取後的浮動選單：查詞。 */
+    lateinit var lookUp: String
+    /** 詞庫（一本一本辭書的集合）。 */
+    lateinit var dictionaries: String
+    lateinit var dictionaryManage: String
+    lateinit var dictionarySubtitle: String
+    lateinit var dictionaryBuiltin: String
+    lateinit var dictionaryImported: String
+    /** 一本辭書的條目數，例如「12,000 條」。 */
+    lateinit var dictionaryEntries: (Int) -> String
+    lateinit var dictionaryImport: String
+    lateinit var dictionaryImportPickKind: String
+    lateinit var dictionaryImportHint: String
+    lateinit var dictionaryFormatTitle: String
+    /** 格式說明；含 JSON 與分隔文字的範例。 */
+    lateinit var dictionaryFormatBody: String
+    lateinit var dictionaryDeleteTitle: String
+    lateinit var dictionaryDeleteBody: (String) -> String
+    lateinit var dictionaryEmpty: String
+    /** 查不到詞時的一句，例如「未收錄「apple」」。 */
+    lateinit var dictionaryNoResult: (String) -> String
+    lateinit var dictionarySuggestions: String
+    /** 四個分頁的名字。 */
+    lateinit var dictionaryKindEnZh: String
+    lateinit var dictionaryKindEnEn: String
+    lateinit var dictionaryKindFrZh: String
+    lateinit var dictionaryKindZhZh: String
+    /** 內建辭書的完整名字（列表用）。 */
+    lateinit var dictionaryBuiltinEnZh: String
+    lateinit var dictionaryBuiltinEnEn: String
+    lateinit var dictionaryBuiltinFrZh: String
+    lateinit var dictionaryBuiltinZhZh: String
+    lateinit var dictionaryImporting: String
+    /** 詞庫列表第一次讀取（展開內建辭書）時的字樣。 */
+    lateinit var dictionaryLoading: String
+    lateinit var dictionaryImportedDone: (String) -> String
+    /** 詞庫的錯誤碼文案。 */
+    lateinit var dictErrUnreadable: String
+    lateinit var dictErrUnsupported: String
+    lateinit var dictErrEmpty: String
+    lateinit var dictErrTooLarge: String
+    lateinit var dictErrBadJson: String
+    lateinit var dictErrNoEntries: String
+    lateinit var dictErrStore: String
 
     /** 書庫（匯入的電子書存放處）。 */
     lateinit var library: String
@@ -550,6 +600,7 @@ val ZhTwStrings = AppStrings().apply {
     cutSelection = "剪下"
     pasteSelection = "貼上"
     copied = "已複製"
+    selectionSummary = { chars, lines -> "已選 $chars 字 · $lines 行" }
     done = "完成"
     create = "建立"
     newNote = "新建筆記"
@@ -573,6 +624,7 @@ val ZhTwStrings = AppStrings().apply {
     light = "淺色"
     seedColors = "種子色"
     launcherIcon = "圖標字形"
+    launcherIconHint = "桌面與抽屜的圖標會立即更換；系統「應用程式資訊」裡的圖標固定是預設樣式，Android 沒有提供在執行時修改它的介面。"
     glyphXia = "匣"
     glyphWeibo = "微伯簋"
     glyphZengzhong = "曾仲游"
@@ -656,6 +708,51 @@ val ZhTwStrings = AppStrings().apply {
     readerMargin = "頁邊留白"
     readerCornerQuotes = "直角引號"
     readerCornerQuotesHint = "把 “…” 排成「…」"
+    lookUp = "查詞"
+    dictionaries = "詞庫"
+    dictionaryManage = "詞庫管理"
+    dictionarySubtitle = "內建四部，可自由匯入"
+    dictionaryBuiltin = "內建"
+    dictionaryImported = "已匯入"
+    dictionaryEntries = { "$it 條" }
+    dictionaryImport = "匯入辭書"
+    dictionaryImportPickKind = "這本辭書屬於哪一類？"
+    dictionaryImportHint = "支援 JSON、TSV、CSV；匯入後只留在這台裝置。"
+    dictionaryFormatTitle = "辭書格式"
+    dictionaryFormatBody = """
+        JSON（推薦，可帶書名與類型）：
+        { "name": "我的英漢", "kind": "en-zh",
+          "entries": [ { "headword": "apple", "definition": "n. 蘋果" } ] }
+
+        分隔文字（.tsv／.txt／.csv）：
+        一行一條，詞頭與釋義之間用 TAB 分隔：
+        apple [TAB] n. 蘋果
+        可先用「# name: 書名」「# kind: en-zh」標明。
+        類型可寫 en-zh、en-en、fr-zh、zh-zh。
+    """.trimIndent()
+    dictionaryDeleteTitle = "刪除辭書？"
+    dictionaryDeleteBody = { "「$it」會被移除，之後仍可重新匯入。" }
+    dictionaryEmpty = "還沒有匯入任何辭書。"
+    dictionaryNoResult = { "未收錄「$it」" }
+    dictionarySuggestions = "相近詞條"
+    dictionaryKindEnZh = "英漢"
+    dictionaryKindEnEn = "英英"
+    dictionaryKindFrZh = "法漢"
+    dictionaryKindZhZh = "漢語"
+    dictionaryBuiltinEnZh = "內建英漢"
+    dictionaryBuiltinEnEn = "內建英英"
+    dictionaryBuiltinFrZh = "內建法漢"
+    dictionaryBuiltinZhZh = "內建漢語"
+    dictionaryImporting = "匯入中…"
+    dictionaryLoading = "讀取中…"
+    dictionaryImportedDone = { "已匯入「$it」" }
+    dictErrUnreadable = "讀不到這個檔案。"
+    dictErrUnsupported = "認不出這個格式，請用 JSON 或 TAB 分隔的文字檔。"
+    dictErrEmpty = "檔案是空的。"
+    dictErrTooLarge = "辭書太大，請拆成幾本再匯入。"
+    dictErrBadJson = "JSON 格式有誤，請檢查括號與引號。"
+    dictErrNoEntries = "檔案裡沒有任何詞條。"
+    dictErrStore = "寫入裝置失敗，請確認儲存空間。"
     library = "書庫"
     libraryEmpty = "書庫是空的"
     libraryImport = "匯入書籍"
@@ -948,6 +1045,7 @@ val ZhCnStrings = AppStrings().apply {
     cutSelection = "剪切"
     pasteSelection = "粘贴"
     copied = "已复制"
+    selectionSummary = { chars, lines -> "已选 $chars 字 · $lines 行" }
     done = "完成"
     create = "创建"
     newNote = "新建笔记"
@@ -971,6 +1069,7 @@ val ZhCnStrings = AppStrings().apply {
     light = "浅色"
     seedColors = "种子色"
     launcherIcon = "图标字形"
+    launcherIconHint = "桌面与抽屉的图标会立即更换；系统「应用信息」里的图标固定是默认样式，Android 没有提供在运行时修改它的接口。"
     glyphXia = "匣"
     glyphWeibo = "微伯簋"
     glyphZengzhong = "曾仲游"
@@ -1054,6 +1153,51 @@ val ZhCnStrings = AppStrings().apply {
     readerMargin = "页边留白"
     readerCornerQuotes = "直角引号"
     readerCornerQuotesHint = "把 “…” 排成「…」"
+    lookUp = "查词"
+    dictionaries = "词库"
+    dictionaryManage = "词库管理"
+    dictionarySubtitle = "内置四部，可自由导入"
+    dictionaryBuiltin = "内置"
+    dictionaryImported = "已导入"
+    dictionaryEntries = { "$it 条" }
+    dictionaryImport = "导入辞书"
+    dictionaryImportPickKind = "这本辞书属于哪一类？"
+    dictionaryImportHint = "支持 JSON、TSV、CSV；导入后只留在这台设备。"
+    dictionaryFormatTitle = "辞书格式"
+    dictionaryFormatBody = """
+        JSON（推荐，可带书名与类型）：
+        { "name": "我的英汉", "kind": "en-zh",
+          "entries": [ { "headword": "apple", "definition": "n. 苹果" } ] }
+
+        分隔文字（.tsv／.txt／.csv）：
+        一行一条，词头与释义之间用 TAB 分隔：
+        apple [TAB] n. 苹果
+        可以先用「# name: 书名」「# kind: en-zh」标明。
+        类型可写 en-zh、en-en、fr-zh、zh-zh。
+    """.trimIndent()
+    dictionaryDeleteTitle = "删除辞书？"
+    dictionaryDeleteBody = { "「$it」会被移除，之后仍可重新导入。" }
+    dictionaryEmpty = "还没有导入任何辞书。"
+    dictionaryNoResult = { "未收录「$it」" }
+    dictionarySuggestions = "相近词条"
+    dictionaryKindEnZh = "英汉"
+    dictionaryKindEnEn = "英英"
+    dictionaryKindFrZh = "法汉"
+    dictionaryKindZhZh = "汉语"
+    dictionaryBuiltinEnZh = "内置英汉"
+    dictionaryBuiltinEnEn = "内置英英"
+    dictionaryBuiltinFrZh = "内置法汉"
+    dictionaryBuiltinZhZh = "内置汉语"
+    dictionaryImporting = "导入中…"
+    dictionaryLoading = "读取中…"
+    dictionaryImportedDone = { "已导入「$it」" }
+    dictErrUnreadable = "读不到这个文件。"
+    dictErrUnsupported = "认不出这个格式，请用 JSON 或 TAB 分隔的文本文件。"
+    dictErrEmpty = "文件是空的。"
+    dictErrTooLarge = "辞书太大，请拆成几本再导入。"
+    dictErrBadJson = "JSON 格式有误，请检查括号与引号。"
+    dictErrNoEntries = "文件里没有任何词条。"
+    dictErrStore = "写入设备失败，请确认存储空间。"
     library = "书库"
     libraryEmpty = "书库是空的"
     libraryImport = "导入书籍"
@@ -1346,6 +1490,7 @@ val EnUsStrings = AppStrings().apply {
     cutSelection = "Cut"
     pasteSelection = "Paste"
     copied = "Copied"
+    selectionSummary = { chars, lines -> "$chars characters · $lines lines selected" }
     done = "Done"
     create = "Create"
     newNote = "New note"
@@ -1369,6 +1514,7 @@ val EnUsStrings = AppStrings().apply {
     light = "Light"
     seedColors = "Seed color"
     launcherIcon = "Icon glyph"
+    launcherIconHint = "The home screen and drawer icons change immediately. The icon in Android's app info keeps the default style — there is no runtime API to change it."
     glyphXia = "Box"
     glyphWeibo = "Weibo"
     glyphZengzhong = "Zengzhong"
@@ -1452,6 +1598,51 @@ val EnUsStrings = AppStrings().apply {
     readerMargin = "Margins"
     readerCornerQuotes = "Corner quotes"
     readerCornerQuotesHint = "Set “…” as 「…」"
+    lookUp = "Look up"
+    dictionaries = "Dictionaries"
+    dictionaryManage = "Dictionary library"
+    dictionarySubtitle = "Four built-in; import your own"
+    dictionaryBuiltin = "Built-in"
+    dictionaryImported = "Imported"
+    dictionaryEntries = { "$it entries" }
+    dictionaryImport = "Import dictionary"
+    dictionaryImportPickKind = "Which kind of dictionary is this?"
+    dictionaryImportHint = "JSON, TSV or CSV. Imported files stay on this device."
+    dictionaryFormatTitle = "Dictionary format"
+    dictionaryFormatBody = """
+        JSON (recommended; can carry a name and kind):
+        { "name": "My English–Chinese", "kind": "en-zh",
+          "entries": [ { "headword": "apple", "definition": "n. a fruit" } ] }
+
+        Delimited text (.tsv / .txt / .csv):
+        one entry per line, headword and definition separated by a TAB:
+        apple [TAB] n. a fruit
+        Optional headers: "# name: …" and "# kind: en-zh".
+        Kinds: en-zh, en-en, fr-zh, zh-zh.
+    """.trimIndent()
+    dictionaryDeleteTitle = "Delete this dictionary?"
+    dictionaryDeleteBody = { "“$it” will be removed. You can import it again later." }
+    dictionaryEmpty = "No imported dictionaries yet."
+    dictionaryNoResult = { "No entry for “$it”" }
+    dictionarySuggestions = "Nearby headwords"
+    dictionaryKindEnZh = "EN–ZH"
+    dictionaryKindEnEn = "EN–EN"
+    dictionaryKindFrZh = "FR–ZH"
+    dictionaryKindZhZh = "ZH–ZH"
+    dictionaryBuiltinEnZh = "Built-in EN–ZH"
+    dictionaryBuiltinEnEn = "Built-in EN–EN"
+    dictionaryBuiltinFrZh = "Built-in FR–ZH"
+    dictionaryBuiltinZhZh = "Built-in ZH–ZH"
+    dictionaryImporting = "Importing…"
+    dictionaryLoading = "Loading…"
+    dictionaryImportedDone = { "Imported “$it”" }
+    dictErrUnreadable = "Could not read this file."
+    dictErrUnsupported = "Unrecognised format. Use JSON or tab-separated text."
+    dictErrEmpty = "The file is empty."
+    dictErrTooLarge = "The dictionary is too large; split it into smaller files."
+    dictErrBadJson = "The JSON is malformed. Check the braces and quotes."
+    dictErrNoEntries = "The file contains no entries."
+    dictErrStore = "Could not save the dictionary. Check the free space on this device."
     library = "Library"
     libraryEmpty = "Your library is empty"
     libraryImport = "Import book"
@@ -1744,6 +1935,7 @@ val FrFrStrings = AppStrings().apply {
     cutSelection = "Couper"
     pasteSelection = "Coller"
     copied = "Copié"
+    selectionSummary = { chars, lines -> "$chars caractères · $lines lignes sélectionnés" }
     done = "Terminé"
     create = "Créer"
     newNote = "Nouvelle note"
@@ -1767,6 +1959,7 @@ val FrFrStrings = AppStrings().apply {
     light = "Clair"
     seedColors = "Couleur source"
     launcherIcon = "Glyphe d'icône"
+    launcherIconHint = "Les icônes de l’écran d’accueil et du tiroir changent immédiatement. Celle des informations système de l’application garde le style par défaut : Android n’offre aucune API pour la modifier à l’exécution."
     glyphXia = "Boîte"
     glyphWeibo = "Weibo"
     glyphZengzhong = "Zengzhong"
@@ -1850,6 +2043,51 @@ val FrFrStrings = AppStrings().apply {
     readerMargin = "Marges"
     readerCornerQuotes = "Guillemets"
     readerCornerQuotesHint = "Afficher “…” sous la forme 「…」"
+    lookUp = "Rechercher"
+    dictionaries = "Dictionnaires"
+    dictionaryManage = "Bibliothèque de dictionnaires"
+    dictionarySubtitle = "Quatre intégrés, import libre"
+    dictionaryBuiltin = "Intégré"
+    dictionaryImported = "Importé"
+    dictionaryEntries = { "$it entrées" }
+    dictionaryImport = "Importer un dictionnaire"
+    dictionaryImportPickKind = "De quel type de dictionnaire s’agit-il ?"
+    dictionaryImportHint = "JSON, TSV ou CSV. Les fichiers importés restent sur cet appareil."
+    dictionaryFormatTitle = "Format des dictionnaires"
+    dictionaryFormatBody = """
+        JSON (recommandé ; peut contenir un nom et un type) :
+        { "name": "Mon anglais–chinois", "kind": "en-zh",
+          "entries": [ { "headword": "apple", "definition": "n. un fruit" } ] }
+
+        Texte délimité (.tsv / .txt / .csv) :
+        une entrée par ligne, le mot et la définition séparés par une TABULATION :
+        apple [TAB] n. un fruit
+        En-têtes facultatifs : « # name: … » et « # kind: en-zh ».
+        Types : en-zh, en-en, fr-zh, zh-zh.
+    """.trimIndent()
+    dictionaryDeleteTitle = "Supprimer ce dictionnaire ?"
+    dictionaryDeleteBody = { "« $it » sera supprimé. Vous pourrez l’importer à nouveau plus tard." }
+    dictionaryEmpty = "Aucun dictionnaire importé pour le moment."
+    dictionaryNoResult = { "Aucune entrée pour « $it »" }
+    dictionarySuggestions = "Entrées proches"
+    dictionaryKindEnZh = "ANG–CHI"
+    dictionaryKindEnEn = "ANG–ANG"
+    dictionaryKindFrZh = "FRA–CHI"
+    dictionaryKindZhZh = "CHI–CHI"
+    dictionaryBuiltinEnZh = "Intégré ANG–CHI"
+    dictionaryBuiltinEnEn = "Intégré ANG–ANG"
+    dictionaryBuiltinFrZh = "Intégré FRA–CHI"
+    dictionaryBuiltinZhZh = "Intégré CHI–CHI"
+    dictionaryImporting = "Importation…"
+    dictionaryLoading = "Chargement…"
+    dictionaryImportedDone = { "« $it » importé" }
+    dictErrUnreadable = "Impossible de lire ce fichier."
+    dictErrUnsupported = "Format non reconnu. Utilisez du JSON ou un texte séparé par des tabulations."
+    dictErrEmpty = "Le fichier est vide."
+    dictErrTooLarge = "Le dictionnaire est trop volumineux ; divisez-le en plusieurs fichiers."
+    dictErrBadJson = "Le JSON est incorrect. Vérifiez les accolades et les guillemets."
+    dictErrNoEntries = "Le fichier ne contient aucune entrée."
+    dictErrStore = "Impossible d’enregistrer le dictionnaire. Vérifiez l’espace libre."
     library = "Bibliothèque"
     libraryEmpty = "Votre bibliothèque est vide"
     libraryImport = "Importer un livre"

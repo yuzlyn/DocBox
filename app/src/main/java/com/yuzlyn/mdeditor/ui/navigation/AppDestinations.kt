@@ -24,6 +24,9 @@ data object ThemeSettings : NavKey
 /** 字型：匯入、刪除、編輯／閱讀各自的預設。 */
 data object FontSettings : NavKey
 
+/** 詞庫：內建辭書與自行匯入的辭書。查詞面板的「詞庫管理」也走這裡。 */
+data object Dictionaries : NavKey
+
 /** 筆記背景：預設（莫奈）／純色／圖片。 */
 data object NoteBackgroundSettings : NavKey
 

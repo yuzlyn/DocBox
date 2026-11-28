@@ -56,6 +56,7 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import com.yuzlyn.mdeditor.ui.navigation.Author
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
+import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
 import com.yuzlyn.mdeditor.ui.navigation.FontSettings
 import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
@@ -73,6 +74,7 @@ import com.yuzlyn.mdeditor.ui.navigation.Support
 import com.yuzlyn.mdeditor.ui.navigation.ThemeSettings
 import com.yuzlyn.mdeditor.ui.screen.AuthorScreen
 import com.yuzlyn.mdeditor.ui.screen.DarkModeSettingsScreen
+import com.yuzlyn.mdeditor.ui.screen.DictionarySettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.EditorScreen
 import com.yuzlyn.mdeditor.ui.screen.FontSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.HelpScreen
@@ -716,6 +718,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenTheme = { backStack.add(ThemeSettings) },
                                         onOpenDarkMode = { backStack.add(DarkModeSettings) },
                                         onOpenFont = { backStack.add(FontSettings) },
+                                        onOpenDictionaries = { backStack.add(Dictionaries) },
                                         onOpenNoteBackground = {
                                             backStack.add(NoteBackgroundSettings)
                                         },
@@ -736,6 +739,15 @@ class MainActivity : ComponentActivity() {
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
+                                        onBack = { backStack.removeLastOrNull() }
+                                    )
+                                }
+
+                                is Dictionaries -> NavEntry(
+                                    key,
+                                    metadata = pageTransition
+                                ) {
+                                    DictionarySettingsScreen(
                                         onBack = { backStack.removeLastOrNull() }
                                     )
                                 }
@@ -824,6 +836,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onBack = { backStack.removeLastOrNull() },
                                         onOpenFontSettings = { backStack.add(FontSettings) },
+                                        onOpenDictionaries = { backStack.add(Dictionaries) },
                                         // 統計：書的 key 就是打開它用的 Uri，
                                         // 排行榜點回來時才接得上同一本。
                                         onReading = { seconds ->

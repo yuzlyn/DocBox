@@ -142,6 +142,14 @@ fun HelpScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                // 詞庫的邊界：匯入的是「別人的檔案」，查詞卻不該把選取的字送出去。
+                // 和上面那段排在一起，讀者一次看完「會連到哪裡、檔案去哪裡」。
+                Text(
+                    text = doc.dictionaryNotice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 Text(
                     text = listOf(strings.appName, versionName)
                         .filter { it.isNotBlank() }

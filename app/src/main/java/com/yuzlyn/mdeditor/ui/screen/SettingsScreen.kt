@@ -83,6 +83,7 @@ fun SettingsScreen(
     onOpenTheme: () -> Unit,
     onOpenDarkMode: () -> Unit,
     onOpenFont: () -> Unit,
+    onOpenDictionaries: () -> Unit,
     onOpenNoteBackground: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenLayout: () -> Unit,
@@ -295,6 +296,22 @@ SegmentedListGroup(
                                 onChange(settings.copy(showLineNumbers = !settings.showLineNumbers))
                             }
                         ),
+                    )
+                )
+            }
+
+            // 詞庫：內建四部 + 自行匯入。放在排版之後、啟動頁之前——
+            // 它是「閱讀時會用到」的設定，但與 App 的外觀無關。
+            Appear(index = 2) {
+                SegmentedListGroup(
+                    title = strings.dictionaries,
+                    rows = listOf(
+                        SettingsRow(
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            title = strings.dictionaryManage,
+                            subtitle = strings.dictionarySubtitle,
+                            onClick = onOpenDictionaries
+                        )
                     )
                 )
             }

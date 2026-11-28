@@ -60,6 +60,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -75,13 +77,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntSize
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -121,6 +131,7 @@ import com.yuzlyn.mdeditor.ui.theme.noteFontFamily
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -145,7 +156,9 @@ fun ReaderScreen(
     /** 每看了一小段就回報秒數；統計頁的「讀了多久」全靠它。 */
     onReading: (Long) -> Unit = {},
     /** 面板裡的「管理字型」跳到設定頁去匯入或刪除。 */
-    onOpenFontSettings: () -> Unit = {}
+    onOpenFontSettings: () -> Unit = {},
+    /** 查詞面板裡的「詞庫管理」跳到設定頁。 */
+    onOpenDictionaries: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -195,6 +208,22 @@ fun ReaderScreen(
     var showThemes by remember { mutableStateOf(false) }
     var showLayout by remember { mutableStateOf(false) }
     var showFonts by remember { mutableStateOf(false) }
+
+    // 長按選取：頁內腳本回報文字與矩形，選單與查詞面板都畫在這一層。
+    var selection by remember { mutableStateOf<ReaderSelection?>(null) }
+    val selectionController = remember { ReaderSelectionController() }
+    var lookupText by remember { mutableStateOf<String?>(null) }
+    // WebView 在根容器裡的位置與大小：選單要貼著選取，不能假設書頁從 (0,0) 開始
+    // （寬螢幕會限寬 840dp 並置中，左右兩側是底色）。
+    var webOrigin by remember { mutableStateOf(Offset.Zero) }
+    var webSize by remember { mutableStateOf(IntSize.Zero) }
+    val haptic = LocalHapticFeedback.current
+    val clipboard = LocalClipboardManager.current
+    val snackbar = remember { SnackbarHostState() }
+    val uiScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    // 選單的 y 上限要扣掉狀態列；WebView 自己已經吃了 statusBars，這裡取的是同一份值。
+    val statusTopPx = WindowInsets.statusBars.getTop(density)
 
     val theme = settings.readingTheme
     val mode = settings.readingMode
@@ -343,6 +372,13 @@ fun ReaderScreen(
                     opening = false
                     pendingFraction = 0f
                 },
+                // 選單要等放手才出現：手指還按著時浮在旁邊，會把拖曳事件搶走。
+                // 長按成立的那一刻先震一下，這是「選取開始」唯一的觸覺回饋。
+                onSelection = { picked -> selection = picked },
+                onSelectionStart = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                selectionController = selectionController,
                 // 只讓書頁避開狀態列／導覽列，左右留白交給書自己的版面——
                 // 一旦在外層加水平內縮，翻頁看起來就會像「書在框裡滑」而不是整頁翻。
                 // 寬螢幕把 WebView 置中並限寬，背景仍鋪滿；JS 分頁會依實際 clientWidth 重排。
@@ -352,6 +388,10 @@ fun ReaderScreen(
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .windowInsetsPadding(WindowInsets.navigationBars)
+                    .onGloballyPositioned { coordinates ->
+                        webOrigin = coordinates.positionInRoot()
+                        webSize = coordinates.size
+                    }
             )
         }
 
@@ -417,6 +457,57 @@ fun ReaderScreen(
                 }
             )
         }
+
+        // 選取選單：只畫在書頁之上，不佔版面。任何面板打開時先收起來，
+        // 否則它會浮在 ModalBottomSheet 底下、看起來像卡住的殘影。
+        val picked = selection
+        if (picked != null &&
+            lookupText == null && !showToc && !showThemes && !showLayout && !showFonts
+        ) {
+            ReaderSelectionMenu(
+                selection = picked,
+                origin = webOrigin,
+                viewport = webSize,
+                statusBarTop = statusTopPx,
+                onCopy = {
+                    // 選取文字可能超過腳本回報的 4000 字上限；複製要拿完整的那一份。
+                    selectionController.readText { full ->
+                        val value = full ?: picked.text
+                        if (value.isNotEmpty()) {
+                            clipboard.setText(AnnotatedString(value))
+                            uiScope.launch { snackbar.showSnackbar(strings.copied) }
+                        }
+                        selectionController.clear()
+                        selection = null
+                    }
+                },
+                onSelectAll = { selectionController.selectAll() },
+                onLookUp = { lookupText = picked.text }
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = Space.s200, vertical = Space.s200)
+        )
+    }
+
+    // 查詞面板。`query` 是長按選到的原文；面板自己收成詞，再依書的語言猜預設分頁。
+    lookupText?.let { text ->
+        DictionaryLookupSheet(
+            query = text,
+            bookLanguage = current?.metadata?.language,
+            onDismiss = { lookupText = null },
+            onOpenDictionaries = {
+                lookupText = null
+                selectionController.clear()
+                selection = null
+                onOpenDictionaries()
+            }
+        )
     }
 
     if (showToc && current != null) {

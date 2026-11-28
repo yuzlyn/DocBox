@@ -323,7 +323,13 @@ fun HorizontalCellText(
         }
 
         // 選取：逐字取真實位置，不會和字錯開。
+        // 同時記下第一個與最後一個字的位置：作文格模式的原生手柄是透明的，
+        // 沒有這兩條端點線，使用者只看得出「有底色」、看不出範圍到哪裡。
         if (selection.max > selection.min) {
+            var firstLeft = Float.NaN
+            var firstTop = 0f
+            var lastRight = Float.NaN
+            var lastBottom = 0f
             for (atom in layout.atoms) {
                 if (atom.row !in firstRow..lastRow) continue
                 if (atom.end <= selection.min || atom.start >= selection.max) continue
@@ -332,10 +338,34 @@ fun HorizontalCellText(
                 if (to <= from) continue
                 val left = caretX(atom, from)
                 val right = caretX(atom, to)
+                val top = atom.row * rowPitchPx
                 drawRect(
                     color = selectionColor,
-                    topLeft = Offset(left, atom.row * rowPitchPx),
+                    topLeft = Offset(left, top),
                     size = Size(right - left, fontPx)
+                )
+                if (firstLeft.isNaN()) {
+                    firstLeft = left
+                    firstTop = top
+                }
+                lastRight = right
+                lastBottom = top + fontPx
+            }
+            if (!firstLeft.isNaN() && !lastRight.isNaN()) {
+                val stroke = 3.dp.toPx()
+                drawLine(
+                    color = caretColor,
+                    start = Offset(firstLeft, firstTop),
+                    end = Offset(firstLeft, firstTop + fontPx),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = caretColor,
+                    start = Offset(lastRight, lastBottom - fontPx),
+                    end = Offset(lastRight, lastBottom),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round
                 )
             }
         }

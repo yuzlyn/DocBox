@@ -55,9 +55,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.TextToolbar
@@ -634,6 +636,7 @@ fun VerticalBodyEditor(
 ) {
     val strings = LocalAppStrings.current
     val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
     // 複製成功後工具列上的字樣短暫換成「已複製」，一秒多之後換回來。
     var copiedHint by remember { mutableStateOf(false) }
     LaunchedEffect(copiedHint) {
@@ -655,7 +658,10 @@ fun VerticalBodyEditor(
     // 所以每次點擊都遞增這個計數，由 LaunchedEffect 重新聚焦並明確把鍵盤叫出來。
     var focusTick by remember { mutableIntStateOf(0) }
     val caretColor = accentColor
-    val selectionColor = accentColor.copy(alpha = 0.22f)
+    // 22% 在米色紙上幾乎看不出來；32% 才是「一眼看到範圍」又不會蓋住字。
+    val selectionColor = accentColor.copy(alpha = 0.32f)
+    // 頭尾的實色端點：直排一次選好幾欄時，只有底色分不清從哪一欄開始、到哪一欄結束。
+    val selectionEdgeColor = accentColor.copy(alpha = 0.92f)
     val textColor = if (textStyle.color != Color.Unspecified) textStyle.color
     else MaterialTheme.colorScheme.onSurface
 
@@ -736,6 +742,48 @@ fun VerticalBodyEditor(
             guideBaselinePx = 0f
         }
         val caretIndex = value.selection.start.coerceIn(0, text.length)
+        // 選取範圍的頭尾各在哪一欄：畫端點與「選了幾行」都靠它。
+        // 尾端用 `max - 1`（最後一個被選到的字）而不是 `max`：max 正好落在欄界時，
+        // 它屬於「下一欄的欄首」，端點會畫到沒被選中的那一欄去。
+        val selection = value.selection
+        val selectionStart = selection.min.coerceIn(0, text.length)
+        val selectionEnd = selection.max.coerceIn(0, text.length)
+        val hasSelection = selectionEnd > selectionStart
+        val selectionStartColumn = if (!hasSelection) {
+            -1
+        } else {
+            columns.columnOf.getOrElse(selectionStart.coerceIn(0, columns.columnOf.lastIndex)) { 0 }
+        }
+        val selectionEndColumn = if (!hasSelection) {
+            -1
+        } else {
+            columns.columnOf.getOrElse(
+                (selectionEnd - 1).coerceIn(0, columns.columnOf.lastIndex)
+            ) { 0 }
+        }
+        // 字數用 code point 算：emoji 在 UTF-16 是兩個 char，直接用長度會多算一倍。
+        val selectionChars = if (hasSelection) {
+            text.codePointCount(selectionStart, selectionEnd)
+        } else {
+            0
+        }
+        // 行號只算「真正開頭的那一欄」；折行續欄是 0，同一行不會被算成兩行。
+        val selectionLines = if (!hasSelection) {
+            0
+        } else {
+            var count = 0
+            var lastLine = -1
+            val from = min(selectionStartColumn, selectionEndColumn)
+            val to = max(selectionStartColumn, selectionEndColumn)
+            for (index in from..to) {
+                val line = columns.lineOf.getOrElse(index) { 0 }
+                if (line > 0 && line != lastLine) {
+                    count++
+                    lastLine = line
+                }
+            }
+            count.coerceAtLeast(1)
+        }
         // 手勢處理器存活在 pointerInput 裡，key 沒變就不會重建；用這兩個轉發
         // 讓它每次都讀到最新的內容與分欄，否則「同長度的改字」之後點擊會用舊字串回寫。
         val latestValue = rememberUpdatedState(value)
@@ -915,7 +963,6 @@ fun VerticalBodyEditor(
                     // 欄尾與下一欄欄首是同一個 offset：預設畫在下一欄的欄首，
                     // 只有真的點在這一欄的行尾時，游標才沿著這一欄畫在欄尾。
                     val caretRow = caretRowInColumn(columns, index, caretIndex, tailColumn)
-                    val selection = value.selection
                     val fromRow = if (selection.min <= start) {
                         0
                     } else {
@@ -995,8 +1042,11 @@ fun VerticalBodyEditor(
 
                                     // 長按：先選這一整行（欄首到欄尾，不含換行符），
                                     // 再跟著手指跨欄延伸；拖到哪一欄就把那一行一起圈進來。
+                                    // 震一下是「選取開始」唯一的觸覺回饋：直排沒有原生手柄，
+                                    // 沒有這一下，使用者只會覺得畫面忽然多了一塊顏色。
                                     val range = anchoredLineRange(latestColumns.value, index, index)
                                         ?: return@awaitEachGesture
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     tailCaret = NO_TAIL_CARET
                                     onValueChange(
                                         latestValue.value.copy(
@@ -1008,6 +1058,9 @@ fun VerticalBodyEditor(
                                     // 否則手指停在原處、欄位卻已經滑開，選到的字跟眼睛看到的對不上。
                                     var itemOffset = listState.layoutInfo.visibleItemsInfo
                                         .firstOrNull { it.index == index }?.offset ?: 0
+                                    // 跨過一條欄界就給一次 tick：使用者不看畫面也知道
+                                    // 這次拖曳多圈進了一欄（TextHandleMove 是系統的「選取移動」節拍）。
+                                    var lastTarget = index
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes
@@ -1024,6 +1077,12 @@ fun VerticalBodyEditor(
                                             .firstOrNull {
                                                 listX >= it.offset && listX < it.offset + it.size
                                             }?.index ?: continue
+                                        if (target != lastTarget) {
+                                            lastTarget = target
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove
+                                            )
+                                        }
                                         val next = anchoredLineRange(
                                             columns = latestColumns.value,
                                             firstColumn = index,
@@ -1090,6 +1149,8 @@ fun VerticalBodyEditor(
                                 }
                             }
                             if (selectedRows != null) {
+                                val isStartColumn = index == selectionStartColumn
+                                val isEndColumn = index == selectionEndColumn
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     // 選取底色對齊格子的寬（1.3em）而不是整欄（1.72em）：
                                     // 整欄塗滿會把欄與欄之間的空白也染色，看不出字被選了幾格。
@@ -1102,6 +1163,35 @@ fun VerticalBodyEditor(
                                             size = Size(highlightWidth, rowHeightPx),
                                             cornerRadius = CornerRadius(rowHeightPx * 0.25f)
                                         )
+                                    }
+                                    // 範圍指示條：起欄的頂端、末欄的底端各一條實色橫線。
+                                    // 直排沒有左右手柄，這兩條線就是「從這裡到那裡」的唯一線索；
+                                    // 只畫在頭尾欄，中間不會變成一排吵雜的格線。
+                                    if (isStartColumn || isEndColumn) {
+                                        val stroke = 3.dp.toPx()
+                                        val half = stroke / 2f
+                                        if (isStartColumn) {
+                                            val y = (fromRow * rowHeightPx + half)
+                                                .coerceIn(half, size.height - half)
+                                            drawLine(
+                                                color = selectionEdgeColor,
+                                                start = Offset(highlightLeft, y),
+                                                end = Offset(highlightLeft + highlightWidth, y),
+                                                strokeWidth = stroke,
+                                                cap = StrokeCap.Round
+                                            )
+                                        }
+                                        if (isEndColumn) {
+                                            val y = (toRow * rowHeightPx - half)
+                                                .coerceIn(half, size.height - half)
+                                            drawLine(
+                                                color = selectionEdgeColor,
+                                                start = Offset(highlightLeft, y),
+                                                end = Offset(highlightLeft + highlightWidth, y),
+                                                strokeWidth = stroke,
+                                                cap = StrokeCap.Round
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1310,6 +1400,15 @@ fun VerticalBodyEditor(
                             .padding(horizontal = Space.s100),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // 先寫清楚「選了什麼」，再給動作：直排的範圍橫跨好幾欄，
+                        // 只靠底色很難確認到底圈了幾行、幾個字。
+                        Text(
+                            text = strings.selectionSummary(selectionChars, selectionLines),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = Space.s100)
+                        )
                         TextButton(onClick = {
                             val body = value.text
                             val from = value.selection.min.coerceIn(0, body.length)

@@ -97,8 +97,17 @@ data class ReaderStyle(
         val writing = if (vertical) "vertical-rl" else "horizontal-tb"
         val edge = margin.coerceIn(8, 64)
         val lead = String.format(Locale.US, "%.2f", lineHeight.coerceIn(1.2f, 2.4f))
+        // 選取底色從連結色派生：同一個主題裡只有一個彩色，選取不該再引入第二個色相。
+        // 26% 是「看得出範圍、又不會讓字糊掉」的折衷；端點用實色，長按當下就知道頭尾在哪。
+        val selR = ((link shr 16) and 0xFF).toInt()
+        val selG = ((link shr 8) and 0xFF).toInt()
+        val selB = (link and 0xFF).toInt()
         return """
-            :root { --rd-lh: $lead; }
+            :root {
+              --rd-lh: $lead;
+              --rd-sel: rgba($selR, $selG, $selB, 0.26);
+              --rd-sel-edge: $accent;
+            }
             $fontFamilyCss
             html {
               writing-mode: $writing;
@@ -122,6 +131,10 @@ data class ReaderStyle(
               font-kerning: normal;
               -webkit-font-smoothing: antialiased;
               -webkit-tap-highlight-color: transparent;
+              /* 原生選取會被我們自己的長按選取取代：兩套手柄同時出現會互相打架，
+                 而且系統工具列的「複製／全選」無法加入查詞。 */
+              -webkit-user-select: none;
+              user-select: none;
             }
             /* 書自己的 CSS 常把顏色寫死；閱讀主題要蓋得過，否則夜間模式會出現白底黑字。 */
             body, body p, body div, body span, body section, body article,
@@ -273,6 +286,30 @@ data class ReaderStyle(
               height: 100%;
               max-height: 100%;
               object-fit: contain;
+            }
+            /* 選取層：固定定位、完全不接收觸控，只是把 Range 的每一段矩形畫成底色。
+               放在 fixed 圖層而不是包進正文，是因為直排的選取會跨欄、跨頁，
+               一旦跟著捲動容器走，頁一翻就整片錯位。 */
+            #__sel {
+              position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+              margin: 0; padding: 0; border: 0;
+              pointer-events: none;
+              z-index: 2147483000;
+              display: none;
+              /* 覆蓋層永遠用橫排座標：直排書的 body 是 vertical-rl，
+                 繼承下來會讓 left/top 的語意跟著轉，矩形就對不上字。 */
+              writing-mode: horizontal-tb;
+              direction: ltr;
+            }
+            #__sel .__h {
+              position: absolute;
+              background: var(--rd-sel);
+              border-radius: 3px;
+            }
+            #__sel .__e {
+              position: absolute;
+              background: var(--rd-sel-edge);
+              border-radius: 2px;
             }
             /* 章末不放任何「下一章」按鈕：滑到盡頭再推一下就換章，頁面上不該多一塊東西。 */
         """.trimIndent()
@@ -586,6 +623,15 @@ object ChapterHtml {
   var glideRaf = 0, glideTimer = 0, nudgeTimer = 0, slideTimer = 0;
   var lastDragAt = 0;
   var switchSeq = 0;            // 換章序號：樣式表晚到時用來判斷「還是不是那一次」
+
+  // 長按選取。整套自己畫（見下面的 selection 區塊）：原生選取被 user-select:none 關掉，
+  // 因為系統工具列無法加入「查詞」，而且直排時原生手柄會落在錯誤的一側。
+  var SEL = { on: false, range: null, text: '', box: null };
+  var selPress = null;          // 這次按下的起點；放手或移動就清掉
+  var selTimer = 0;             // 長按計時器
+  var selAnchor = null;         // 起點那個詞的邊界，拖曳時從它往兩側延伸
+  var selConsumeClick = false;  // 選取剛結束的那一下 click 不該翻頁
+  var selLast = { text: '', l: 0, t: 0, r: 0, b: 0 };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function stamp() { return Date.now(); }
@@ -1119,6 +1165,8 @@ object ChapterHtml {
     if (abs === CUR) return false;              // 同一章：只重新定位，不重建 DOM
     if (!window.Android || !Android.chapterFragment) return false;
 
+    // 換章後舊的 Range 指向已經被移除的節點，留著只會讓覆蓋層停在錯的位置。
+    selClear(true);
     var html = '';
     try { html = Android.chapterFragment(abs) || ''; } catch (e) { html = ''; }
     if (!html) return false;
@@ -1343,6 +1391,7 @@ object ChapterHtml {
     }, { passive: true });
 
     document.addEventListener('touchend', function (e) {
+      if (SEL.on) { edge = null; return; }
       var f = edge;
       edge = null;
       if (!f) return;
@@ -1359,8 +1408,271 @@ object ChapterHtml {
     }, { passive: true });
   }
 
+  // ── 長按選取 ────────────────────────────────────────────────────────
+  //
+  // 為什麼不用 WebView 的原生選取：
+  // 1. 原生 ActionMode 只有複製／全選，加不進「查詞」；
+  // 2. 直排（vertical-rl）時原生手柄常落在相鄰那一欄，看到的範圍和實際選到的不是同一段；
+  // 3. 分頁模式把觸控全部接管了，原生選取根本起不來。
+  // 所以這裡自己用 Range + 覆蓋層畫：JS 只回答「選到哪個詞、矩形在哪」，
+  // 選單本身是 Kotlin 的 Compose 浮層（見 ReaderSelectionMenu）。
+  var SEL_HOLD_MS = 420;
+  var SEL_MOVE_TOLERANCE = 8;
+
+  function selBox() {
+    if (SEL.box && SEL.box.parentNode) return SEL.box;
+    var box = document.createElement('div');
+    box.id = '__sel';
+    document.body.appendChild(box);
+    SEL.box = box;
+    return box;
+  }
+
+  function selClear(notify) {
+    if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
+    var had = SEL.on || (SEL.box && SEL.box.firstChild);
+    SEL.on = false;
+    SEL.range = null;
+    SEL.text = '';
+    selAnchor = null;
+    selPress = null;
+    selLast = { text: '', l: 0, t: 0, r: 0, b: 0 };
+    if (SEL.box) {
+      SEL.box.innerHTML = '';
+      SEL.box.style.display = 'none';
+    }
+    if (notify && had && window.Android && Android.onSelection) {
+      Android.onSelection('', 0, 0, 0, 0);
+    }
+  }
+
+  /** 點擊位置 → 文字節點裡的插入點。只認文字節點：元素節點代表點在留白上。 */
+  function caretRangeAt(x, y) {
+    if (document.caretRangeFromPoint) {
+      var range = document.caretRangeFromPoint(x, y);
+      if (range && range.startContainer && range.startContainer.nodeType === 3) return range;
+    }
+    return null;
+  }
+
+  function isWordChar(c) {
+    return /[A-Za-z0-9À-ÖØ-öø-ÿ'’\-]/.test(c);
+  }
+
+  function isHanChar(c) {
+    return /[\u3400-\u9FFF\uF900-\uFAFF]/.test(c);
+  }
+
+  /**
+   * 以 (x,y) 所在的字為中心，擴到整個詞。
+   *
+   * 拉丁文字擴到空白或標點；漢字沒有空白，擴到標點為止——長按通常會圈到
+   * 一整個短語而不是單字，查詞時再由 `DictionaryIndex.lookup` 取最長的已知詞。
+   */
+  function wordRangeAt(x, y) {
+    var caret = caretRangeAt(x, y);
+    if (!caret) return null;
+    var node = caret.startContainer;
+    var text = node.data || '';
+    if (!text) return null;
+    var at = Math.min(caret.startOffset, text.length - 1);
+    if (at < 0) return null;
+    var ch = text.charAt(at);
+    var han = isHanChar(ch);
+    var word = isWordChar(ch);
+    var start = at;
+    var end = at + 1;
+    if (!han && !word) {
+      // 空白或標點：只選這一個字元（代理對要整組選，免得切出半個 emoji）。
+      if (ch.charCodeAt(0) >= 0xD800 && ch.charCodeAt(0) <= 0xDBFF) {
+        end = Math.min(at + 2, text.length);
+      }
+      var single = document.createRange();
+      single.setStart(node, at);
+      single.setEnd(node, end);
+      return single;
+    }
+    if (han) {
+      while (start > 0 && isHanChar(text.charAt(start - 1))) start--;
+      while (end < text.length && isHanChar(text.charAt(end))) end++;
+    } else {
+      while (start > 0 && isWordChar(text.charAt(start - 1))) start--;
+      while (end < text.length && isWordChar(text.charAt(end))) end++;
+    }
+    var range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    return range;
+  }
+
+  /**
+   * 把 Range 的每一段矩形畫成底色，並在頭尾各加一條實色端點。
+   *
+   * 直排的每一欄都很窄很高，端點要畫成橫條；橫排則畫成豎條。
+   * 這是「看得出從哪裡開始、到哪裡結束」的關鍵——只有半透明底色，
+   * 長按跨欄時根本分不清是選了一欄還是三欄。
+   */
+  function selPaint(range) {
+    var box = selBox();
+    box.innerHTML = '';
+    var rects = range.getClientRects();
+    var list = [];
+    var minL = 1e9, minT = 1e9, maxR = -1e9, maxB = -1e9;
+    for (var i = 0; i < rects.length; i++) {
+      var r = rects[i];
+      if (r.width < 1 || r.height < 1) continue;
+      list.push(r);
+      if (r.left < minL) minL = r.left;
+      if (r.top < minT) minT = r.top;
+      if (r.right > maxR) maxR = r.right;
+      if (r.bottom > maxB) maxB = r.bottom;
+    }
+    if (!list.length) { selClear(false); return; }
+    box.style.display = 'block';
+    for (var j = 0; j < list.length; j++) {
+      var q = list[j];
+      selRect(box, '__h', q.left, q.top, q.width, q.height);
+    }
+    var first = list[0], last = list[list.length - 1];
+    if (first.height > first.width * 1.4) {
+      selRect(box, '__e', first.left, first.top, first.width, 3);
+      selRect(box, '__e', last.left, last.bottom - 3, last.width, 3);
+    } else {
+      selRect(box, '__e', first.left, first.top, 3, first.height);
+      selRect(box, '__e', last.right - 3, last.top, 3, last.height);
+    }
+    SEL.range = range;
+    SEL.text = String(range);
+    // 只送前 4000 字：選取通常是一個詞，但「全選」可能是整章。
+    var text = SEL.text.length > 4000 ? SEL.text.substring(0, 4000) : SEL.text;
+    selLast = { text: text, l: minL, t: minT, r: maxR, b: maxB };
+  }
+
+  /**
+   * 告訴 Kotlin「選取定了」。
+   *
+   * 拖曳過程中刻意不回報：選單一出現就會浮在手指附近，把後續的 touchmove
+   * 從 WebView 搶走，選取反而拖不動。等放手再送一次最終範圍。
+   */
+  function selNotify() {
+    if (!SEL.on || !selLast.text) return;
+    if (window.Android && Android.onSelection) {
+      Android.onSelection(selLast.text, selLast.l, selLast.t, selLast.r, selLast.b);
+    }
+  }
+
+  function selRect(box, cls, left, top, width, height) {
+    var node = document.createElement('div');
+    node.className = cls;
+    node.style.left = left + 'px';
+    node.style.top = top + 'px';
+    node.style.width = Math.max(1, width) + 'px';
+    node.style.height = Math.max(1, height) + 'px';
+    box.appendChild(node);
+  }
+
+  /** 兩次 Range 是否指向同一段文字；手指在同一行裡移動時不必重建整個覆蓋層。 */
+  function sameRange(a, b) {
+    return !!a && !!b &&
+      a.startContainer === b.startContainer && a.startOffset === b.startOffset &&
+      a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+  }
+
+  /** 從起點那個詞延伸到手指現在所在的詞；兩端可能在同一個文字節點，也可能跨段落。 */
+  function selExtend(x, y) {
+    if (!selAnchor) return null;
+    var word = wordRangeAt(x, y);
+    if (!word) return SEL.range;
+    var node = word.startContainer;
+    var anchor = selAnchor;
+    var forward = document.createRange();
+    forward.setStart(anchor.node, anchor.start);
+    forward.setEnd(node, word.endOffset);
+    if (!forward.collapsed) return forward;
+    var backward = document.createRange();
+    backward.setStart(node, word.startOffset);
+    backward.setEnd(anchor.node, anchor.end);
+    return backward.collapsed ? forward : backward;
+  }
+
+  function selBegin() {
+    selTimer = 0;
+    if (!selPress) return;
+    var range = wordRangeAt(selPress.x, selPress.y);
+    if (!range) { selPress = null; return; }
+    selAnchor = { node: range.startContainer, start: range.startOffset, end: range.endOffset };
+    SEL.on = true;
+    // 分頁拖曳從這裡退出，否則手指往旁邊一挪就會翻頁、選取範圍也跟著跑掉。
+    pan = null;
+    // 觸覺回饋交給 Kotlin（WebView 的 vibrate 需要 VIBRATE 權限，這個 App 沒有）。
+    if (window.Android && Android.onSelectionStart) Android.onSelectionStart();
+    selPaint(range);
+  }
+
+  function selSelectAll() {
+    if (!stage) return;
+    var range = document.createRange();
+    range.selectNodeContents(stage);
+    selAnchor = null;
+    SEL.on = true;
+    pan = null;
+    selPaint(range);
+    selNotify();
+  }
+
+  document.addEventListener('touchstart', function (e) {
+    if (!e.touches || e.touches.length !== 1) { selClear(true); return; }
+    var had = SEL.on;
+    if (had) {
+      // 點在別處＝取消選取；這一下不要順便翻頁。
+      selClear(true);
+      selConsumeClick = true;
+    } else {
+      selConsumeClick = false;
+    }
+    var touch = e.touches[0];
+    selPress = { x: touch.clientX, y: touch.clientY, x0: touch.clientX, y0: touch.clientY };
+    selAnchor = null;
+    if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
+    selTimer = setTimeout(selBegin, SEL_HOLD_MS);
+  }, { capture: true, passive: true });
+
+  document.addEventListener('touchmove', function (e) {
+    if (!selPress) return;
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+    if (!SEL.on) {
+      // 門檻內的小抖動不算移動；超過就當成翻頁／捲動，長按計時器取消。
+      if (Math.abs(touch.clientX - selPress.x0) > SEL_MOVE_TOLERANCE ||
+          Math.abs(touch.clientY - selPress.y0) > SEL_MOVE_TOLERANCE) {
+        if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
+        selPress = null;
+      }
+      return;
+    }
+    // 選取中：位移全部拿來延伸範圍，頁面不翻也不捲。
+    if (e.cancelable) e.preventDefault();
+    var range = selExtend(touch.clientX, touch.clientY);
+    if (range && !sameRange(range, SEL.range)) selPaint(range);
+  }, { capture: true, passive: false });
+
+  document.addEventListener('touchend', function (e) {
+    if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
+    if (SEL.on) {
+      // 放手後選取要留著（使用者還要按選單）；把這一下 click 吞掉。
+      if (e.cancelable) e.preventDefault();
+      selConsumeClick = true;
+      // 拖曳期間不回報，放手才把最終範圍送到 Compose，選單這時才出現。
+      selNotify();
+    }
+    selPress = null;
+  }, { capture: true, passive: false });
+
   // ── 點擊 ────────────────────────────────────────────────────────────
   document.addEventListener('click', function (e) {
+    // 剛結束一次選取：這一下只負責收掉選取，不翻頁。
+    if (selConsumeClick) { selConsumeClick = false; return; }
+    if (SEL.on) { selClear(true); return; }
     // 剛拖過一次手指：那是翻頁／捲動，不再當成點擊。
     if (stamp() - lastDragAt < 400) return;
     var selection = window.getSelection ? String(window.getSelection()) : '';
@@ -1403,6 +1715,8 @@ object ChapterHtml {
 
   function relayout(f) {
     stopGlide();
+    // 字級／行距／留白一改，所有矩形都變了；留著舊選取只會讓覆蓋層停在錯的位置。
+    selClear(true);
     measure();
     if (!COVER) {
       if (PAGED) writePos(posOfPage(pageForFrac(f)));
@@ -1437,6 +1751,12 @@ object ChapterHtml {
       report();
     },
     goAnchor: goAnchor,
+    /** 收掉長按選取；Kotlin 的浮動選單按完就呼叫這個。 */
+    clearSelection: function () { selClear(true); },
+    /** 選取整章（含正文與標題，不含腳本與樣式）。 */
+    selectAll: selSelectAll,
+    /** 目前選取的完整文字（不受 4000 字上限影響）；複製時走這條。 */
+    selectionText: function () { return SEL.text; },
     setStyle: function (css) {
       var el = document.getElementById('__rdstyle');
       if (el) el.textContent = css;

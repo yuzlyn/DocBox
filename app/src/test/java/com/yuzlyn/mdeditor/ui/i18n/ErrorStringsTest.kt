@@ -2,6 +2,7 @@ package com.yuzlyn.mdeditor.ui.i18n
 
 import com.yuzlyn.mdeditor.data.ImageInsertError
 import com.yuzlyn.mdeditor.data.book.BookError
+import com.yuzlyn.mdeditor.data.dictionary.DictionaryError
 import com.yuzlyn.mdeditor.data.importer.ImportError
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import org.junit.Assert.assertEquals
@@ -61,6 +62,19 @@ class ErrorStringsTest {
                 assertTrue(
                     "$language 少了 $error 的句子",
                     strings.imageInsertError(error).isNotBlank()
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `every dictionary error has a sentence in every language`() {
+        languages.forEach { language ->
+            val strings = language.appStrings()
+            DictionaryError.entries.forEach { error ->
+                assertTrue(
+                    "$language 少了 $error 的句子",
+                    strings.dictionaryError(error).isNotBlank()
                 )
             }
         }

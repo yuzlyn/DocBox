@@ -2201,7 +2201,8 @@ fun EditorScreen(
                                             style = gridStyle,
                                             textColor = editorColors.onBackground,
                                             caretColor = editorColors.accent,
-                                            selectionColor = editorColors.accent.copy(alpha = 0.22f),
+                                            // 22% 在淺色紙上幾乎看不見；32% 才辨識得出範圍（見 HorizontalCellText）。
+                                            selectionColor = editorColors.accent.copy(alpha = 0.32f),
                                             guideColor = editorColors.onBackgroundVariant
                                                 .copy(alpha = 0.16f),
                                             measurer = guideMeasurer,
