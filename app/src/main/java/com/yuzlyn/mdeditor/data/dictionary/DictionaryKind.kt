@@ -5,9 +5,9 @@ import java.util.Locale
 /**
  * 詞典的語言方向。
  *
- * 刻意只留四檔：這四檔對應介面上四個固定分頁（英漢／英英／法漢／漢語），
- * 查詞時靠它決定「這個字該去哪一本」。多語言互查（例如日漢）不是不能做，
- * 但那要一併決定斷詞與字形正規化，屬於另一個題目，不在這裡先開一個枚舉值。
+ * 六檔對應介面上的六個分頁：英漢／英英／法漢／漢語／漢英／漢法。
+ * 前四檔是小型內建辭書，後兩檔由 CC-CEDICT（漢英）與 CFDICT（漢法）預先
+ * 編成詞庫包，第一次查詞只做解壓、不在手機上重掃十幾 MB 文字。
  *
  * [id] 是存檔與辭書檔案裡用的穩定字串；資料層不帶任何使用者可見的句子，
  * 介面上的名字由 `ui/i18n` 依 [id] 換算。
@@ -23,7 +23,13 @@ enum class DictionaryKind(val id: String) {
     FR_ZH("fr-zh"),
 
     /** 漢語：漢字／中文詞條，中文釋義。 */
-    ZH_ZH("zh-zh");
+    ZH_ZH("zh-zh"),
+
+    /** 漢英：中文詞條，英文釋義（CC-CEDICT）。 */
+    ZH_EN("zh-en"),
+
+    /** 漢法：中文詞條，法文釋義（CFDICT）。 */
+    ZH_FR("zh-fr");
 
     companion object {
         /**
@@ -41,6 +47,8 @@ enum class DictionaryKind(val id: String) {
                 "en-en", "en_en", "enen", "english-english", "英英" -> EN_EN
                 "fr-zh", "fr_zh", "frzh", "french-chinese", "法漢", "法汉" -> FR_ZH
                 "zh-zh", "zh_zh", "zhzh", "chinese-chinese", "漢語", "汉语", "中文" -> ZH_ZH
+                "zh-en", "zh_en", "zhen", "chinese-english", "漢英", "汉英" -> ZH_EN
+                "zh-fr", "zh_fr", "zhfr", "chinese-french", "漢法", "汉法" -> ZH_FR
                 else -> entries.firstOrNull { it.id == key }
             }
         }

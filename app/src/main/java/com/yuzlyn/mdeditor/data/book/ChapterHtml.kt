@@ -98,14 +98,14 @@ data class ReaderStyle(
         val edge = margin.coerceIn(8, 64)
         val lead = String.format(Locale.US, "%.2f", lineHeight.coerceIn(1.2f, 2.4f))
         // 選取底色從連結色派生：同一個主題裡只有一個彩色，選取不該再引入第二個色相。
-        // 26% 是「看得出範圍、又不會讓字糊掉」的折衷；端點用實色，長按當下就知道頭尾在哪。
+        // 32% 與注釋編輯器一致：看得出範圍、又不會讓字糊掉；端點用實色，長按當下就知道頭尾在哪。
         val selR = ((link shr 16) and 0xFF).toInt()
         val selG = ((link shr 8) and 0xFF).toInt()
         val selB = (link and 0xFF).toInt()
         return """
             :root {
               --rd-lh: $lead;
-              --rd-sel: rgba($selR, $selG, $selB, 0.26);
+              --rd-sel: rgba($selR, $selG, $selB, 0.32);
               --rd-sel-edge: $accent;
             }
             $fontFamilyCss
@@ -301,15 +301,52 @@ data class ReaderStyle(
               writing-mode: horizontal-tb;
               direction: ltr;
             }
+            /* 同一欄（直排）／同一行（橫排）只畫一個連續矩形；
+               圓角只給整個選取的最前與最後，中間相接處保持直角。
+               舊版每個 client rect 都收 3px 圓角，跨行或跨欄時就變成一節一節的拼貼。 */
+            /* 一定要 !important：上面那條 `body div { background-color: transparent
+               !important }` 是為了蓋掉書本自己的白底，卻也把覆蓋層的 div 一起清成
+               透明——選取一直有畫，只是從來看不見。ID + class 的優先級高過 body div。 */
             #__sel .__h {
               position: absolute;
-              background: var(--rd-sel);
-              border-radius: 3px;
+              background: var(--rd-sel) !important;
+              border-radius: 0;
+            }
+            html.rd-vertical #__sel .__h.rd-start {
+              border-top-left-radius: 3px;
+              border-top-right-radius: 3px;
+            }
+            html.rd-vertical #__sel .__h.rd-end {
+              border-bottom-left-radius: 3px;
+              border-bottom-right-radius: 3px;
+            }
+            html:not(.rd-vertical) #__sel .__h.rd-start {
+              border-top-left-radius: 3px;
+              border-bottom-left-radius: 3px;
+            }
+            html:not(.rd-vertical) #__sel .__h.rd-end {
+              border-top-right-radius: 3px;
+              border-bottom-right-radius: 3px;
             }
             #__sel .__e {
               position: absolute;
-              background: var(--rd-sel-edge);
+              background: var(--rd-sel-edge) !important;
               border-radius: 2px;
+            }
+            /* 把手的觸控區：44×44、完全透明，蓋在端點橫條上。
+               父層 #__sel 是 pointer-events:none，只有這顆子元素收回事件，
+               所以拖把手時頁面不會翻頁，其餘區域照常點擊。 */
+            #__sel .__grip {
+              position: absolute;
+              width: 44px;
+              height: 44px;
+              margin: 0;
+              padding: 0;
+              border: 0;
+              background: transparent !important;
+              pointer-events: auto;
+              touch-action: none;
+              -webkit-tap-highlight-color: transparent;
             }
             /* 章末不放任何「下一章」按鈕：滑到盡頭再推一下就換章，頁面上不該多一塊東西。 */
         """.trimIndent()
@@ -630,6 +667,8 @@ object ChapterHtml {
   var selPress = null;          // 這次按下的起點；放手或移動就清掉
   var selTimer = 0;             // 長按計時器
   var selAnchor = null;         // 起點那個詞的邊界，拖曳時從它往兩側延伸
+  var selGrip = null;           // 正在拖的是哪一端：'start' / 'end'
+  var selFixed = null;          // 拖把手時固定不動的另一端（文字節點 + offset）
   var selConsumeClick = false;  // 選取剛結束的那一下 click 不該翻頁
   var selLast = { text: '', l: 0, t: 0, r: 0, b: 0 };
 
@@ -1423,6 +1462,16 @@ object ChapterHtml {
     if (SEL.box && SEL.box.parentNode) return SEL.box;
     var box = document.createElement('div');
     box.id = '__sel';
+    // 兩個把手常駐在覆蓋層裡，只更新位置：重畫底色時若把它們一起清掉，
+    // 拖到一半元素消失，後續的 touchmove 就沒有目標、手勢直接斷掉。
+    var start = document.createElement('div');
+    start.className = '__grip';
+    start.setAttribute('data-edge', 'start');
+    var end = document.createElement('div');
+    end.className = '__grip';
+    end.setAttribute('data-edge', 'end');
+    box.appendChild(start);
+    box.appendChild(end);
     document.body.appendChild(box);
     SEL.box = box;
     return box;
@@ -1436,9 +1485,15 @@ object ChapterHtml {
     SEL.text = '';
     selAnchor = null;
     selPress = null;
+    selGrip = null;
+    selFixed = null;
     selLast = { text: '', l: 0, t: 0, r: 0, b: 0 };
     if (SEL.box) {
-      SEL.box.innerHTML = '';
+      // 只清底色與端點，把手留著（下次 selPaint 直接搬位置）。
+      var marks = SEL.box.querySelectorAll('.__h, .__e');
+      for (var i = 0; i < marks.length; i++) {
+        if (marks[i].parentNode) marks[i].parentNode.removeChild(marks[i]);
+      }
       SEL.box.style.display = 'none';
     }
     if (notify && had && window.Android && Android.onSelection) {
@@ -1464,11 +1519,37 @@ object ChapterHtml {
     return /[\u3400-\u9FFF\uF900-\uFAFF]/.test(c);
   }
 
+  var SEGMENTER = null;
+
   /**
-   * 以 (x,y) 所在的字為中心，擴到整個詞。
+   * 用 WebView 內建的 ICU 詞界找出 [at] 所屬的詞；沒有 Segmenter 就回 null。
    *
-   * 拉丁文字擴到空白或標點；漢字沒有空白，擴到標點為止——長按通常會圈到
-   * 一整個短語而不是單字，查詞時再由 `DictionaryIndex.lookup` 取最長的已知詞。
+   * Android WebView（Chrome 87+）都帶 `Intl.Segmenter`，中文會切成真正的詞
+   * （「滑鼠」「充電器」），不會像舊版那樣一路擴到標點、一按就一整段。
+   */
+  function wordBoundsAt(text, at) {
+    if (typeof Intl === 'undefined' || !Intl.Segmenter) return null;
+    try {
+      if (!SEGMENTER) SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'word' });
+      var it = SEGMENTER.segment(text)[Symbol.iterator]();
+      for (var step = it.next(); !step.done; step = it.next()) {
+        var seg = step.value;
+        if (at >= seg.index && at < seg.index + seg.segment.length) {
+          if (!seg.isWordLike) return null;
+          return { start: seg.index, end: seg.index + seg.segment.length };
+        }
+      }
+    } catch (e) { return null; }
+    return null;
+  }
+
+  /**
+   * 以 (x,y) 所在的字為中心，擴到一個「詞」。
+   *
+   * 先問 `Intl.Segmenter`（ICU 詞典）：中文、日文、韓文都會切成真正的詞。
+   * 沒有 Segmenter 的舊 WebView 退回單字——**不要**再「擴到標點」，
+   * 一段沒有標點的長句會整段被圈走，就是使用者抱怨的「長按一大段」。
+   * 拉丁文字仍以空白／標點為界。
    */
   function wordRangeAt(x, y) {
     var caret = caretRangeAt(x, y);
@@ -1478,32 +1559,81 @@ object ChapterHtml {
     if (!text) return null;
     var at = Math.min(caret.startOffset, text.length - 1);
     if (at < 0) return null;
+    var range = document.createRange();
+    var seg = wordBoundsAt(text, at);
+    if (seg) {
+      range.setStart(node, seg.start);
+      range.setEnd(node, seg.end);
+      return range;
+    }
     var ch = text.charAt(at);
     var han = isHanChar(ch);
     var word = isWordChar(ch);
-    var start = at;
-    var end = at + 1;
-    if (!han && !word) {
+    if (han) {
+      var hanEnd = at + 1;
+      if (ch.charCodeAt(0) >= 0xD800 && ch.charCodeAt(0) <= 0xDBFF) {
+        hanEnd = Math.min(at + 2, text.length);
+      }
+      range.setStart(node, at);
+      range.setEnd(node, hanEnd);
+      return range;
+    }
+    if (!word) {
       // 空白或標點：只選這一個字元（代理對要整組選，免得切出半個 emoji）。
+      var end = at + 1;
       if (ch.charCodeAt(0) >= 0xD800 && ch.charCodeAt(0) <= 0xDBFF) {
         end = Math.min(at + 2, text.length);
       }
-      var single = document.createRange();
-      single.setStart(node, at);
-      single.setEnd(node, end);
-      return single;
+      range.setStart(node, at);
+      range.setEnd(node, end);
+      return range;
     }
-    if (han) {
-      while (start > 0 && isHanChar(text.charAt(start - 1))) start--;
-      while (end < text.length && isHanChar(text.charAt(end))) end++;
-    } else {
-      while (start > 0 && isWordChar(text.charAt(start - 1))) start--;
-      while (end < text.length && isWordChar(text.charAt(end))) end++;
-    }
-    var range = document.createRange();
+    var start = at;
+    while (start > 0 && isWordChar(text.charAt(start - 1))) start--;
+    var endWord = at + 1;
+    while (endWord < text.length && isWordChar(text.charAt(endWord))) endWord++;
     range.setStart(node, start);
-    range.setEnd(node, end);
+    range.setEnd(node, endWord);
     return range;
+  }
+
+  /** 點是否落在矩形內（含 1px 容差：次像素換算會有零點幾的誤差）。 */
+  function pointInRect(r, x, y) {
+    return x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1;
+  }
+
+  /**
+   * 把相接的矩形併成一塊：直排併同一欄、橫排併同一行。
+   *
+   * `Range.getClientRects()` 會把跨段落、跨行、跨欄的選取拆成很多小矩形；
+   * 每一個都畫一個圓角矩形，畫面就是一節一節的拼貼。先併掉相鄰的，
+   * 一欄／一行只剩一個底，圓角才只需要給整體的頭尾。
+   */
+  function mergeSelectionRects(list, vertical) {
+    var merged = [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      var target = null;
+      for (var j = 0; j < merged.length; j++) {
+        var m = merged[j];
+        if (vertical) {
+          if (Math.abs(m.left - r.left) < 1.5 && Math.abs(m.width - r.width) < 1.5 &&
+              r.top <= m.bottom + 1 && r.bottom >= m.top - 1) { target = m; break; }
+        } else {
+          if (Math.abs(m.top - r.top) < 1.5 && Math.abs(m.height - r.height) < 1.5 &&
+              r.left <= m.right + 1 && r.right >= m.left - 1) { target = m; break; }
+        }
+      }
+      if (target) {
+        target.left = Math.min(target.left, r.left);
+        target.top = Math.min(target.top, r.top);
+        target.right = Math.max(target.right, r.right);
+        target.bottom = Math.max(target.bottom, r.bottom);
+      } else {
+        merged.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+    }
+    return merged;
   }
 
   /**
@@ -1515,13 +1645,29 @@ object ChapterHtml {
    */
   function selPaint(range) {
     var box = selBox();
-    box.innerHTML = '';
+    // 只清底色與端點；把手是常駐元素，拖曳中不能被清掉。
+    var old = box.querySelectorAll('.__h, .__e');
+    for (var k = 0; k < old.length; k++) {
+      if (old[k].parentNode) old[k].parentNode.removeChild(old[k]);
+    }
+    // 直排的欄寬由 fitVerticalPage() 校正成能整除版心的固定值（--rd-lh 會變成 px）。
+    // getClientRects 回傳的卻是「字身」寬度：40px 的標題比欄寬還寬，照它畫底色
+    // 就會溢出到隔壁欄，看起來就是「選取錯位」。選取要對齊的是欄，不是字身。
+    var colW = 0;
+    if (V) {
+      var lhRaw = getComputedStyle(document.documentElement).getPropertyValue('--rd-lh');
+      var parsedLh = parseFloat(lhRaw);
+      if (parsedLh > 4) colW = parsedLh;
+    }
     var rects = range.getClientRects();
     var list = [];
     var minL = 1e9, minT = 1e9, maxR = -1e9, maxB = -1e9;
     for (var i = 0; i < rects.length; i++) {
       var r = rects[i];
       if (r.width < 1 || r.height < 1) continue;
+      // Range 選到整個 section 時會夾帶一個整頁大小的「區塊盒」矩形；
+      // 直排看寬度、橫排看高度，超過半個視口就是它，畫上去會整片染色。
+      if (V ? (r.width > vw() * 0.5) : (r.height > vh() * 0.5)) continue;
       list.push(r);
       if (r.left < minL) minL = r.left;
       if (r.top < minT) minT = r.top;
@@ -1529,18 +1675,110 @@ object ChapterHtml {
       if (r.bottom > maxB) maxB = r.bottom;
     }
     if (!list.length) { selClear(false); return; }
-    box.style.display = 'block';
-    for (var j = 0; j < list.length; j++) {
-      var q = list[j];
-      selRect(box, '__h', q.left, q.top, q.width, q.height);
-    }
     var first = list[0], last = list[list.length - 1];
-    if (first.height > first.width * 1.4) {
-      selRect(box, '__e', first.left, first.top, first.width, 3);
-      selRect(box, '__e', last.left, last.bottom - 3, last.width, 3);
+    // 起點／終點用第一個與最後一個原始矩形的中心認，不能靠合併後的順序：
+    // 直排的欄是由右往左，排序方向與閱讀順序相反。
+    var startX = (first.left + first.right) / 2;
+    var startY = (first.top + first.bottom) / 2;
+    var endX = (last.left + last.right) / 2;
+    var endY = (last.top + last.bottom) / 2;
+    // 先把**每一段字身**各自還原成一欄寬，再合併——順序不能反。
+    //
+    // 舊版先合併、再按合併後的外框中心校正。只要那一次的合併跨到了隔壁欄
+    // （字身重疊、或選取剛好跨欄），外框中心就落在兩欄**之間**，
+    // 校正出來的底色於是蓋在欄與欄的縫上：真機截圖量到高亮中心比字形中心
+    // 偏了約半個欄寬，看起來就是「高亮不在同一行」。
+    // 逐段校正的話，中心永遠是那一段字身的中心，不會被別段污染；
+    // 順帶的好處是同欄不同字級的幾段校正後 left/width 相同，合併得更乾淨。
+    if (V && colW > 4) {
+      var half = colW / 2;
+      for (var ri = 0; ri < list.length; ri++) {
+        var mid0 = (list[ri].left + list[ri].right) / 2;
+        list[ri] = {
+          left: mid0 - half,
+          right: mid0 + half,
+          top: list[ri].top,
+          bottom: list[ri].bottom
+        };
+      }
+    }
+    var merged = mergeSelectionRects(list, V);
+    // 直排：欄寬就是行高。`--rd-lh` 拿不到 px 值時（fitVerticalPage 走 fallback、
+    // 或書自己的 CSS 蓋掉），舊版會直接跳過校正，於是 32px 的標題底色畫成 36px 寬、
+    // 兩側各溢出到隔壁欄——看起來就是「高亮不在同一行」。
+    // 這裡改用**文字矩形自己推**欄寬：相鄰兩欄的中心的差就是欄距，
+    // 取中位數避開標題那種特別寬的一欄。推不出來才退回 --rd-lh。
+    if (V) {
+      var derived = 0;
+      if (list.length > 2) {
+        var mids = [];
+        for (var mi = 0; mi < list.length; mi++) {
+          mids.push((list[mi].left + list[mi].right) / 2);
+        }
+        mids.sort(function (a, b) { return a - b; });
+        var gaps = [];
+        var prevMid = mids[0];
+        for (var gi = 1; gi < mids.length; gi++) {
+          var gap = mids[gi] - prevMid;
+          // 同一欄會有重複的中心（不同字級的文段），只收真正換欄的距離。
+          if (gap > 4) { gaps.push(gap); prevMid = mids[gi]; }
+        }
+        if (gaps.length) {
+          gaps.sort(function (a, b) { return a - b; });
+          derived = gaps[Math.floor((gaps.length - 1) / 2)];
+        }
+      }
+      // 兩者都有且差很多，以實測為準：它反映的是實際排出來的欄，不是設定值。
+      if (derived > 4 && (colW <= 4 || Math.abs(derived - colW) > colW * 0.25)) {
+        colW = derived;
+      }
+    }
+    box.style.display = 'block';
+    var startRect = merged[0], endRect = merged[merged.length - 1];
+    for (var j = 0; j < merged.length; j++) {
+      var q = merged[j];
+      var isStart = pointInRect(q, startX, startY);
+      var isEnd = pointInRect(q, endX, endY);
+      if (isStart) startRect = q;
+      if (isEnd) endRect = q;
+      var cls = '__h';
+      if (isStart) cls += ' rd-start';
+      if (isEnd) cls += ' rd-end';
+      selRect(box, cls, q.left, q.top, q.right - q.left, q.bottom - q.top);
+    }
+    if (V) {
+      selRect(box, '__e', startRect.left, startRect.top,
+        startRect.right - startRect.left, 3);
+      selRect(box, '__e', endRect.left, endRect.bottom - 3,
+        endRect.right - endRect.left, 3);
     } else {
-      selRect(box, '__e', first.left, first.top, 3, first.height);
-      selRect(box, '__e', last.right - 3, last.top, 3, last.height);
+      selRect(box, '__e', startRect.left, startRect.top, 3,
+        startRect.bottom - startRect.top);
+      selRect(box, '__e', endRect.right - 3, endRect.top, 3,
+        endRect.bottom - endRect.top);
+    }
+    // 把手觸控區跟著端點走：44×44，中心壓在端點橫條上。
+    var startGrip = box.querySelector('.__grip[data-edge="start"]');
+    var endGrip = box.querySelector('.__grip[data-edge="end"]');
+    var sx, sy, ex, ey;
+    if (V) {
+      sx = (startRect.left + startRect.right) / 2;
+      sy = startRect.top;
+      ex = (endRect.left + endRect.right) / 2;
+      ey = endRect.bottom;
+    } else {
+      sx = startRect.left;
+      sy = (startRect.top + startRect.bottom) / 2;
+      ex = endRect.right;
+      ey = (endRect.top + endRect.bottom) / 2;
+    }
+    if (startGrip) {
+      startGrip.style.left = (sx - 22) + 'px';
+      startGrip.style.top = (sy - 22) + 'px';
+    }
+    if (endGrip) {
+      endGrip.style.left = (ex - 22) + 'px';
+      endGrip.style.top = (ey - 22) + 'px';
     }
     SEL.range = range;
     SEL.text = String(range);
@@ -1577,6 +1815,23 @@ object ChapterHtml {
     return !!a && !!b &&
       a.startContainer === b.startContainer && a.startOffset === b.startOffset &&
       a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+  }
+
+  /**
+   * 以一個固定點與手指所在的詞圍出 Range。
+   *
+   * 拖「頭」把手時固定點是選取的尾端，拖「尾」把手時是開頭；
+   * 兩個方向都先試「固定點 → 詞尾」，反向會塌成 0 長度，再改用「詞首 → 固定點」。
+   */
+  function rangeBetween(word, fixed) {
+    var forward = document.createRange();
+    forward.setStart(fixed.node, fixed.offset);
+    forward.setEnd(word.endContainer, word.endOffset);
+    if (!forward.collapsed) return forward;
+    var backward = document.createRange();
+    backward.setStart(word.startContainer, word.startOffset);
+    backward.setEnd(fixed.node, fixed.offset);
+    return backward;
   }
 
   /** 從起點那個詞延伸到手指現在所在的詞；兩端可能在同一個文字節點，也可能跨段落。 */
@@ -1623,6 +1878,27 @@ object ChapterHtml {
 
   document.addEventListener('touchstart', function (e) {
     if (!e.touches || e.touches.length !== 1) { selClear(true); return; }
+    var touch = e.touches[0];
+    // 按在把手上：固定另一端、拖這一端。不能走「點別處就取消」那條路，
+    // 否則手一碰把手選取就先消失，根本拖不動。
+    var grip = (e.target && e.target.closest) ? e.target.closest('.__grip') : null;
+    if (grip && SEL.range) {
+      if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
+      selPress = null;
+      selAnchor = null;
+      selGrip = grip.getAttribute('data-edge');
+      var fixedRange = SEL.range;
+      selFixed = selGrip === 'start'
+        ? { node: fixedRange.endContainer, offset: fixedRange.endOffset }
+        : { node: fixedRange.startContainer, offset: fixedRange.startOffset };
+      SEL.on = true;
+      pan = null;
+      if (window.Android && Android.onSelectionStart) Android.onSelectionStart();
+      if (e.cancelable) e.preventDefault();
+      return;
+    }
+    selGrip = null;
+    selFixed = null;
     var had = SEL.on;
     if (had) {
       // 點在別處＝取消選取；這一下不要順便翻頁。
@@ -1631,7 +1907,6 @@ object ChapterHtml {
     } else {
       selConsumeClick = false;
     }
-    var touch = e.touches[0];
     selPress = { x: touch.clientX, y: touch.clientY, x0: touch.clientX, y0: touch.clientY };
     selAnchor = null;
     if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
@@ -1639,9 +1914,19 @@ object ChapterHtml {
   }, { capture: true, passive: true });
 
   document.addEventListener('touchmove', function (e) {
-    if (!selPress) return;
     var touch = e.touches && e.touches[0];
     if (!touch) return;
+    if (selGrip) {
+      // 拖把手：另一端固定，手指所在的詞就是這一端。
+      if (e.cancelable) e.preventDefault();
+      if (!selFixed) return;
+      var word = wordRangeAt(touch.clientX, touch.clientY);
+      if (!word) return;
+      var moved = rangeBetween(word, selFixed);
+      if (moved && !sameRange(moved, SEL.range)) selPaint(moved);
+      return;
+    }
+    if (!selPress) return;
     if (!SEL.on) {
       // 門檻內的小抖動不算移動；超過就當成翻頁／捲動，長按計時器取消。
       if (Math.abs(touch.clientX - selPress.x0) > SEL_MOVE_TOLERANCE ||
@@ -1659,6 +1944,16 @@ object ChapterHtml {
 
   document.addEventListener('touchend', function (e) {
     if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
+    if (selGrip) {
+      // 拖把手放手：選取留著，把最終範圍交給 Compose 重新定位選單。
+      selGrip = null;
+      selFixed = null;
+      selPress = null;
+      if (e.cancelable) e.preventDefault();
+      selConsumeClick = true;
+      selNotify();
+      return;
+    }
     if (SEL.on) {
       // 放手後選取要留著（使用者還要按選單）；把這一下 click 吞掉。
       if (e.cancelable) e.preventDefault();
@@ -1668,6 +1963,16 @@ object ChapterHtml {
     }
     selPress = null;
   }, { capture: true, passive: false });
+
+  // 手勢被系統取消（來電、切背景）：把手狀態要歸零，否則下一次觸控會誤判成拖把手。
+  document.addEventListener('touchcancel', function () {
+    if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
+    var had = SEL.on;
+    selGrip = null;
+    selFixed = null;
+    selPress = null;
+    if (had) selNotify();
+  }, { capture: true, passive: true });
 
   // ── 點擊 ────────────────────────────────────────────────────────────
   document.addEventListener('click', function (e) {

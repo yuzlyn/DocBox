@@ -1,7 +1,10 @@
 package com.yuzlyn.mdeditor.data.dictionary
 
 import java.io.Closeable
+import java.io.DataInput
+import java.io.DataInputStream
 import java.io.File
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 
@@ -102,34 +105,60 @@ internal object DictionaryPack {
         if (!file.isFile || file.length() < FIXED_HEADER) return null
         return try {
             RandomAccessFile(file, "r").use { input ->
-                val magic = ByteArray(6)
-                input.readFully(magic)
-                if (String(magic, StandardCharsets.US_ASCII) != MAGIC) return null
-                if (input.readInt() != VERSION) return null
-                val kindLength = input.readInt()
-                if (kindLength !in 1..32) return null
-                val count = input.readInt()
-                if (count !in 1..MAX_COUNT) return null
-                val nameLength = input.readInt()
-                if (nameLength !in 0..MAX_NAME_BYTES) return null
-                val kindBytes = ByteArray(kindLength)
-                input.readFully(kindBytes)
-                val kind = DictionaryKind.fromId(
-                    String(kindBytes, StandardCharsets.US_ASCII)
-                ) ?: return null
-                val nameBytes = ByteArray(nameLength)
-                input.readFully(nameBytes)
-                val name = if (nameLength == 0) {
-                    null
-                } else {
-                    String(nameBytes, StandardCharsets.UTF_8).takeIf { it.isNotBlank() }
-                }
-                DictionaryInfo(id, kind, name, builtin, count, file.length())
+                readHeader(input, id, builtin, file.length())
             }
         } catch (_: Exception) {
             // 壞檔就當不存在：列表少一本，總比整個詞庫頁打不開好。
             null
         }
+    }
+
+    /**
+     * 直接從 assets 讀 header。
+     *
+     * 為什麼需要這條路：內建詞庫包合計八十幾 MB，若為了「列出有哪幾本」
+     * 就先全部複製到 `filesDir`，使用者一打開詞庫頁就被吃掉等量儲存空間。
+     * 這裡只讀前面幾十個位元組，展開延後到真正查那個語言時才做。
+     *
+     * [bytes] 拿不到（assets 沒有便宜的大小查詢），列表也不顯示它，填 0。
+     */
+    fun readInfo(input: InputStream, id: String, builtin: Boolean): DictionaryInfo? =
+        try {
+            DataInputStream(input).use { stream -> readHeader(stream, id, builtin, 0L) }
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun readHeader(
+        input: DataInput,
+        id: String,
+        builtin: Boolean,
+        bytes: Long
+    ): DictionaryInfo {
+        val magic = ByteArray(6)
+        input.readFully(magic)
+        if (String(magic, StandardCharsets.US_ASCII) != MAGIC) {
+            throw DictionaryException(DictionaryError.UNREADABLE)
+        }
+        if (input.readInt() != VERSION) throw DictionaryException(DictionaryError.UNREADABLE)
+        val kindLength = input.readInt()
+        if (kindLength !in 1..32) throw DictionaryException(DictionaryError.UNREADABLE)
+        val count = input.readInt()
+        if (count !in 1..MAX_COUNT) throw DictionaryException(DictionaryError.UNREADABLE)
+        val nameLength = input.readInt()
+        if (nameLength !in 0..MAX_NAME_BYTES) throw DictionaryException(DictionaryError.UNREADABLE)
+        val kindBytes = ByteArray(kindLength)
+        input.readFully(kindBytes)
+        val kind = DictionaryKind.fromId(String(kindBytes, StandardCharsets.US_ASCII))
+            ?: throw DictionaryException(DictionaryError.UNREADABLE)
+        val nameBytes = ByteArray(nameLength)
+        input.readFully(nameBytes)
+        val name = if (nameLength == 0) {
+            null
+        } else {
+            String(nameBytes, StandardCharsets.UTF_8).takeIf { it.isNotBlank() }
+        }
+        return DictionaryInfo(id, kind, name, builtin, count, bytes)
     }
 
     fun open(file: File, info: DictionaryInfo): DictionaryIndex {

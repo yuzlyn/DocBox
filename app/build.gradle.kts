@@ -97,6 +97,10 @@ dependencies {
     implementation(libs.material.kolor)
     implementation(libs.androidx.documentfile)
     implementation(libs.pdfbox.android)
+    // 只用來解壓 FreeDict／StarDict 的 .tar.xz、.tar.bz2 與 zip：
+    // 這幾種是免費辭書最主要的發佈格式，而 Java 內建只認 zip。執行期不連網。
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

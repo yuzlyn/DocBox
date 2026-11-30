@@ -32,8 +32,8 @@ data class HelpDoc(
      * 詞庫的邊界說明。
      *
      * 匯入辭書是唯一會把「別人的檔案」帶進 App 的入口，必須寫清楚：
-     * 檔案留在本機、查詞不連網、內建只有精簡四部。這一頁不列功能，
-     * 但「資料去哪裡」和「更新檢查」一樣，是承諾的一部分。
+     * 檔案留在本機、查詞不連網、內建的是哪幾部。（原本寫「精簡四部」，
+     * 後來補了漢英／漢法兩本十萬級詞庫，這句話跟著事實改，不能停在舊版。）
      */
     val dictionaryNotice: String,
     val linksTitle: String,
@@ -74,7 +74,7 @@ private val ZhTwHelp = HelpDoc(
     ),
     credit = "桌面圖示的字形取自 hanzi-glyphs-svg（漢典摹本 CC0；JGW 甲骨骨架 1,203 條 CC BY 4.0，Li Qing-sheng、Bian Yu-lin，DOI 10.5281/zenodo.22467946）。",
     updateNotice = "更新檢查只在你按下按鈕時連上 GitHub 的公開介面，詢問最新版本號；不會上傳筆記、檔名或任何本機資料。除此之外，這個程式不連網。",
-    dictionaryNotice = "詞庫是裝置上的檔案：內建四部精簡辭書，也可以自行匯入 JSON 或 TAB 分隔的文字檔。查詞只在這一台裝置上比對，選取的字不會被送去任何地方。",
+    dictionaryNotice = "詞庫是裝置上的檔案：內建六部辭書——英英取自 WordNet 3.0（18.6 萬條義項）、漢語取自新華字典與現代漢語詞典（33.5 萬條，條目附注音）、漢英取自 CC-CEDICT（20.3 萬條）、漢法取自 CFDICT（8.1 萬條）、英漢與法漢取自 FreeDict（3.3 萬與 2.4 萬條）。繁體字查漢語時會自動換成簡體再查一次。詞庫管理頁的「取得更多辭書」會用瀏覽器開啟下載頁，抓回來的壓縮包（zip／tar.xz）或 StarDict 三件套都能直接匯入。查詞只在這一台裝置上比對，選取的字不會被送去任何地方。",
     linksTitle = "專案連結",
     repoLabel = "專案倉庫",
     githubLabel = "yuzlyn"
@@ -90,7 +90,7 @@ private val ZhCnHelp = HelpDoc(
     ),
     credit = "桌面图标字形取自 hanzi-glyphs-svg（汉典摹本 CC0；JGW 甲骨骨架 1,203 条 CC BY 4.0，Li Qing-sheng、Bian Yu-lin，DOI 10.5281/zenodo.22467946）。",
     updateNotice = "更新检查只在你按下按钮时连上 GitHub 的公开接口，询问最新版本号；不会上传笔记、文件名或任何本机数据。除此之外，这个程序不联网。",
-    dictionaryNotice = "词库是设备上的文件：内置四部精简辞书，也可以自行导入 JSON 或 TAB 分隔的文本文件。查词只在这一台设备上比对，选取的字不会被送到任何地方。",
+    dictionaryNotice = "词库是设备上的文件：内置六部辞书——英英取自 WordNet 3.0（18.6 万条义项）、汉语取自新华字典与现代汉语词典（33.5 万条，条目附注音）、汉英取自 CC-CEDICT（20.3 万条）、汉法取自 CFDICT（8.1 万条）、英汉与法汉取自 FreeDict（3.3 万与 2.4 万条）。繁体字查汉语时会自动换成简体再查一次。词库管理页的「获取更多辞书」会用浏览器打开下载页，抓回来的压缩包（zip／tar.xz）或 StarDict 三个文件都能直接导入。查词只在这一台设备上比对，选取的字不会被送到任何地方。",
     linksTitle = "项目链接",
     repoLabel = "项目仓库",
     githubLabel = "yuzlyn"
@@ -106,7 +106,7 @@ private val EnUsHelp = HelpDoc(
     ),
     credit = "Launcher icon glyphs from hanzi-glyphs-svg (Handian tracings CC0; 1,203 JGW oracle skeletons CC BY 4.0 by Li Qing-sheng and Bian Yu-lin, DOI 10.5281/zenodo.22467946).",
     updateNotice = "The update check contacts GitHub's public API only when you press the button, asking for the latest version number. It never uploads notes, file names, or any other local data. The app makes no other network connections.",
-    dictionaryNotice = "Dictionaries are local files: four concise built-ins plus anything you import as JSON or tab-separated text. Look-ups are matched on this device only; the selected text is never sent anywhere.",
+    dictionaryNotice = "Dictionaries are local files: six built-ins — EN–EN from WordNet 3.0 (186k senses), ZH–ZH from the Xinhua and Modern Chinese dictionaries (335k entries, with Zhuyin), ZH–EN from CC-CEDICT (203k), ZH–FR from CFDICT (81k), EN–ZH and FR–ZH from FreeDict (33k and 24k). Traditional Chinese lookups fall back to simplified automatically. “Get more dictionaries” opens the download page in your browser; the archive (zip/tar.xz) or a StarDict trio can then be imported directly. Look-ups are matched on this device only; the selected text is never sent anywhere.",
     linksTitle = "Project links",
     repoLabel = "Repository",
     githubLabel = "yuzlyn"
@@ -122,7 +122,7 @@ private val FrFrHelp = HelpDoc(
     ),
     credit = "Glyphes des icônes de lancement : hanzi-glyphs-svg (tracés Handian CC0 ; 1 203 squelettes oracle JGW CC BY 4.0, Li Qing-sheng et Bian Yu-lin, DOI 10.5281/zenodo.22467946).",
     updateNotice = "La vérification des mises à jour ne contacte l’API publique de GitHub que lorsque vous appuyez sur le bouton, pour demander le dernier numéro de version. Elle ne transmet ni vos notes, ni vos noms de fichiers, ni aucune autre donnée locale. L’application n’établit aucune autre connexion réseau.",
-    dictionaryNotice = "Les dictionnaires sont des fichiers locaux : quatre dictionnaires intégrés concis, plus ceux que vous importez en JSON ou en texte séparé par des tabulations. La recherche s’effectue uniquement sur cet appareil ; le texte sélectionné n’est jamais envoyé.",
+    dictionaryNotice = "Les dictionnaires sont des fichiers locaux : six intégrés — ANG–ANG issu de WordNet 3.0 (186 000 sens), CHI–CHI des dictionnaires Xinhua et de chinois moderne (335 000 entrées, avec zhuyin), CHI–ANG de CC-CEDICT (203 000), CHI–FRA de CFDICT (81 000), ANG–CHI et FRA–CHI de FreeDict (33 000 et 24 000). Les recherches en chinois traditionnel basculent automatiquement vers le simplifié. « Obtenir d’autres dictionnaires » ouvre la page de téléchargement ; l’archive (zip/tar.xz) ou les trois fichiers StarDict s’importent ensuite directement. La recherche s’effectue uniquement sur cet appareil ; le texte sélectionné n’est jamais envoyé.",
     linksTitle = "Liens du projet",
     repoLabel = "Dépôt",
     githubLabel = "yuzlyn"

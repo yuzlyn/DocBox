@@ -2074,13 +2074,27 @@ fun EditorScreen(
                                     )
                                     val editorHeight = with(density) { editorHeightPx.toDp() }
 
-                                    // 作文格時，選取底色與輸入法的組字底線都由我們自己畫；
-                                    // 欄位本身要保持完全透明，否則會在字的下方多印一層。
+                                    // 作文格時，選取底色與組字底線都由 Canvas 自己畫（見下方
+                                    // HorizontalCellText），欄位要保持透明，否則字下會多印一層。
+                                    // 但這組透明色不能套到一般橫排：BasicTextField 的選取底色與
+                                    // 頭尾把手全由它決定，整組透明就只剩浮動工具列、看不出選了
+                                    // 哪些字。非作文格改回 accent，數值與直排、作文格一致。
+                                    val selectionColors = remember(editorColors.accent, gridActive) {
+                                        if (gridActive) {
+                                            TextSelectionColors(
+                                                handleColor = Color.Transparent,
+                                                backgroundColor = Color.Transparent
+                                            )
+                                        } else {
+                                            TextSelectionColors(
+                                                handleColor = editorColors.accent,
+                                                backgroundColor = editorColors.accent
+                                                    .copy(alpha = 0.32f)
+                                            )
+                                        }
+                                    }
                                     CompositionLocalProvider(
-                                        LocalTextSelectionColors provides TextSelectionColors(
-                                            handleColor = Color.Transparent,
-                                            backgroundColor = Color.Transparent
-                                        )
+                                        LocalTextSelectionColors provides selectionColors
                                     ) {
                                     BasicTextField(
                                         value = bodyFieldValue,

@@ -25,8 +25,13 @@ import com.yuzlyn.mdeditor.data.update.MiniJson
  */
 object DictionaryParser {
 
-    /** 單一辭書的條目上限。超過這個量，二分查找以外的操作（列表、備份）都會變得不合理。 */
-    const val MAX_ENTRIES = 200_000
+    /**
+     * 單一辭書的條目上限。
+     *
+     * 內建漢英（CC-CEDICT，含繁體別名）約 20.3 萬條，所以上限放在 25 萬；
+     * 再高的量，列表、備份與行動裝置上的記憶體都會變得不合理。
+     */
+    const val MAX_ENTRIES = 250_000
 
     /** 讀進記憶體的字元上限。JSON 需要整份載入，這個上限同時保護低記憶體裝置。 */
     const val MAX_CHARS = 16 * 1024 * 1024
@@ -39,21 +44,133 @@ object DictionaryParser {
 
     /**
      * @param fileName 只放進錯誤細節（語言中立），不參與解析。
+     * @param limit 條目上限。預設就是 [MAX_ENTRIES]；只有開發機上編內建詞庫
+     *   （`DictionaryAssetBuilderTest`）才會放大——使用者的匯入永遠走預設值，
+     *   手機上的記憶體護欄不受影響。
+     * @param maxChars 字元上限，理由同上：WordNet 的 TSV 有 22MB，
+     *   而 16MB 這道牆是給手機上的使用者匯入用的。
      */
-    fun parse(text: String, fileName: String? = null): Parsed {
+    fun parse(
+        text: String,
+        fileName: String? = null,
+        limit: Int = MAX_ENTRIES,
+        maxChars: Int = MAX_CHARS
+    ): Parsed {
         val body = text.removePrefix("\uFEFF").trim()
         if (body.isEmpty()) throw DictionaryException(DictionaryError.EMPTY, fileName)
-        if (body.length > MAX_CHARS) throw DictionaryException(DictionaryError.TOO_LARGE, fileName)
-        return if (body.startsWith("{") || body.startsWith("[")) {
-            parseJson(body, fileName)
-        } else {
-            parseDelimited(body, fileName)
+        if (body.length > maxChars) throw DictionaryException(DictionaryError.TOO_LARGE, fileName)
+        if (body.startsWith("{") || body.startsWith("[")) return parseJson(body, fileName, limit)
+        // 第三方詞庫的原檔多半不是「詞頭 + 釋義」兩欄，先認兩種最常見的格式：
+        // CEDICT 家族（CC-CEDICT／CFDICT／HanDeDict）與 ECDICT 的 CSV。
+        // 認不出來才退回我們自己的 TSV／CSV／`::`／`=`。
+        parseCedict(body, fileName, limit)?.let { return it }
+        parseEcdict(body, fileName, limit)?.let { return it }
+        return parseDelimited(body, fileName, limit)
+    }
+
+    // ── 第三方格式 ──────────────────────────────────────────────────────
+
+    /**
+     * CEDICT 家族：`傳統 简体 [pin1 yin1] /gloss1/gloss2/`。
+     *
+     * CC-CEDICT（漢英）、CFDICT（漢法）、HanDeDict（漢德）都是這個格式；
+     * 認得它，使用者就能從上游下載原檔直接匯入，不必先自己轉成 TSV。
+     * 簡繁各收一條（相同時只收一條），`CL:` 這種量詞標註先略過。
+     */
+    private val cedictLine =
+        Regex("""^(\S+)\s+(\S+)\s+\[([^\]]*)]\s+/(.*)/\s*$""")
+
+    private fun parseCedict(body: String, fileName: String?, limit: Int): Parsed? {
+        val entries = ArrayList<DictionaryEntry>()
+        var total = 0
+        var matched = 0
+        for (line in body.lineSequence()) {
+            if (line.isBlank() || line.startsWith("#")) continue
+            total++
+            val m = cedictLine.matchEntire(line) ?: continue
+            matched++
+            val (traditional, simplified, pinyin, gloss) = m.destructured
+            val parts = gloss.split('/').filter { it.isNotBlank() && !it.startsWith("CL:") }
+            if (parts.isEmpty()) continue
+            val definition = ("[" + pinyin + "] " + parts.joinToString("；")).take(400)
+            addEntry(entries, DictionaryEntry(simplified, definition), fileName, limit)
+            if (traditional != simplified) {
+                addEntry(entries, DictionaryEntry(traditional, definition), fileName, limit)
+            }
         }
+        // 至少三條、且過半的行都符合，才當成 CEDICT；否則可能只是長得像的 TSV。
+        if (matched < 2 || matched * 2 < total) return null
+        return Parsed(null, null, entries)
+    }
+
+    /**
+     * ECDICT（`skywind3000/ECDICT`，MIT）：第一行是
+     * `word,phonetic,definition,translation,…` 的 CSV。
+     *
+     * 取 `word` 當詞頭、`translation`（中文）當釋義；沒有中文才退回英文
+     * `definition`。定義裡的 `\n` 是字面上的兩個字元，匯入時換成真正的換行。
+     */
+    private fun parseEcdict(body: String, fileName: String?, limit: Int): Parsed? {
+        val lines = body.lineSequence()
+        val headerLine = lines.firstOrNull() ?: return null
+        val header = csvRow(headerLine)
+        val wordAt = header.indexOfFirst { it.equals("word", true) }
+        val translationAt = header.indexOfFirst { it.equals("translation", true) }
+        val definitionAt = header.indexOfFirst { it.equals("definition", true) }
+        val phoneticAt = header.indexOfFirst { it.equals("phonetic", true) }
+        if (wordAt < 0 || (translationAt < 0 && definitionAt < 0)) return null
+
+        val entries = ArrayList<DictionaryEntry>()
+        var first = true
+        for (line in lines) {
+            if (first) { first = false; continue }
+            if (line.isBlank()) continue
+            val cells = csvRow(line)
+            val word = cells.getOrNull(wordAt)?.trim().orEmpty()
+            if (word.isEmpty()) continue
+            val zh = cells.getOrNull(translationAt)?.trim().orEmpty()
+            val en = cells.getOrNull(definitionAt)?.trim().orEmpty()
+            val meaning = (if (zh.isNotEmpty()) zh else en).replace("\\n", "\n").trim()
+            if (meaning.isEmpty()) continue
+            val phonetic = cells.getOrNull(phoneticAt)?.trim().orEmpty()
+            val definition = (if (phonetic.isNotEmpty()) "[$phonetic] " else "") + meaning
+            addEntry(entries, DictionaryEntry(word, definition.take(800)), fileName, limit)
+        }
+        if (entries.size < 3) return null
+        return Parsed(null, null, entries)
+    }
+
+    /** 最小的 RFC 4180 行解析：處理逗號與雙引號，ECDICT 的釋義常含逗號。 */
+    private fun csvRow(line: String): List<String> {
+        val cells = ArrayList<String>()
+        val cell = StringBuilder()
+        var quoted = false
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                quoted && c == '"' && i + 1 < line.length && line[i + 1] == '"' -> {
+                    cell.append('"')
+                    i++
+                }
+
+                c == '"' -> quoted = !quoted
+                c == ',' && !quoted -> {
+                    cells += cell.toString()
+                    cell.clear()
+                }
+
+                else -> cell.append(c)
+            }
+            i++
+        }
+        cells += cell.toString()
+        return cells
     }
 
     // ── JSON ────────────────────────────────────────────────────────────
 
-    private fun parseJson(body: String, fileName: String?): Parsed {
+    private fun parseJson(body: String, fileName: String?, limit: Int): Parsed {
         // 與「檢查更新」共用同一個有界讀取器：它不吃 org.json，JVM 單測才跑得起來。
         val root = MiniJson.parse(body)
             ?: throw DictionaryException(DictionaryError.BAD_JSON, fileName)
@@ -71,13 +188,13 @@ object DictionaryParser {
         val entries = ArrayList<DictionaryEntry>()
         when (rawEntries) {
             is List<*> -> rawEntries.forEach { item ->
-                entryOf(item)?.let { addEntry(entries, it, fileName) }
+                entryOf(item)?.let { addEntry(entries, it, fileName, limit) }
             }
 
             is Map<*, *> -> rawEntries.forEach { (key, value) ->
                 val head = key as? String ?: return@forEach
                 val definition = definitionOf(value) ?: return@forEach
-                addEntry(entries, DictionaryEntry(head.trim(), definition), fileName)
+                addEntry(entries, DictionaryEntry(head.trim(), definition), fileName, limit)
             }
 
             else -> throw DictionaryException(DictionaryError.NO_ENTRIES, fileName)
@@ -130,7 +247,7 @@ object DictionaryParser {
 
     // ── 分隔文字 ────────────────────────────────────────────────────────
 
-    private fun parseDelimited(body: String, fileName: String?): Parsed {
+    private fun parseDelimited(body: String, fileName: String?, limit: Int): Parsed {
         var name: String? = null
         var kind: DictionaryKind? = null
         var delimiter: String? = null
@@ -162,7 +279,8 @@ object DictionaryParser {
             addEntry(
                 entries,
                 DictionaryEntry(head, unescape(definition)),
-                fileName
+                fileName,
+                limit
             )
         }
 
@@ -184,9 +302,10 @@ object DictionaryParser {
     private fun addEntry(
         target: MutableList<DictionaryEntry>,
         entry: DictionaryEntry,
-        fileName: String?
+        fileName: String?,
+        limit: Int
     ) {
-        if (target.size >= MAX_ENTRIES) {
+        if (target.size >= limit) {
             throw DictionaryException(DictionaryError.TOO_LARGE, fileName)
         }
         target += entry

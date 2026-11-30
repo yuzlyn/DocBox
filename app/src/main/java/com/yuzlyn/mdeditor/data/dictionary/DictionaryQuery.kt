@@ -62,14 +62,19 @@ object DictionaryQuery {
     /**
      * 依「選到的字」與「書的語言」猜一個預設詞典。
      *
-     * 這只是初值，面板上四個分頁隨時可以換；猜錯不會擋住任何操作，
-     * 所以用最便宜的規則：有漢字就是漢語，法文書就是法漢，其餘都先給英漢。
+     * 這只是初值，面板上六個分頁隨時可以換；猜錯不會擋住任何操作。
+     * 有漢字時：法文書先給漢法、英文書先給漢英，其他（含中文書）給漢語；
+     * 沒有漢字時：法文書給法漢，其餘給英漢。
      */
     fun guessKind(text: String, language: String?): DictionaryKind {
-        if (text.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }) {
-            return DictionaryKind.ZH_ZH
-        }
         val lang = language?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (text.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }) {
+            return when {
+                lang.startsWith("fr") -> DictionaryKind.ZH_FR
+                lang.startsWith("en") -> DictionaryKind.ZH_EN
+                else -> DictionaryKind.ZH_ZH
+            }
+        }
         return if (lang.startsWith("fr")) DictionaryKind.FR_ZH else DictionaryKind.EN_ZH
     }
 

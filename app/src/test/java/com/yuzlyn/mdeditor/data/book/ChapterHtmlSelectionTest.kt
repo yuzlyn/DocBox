@@ -56,6 +56,21 @@ class ChapterHtmlSelectionTest {
         assertTrue("缺少長按選取函式", html.contains("function selBegin"))
         assertTrue("缺少全選入口", html.contains("selectAll: selSelectAll"))
         assertTrue("缺少選取文字入口", html.contains("selectionText: function"))
+        // 長按要以詞為單位：WebView 的 ICU 詞界，而不是把漢字一路擴到標點。
+        assertTrue("缺少 Intl.Segmenter 分詞", html.contains("Intl.Segmenter"))
+        assertTrue("漢字不應再整段擴張", !html.contains("while (start > 0 && isHanChar"))
+        // 高亮要一欄／一行一整塊，圓角只留給整體頭尾。
+        assertTrue("缺少矩形合併", html.contains("function mergeSelectionRects"))
+        // 直排的欄寬不能只信 --rd-lh：它拿不到 px 值時舊版會整段跳過校正，
+        // 大字号標題的底色就溢出到隔壁欄（真機上表現成「高亮不在同一行」）。
+        // 這段腳本必須能自己從文字矩形的中心推欄距。
+        assertTrue("高亮應該自行推算欄寬", html.contains("var derived = 0"))
+        assertTrue("缺少頭尾圓角樣式", html.contains("rd-start"))
+        // 選取底色不能被書本主題的 `body div { background: transparent !important }` 蓋掉。
+        assertTrue("選取底色缺少 !important", html.contains("background: var(--rd-sel) !important"))
+        // 頭尾把手要能拖。
+        assertTrue("缺少把手觸控區", html.contains("#__sel .__grip"))
+        assertTrue("缺少拖把手邏輯", html.contains("function rangeBetween") && html.contains("selGrip"))
 
         val out = File("build/tmp/reader-preview.html")
         out.parentFile?.mkdirs()

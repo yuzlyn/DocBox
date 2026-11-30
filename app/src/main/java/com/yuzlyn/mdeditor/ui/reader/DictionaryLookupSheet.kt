@@ -55,7 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 查詞面板：四個分頁（英漢／英英／法漢／漢語）+ 查詢結果。
+ * 查詞面板：六個分頁（英漢／英英／法漢／漢語／漢英／漢法）+ 查詢結果。
  *
  * 預設分頁由「選到的字」與「書的語言」猜（見 [DictionaryQuery.guessKind]），
  * 猜錯只是多按一下，不會擋住任何操作。四本辭書的結果分開列，
@@ -99,9 +99,9 @@ fun DictionaryLookupSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            // 留給結果清單的高度＝面板高度扣掉標題、四個分頁與底部「詞庫管理」。
+            // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。
-            val listMaxHeight = (maxHeight - 220.dp).coerceIn(160.dp, 460.dp)
+            val listMaxHeight = (maxHeight - 260.dp).coerceIn(160.dp, 460.dp)
             Column(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = Space.s200)) {
                     Text(
@@ -116,7 +116,7 @@ fun DictionaryLookupSheet(
                         modifier = Modifier.padding(top = Space.s50)
                     )
                     Spacer(Modifier.height(Space.s150))
-                    // 四個分頁用 chips 而不是 segmented button：法文的「ANG–CHI」
+                    // 六個分頁用 chips 而不是 segmented button：法文的「ANG–CHI」
                     // 比中文長一倍，四格等分會在 360dp 上被壓成兩行；FlowRow 自己換行。
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),

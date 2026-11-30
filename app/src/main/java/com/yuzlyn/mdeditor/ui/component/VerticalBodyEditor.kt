@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +50,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
@@ -546,27 +548,206 @@ internal fun buildVerticalColumns(
  * 舊版是字距 1.5em、列距 1.3em——正好把兩者寫反，所以讀起來「字太散、行太擠」。
  */
 /**
- * 長按選取：以「整行（整欄）」為單位，回傳 [firstColumn] 到 [secondColumn] 的 char 範圍。
+ * [offset] 落在第幾個「字格」（grapheme cluster）上。
  *
- * 直排的一欄就是一行，長按選一行最接近使用者的直覺：複製出來的是一整句話，
- * 不會斷在半個詞上。往後拖（左邊）或往前拖（右邊）都只是把比較遠的那一欄算進來。
- * 空欄（沒有任何字格）回傳 null，呼叫端就當成沒選到東西。
+ * 選取單位、拖曳延伸都要先把 char offset 換成字格：直排一格就是一個字，
+ * 中間還有代理對（emoji）與組合字，直接拿 char 位移去加減會切在半個字上。
+ * 回傳值保證可以安全取用 `cells[index + 1]`（空字串除外，呼叫端要先擋掉）。
  */
-internal fun anchoredLineRange(
+internal fun cellIndexAt(columns: VerticalColumns, offset: Int): Int {
+    val cells = columns.cells
+    if (cells.size < 2) return 0
+    val target = offset.coerceIn(0, cells.last())
+    var lo = 0
+    var hi = cells.lastIndex - 1
+    while (lo < hi) {
+        val mid = (lo + hi + 1) / 2
+        if (cells[mid] <= target) lo = mid else hi = mid - 1
+    }
+    return lo.coerceIn(0, cells.lastIndex - 1)
+}
+
+/**
+ * 長按要圈起來的單位：一個詞。
+ *
+ * 詞界交給 [java.text.BreakIterator]：Android 的實作帶中文詞典（ICU），
+ * 「滑鼠」「充電器」這種詞會整段回傳；拉丁語系則是空白分詞，英文單字一次選好。
+ *
+ * 但沒有詞典的實作（例如桌面 JVM 的測試環境）會把一整串中文當成一個詞，
+ * 長按就會變成使用者抱怨的「一大段」。所以 CJK 的詞再加一道上限：
+ * 超過 [CJK_WORD_MAX_CHARS] 個字就退回按住的那一格，寧可少選，不要一次圈走一整欄。
+ *
+ * 空白與標點（BreakIterator 會各自切成一段）只選那一格；
+ * 換行沒有字格，直接回空範圍，讓呼叫端當成沒選到。
+ */
+internal fun selectionUnitAt(
+    text: String,
     columns: VerticalColumns,
-    firstColumn: Int,
-    secondColumn: Int
+    offset: Int
+): Pair<Int, Int> {
+    if (text.isEmpty() || columns.cells.size < 2) return 0 to 0
+    val cell = cellIndexAt(columns, offset)
+    val from = columns.cells[cell].coerceIn(0, text.length)
+    val to = columns.cells[cell + 1].coerceIn(from, text.length)
+    if (to <= from) return from to from
+    // 換行沒有字格：長按在欄尾空白時若把它當成一個「字」，
+    // 會出現「已選 1 字」卻整片沒有高亮的情況。直接當成沒選到。
+    if (text[from] == '\n' || text[from] == '\r') return from to from
+    val word = wordSegmentAt(text, from) ?: return from to to
+    if (word.second <= word.first) return from to to
+    if ((word.first until word.second).all { text[it].isWhitespace() }) return from to to
+    val cjk = isCjkCodePoint(Character.codePointAt(text, from))
+    if (cjk && graphemeCount(text, word) > CJK_WORD_MAX_CHARS) return from to to
+    return word
+}
+
+/**
+ * CJK 詞的長度上限（以字為單位）。
+ *
+ * 漢語詞大多一到四個字；超過就代表這個平台的 BreakIterator 沒有詞典、
+ * 把整串文字當成一個詞（桌面 JVM 就是如此）。上限只是保險，
+ * 正常 Android 詞典給出的詞遠小於它。
+ */
+private const val CJK_WORD_MAX_CHARS = 4
+
+/** [range] 裡有幾個字格（grapheme cluster）；用來判斷 CJK 的詞是否長得不合理。 */
+private fun graphemeCount(text: String, range: Pair<Int, Int>): Int {
+    if (range.second <= range.first) return 0
+    val slice = text.substring(range.first, range.second)
+    return (graphemeStarts(slice).size - 1).coerceAtLeast(0)
+}
+
+/** 漢字、平假名、片假名、諺文：沒有空白分詞，長按時不交給詞界演算法。 */
+private fun isCjkCodePoint(codePoint: Int): Boolean =
+    when (Character.UnicodeScript.of(codePoint)) {
+        Character.UnicodeScript.HAN,
+        Character.UnicodeScript.HIRAGANA,
+        Character.UnicodeScript.KATAKANA,
+        Character.UnicodeScript.HANGUL -> true
+        else -> false
+    }
+
+/** 含 [index] 這一個「詞」的 char 範圍；找不到回 null。 */
+private fun wordSegmentAt(text: String, index: Int): Pair<Int, Int>? {
+    val breaker = java.text.BreakIterator.getWordInstance()
+    breaker.setText(text)
+    var start = breaker.first()
+    while (start != java.text.BreakIterator.DONE) {
+        val end = breaker.next()
+        if (end == java.text.BreakIterator.DONE) break
+        if (index >= start && index < end) return start to end
+        start = end
+    }
+    return null
+}
+
+/**
+ * 手指壓在 [column] 這一欄的哪一格（全域字格索引）。
+ *
+ * 為什麼不直接用 [caretForTap] 的插入點：插入點是給「放游標」用的，帶了
+ * `pastHalf` 的遲滯——要越過下一格的中點才前進一格。拖曳選取直接沿用它，就會變成
+ * 「手指明明已經在下一格上，選取卻還停在原地」，每多選一個字要拖 1.5 格，
+ * 兩三個字累積下來就是明顯的「不跟手」。
+ *
+ * 這裡改回「落在哪一格就是哪一格」：進入新的一格立刻算數，一格一個字。
+ * 點擊放游標仍然走 [caretForTap]，那裡的半格判斷是正確的。
+ */
+internal fun cellAtPointer(
+    columns: VerticalColumns,
+    column: Int,
+    y: Float,
+    cellHeight: Float
+): Int {
+    if (columns.count == 0) return 0
+    val index = column.coerceIn(0, columns.count - 1)
+    val startCell = columns.cellStarts.getOrElse(index) { 0 }
+    val endCell = columns.cellEnds.getOrElse(index) { startCell }
+    // 空欄（只有換行）沒有可選的字格，回它的起點讓呼叫端自然退化。
+    if (endCell <= startCell) return startCell
+    val height = if (cellHeight > 0f) cellHeight else 1f
+    val row = floor(y / height).toInt().coerceAtLeast(0)
+    return (startCell + row).coerceIn(startCell, endCell - 1)
+}
+
+/**
+ * 以字格為單位的選取範圍。
+ *
+ * [anchor] 是長按選好的詞（char 範圍），[focusCell] 是手指現在壓著的格。
+ * 與 [selectionRange] 的差別只有一點：手指**進入**某一格就把它算進選取，
+ * 不再等插入點越過中線。方向照舊——只動靠近手指的那一端。
+ */
+internal fun selectionRangeByCell(
+    columns: VerticalColumns,
+    anchor: Pair<Int, Int>,
+    focusCell: Int
+): Pair<Int, Int> {
+    val cells = columns.cells
+    if (cells.size < 2 || anchor.second <= anchor.first) return anchor
+    val lastCell = cells.lastIndex - 1
+    if (lastCell < 0) return anchor
+    val anchorFirst = cellIndexAt(columns, anchor.first).coerceIn(0, lastCell)
+    val anchorLast = cellIndexAt(
+        columns,
+        (anchor.second - 1).coerceAtLeast(anchor.first)
+    ).coerceIn(anchorFirst, lastCell)
+    val focus = focusCell.coerceIn(0, lastCell)
+    val from = when {
+        focus < anchorFirst -> cells[focus]
+        else -> cells[anchorFirst]
+    }
+    val to = when {
+        focus > anchorLast -> cells[focus + 1]
+        else -> cells[anchorLast + 1]
+    }
+    return from.coerceAtMost(to) to from.coerceAtLeast(to)
+}
+
+/**
+ * 手指在按下那一欄裡的 x，換算成實際指到的欄號。
+ *
+ * 欄與欄在 [LazyRow] 裡是**緊貼**的固定寬度，所以不需要查任何版面資訊：
+ * 往左跨過一個欄寬就是下一欄（文字往左讀），往右就是上一欄。
+ * 這比 `visibleItemsInfo.offset` 可靠——`reverseLayout = true` 時那個 offset
+ * 是從右側起算的，不是欄的左緣，拿它加 x 會換不了行、手指一動還會跳欄。
+ */
+internal fun columnAtPointer(
+    pressedColumn: Int,
+    x: Float,
+    cellWidth: Float,
+    columnCount: Int
+): Int {
+    if (columnCount <= 0) return 0
+    val width = if (cellWidth > 0f) cellWidth else 1f
+    val shift = floor(x / width).toInt()
+    return (pressedColumn - shift).coerceIn(0, columnCount - 1)
+}
+
+/**
+ * 選取範圍在 [index] 這一欄要塗哪幾列；這一欄完全不在範圍內就回 null。
+ *
+ * 一定要先判斷「這一欄和選取範圍有沒有交集」。只比較頭尾 offset 的話，
+ * 選取範圍**右邊（前面）的每一欄**都滿足 `max >= end`、**左邊（後面）的每一欄**
+ * 都滿足 `min <= start`，結果整篇每一欄都被塗上一段——選一個字卻像整頁都選了。
+ * 舊版整欄選取剛好讓這兩個條件互相抵銷，所以這個洞一直到改成逐字選取才露出來。
+ *
+ * 回傳 `first until second`：first 是第一個被選到的列（含），second 是下一列（不含）。
+ */
+internal fun selectedRowBounds(
+    columns: VerticalColumns,
+    index: Int,
+    selection: TextRange
 ): Pair<Int, Int>? {
-    if (columns.count == 0) return null
-    val lo = min(firstColumn, secondColumn).coerceIn(0, columns.count - 1)
-    val hi = max(firstColumn, secondColumn).coerceIn(0, columns.count - 1)
-    val fromCell = columns.cellStarts[lo]
-    val toCell = columns.cellEnds[hi]
-    if (toCell <= fromCell) return null
-    val from = columns.cells.getOrElse(fromCell) { 0 }
-    val to = columns.cells.getOrElse(toCell) { from }
+    if (index !in 0 until columns.count) return null
+    val from = selection.min
+    val to = selection.max
     if (to <= from) return null
-    return from to to
+    val start = columns.starts[index]
+    val end = columns.ends[index]
+    if (to <= start || from >= end) return null
+    val rows = columns.rowsOf(index)
+    val first = if (from <= start) 0 else columns.rowOf.getOrElse(from) { 0 }.coerceIn(0, rows)
+    val last = if (to >= end) rows else columns.rowOf.getOrElse(to) { 0 }.coerceIn(0, rows)
+    return if (last > first) first to last else null
 }
 
 /**
@@ -660,8 +841,9 @@ fun VerticalBodyEditor(
     val caretColor = accentColor
     // 22% 在米色紙上幾乎看不出來；32% 才是「一眼看到範圍」又不會蓋住字。
     val selectionColor = accentColor.copy(alpha = 0.32f)
-    // 頭尾的實色端點：直排一次選好幾欄時，只有底色分不清從哪一欄開始、到哪一欄結束。
-    val selectionEdgeColor = accentColor.copy(alpha = 0.92f)
+    // 頭尾把手用實色強調色，和橫排的 handleColor 同一個值：
+    // 只有半透明底色時，分不清從哪一格開始、到哪一格結束。
+    val selectionHandleColor = accentColor
     val textColor = if (textStyle.color != Color.Unspecified) textStyle.color
     else MaterialTheme.colorScheme.onSurface
 
@@ -885,6 +1067,11 @@ fun VerticalBodyEditor(
 
         // 重排後先把游標那一欄滑回原來的螢幕位置，再看它有沒有跑出可視範圍。
         LaunchedEffect(caretIndex, columns, tailColumn) {
+            // 選取（含拖曳）期間不要自動捲動：拖曳時 start 會跟著變，
+            // 一捲動欄位就從手指底下移走，選取範圍看起來就是「亂跳」、
+            // 而且手指還在原處、畫面卻已經換了一欄，跨欄也會失敗。
+            val liveSelection = latestValue.value.selection
+            if (liveSelection.max > liveSelection.min) return@LaunchedEffect
             val anchor = reflowAnchor
             if (anchor != null) {
                 reflowAnchor = null
@@ -963,34 +1150,167 @@ fun VerticalBodyEditor(
                     // 欄尾與下一欄欄首是同一個 offset：預設畫在下一欄的欄首，
                     // 只有真的點在這一欄的行尾時，游標才沿著這一欄畫在欄尾。
                     val caretRow = caretRowInColumn(columns, index, caretIndex, tailColumn)
-                    val fromRow = if (selection.min <= start) {
-                        0
-                    } else {
-                        columns.rowOf.getOrElse(selection.min) { 0 }.coerceIn(0, columnRows)
-                    }
-                    val toRow = if (selection.max >= end) {
-                        columnRows
-                    } else {
-                        columns.rowOf.getOrElse(selection.max) { 0 }.coerceIn(0, columnRows)
-                    }
-                    val selectedRows = if (selection.max > selection.min && toRow > fromRow) {
-                        fromRow until toRow
-                    } else {
-                        null
-                    }
+                    // 只有真的和選取範圍相交的欄才有底色；相交到哪幾列見 selectedRowBounds。
+                    val selectedBounds = selectedRowBounds(columns, index, selection)
+                    val fromRow = selectedBounds?.first ?: 0
+                    val toRow = selectedBounds?.second ?: 0
+                    val selectedRows = selectedBounds
 
                     Box(
                         modifier = Modifier
                             .width(cellWidth)
                             .fillMaxHeight()
-                            .pointerInput(index, start, end, text.length, textTopPx, rowHeightPx) {
+                            .pointerInput(
+                                index,
+                                start,
+                                end,
+                                text.length,
+                                textTopPx,
+                                rowHeightPx,
+                                cellWidthPx
+                            ) {
                                 // 不用 detectTapGestures：它在 down 就消費事件，會擋住 LazyRow 的拖曳捲動。
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val timeout = viewConfiguration.longPressTimeoutMillis
+
+                                    /**
+                                     * 手指 → (欄, 字格)。
+                                     *
+                                     * 選取走「格子」而不是「插入點」：插入點帶半格遲滯，
+                                     * 拖曳時會慢半拍（見 [cellAtPointer] 的說明）。
+                                     */
+                                    fun cellUnderPointer(position: Offset): Pair<Int, Int>? {
+                                        val cols = latestColumns.value
+                                        if (cols.count == 0) return null
+                                        val column = columnAtPointer(
+                                            pressedColumn = index,
+                                            x = position.x,
+                                            cellWidth = cellWidthPx,
+                                            columnCount = cols.count
+                                        )
+                                        return column to cellAtPointer(
+                                            columns = cols,
+                                            column = column,
+                                            y = position.y - textTopPx,
+                                            cellHeight = rowHeightPx
+                                        )
+                                    }
+
+                                    // 上一次送出去的范围。
+                                    //
+                                    // 為什麼不能只比 `latestValue.value.selection`：父層要等到
+                                    // 下一帧重組才會把新值傳回來，拖曳時事件比重組快，
+                                    // 同一個格子會被重複送好幾次。多這一個本地影子，
+                                    // 沒換格就直接返回——絕大多數手指移動都是這種情況。
+                                    var lastPushed: TextRange? = null
+
+                                    fun updateSelection(range: Pair<Int, Int>) {
+                                        val current = latestValue.value
+                                        val from = range.first.coerceIn(0, current.text.length)
+                                        val to = range.second.coerceIn(from, current.text.length)
+                                        val next = TextRange(from, to)
+                                        if (lastPushed == next) return
+                                        lastPushed = next
+                                        if (current.selection == next) return
+                                        onValueChange(
+                                            current.copy(selection = next, composition = null)
+                                        )
+                                    }
+
+                                    // 選取兩端的把手：中心對齊欄的 x 中線，分別貼在首字上緣與
+                                    // 末字下緣。按下就抓，不必先長按——這正是「拖把手微調」的手感。
+                                    // 命中半徑只給 14dp：直排一個字距約 19dp，再大就會把相鄰字的
+                                    // 點擊也吃掉（選一個字時，頭尾把手正好夾著那一格）。
+                                    val grabSlop = with(density) { 14.dp.toPx() }
+                                    val grabSelection = latestValue.value.selection
+                                    val grabHasSelection = grabSelection.max > grabSelection.min
+                                    val grabColumns = latestColumns.value
+                                    fun handleDistance(offset: Int, atEnd: Boolean): Float {
+                                        if (!grabHasSelection || grabColumns.count == 0) {
+                                            return Float.MAX_VALUE
+                                        }
+                                        val safe = offset.coerceIn(0, grabColumns.rowOf.lastIndex)
+                                        val owner = grabColumns.columnOf.getOrElse(safe) { -1 }
+                                        if (owner != index) return Float.MAX_VALUE
+                                        val row = grabColumns.rowOf.getOrElse(safe) { 0 } +
+                                            if (atEnd) 1 else 0
+                                        return abs(down.position.y - (textTopPx + row * rowHeightPx))
+                                    }
+                                    val startDistance = handleDistance(grabSelection.min, atEnd = false)
+                                    val endDistance = handleDistance(
+                                        (grabSelection.max - 1).coerceAtLeast(0),
+                                        atEnd = true
+                                    )
+                                    var longPressReady = false
+                                    if (min(startDistance, endDistance) <= grabSlop) {
+                                        // 手指按在把手上：先分辨「拖把手」與「按住重新選字」。
+                                        // 只有真的拖動（超過 touch slop）才接管把手；
+                                        // 按住不動到長按門檻就往下走一般長按——
+                                        // 否則選一個短詞後想在附近重新選字，會被把手吃掉，
+                                        // 按住半天沒反應，就是「不順」的來源。
+                                        val slopChange = withTimeoutOrNull(timeout) {
+                                            awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                                                change.consume()
+                                            }
+                                        }
+                                        if (slopChange != null) {
+                                            // 拖把手：整段手勢只調整這一端，另一端固定不動。
+                                            // 頭尾互換沒有意義，所以夾住至少留一個字。
+                                            val grabStartHandle = startDistance <= endDistance
+                                            val fixed = if (grabStartHandle) {
+                                                grabSelection.max
+                                            } else {
+                                                grabSelection.min
+                                            }
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove
+                                            )
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val change = event.changes
+                                                    .firstOrNull { it.id == down.id } ?: break
+                                                if (!change.pressed) break
+                                                change.consume()
+                                                val spot = cellUnderPointer(change.position)
+                                                    ?: continue
+                                                val length = latestValue.value.text.length
+                                                val cells = latestColumns.value.cells
+                                                val next = if (grabStartHandle) {
+                                                    // 拖頭端：手指壓到哪一格，就從那一格的起點開始選。
+                                                    val start = cells.getOrElse(spot.second) { 0 }
+                                                        .coerceIn(0, (fixed - 1).coerceAtLeast(0))
+                                                    min(start, fixed) to max(start, fixed)
+                                                } else {
+                                                    // 拖尾端：手指壓到的那一格要**整格**被選進來，
+                                                    // 所以取它的下一個邊界（cells[cell + 1]）。
+                                                    val end = cells.getOrElse(spot.second + 1) { length }
+                                                        .coerceIn((fixed + 1).coerceAtMost(length), length)
+                                                    min(fixed, end) to max(fixed, end)
+                                                }
+                                                updateSelection(next)
+                                            }
+                                            return@awaitEachGesture
+                                        }
+                                        // 沒拖動就放開：只是點了一下把手，保留原選取。
+                                        if (SystemClock.uptimeMillis() -
+                                            down.uptimeMillis < timeout
+                                        ) {
+                                            return@awaitEachGesture
+                                        }
+                                        // 按住超過門檻：當成長按，往下選一個新詞。
+                                        longPressReady = true
+                                    }
+
                                     // 先看這段時間內會不會放開：放開＝點擊，被拖曳取消＝交還 LazyRow。
-                                    val released = withTimeoutOrNull(timeout) {
-                                        waitForUpOrCancellation()
+                                    // 已經在把手上按過長按門檻（longPressReady）就不再等，
+                                    // 直接進下面的長按選字。
+                                    val released = if (longPressReady) {
+                                        null
+                                    } else {
+                                        withTimeoutOrNull(timeout) {
+                                            waitForUpOrCancellation()
+                                        }
                                     }
                                     if (released != null) {
                                         val current = latestValue.value
@@ -1035,70 +1355,69 @@ fun VerticalBodyEditor(
                                     }
                                     // 沒有放開、而且時間真的過去了才算是長按。
                                     // 不到門檻就結束＝LazyRow 已經接手這次拖曳，這裡不能插手——
-                                    // 否則每一次滑動都會順手選一行、還把捲動卡住。
-                                    if (SystemClock.uptimeMillis() - down.uptimeMillis < timeout) {
+                                    // 否則每一次滑動都會順手選一段、還把捲動卡住。
+                                    if (!longPressReady &&
+                                        SystemClock.uptimeMillis() - down.uptimeMillis < timeout
+                                    ) {
                                         return@awaitEachGesture
                                     }
 
-                                    // 長按：先選這一整行（欄首到欄尾，不含換行符），
-                                    // 再跟著手指跨欄延伸；拖到哪一欄就把那一行一起圈進來。
+                                    // 長按：只圈一個字（CJK）或一個詞（拉丁語系），不是整欄。
+                                    // 一欄有十幾個字，整欄選取等於「一按就一大段」，
+                                    // 想複製其中兩三個字根本做不到——這正是回報的問題。
+                                    val pressValue = latestValue.value
+                                    val pressColumns = latestColumns.value
+                                    // 錨點用「手指壓在哪一格」決定，不用插入點：
+                                    // 插入點帶半格遲滯，按在字的下半部會圈到下一個字，
+                                    // 使用者會覺得「明明按這個字，選到的卻是隔壁」。
+                                    val pressCell = cellAtPointer(
+                                        columns = pressColumns,
+                                        column = index,
+                                        y = down.position.y - textTopPx,
+                                        cellHeight = rowHeightPx
+                                    )
+                                    val pressOffset = pressColumns.cells
+                                        .getOrElse(pressCell) { 0 }
+                                        .coerceIn(0, pressValue.text.length)
+                                    val unit = selectionUnitAt(
+                                        text = pressValue.text,
+                                        columns = pressColumns,
+                                        offset = pressOffset
+                                    )
+                                    if (unit.second <= unit.first) return@awaitEachGesture
                                     // 震一下是「選取開始」唯一的觸覺回饋：直排沒有原生手柄，
                                     // 沒有這一下，使用者只會覺得畫面忽然多了一塊顏色。
-                                    val range = anchoredLineRange(latestColumns.value, index, index)
-                                        ?: return@awaitEachGesture
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     tailCaret = NO_TAIL_CARET
-                                    onValueChange(
-                                        latestValue.value.copy(
-                                            selection = TextRange(range.first, range.second),
-                                            composition = null
-                                        )
-                                    )
+                                    updateSelection(unit)
                                     // 選取期間由這裡獨佔手勢：LazyRow 不能同時把畫面拖走，
                                     // 否則手指停在原處、欄位卻已經滑開，選到的字跟眼睛看到的對不上。
-                                    var itemOffset = listState.layoutInfo.visibleItemsInfo
-                                        .firstOrNull { it.index == index }?.offset ?: 0
-                                    // 跨過一條欄界就給一次 tick：使用者不看畫面也知道
-                                    // 這次拖曳多圈進了一欄（TextHandleMove 是系統的「選取移動」節拍）。
-                                    var lastTarget = index
+                                    // 拖曳逐字延伸（x 換欄、y 換列），不是整欄跳。
+                                    var lastColumn = index
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes
                                             .firstOrNull { it.id == down.id } ?: break
-                                        val pressed = change.pressed
-                                        val position = change.position
+                                        if (!change.pressed) break
                                         change.consume()
-                                        if (!pressed) break
-                                        // 這一欄可能被捲走過，每次都用它現在的偏移換算手指的位置。
-                                        itemOffset = listState.layoutInfo.visibleItemsInfo
-                                            .firstOrNull { it.index == index }?.offset ?: itemOffset
-                                        val listX = itemOffset + position.x
-                                        val target = listState.layoutInfo.visibleItemsInfo
-                                            .firstOrNull {
-                                                listX >= it.offset && listX < it.offset + it.size
-                                            }?.index ?: continue
-                                        if (target != lastTarget) {
-                                            lastTarget = target
+                                        val spot = cellUnderPointer(change.position) ?: continue
+                                        // 跨欄才給一次 tick（TextHandleMove 是系統的「選取移動」
+                                        // 節拍）；逐字震會讓整段拖曳一直在抖。
+                                        if (spot.first != lastColumn) {
+                                            lastColumn = spot.first
                                             haptic.performHapticFeedback(
                                                 HapticFeedbackType.TextHandleMove
                                             )
                                         }
-                                        val next = anchoredLineRange(
-                                            columns = latestColumns.value,
-                                            firstColumn = index,
-                                            secondColumn = target
-                                        ) ?: continue
-                                        val current = latestValue.value
-                                        if (current.selection.start != next.first ||
-                                            current.selection.end != next.second
-                                        ) {
-                                            onValueChange(
-                                                current.copy(
-                                                    selection = TextRange(next.first, next.second),
-                                                    composition = null
-                                                )
+                                        // 以「手指所在的那一格」判定，不再要求越過中線：
+                                        // 進入新的一格就立刻算進選取，一格一個字。
+                                        updateSelection(
+                                            selectionRangeByCell(
+                                                columns = latestColumns.value,
+                                                anchor = unit,
+                                                focusCell = spot.second
                                             )
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -1149,50 +1468,45 @@ fun VerticalBodyEditor(
                                 }
                             }
                             if (selectedRows != null) {
-                                val isStartColumn = index == selectionStartColumn
-                                val isEndColumn = index == selectionEndColumn
+                                // 只有選取的「全域起點」與「全域終點」收圓角；中間被欄界
+                                // 切開的地方保持直角，跨欄選一段才不會變成一顆顆獨立膠囊。
+                                // 舊版每一格都各自收圓角，格與格之間就露出一道道缺口，
+                                // 看起來像用圓角矩形拼起來的，而不是一個選取範圍。
+                                val roundsTop = selection.min in start until end
+                                val roundsBottom = selection.max <= end
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     // 選取底色對齊格子的寬（1.3em）而不是整欄（1.72em）：
                                     // 整欄塗滿會把欄與欄之間的空白也染色，看不出字被選了幾格。
                                     val highlightWidth = fontSizePx * 1.3f
                                     val highlightLeft = (size.width - highlightWidth) / 2f
-                                    for (row in selectedRows) {
-                                        drawRoundRect(
-                                            color = selectionColor,
-                                            topLeft = Offset(highlightLeft, row * rowHeightPx),
-                                            size = Size(highlightWidth, rowHeightPx),
-                                            cornerRadius = CornerRadius(rowHeightPx * 0.25f)
-                                        )
-                                    }
-                                    // 範圍指示條：起欄的頂端、末欄的底端各一條實色橫線。
-                                    // 直排沒有左右手柄，這兩條線就是「從這裡到那裡」的唯一線索；
-                                    // 只畫在頭尾欄，中間不會變成一排吵雜的格線。
-                                    if (isStartColumn || isEndColumn) {
-                                        val stroke = 3.dp.toPx()
-                                        val half = stroke / 2f
-                                        if (isStartColumn) {
-                                            val y = (fromRow * rowHeightPx + half)
-                                                .coerceIn(half, size.height - half)
-                                            drawLine(
-                                                color = selectionEdgeColor,
-                                                start = Offset(highlightLeft, y),
-                                                end = Offset(highlightLeft + highlightWidth, y),
-                                                strokeWidth = stroke,
-                                                cap = StrokeCap.Round
+                                    val radius = CornerRadius(rowHeightPx * 0.25f)
+                                    val topCorner = if (roundsTop) radius else CornerRadius.Zero
+                                    val bottomCorner =
+                                        if (roundsBottom) radius else CornerRadius.Zero
+                                    // 一欄只畫一個矩形：整段選取是一個連續的底，不是逐格拼接。
+                                    // drawRoundRect 的四角只能給同一個半徑，這裡要「上圓下直」
+                                    // 或「上直下圓」，所以走 RoundRect + Path。
+                                    val top = selectedRows.first * rowHeightPx
+                                    val bottom = selectedRows.second * rowHeightPx
+                                    drawPath(
+                                        path = Path().apply {
+                                            addRoundRect(
+                                                RoundRect(
+                                                    rect = Rect(
+                                                        highlightLeft,
+                                                        top,
+                                                        highlightLeft + highlightWidth,
+                                                        bottom
+                                                    ),
+                                                    topLeft = topCorner,
+                                                    topRight = topCorner,
+                                                    bottomRight = bottomCorner,
+                                                    bottomLeft = bottomCorner
+                                                )
                                             )
-                                        }
-                                        if (isEndColumn) {
-                                            val y = (toRow * rowHeightPx - half)
-                                                .coerceIn(half, size.height - half)
-                                            drawLine(
-                                                color = selectionEdgeColor,
-                                                start = Offset(highlightLeft, y),
-                                                end = Offset(highlightLeft + highlightWidth, y),
-                                                strokeWidth = stroke,
-                                                cap = StrokeCap.Round
-                                            )
-                                        }
-                                    }
+                                        },
+                                        color = selectionColor
+                                    )
                                 }
                             }
 
@@ -1287,7 +1601,9 @@ fun VerticalBodyEditor(
                                 }
                             }
 
-                            if (caretRow >= 0) {
+                            // 有選取時不畫游標：插入點已經被選取區取代，
+                            // 再畫一條閃爍的線會讓人以為還能從那裡打字（橫排也是這樣）。
+                            if (caretRow >= 0 && !hasSelection) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     // 1.5dp：字格 1.2em 時，字與字之間只剩約 0.2em 的空隙，
                                     // 2dp 的線會把空隙填滿、看起來就像貼在字上。
@@ -1325,6 +1641,45 @@ fun VerticalBodyEditor(
                                             ),
                                             color = caretColor.copy(alpha = alpha)
                                         )
+                                    }
+                                }
+                            }
+
+                            // 選取頭尾的把手：直排的光標是一條橫線，把手也做成橫向短條，
+                            // 貼在首字上緣與末字下緣。拖曳時它跟著手指換列，就是「橫的滑動游標」；
+                            // 水滴形是橫排的語言，放在直排會像一顆顆直立圓點。
+                            // 畫在文字之後才壓得住字，也才抓得到（命中判定見 pointerInput）。
+                            if (selectedRows != null) {
+                                val showStartHandle = index == selectionStartColumn
+                                val showEndHandle = index == selectionEndColumn
+                                if (showStartHandle || showEndHandle) {
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val barWidth = fontSizePx * 1.3f
+                                        val barHeight = 4.dp.toPx()
+                                        val left = (size.width - barWidth) / 2f
+                                        val radius = CornerRadius(barHeight / 2f)
+                                        if (showStartHandle) {
+                                            drawRoundRect(
+                                                color = selectionHandleColor,
+                                                topLeft = Offset(
+                                                    left,
+                                                    fromRow * rowHeightPx - barHeight / 2f
+                                                ),
+                                                size = Size(barWidth, barHeight),
+                                                cornerRadius = radius
+                                            )
+                                        }
+                                        if (showEndHandle) {
+                                            drawRoundRect(
+                                                color = selectionHandleColor,
+                                                topLeft = Offset(
+                                                    left,
+                                                    toRow * rowHeightPx - barHeight / 2f
+                                                ),
+                                                size = Size(barWidth, barHeight),
+                                                cornerRadius = radius
+                                            )
+                                        }
                                     }
                                 }
                             }

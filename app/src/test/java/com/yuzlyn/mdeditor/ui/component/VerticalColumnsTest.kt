@@ -315,29 +315,179 @@ class VerticalColumnsTest {
     }
 
     @Test
-    fun `長按只選中按住的那一行`() {
-        val text = "一二三四五六七八"
-        val columns = buildVerticalColumns(text, rows = 4)
+    fun `長按中文選一整個詞`() {
+        val text = "滑鼠"
+        val columns = buildVerticalColumns(text, rows = 10)
 
-        // 一欄就是一行：選取範圍是欄首到欄尾，不含換行符。
-        assertEquals(0 to 4, anchoredLineRange(columns, 0, 0))
-        assertEquals(4 to 8, anchoredLineRange(columns, 1, 1))
+        // 按住詞的第二個字，也要把整個詞圈起來，而不是只選一格。
+        assertEquals(0 to 2, selectionUnitAt(text, columns, 1))
     }
 
     @Test
-    fun `拖到別的欄會把中間的行一起圈進來`() {
-        val text = "一二三四五六七八"
-        val columns = buildVerticalColumns(text, rows = 4)
+    fun `沒有中文詞典時過長的詞退回單字`() {
+        // 8 個字：桌面 JVM 的 BreakIterator 會整串當成一詞，超過上限就只選一格。
+        // Android 的 ICU 有詞典，實際會切成「滑鼠／充電器／壞掉／了」之類的詞。
+        val text = "滑鼠充電器壞掉了"
+        val columns = buildVerticalColumns(text, rows = 10)
 
-        // 往後拖（左邊）與往前拖（右邊）都應該得到同一個由小到大的範圍。
-        assertEquals(0 to 8, anchoredLineRange(columns, 0, 1))
-        assertEquals(0 to 8, anchoredLineRange(columns, 1, 0))
+        assertEquals(2 to 3, selectionUnitAt(text, columns, 2))
     }
 
     @Test
-    fun `空內容沒有可選的行`() {
+    fun `長按英文選一整個詞`() {
+        val text = "hello world"
+        val columns = buildVerticalColumns(text, rows = 4)
+
+        // 拉丁語系有空白分詞，整詞選取才不必逐字拖。
+        assertEquals(6 to 11, selectionUnitAt(text, columns, 8))
+        assertEquals(0 to 5, selectionUnitAt(text, columns, 0))
+    }
+
+    @Test
+    fun `長按空白或標點只選那一格`() {
+        val text = "a，b"
+        val columns = buildVerticalColumns(text, rows = 4)
+
+        // 標點（offset 1）與最後一個字母（offset 2）都只圈自己那一格。
+        assertEquals(1 to 2, selectionUnitAt(text, columns, 1))
+        assertEquals(2 to 3, selectionUnitAt(text, columns, 2))
+    }
+
+    @Test
+    fun `長按 emoji 不會把它切成半個`() {
+        val text = "a😀b"
+        val columns = buildVerticalColumns(text, rows = 4)
+
+        // 代理對佔兩個 char，選取邊界必須落在字格上（1..3），不能是 1..2。
+        assertEquals(1 to 3, selectionUnitAt(text, columns, 1))
+    }
+
+    @Test
+    fun `空內容沒有可選的單位`() {
         val columns = buildVerticalColumns("", rows = 4)
 
-        assertEquals(null, anchoredLineRange(columns, 0, 0))
+        assertEquals(0 to 0, selectionUnitAt("", columns, 0))
+    }
+
+    @Test
+    fun `長按換行不會選中看不見的字`() {
+        val columns = buildVerticalColumns("一二\n三四", rows = 3)
+
+        // 換行沒有字格；若把它當成一個字，工具列會顯示「已選 1 字」但畫面全空。
+        assertEquals(2 to 2, selectionUnitAt("一二\n三四", columns, 2))
+    }
+
+    @Test
+    fun `手指進入新的一格就立刻被選進來`() {
+        // 一欄四格：第 0 欄是「一二三四」，第 1 欄是「五六七八」。
+        val columns = buildVerticalColumns("一二三四五六七八", rows = 4)
+        val anchor = 0 to 1 // 長按選中「一」
+
+        // 手指移到第 1 格（「二」）：立刻變成兩個字。
+        // 舊版用插入點判定，要越過「二」的中線才會前進，這裡釘住「進格即選」。
+        assertEquals(0 to 2, selectionRangeByCell(columns, anchor, 1))
+        // 繼續往下：第 3 格（「四」）→ 選到欄尾。
+        assertEquals(0 to 4, selectionRangeByCell(columns, anchor, 3))
+        // 跨到下一欄的第 4 格（「五」）：範圍接著延伸，不會跳回原點。
+        assertEquals(0 to 5, selectionRangeByCell(columns, anchor, 4))
+        // 手指還壓在錨點那一格時維持原本的詞，不會抖成半個字。
+        assertEquals(0 to 1, selectionRangeByCell(columns, anchor, 0))
+    }
+
+    @Test
+    fun `往回拖只動開頭那一端`() {
+        val columns = buildVerticalColumns("一二三四五六七八", rows = 4)
+        val anchor = 4 to 5 // 長按選中「五」
+
+        // 手指往上回到第 0 格（「一」）：開頭退到 0，尾巴固定。
+        assertEquals(0 to 5, selectionRangeByCell(columns, anchor, 0))
+        // 往下一格（「六」）：尾巴伸到 6，開頭固定。
+        assertEquals(4 to 6, selectionRangeByCell(columns, anchor, 5))
+    }
+
+    @Test
+    fun `按在字的下半部仍然選這一個字`() {
+        val text = "一二三四五六七八"
+        val columns = buildVerticalColumns(text, rows = 4)
+
+        // 舊版用插入點當錨點：按在「二」的下半部，插入點會前進到「三」，
+        // 於是長按「二」卻圈走「三」。這裡改成先取字格、再取該格的起點。
+        // 第 1 格佔 y=20..40；壓在 35（下半部）仍然算「二」。
+        val pressCell = cellAtPointer(columns, 0, y = 35f, cellHeight = 20f)
+        assertEquals(1, pressCell)
+        assertEquals(1 to 2, selectionUnitAt(text, columns, columns.cells[pressCell]))
+    }
+
+    @Test
+    fun `手指落在哪一格就是哪一格`() {
+        val columns = buildVerticalColumns("一二三四五六七八", rows = 4)
+
+        // 第 0 欄：格高 20，y 落在哪一段就是哪一格。
+        assertEquals(0, cellAtPointer(columns, 0, y = 0f, cellHeight = 20f))
+        assertEquals(0, cellAtPointer(columns, 0, y = 19.9f, cellHeight = 20f))
+        assertEquals(1, cellAtPointer(columns, 0, y = 20f, cellHeight = 20f))
+        assertEquals(3, cellAtPointer(columns, 0, y = 79f, cellHeight = 20f))
+        // 手指滑出欄底：夾在這一欄的最後一格，不會選到下一欄的字。
+        assertEquals(3, cellAtPointer(columns, 0, y = 500f, cellHeight = 20f))
+
+        // 第 1 欄從第 4 格開始。
+        assertEquals(4, cellAtPointer(columns, 1, y = 0f, cellHeight = 20f))
+        assertEquals(5, cellAtPointer(columns, 1, y = 25f, cellHeight = 20f))
+        assertEquals(7, cellAtPointer(columns, 1, y = 500f, cellHeight = 20f))
+    }
+
+    @Test
+    fun `手指在同一欄內不會換欄`() {
+        assertEquals(2, columnAtPointer(2, 0f, 100f, 5))
+        assertEquals(2, columnAtPointer(2, 99f, 100f, 5))
+    }
+
+    @Test
+    fun `往左跨一個欄寬就換到下一欄`() {
+        assertEquals(3, columnAtPointer(2, -1f, 100f, 5))
+        assertEquals(4, columnAtPointer(2, -101f, 100f, 5))
+        // 拖過頭也要夾在欄數內。
+        assertEquals(4, columnAtPointer(2, -1000f, 100f, 5))
+    }
+
+    @Test
+    fun `往右跨一個欄寬就回到上一欄`() {
+        assertEquals(1, columnAtPointer(2, 100f, 100f, 5))
+        assertEquals(0, columnAtPointer(0, 100f, 100f, 5))
+    }
+
+    @Test
+    fun `選取只在相交的欄上畫底色`() {
+        val text = "一二三四五六七八九"
+        val columns = buildVerticalColumns(text, rows = 3)
+
+        // 只選第 1 欄中間那一格：左右兩欄都不該有底色。
+        // 舊寫法只比頭尾 offset，會讓全篇每一欄都塗上一段。
+        val selection = TextRange(4, 5)
+        assertEquals(null, selectedRowBounds(columns, 0, selection))
+        assertEquals(1 to 2, selectedRowBounds(columns, 1, selection))
+        assertEquals(null, selectedRowBounds(columns, 2, selection))
+    }
+
+    @Test
+    fun `跨欄選取的每一欄只回自己的列範圍`() {
+        val text = "一二三四五六七八九"
+        val columns = buildVerticalColumns(text, rows = 3)
+
+        // 從第 1 欄第 2 列選到第 2 欄第 1 列：
+        // 起欄選到欄尾（1..3），末欄從欄首選到第 1 列（0..1）。
+        val selection = TextRange(4, 7)
+        assertEquals(1 to 3, selectedRowBounds(columns, 1, selection))
+        assertEquals(0 to 1, selectedRowBounds(columns, 2, selection))
+    }
+
+    @Test
+    fun `選取範圍外的下一行不會被塗色`() {
+        val columns = buildVerticalColumns("一二\n三四", rows = 3)
+
+        // 只選第一行（0..2），第二行所在的欄完全不該有底色。
+        val selection = TextRange(0, 2)
+        assertEquals(0 to 2, selectedRowBounds(columns, 0, selection))
+        assertEquals(null, selectedRowBounds(columns, 1, selection))
     }
 }

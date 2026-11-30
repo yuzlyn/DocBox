@@ -73,6 +73,15 @@ enum class DictionaryError {
     /** 解析完卻一條詞條都沒有。 */
     NO_ENTRIES,
 
+    /**
+     * 缺了同一組的必要檔案。
+     *
+     * 目前只有 StarDict 會用到：`.ifo` 只是描述檔，詞條在 `.idx` 與 `.dict` 裡，
+     * 少一個就整本讀不出來。這種錯必須跟「格式不認得」分開——使用者只是漏選了
+     * 其中一個檔案，補選就好，不是格式有問題。
+     */
+    MISSING_FILES,
+
     /** 寫入 App 目錄失敗（空間不足、權限）。 */
     STORE_FAILED
 }

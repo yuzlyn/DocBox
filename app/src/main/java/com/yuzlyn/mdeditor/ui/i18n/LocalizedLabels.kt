@@ -4,6 +4,7 @@ import com.yuzlyn.mdeditor.data.ImageInsertError
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryError
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryInfo
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryKind
+import com.yuzlyn.mdeditor.data.dictionary.DictionarySource
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.book.BookError
 import com.yuzlyn.mdeditor.data.book.BookException
@@ -52,12 +53,22 @@ fun ReadingTheme.label(strings: AppStrings): String = when (this) {
     ReadingTheme.INK -> strings.readerThemeInk
 }
 
-/** 查詞面板上的四個分頁。 */
+/** 查詞面板上的六個分頁。 */
 fun DictionaryKind.label(strings: AppStrings): String = when (this) {
     DictionaryKind.EN_ZH -> strings.dictionaryKindEnZh
     DictionaryKind.EN_EN -> strings.dictionaryKindEnEn
     DictionaryKind.FR_ZH -> strings.dictionaryKindFrZh
     DictionaryKind.ZH_ZH -> strings.dictionaryKindZhZh
+    DictionaryKind.ZH_EN -> strings.dictionaryKindZhEn
+    DictionaryKind.ZH_FR -> strings.dictionaryKindZhFr
+}
+
+/** 「取得更多辭書」列表上的標題。 */
+fun DictionarySource.title(strings: AppStrings): String = when (this) {
+    DictionarySource.FREEDICT_EN_ZH -> strings.dictionarySourceFreedictEnZh
+    DictionarySource.FREEDICT_FR_ZH -> strings.dictionarySourceFreedictFrZh
+    DictionarySource.HANDEDICT -> strings.dictionarySourceHandedict
+    DictionarySource.FREEDICT_MORE -> strings.dictionarySourceFreedictMore
 }
 
 /**
@@ -72,6 +83,8 @@ fun DictionaryInfo.displayName(strings: AppStrings): String =
         DictionaryKind.EN_EN -> strings.dictionaryBuiltinEnEn
         DictionaryKind.FR_ZH -> strings.dictionaryBuiltinFrZh
         DictionaryKind.ZH_ZH -> strings.dictionaryBuiltinZhZh
+        DictionaryKind.ZH_EN -> strings.dictionaryBuiltinZhEn
+        DictionaryKind.ZH_FR -> strings.dictionaryBuiltinZhFr
     }
 
 // ── 資料層的錯誤 ────────────────────────────────────────────────────────
@@ -149,6 +162,7 @@ fun AppStrings.dictionaryError(
     DictionaryError.TOO_LARGE -> dictErrTooLarge
     DictionaryError.BAD_JSON -> dictErrBadJson
     DictionaryError.NO_ENTRIES -> dictErrNoEntries
+    DictionaryError.MISSING_FILES -> dictErrMissingFiles
     DictionaryError.STORE_FAILED -> dictErrStore
 }.withDetail(detail)
 

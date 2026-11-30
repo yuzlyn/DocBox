@@ -221,16 +221,29 @@ class AppStrings {
     /** 查不到詞時的一句，例如「未收錄「apple」」。 */
     lateinit var dictionaryNoResult: (String) -> String
     lateinit var dictionarySuggestions: String
-    /** 四個分頁的名字。 */
+    /** 六個分頁的名字。 */
     lateinit var dictionaryKindEnZh: String
     lateinit var dictionaryKindEnEn: String
     lateinit var dictionaryKindFrZh: String
     lateinit var dictionaryKindZhZh: String
+    lateinit var dictionaryKindZhEn: String
+    lateinit var dictionaryKindZhFr: String
     /** 內建辭書的完整名字（列表用）。 */
     lateinit var dictionaryBuiltinEnZh: String
     lateinit var dictionaryBuiltinEnEn: String
     lateinit var dictionaryBuiltinFrZh: String
     lateinit var dictionaryBuiltinZhZh: String
+    lateinit var dictionaryBuiltinZhEn: String
+    lateinit var dictionaryBuiltinZhFr: String
+    /** 詞庫頁的授權與出處（CC-CEDICT／CFDICT 都是 CC BY-SA）。 */
+    lateinit var dictionaryLicenseNote: String
+    /** 「取得更多辭書」區塊：用瀏覽器下載第三方辭書。 */
+    lateinit var dictionarySourcesTitle: String
+    lateinit var dictionarySourcesHint: String
+    lateinit var dictionarySourceFreedictEnZh: String
+    lateinit var dictionarySourceFreedictFrZh: String
+    lateinit var dictionarySourceHandedict: String
+    lateinit var dictionarySourceFreedictMore: String
     lateinit var dictionaryImporting: String
     /** 詞庫列表第一次讀取（展開內建辭書）時的字樣。 */
     lateinit var dictionaryLoading: String
@@ -242,6 +255,7 @@ class AppStrings {
     lateinit var dictErrTooLarge: String
     lateinit var dictErrBadJson: String
     lateinit var dictErrNoEntries: String
+    lateinit var dictErrMissingFiles: String
     lateinit var dictErrStore: String
 
     /** 書庫（匯入的電子書存放處）。 */
@@ -711,13 +725,13 @@ val ZhTwStrings = AppStrings().apply {
     lookUp = "查詞"
     dictionaries = "詞庫"
     dictionaryManage = "詞庫管理"
-    dictionarySubtitle = "內建四部，可自由匯入"
+    dictionarySubtitle = "內建六部，可自由匯入；也能用瀏覽器下載更多"
     dictionaryBuiltin = "內建"
     dictionaryImported = "已匯入"
     dictionaryEntries = { "$it 條" }
     dictionaryImport = "匯入辭書"
     dictionaryImportPickKind = "這本辭書屬於哪一類？"
-    dictionaryImportHint = "支援 JSON、TSV、CSV；匯入後只留在這台裝置。"
+    dictionaryImportHint = "支援 JSON、TSV、CSV、CC-CEDICT／CFDICT 的 .u8 原檔、ECDICT 的 CSV，以及 StarDict 辭書（.ifo／.idx／.dict 一起選，或直接選 zip／tar.xz 壓縮包）。方向由你選的分頁決定；匯入後只留在這台裝置。"
     dictionaryFormatTitle = "辭書格式"
     dictionaryFormatBody = """
         JSON（推薦，可帶書名與類型）：
@@ -728,7 +742,11 @@ val ZhTwStrings = AppStrings().apply {
         一行一條，詞頭與釋義之間用 TAB 分隔：
         apple [TAB] n. 蘋果
         可先用「# name: 書名」「# kind: en-zh」標明。
-        類型可寫 en-zh、en-en、fr-zh、zh-zh。
+        類型可寫 en-zh、en-en、fr-zh、zh-zh、zh-en、zh-fr。
+
+        StarDict 辭書：
+        選檔時把 .ifo、.idx、.dict（或 .dict.dz）三個一起選；
+        也可以直接選整包壓縮檔（zip／tar.xz／tar.bz2）。詞條裡的 HTML／Pango 標籤會自動去掉。
     """.trimIndent()
     dictionaryDeleteTitle = "刪除辭書？"
     dictionaryDeleteBody = { "「$it」會被移除，之後仍可重新匯入。" }
@@ -743,7 +761,24 @@ val ZhTwStrings = AppStrings().apply {
     dictionaryBuiltinEnEn = "內建英英"
     dictionaryBuiltinFrZh = "內建法漢"
     dictionaryBuiltinZhZh = "內建漢語"
+    dictionaryKindZhEn = "漢英"
+    dictionaryKindZhFr = "漢法"
+    dictionaryBuiltinZhEn = "內建漢英"
+    dictionaryBuiltinZhFr = "內建漢法"
+    dictionaryLicenseNote = "英英：WordNet 3.0（Princeton WordNet License）\nhttps://wordnet.princeton.edu/\n" +
+        "漢語：新華字典＋現代漢語詞典（MIT）\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
+        "英漢／法漢：FreeDict+WikDict（CC BY-SA 3.0）\nhttps://freedict.org/\n" +
+        "漢英：CC-CEDICT（CC BY-SA 4.0）\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
+        "漢法：CFDICT（CC BY-SA 3.0）\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
+        "授權全文：https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
+        "資料由社群維護，僅供參考。"
     dictionaryImporting = "匯入中…"
+    dictionarySourcesTitle = "取得更多辭書"
+    dictionarySourcesHint = "按一下會用瀏覽器開啟下載頁；下載完成後回到這裡按「匯入辭書」選那個檔案就好。App 本身不連網。"
+    dictionarySourceFreedictEnZh = "FreeDict 英漢"
+    dictionarySourceFreedictFrZh = "FreeDict 法漢"
+    dictionarySourceHandedict = "HanDeDict 漢德"
+    dictionarySourceFreedictMore = "FreeDict 其他語對"
     dictionaryLoading = "讀取中…"
     dictionaryImportedDone = { "已匯入「$it」" }
     dictErrUnreadable = "讀不到這個檔案。"
@@ -752,6 +787,7 @@ val ZhTwStrings = AppStrings().apply {
     dictErrTooLarge = "辭書太大，請拆成幾本再匯入。"
     dictErrBadJson = "JSON 格式有誤，請檢查括號與引號。"
     dictErrNoEntries = "檔案裡沒有任何詞條。"
+    dictErrMissingFiles = "少了同名的 .idx 或 .dict。StarDict 辭書要三個檔案一起選（.ifo／.idx／.dict 或 .dict.dz），也可以先壓成一個壓縮檔（zip／tar.xz）再匯入。"
     dictErrStore = "寫入裝置失敗，請確認儲存空間。"
     library = "書庫"
     libraryEmpty = "書庫是空的"
@@ -1156,13 +1192,13 @@ val ZhCnStrings = AppStrings().apply {
     lookUp = "查词"
     dictionaries = "词库"
     dictionaryManage = "词库管理"
-    dictionarySubtitle = "内置四部，可自由导入"
+    dictionarySubtitle = "内置六部，可自由导入；也能用浏览器下载更多"
     dictionaryBuiltin = "内置"
     dictionaryImported = "已导入"
     dictionaryEntries = { "$it 条" }
     dictionaryImport = "导入辞书"
     dictionaryImportPickKind = "这本辞书属于哪一类？"
-    dictionaryImportHint = "支持 JSON、TSV、CSV；导入后只留在这台设备。"
+    dictionaryImportHint = "支持 JSON、TSV、CSV、CC-CEDICT／CFDICT 的 .u8 原档、ECDICT 的 CSV，以及 StarDict 词典（.ifo／.idx／.dict 一起选，或直接选 zip／tar.xz 压缩包）。方向由你选的分类决定；导入后只留在这台设备。"
     dictionaryFormatTitle = "辞书格式"
     dictionaryFormatBody = """
         JSON（推荐，可带书名与类型）：
@@ -1173,7 +1209,11 @@ val ZhCnStrings = AppStrings().apply {
         一行一条，词头与释义之间用 TAB 分隔：
         apple [TAB] n. 苹果
         可以先用「# name: 书名」「# kind: en-zh」标明。
-        类型可写 en-zh、en-en、fr-zh、zh-zh。
+        类型可写 en-zh、en-en、fr-zh、zh-zh、zh-en、zh-fr。
+
+        StarDict 词典：
+        选文件时把 .ifo、.idx、.dict（或 .dict.dz）三个一起选；
+        也可以直接选整包压缩档（zip／tar.xz／tar.bz2）。词条里的 HTML／Pango 标签会自动去掉。
     """.trimIndent()
     dictionaryDeleteTitle = "删除辞书？"
     dictionaryDeleteBody = { "「$it」会被移除，之后仍可重新导入。" }
@@ -1188,7 +1228,24 @@ val ZhCnStrings = AppStrings().apply {
     dictionaryBuiltinEnEn = "内置英英"
     dictionaryBuiltinFrZh = "内置法汉"
     dictionaryBuiltinZhZh = "内置汉语"
+    dictionaryKindZhEn = "汉英"
+    dictionaryKindZhFr = "汉法"
+    dictionaryBuiltinZhEn = "内置汉英"
+    dictionaryBuiltinZhFr = "内置汉法"
+    dictionaryLicenseNote = "英英：WordNet 3.0（Princeton WordNet License）\nhttps://wordnet.princeton.edu/\n" +
+        "汉语：新华字典＋现代汉语词典（MIT）\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
+        "英汉／法汉：FreeDict+WikDict（CC BY-SA 3.0）\nhttps://freedict.org/\n" +
+        "汉英：CC-CEDICT（CC BY-SA 4.0）\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
+        "汉法：CFDICT（CC BY-SA 3.0）\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
+        "许可全文：https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
+        "数据由社区维护，仅供参考。"
     dictionaryImporting = "导入中…"
+    dictionarySourcesTitle = "获取更多辞书"
+    dictionarySourcesHint = "点一下会用浏览器打开下载页；下载完成后回到这里点「导入辞书」选中那个文件即可。App 本身不联网。"
+    dictionarySourceFreedictEnZh = "FreeDict 英汉"
+    dictionarySourceFreedictFrZh = "FreeDict 法汉"
+    dictionarySourceHandedict = "HanDeDict 汉德"
+    dictionarySourceFreedictMore = "FreeDict 其他语对"
     dictionaryLoading = "读取中…"
     dictionaryImportedDone = { "已导入「$it」" }
     dictErrUnreadable = "读不到这个文件。"
@@ -1197,6 +1254,7 @@ val ZhCnStrings = AppStrings().apply {
     dictErrTooLarge = "辞书太大，请拆成几本再导入。"
     dictErrBadJson = "JSON 格式有误，请检查括号与引号。"
     dictErrNoEntries = "文件里没有任何词条。"
+    dictErrMissingFiles = "缺少同名的 .idx 或 .dict。StarDict 词典要三个文件一起选（.ifo／.idx／.dict 或 .dict.dz），也可以先压成一个压缩档（zip／tar.xz）再导入。"
     dictErrStore = "写入设备失败，请确认存储空间。"
     library = "书库"
     libraryEmpty = "书库是空的"
@@ -1601,13 +1659,13 @@ val EnUsStrings = AppStrings().apply {
     lookUp = "Look up"
     dictionaries = "Dictionaries"
     dictionaryManage = "Dictionary library"
-    dictionarySubtitle = "Four built-in; import your own"
+    dictionarySubtitle = "Six built-in; import your own or download more"
     dictionaryBuiltin = "Built-in"
     dictionaryImported = "Imported"
     dictionaryEntries = { "$it entries" }
     dictionaryImport = "Import dictionary"
     dictionaryImportPickKind = "Which kind of dictionary is this?"
-    dictionaryImportHint = "JSON, TSV or CSV. Imported files stay on this device."
+    dictionaryImportHint = "JSON, TSV, CSV, raw CC-CEDICT/CFDICT .u8 files, ECDICT CSV, and StarDict dictionaries (.ifo/.idx/.dict selected together, or a zip/tar.xz pack). The direction comes from the kind you pick. Imported files stay on this device."
     dictionaryFormatTitle = "Dictionary format"
     dictionaryFormatBody = """
         JSON (recommended; can carry a name and kind):
@@ -1618,7 +1676,10 @@ val EnUsStrings = AppStrings().apply {
         one entry per line, headword and definition separated by a TAB:
         apple [TAB] n. a fruit
         Optional headers: "# name: …" and "# kind: en-zh".
-        Kinds: en-zh, en-en, fr-zh, zh-zh.
+        Kinds: en-zh, en-en, fr-zh, zh-zh, zh-en, zh-fr.
+
+        StarDict dictionaries:/n        Select .ifo, .idx and .dict (or .dict.dz) together, or pick the archive (zip/tar.xz/tar.bz2).
+        HTML/Pango tags inside entries are stripped automatically.
     """.trimIndent()
     dictionaryDeleteTitle = "Delete this dictionary?"
     dictionaryDeleteBody = { "“$it” will be removed. You can import it again later." }
@@ -1633,7 +1694,24 @@ val EnUsStrings = AppStrings().apply {
     dictionaryBuiltinEnEn = "Built-in EN–EN"
     dictionaryBuiltinFrZh = "Built-in FR–ZH"
     dictionaryBuiltinZhZh = "Built-in ZH–ZH"
+    dictionaryKindZhEn = "ZH–EN"
+    dictionaryKindZhFr = "ZH–FR"
+    dictionaryBuiltinZhEn = "Built-in ZH–EN"
+    dictionaryBuiltinZhFr = "Built-in ZH–FR"
+    dictionaryLicenseNote = "EN–EN: WordNet 3.0 (Princeton WordNet License)\nhttps://wordnet.princeton.edu/\n" +
+        "ZH–ZH: Xinhua Dictionary + Modern Chinese Dictionary (MIT)\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
+        "EN–ZH / FR–ZH: FreeDict+WikDict (CC BY-SA 3.0)\nhttps://freedict.org/\n" +
+        "ZH–EN: CC-CEDICT (CC BY-SA 4.0)\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
+        "ZH–FR: CFDICT (CC BY-SA 3.0)\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
+        "Licences: https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
+        "Community-maintained, for reference only."
     dictionaryImporting = "Importing…"
+    dictionarySourcesTitle = "Get more dictionaries"
+    dictionarySourcesHint = "Tap to open the download page in your browser. When it finishes, come back and use “Import dictionary” to pick the file. The app itself stays offline."
+    dictionarySourceFreedictEnZh = "FreeDict EN–ZH"
+    dictionarySourceFreedictFrZh = "FreeDict FR–ZH"
+    dictionarySourceHandedict = "HanDeDict ZH–DE"
+    dictionarySourceFreedictMore = "More FreeDict pairs"
     dictionaryLoading = "Loading…"
     dictionaryImportedDone = { "Imported “$it”" }
     dictErrUnreadable = "Could not read this file."
@@ -1642,6 +1720,7 @@ val EnUsStrings = AppStrings().apply {
     dictErrTooLarge = "The dictionary is too large; split it into smaller files."
     dictErrBadJson = "The JSON is malformed. Check the braces and quotes."
     dictErrNoEntries = "The file contains no entries."
+    dictErrMissingFiles = "The matching .idx or .dict file is missing. A StarDict dictionary needs all three files (.ifo/.idx/.dict or .dict.dz); you can also pack them into a zip/tar.xz and import that."
     dictErrStore = "Could not save the dictionary. Check the free space on this device."
     library = "Library"
     libraryEmpty = "Your library is empty"
@@ -2046,13 +2125,13 @@ val FrFrStrings = AppStrings().apply {
     lookUp = "Rechercher"
     dictionaries = "Dictionnaires"
     dictionaryManage = "Bibliothèque de dictionnaires"
-    dictionarySubtitle = "Quatre intégrés, import libre"
+    dictionarySubtitle = "Six intégrés ; import libre ou téléchargement"
     dictionaryBuiltin = "Intégré"
     dictionaryImported = "Importé"
     dictionaryEntries = { "$it entrées" }
     dictionaryImport = "Importer un dictionnaire"
     dictionaryImportPickKind = "De quel type de dictionnaire s’agit-il ?"
-    dictionaryImportHint = "JSON, TSV ou CSV. Les fichiers importés restent sur cet appareil."
+    dictionaryImportHint = "JSON, TSV, CSV, fichiers .u8 CC-CEDICT/CFDICT, CSV ECDICT et dictionnaires StarDict (.ifo/.idx/.dict sélectionnés ensemble, ou une archive zip/tar.xz). La direction dépend du type choisi. Les fichiers importés restent sur cet appareil."
     dictionaryFormatTitle = "Format des dictionnaires"
     dictionaryFormatBody = """
         JSON (recommandé ; peut contenir un nom et un type) :
@@ -2063,7 +2142,11 @@ val FrFrStrings = AppStrings().apply {
         une entrée par ligne, le mot et la définition séparés par une TABULATION :
         apple [TAB] n. un fruit
         En-têtes facultatifs : « # name: … » et « # kind: en-zh ».
-        Types : en-zh, en-en, fr-zh, zh-zh.
+        Types : en-zh, en-en, fr-zh, zh-zh, zh-en, zh-fr.
+
+        Dictionnaires StarDict :
+        sélectionnez .ifo, .idx et .dict (ou .dict.dz) ensemble, ou l'archive (zip/tar.xz/tar.bz2).
+        Les balises HTML/Pango des entrées sont retirées automatiquement.
     """.trimIndent()
     dictionaryDeleteTitle = "Supprimer ce dictionnaire ?"
     dictionaryDeleteBody = { "« $it » sera supprimé. Vous pourrez l’importer à nouveau plus tard." }
@@ -2078,7 +2161,24 @@ val FrFrStrings = AppStrings().apply {
     dictionaryBuiltinEnEn = "Intégré ANG–ANG"
     dictionaryBuiltinFrZh = "Intégré FRA–CHI"
     dictionaryBuiltinZhZh = "Intégré CHI–CHI"
+    dictionaryKindZhEn = "CHI–ANG"
+    dictionaryKindZhFr = "CHI–FRA"
+    dictionaryBuiltinZhEn = "Intégré CHI–ANG"
+    dictionaryBuiltinZhFr = "Intégré CHI–FRA"
+    dictionaryLicenseNote = "ANG–ANG : WordNet 3.0 (Princeton WordNet License)\nhttps://wordnet.princeton.edu/\n" +
+        "CHI–CHI : Xinhua Dictionary + Modern Chinese Dictionary (MIT)\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
+        "ANG–CHI / FRA–CHI : FreeDict+WikDict (CC BY-SA 3.0)\nhttps://freedict.org/\n" +
+        "CHI–ANG : CC-CEDICT (CC BY-SA 4.0)\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
+        "CHI–FRA : CFDICT (CC BY-SA 3.0)\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
+        "Licences : https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
+        "Données communautaires, à titre indicatif."
     dictionaryImporting = "Importation…"
+    dictionarySourcesTitle = "Obtenir d’autres dictionnaires"
+    dictionarySourcesHint = "Touchez pour ouvrir la page de téléchargement dans le navigateur. Revenez ensuite ici et utilisez « Importer un dictionnaire ». L’application reste hors ligne."
+    dictionarySourceFreedictEnZh = "FreeDict ANG–CHI"
+    dictionarySourceFreedictFrZh = "FreeDict FRA–CHI"
+    dictionarySourceHandedict = "HanDeDict CHI–ALL"
+    dictionarySourceFreedictMore = "Autres paires FreeDict"
     dictionaryLoading = "Chargement…"
     dictionaryImportedDone = { "« $it » importé" }
     dictErrUnreadable = "Impossible de lire ce fichier."
@@ -2087,6 +2187,7 @@ val FrFrStrings = AppStrings().apply {
     dictErrTooLarge = "Le dictionnaire est trop volumineux ; divisez-le en plusieurs fichiers."
     dictErrBadJson = "Le JSON est incorrect. Vérifiez les accolades et les guillemets."
     dictErrNoEntries = "Le fichier ne contient aucune entrée."
+    dictErrMissingFiles = "Le fichier .idx ou .dict correspondant manque. Un dictionnaire StarDict a besoin des trois fichiers (.ifo/.idx/.dict ou .dict.dz) ; vous pouvez aussi les regrouper dans un zip/tar.xz puis l’importer."
     dictErrStore = "Impossible d’enregistrer le dictionnaire. Vérifiez l’espace libre."
     library = "Bibliothèque"
     libraryEmpty = "Votre bibliothèque est vide"

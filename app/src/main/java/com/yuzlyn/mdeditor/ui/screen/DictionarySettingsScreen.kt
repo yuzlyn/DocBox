@@ -1,8 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
-import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,17 +51,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryError
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryException
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryInfo
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryKind
+import com.yuzlyn.mdeditor.data.dictionary.DictionarySource
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryStore
 import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.dictionaryError
 import com.yuzlyn.mdeditor.ui.i18n.displayName
 import com.yuzlyn.mdeditor.ui.i18n.label
+import com.yuzlyn.mdeditor.ui.i18n.title
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,6 +85,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val store = remember { DictionaryStore(context) }
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
@@ -105,15 +108,15 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     }
 
     val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        // 多選：StarDict 辭書的索引與資料是分開的兩個檔案，一次只能選一個的話
+        // 使用者根本匯不進來。單檔格式（JSON／TSV／CSV）照樣只選一個就好。
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
             importing = true
-            // SAF 的 Uri 沒有檔名；書名、錯誤訊息都要靠這一個查詢。
-            val displayName = withContext(Dispatchers.IO) { queryDisplayName(context, uri) }
             val result = withContext(Dispatchers.IO) {
-                runCatching { store.import(uri, displayName, importKind) }
+                runCatching { store.import(uris, importKind) }
             }
             importing = false
             result.onSuccess { info ->
@@ -122,7 +125,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
             }.onFailure { failure ->
                 val message = (failure as? DictionaryException)?.let {
                     strings.dictionaryError(it.error, it.message)
-                } ?: strings.dictionaryError(DictionaryError.UNREADABLE, displayName)
+                } ?: strings.dictionaryError(DictionaryError.UNREADABLE, null)
                 snackbar.showSnackbar(message)
             }
         }
@@ -277,12 +280,52 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                     }
                 }
 
+                // 內建辭書只有六本；缺的語言（德語、俄語、瑞典語…）與更完整的
+                // 版本都得自己拿。按鈕只負責「用瀏覽器開啟下載頁」——App 本身
+                // 不發出任何請求，下載與解壓都在 App 之外完成。
+                Text(
+                    text = strings.dictionarySourcesHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                SegmentedListGroup(
+                    title = strings.dictionarySourcesTitle,
+                    rows = DictionarySource.entries.map { source ->
+                        SettingsRow(
+                            icon = Icons.Default.Download,
+                            title = source.title(strings),
+                            // 格式與條目數是語言中立的事實，直接由資料層帶過來；
+                            // 「約十萬條」這種等級用同一個 dictionaryEntries 換算。
+                            subtitle = buildString {
+                                append(source.format)
+                                if (source.entries > 0) {
+                                    append(" · ")
+                                    append(strings.dictionaryEntries(source.entries))
+                                }
+                            },
+                            onClick = { runCatching { uriHandler.openUri(source.url) } }
+                        )
+                    }
+                )
+
                 TextButton(
                     onClick = { showFormat = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(strings.dictionaryFormatTitle)
                 }
+
+                // CC BY-SA 要求標明出處；內建漢英／漢法的大詞庫不是我們寫的，
+                // 這句話放在詞庫管理頁，使用者不必翻說明頁才看得到。
+                Text(
+                    text = strings.dictionaryLicenseNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Space.s100)
+                )
 
                 Spacer(Modifier.size(Space.s200))
             }
@@ -293,7 +336,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { showKindPicker = false },
             title = { Text(strings.dictionaryImportPickKind) },
-            // 四個選項直接列出來；選完立刻開檔案選擇器，不再多一顆「確定」。
+            // 六個方向直接列出來；選完立刻開檔案選擇器，不再多一顆「確定」。
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     DictionaryKind.entries.forEach { kind ->
@@ -384,15 +427,3 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     }
 }
 
-/** 問 SAF 拿檔名；問不到就回 null，讓辭書改用類型代號當名字。 */
-private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.query(
-        uri,
-        arrayOf(OpenableColumns.DISPLAY_NAME),
-        null,
-        null,
-        null
-    )?.use { cursor ->
-        if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
-    }
-}.getOrNull()
