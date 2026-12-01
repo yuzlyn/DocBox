@@ -36,3 +36,6 @@ export-render/
 # 文案體檢的工作稿與腳本，只留在本機
 /docs/UI-COPY-*.md
 /tools/extract_ui_copy.py
+
+# 個人的學習規劃與求職資料，與本專案無關；倉庫是公開的，只留在本機
+/career/
