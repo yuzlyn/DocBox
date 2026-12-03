@@ -54,7 +54,7 @@ Notes are plain `.md` files inside a folder you pick through the system folder p
 
 ### Look and feel
 
-- Material 3 Expressive: Monet dynamic colour from the wallpaper, custom seed colours, dark mode, card shapes and bundled fonts.
+- Material 3 Expressive: Monet dynamic colour from the wallpaper, custom seed colours, dark mode and card shapes.
 - Import your own `.ttf` / `.otf` fonts and set a default for the editor and for the reader separately. Imported fonts can be deleted again.
 - Note background: Monet, a solid colour, or your own image (several can be imported). Text on an image can be forced dark or light.
 - Four languages: 繁體中文, 简体中文, English, Français. Switch at runtime, or leave it on *Follow system* so the app matches whatever the device is set to. Every screen is covered, including error messages.
