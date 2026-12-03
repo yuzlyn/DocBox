@@ -405,6 +405,12 @@ class MainActivity : ComponentActivity() {
                     val slowSpatialFloat = motion.slowSpatialSpec<Float>()
                     val slowEffects = motion.slowEffectsSpec<Float>()
                     val fastEffects = motion.fastEffectsSpec<Float>()
+                    // 返回只讓「被關掉的那一頁」動，下層完全不動；同一條 slow spring
+                    // 在進頁時有兩層一起走、還有新內容的入場分散注意力，在返回時卻只剩
+                    // 一張紙慢慢滑出去——看起來就是「等它走完」。所以返回改用 fast：
+                    // M3 的退出本來就比進場短，這裡把差距做足，兩種方向才不會一快一慢。
+                    val popSpatial = motion.fastSpatialSpec<IntOffset>()
+                    val popSpatialFloat = motion.fastSpatialSpec<Float>()
 
                     // 轉場只寫一份，每個 NavEntry 掛同一組，行為才會一致。
                     // 進頁：位移走 spatial、透明度走 effects，再疊一個 0.96→1 的放大。
@@ -433,9 +439,9 @@ class MainActivity : ComponentActivity() {
                         EnterTransition.None togetherWith (
                             slideOutOfContainer(
                                 AnimatedContentTransitionScope.SlideDirection.Right,
-                                slowSpatial
+                                popSpatial
                             ) + scaleOut(
-                                animationSpec = slowSpatialFloat,
+                                animationSpec = popSpatialFloat,
                                 targetScale = 0.98f
                             ) + fadeOut(fastEffects)
                             )
@@ -444,9 +450,9 @@ class MainActivity : ComponentActivity() {
                         EnterTransition.None togetherWith (
                             slideOutOfContainer(
                                 AnimatedContentTransitionScope.SlideDirection.Right,
-                                slowSpatial
+                                popSpatial
                             ) + scaleOut(
-                                animationSpec = slowSpatialFloat,
+                                animationSpec = popSpatialFloat,
                                 targetScale = 0.98f
                             ) + fadeOut(fastEffects)
                             )
