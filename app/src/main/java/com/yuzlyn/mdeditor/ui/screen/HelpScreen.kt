@@ -150,6 +150,13 @@ fun HelpScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                // 授權聲明：GPLv3 要求隨程式提供授權資訊；完整條文在 assets/licenses。
+                Text(
+                    text = doc.licenseNotice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 Text(
                     text = listOf(strings.appName, versionName)
                         .filter { it.isNotBlank() }

@@ -4,7 +4,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
 [![Material 3](https://img.shields.io/badge/Material%203-Expressive-6750A4.svg)](https://m3.material.io)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 DocBox（中文名「文书匣子」）是 Android 上的 Markdown 笔记本和阅读器，用 Kotlin、Jetpack Compose 与 Material 3 Expressive 写成。
 
@@ -140,7 +140,13 @@ tools/                           # 辅助脚本（生成测试书籍）
 
 ## 许可
 
-[MIT](LICENSE) © 2025 Yuzlyn
+DocBox 是自由软件：你可以依据自由软件基金会发布的 GNU 通用公共许可证第 3 版，或（由你选择）任何更新版本，重新分发和/或修改它。
+
+DocBox 分发时希望它有用，但不提供任何担保；甚至不提供适销性或特定用途适用性的默示担保。详情见 [GNU 通用公共许可证](LICENSE)。
+
+Copyright (C) 2025 Yuzlyn。
+
+第三方字体、词典、打包的 JavaScript 与示例文件仍适用各自的许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。完整条文在 [licenses/](licenses/)。
 
 ---
 

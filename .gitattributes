@@ -1,0 +1,18 @@
+# Keep line endings stable across Windows and Unix checkouts.
+* text=auto
+
+# Binary assets: never normalise or diff.
+*.ttf binary
+*.otf binary
+*.bin binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.epub binary
+*.mobi binary
+*.azw3 binary
+*.jar binary
+*.zip binary
