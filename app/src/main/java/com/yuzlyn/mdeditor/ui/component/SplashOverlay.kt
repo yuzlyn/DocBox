@@ -1,14 +1,13 @@
 package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import android.graphics.drawable.Drawable
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
+import kotlinx.coroutines.launch
 
 /**
  * 開屏標誌的邊長。
@@ -39,9 +39,6 @@ private val LOGO_SIZE = 160.dp
 /** 退場時標誌微放大，和背板一起淡出。 */
 private const val LOGO_GROW = 0.08f
 
-/** 開屏退場時長。 */
-private const val SPLASH_EXIT_MS = 240
-
 /**
  * App 自繪的開屏。
  *
@@ -49,12 +46,15 @@ private const val SPLASH_EXIT_MS = 240
  * 所以真正的開屏由這裡畫——底色是當前 `colorScheme.surface`，標誌是**桌面上那顆圖示**
  * （[LauncherIcon.currentIconBitmap]，字形與配色都跟使用者選的一致）。
  *
- * 退場沿用原本的手感：整層淡出、標誌放大 8%，240ms；期間吞掉觸控，
- * 避免使用者在淡出途中誤點到下面的頁面。
+ * 退場不再寫死 240ms 的 tween：背板淡出走 fast effects、標誌放大走 fast spatial，
+ * 放大只放在子協程，淡出結束就交棒——已經全透明的那一層不該再攔著觸控等彈簧落位。
+ * 這對應 designbookmark 的 Loading to success：不是「等動畫播完」，而是
+ * 「內容先到位，裝飾自然收掉」。期間吞掉觸控，避免使用者在淡出途中誤點到下面的頁面。
  *
  * @param icon 別名圖示的點陣；取不到時退回用 [glyph] 畫在主題 primary 上。
  * @param finish 設為 true 後開始退場，動畫結束回呼 [onFinished]。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplashOverlay(
     icon: Drawable?,
@@ -64,6 +64,7 @@ fun SplashOverlay(
     onFinished: () -> Unit
 ) {
     val density = LocalDensity.current
+    val motion = MaterialTheme.motionScheme
     // 別名圖示是自適應圖示（會自帶遮罩），點陣化之後就和桌面上那顆一模一樣。
     // 換算只做一次；取不到就留 null，走下面的退回畫法。
     val bitmap = remember(icon, density) {
@@ -74,13 +75,12 @@ fun SplashOverlay(
             }.getOrNull()
         }
     }
-    val progress = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
+    val grow = remember { Animatable(0f) }
     LaunchedEffect(finish) {
         if (!finish) return@LaunchedEffect
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = SPLASH_EXIT_MS, easing = FastOutSlowInEasing)
-        )
+        launch { grow.animateTo(targetValue = 1f, animationSpec = motion.fastSpatialSpec()) }
+        fade.animateTo(targetValue = 1f, animationSpec = motion.fastEffectsSpec())
         onFinished()
     }
 
@@ -88,8 +88,8 @@ fun SplashOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(surface)
-            .graphicsLayer { alpha = 1f - progress.value }
-            // 開屏期間不讓點擊穿透到下層：淡出的那 240ms 也不該誤觸。
+            .graphicsLayer { alpha = 1f - fade.value }
+            // 開屏期間不讓點擊穿透到下層：淡出的那幾幀也不該誤觸。
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -103,9 +103,9 @@ fun SplashOverlay(
                 .align(Alignment.Center)
                 .size(LOGO_SIZE)
                 .graphicsLayer {
-                    val grow = 1f + LOGO_GROW * progress.value
-                    scaleX = grow
-                    scaleY = grow
+                    val scale = 1f + LOGO_GROW * grow.value
+                    scaleX = scale
+                    scaleY = scale
                 }
                 // 自適應圖示通常已自帶遮罩；再裁一次圓角是為了在沒遮罩的機型上
                 // 也不會露出一塊方形底色。

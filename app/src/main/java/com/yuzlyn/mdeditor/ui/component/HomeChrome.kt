@@ -266,8 +266,13 @@ class FabMenuEntry(
  * 整疊像被吸回加號裡。若把全部列包在同一個 AnimatedVisibility 裡，
  * 收起只剩一次整體淡出，看起來就跟「直接消失」沒兩樣。
  *
+ * 手感對齊 designbookmark 的 Fan cards：每列從 0.6 倍以 fast spatial 彈出，
+ * 以右下角（加號的位置）為支點，像扇子一樣依序張開；收起走 fast 軌道、
+ * 順序反轉，才不會像被同時抽走。
+ *
  * 高度用 `expandVertically` / `shrinkVertically` 真的展開收合（不是只淡出），
- * 上面的列才會跟著一起滑動。
+ * 上面的列才會跟著一起滑動。高度走 default spatial 而不是 fast：
+ * 彈簧過衝會讓相鄰列在落位前後互相頂一下，看起來像整疊在抖。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -292,8 +297,8 @@ fun FabMenuRow(
         visibleState = visibility,
         enter = fadeIn(motion.defaultEffectsSpec<Float>()) +
                 scaleIn(
-                    animationSpec = motion.defaultSpatialSpec<Float>(),
-                    initialScale = 0.72f,
+                    animationSpec = motion.fastSpatialSpec<Float>(),
+                    initialScale = 0.6f,
                     // 以右下角為支點：看起來是從加號那個方向長出來。
                     transformOrigin = TransformOrigin(0.9f, 1f)
                 ) +
@@ -302,14 +307,14 @@ fun FabMenuRow(
                     expandFrom = Alignment.Bottom
                 ),
         // 與 enter 一一對應、規格相同，才是真正的反向播放。
-        exit = fadeOut(motion.defaultEffectsSpec<Float>()) +
+        exit = fadeOut(motion.fastEffectsSpec<Float>()) +
                 scaleOut(
-                    animationSpec = motion.defaultSpatialSpec<Float>(),
-                    targetScale = 0.72f,
+                    animationSpec = motion.fastSpatialSpec<Float>(),
+                    targetScale = 0.6f,
                     transformOrigin = TransformOrigin(0.9f, 1f)
                 ) +
                 shrinkVertically(
-                    animationSpec = motion.defaultSpatialSpec<IntSize>(),
+                    animationSpec = motion.fastSpatialSpec<IntSize>(),
                     shrinkTowards = Alignment.Bottom
                 )
     ) {

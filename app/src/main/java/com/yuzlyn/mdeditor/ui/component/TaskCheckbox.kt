@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -137,9 +139,14 @@ fun TaskCheckboxOverlay(
 /**
  * 一個小方框：未勾選是 2dp 描邊，勾選後填主色並畫出勾。
  *
- * 顏色與勾的出現都走 effects spring——這是狀態變化，不該彈跳；
+ * 顏色走 effects spring——這是狀態變化，不該彈跳；勾本身走 spatial，
+ * 像 designbookmark 的 Checkbox list：筆畫由起點「寫」到終點，不是整條淡入。
+ * 筆畫長度夾在 0..1，彈簧的過衝只表現在勾的尺寸上（0.85→1），
+ * 不會畫過終點再縮回來——那看起來會像抖了一下。
+ *
  * 尺寸不變，所以同一行的文字不會因此重排。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TaskCheckMark(
     checked: Boolean,
@@ -160,7 +167,7 @@ private fun TaskCheckMark(
     )
     val mark by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = motion.fastSpatialSpec(),
         label = "task-mark"
     )
 
@@ -172,26 +179,41 @@ private fun TaskCheckMark(
             cornerRadius = radius,
             style = Stroke(width = size.minDimension * 0.12f)
         )
-        if (mark > 0.01f) {
-            val w = size.width
-            val h = size.height
-            val pathEffect = PathEffect.cornerPathEffect(size.minDimension * 0.12f)
+        // 未勾選時 mark 停在 0（或 0 附近的彈簧餘量），沒有筆畫要畫。
+        if (mark <= 0.01f) return@Canvas
+        val progress = mark.coerceIn(0f, 1f)
+        val w = size.width
+        val h = size.height
+        val start = Offset(w * 0.27f, h * 0.52f)
+        val corner = Offset(w * 0.44f, h * 0.69f)
+        val end = Offset(w * 0.75f, h * 0.32f)
+        val firstLength = (corner - start).getDistance()
+        val secondLength = (end - corner).getDistance()
+        val drawn = (firstLength + secondLength) * progress
+        val pathEffect = PathEffect.cornerPathEffect(size.minDimension * 0.12f)
+        val strokeWidth = size.minDimension * 0.14f
+        val pop = mark.coerceIn(0f, 1.08f)
+        scale(scale = 0.85f + 0.15f * pop, pivot = Offset(w / 2f, h / 2f)) {
+            val firstPart = (drawn / firstLength).coerceIn(0f, 1f)
             drawLine(
-                color = markColor.copy(alpha = mark),
-                start = Offset(w * 0.27f, h * 0.52f),
-                end = Offset(w * 0.44f, h * 0.69f),
-                strokeWidth = size.minDimension * 0.14f,
+                color = markColor,
+                start = start,
+                end = start + (corner - start) * firstPart,
+                strokeWidth = strokeWidth,
                 cap = StrokeCap.Round,
                 pathEffect = pathEffect
             )
-            drawLine(
-                color = markColor.copy(alpha = mark),
-                start = Offset(w * 0.44f, h * 0.69f),
-                end = Offset(w * 0.75f, h * 0.32f),
-                strokeWidth = size.minDimension * 0.14f,
-                cap = StrokeCap.Round,
-                pathEffect = pathEffect
-            )
+            if (drawn > firstLength + 0.01f) {
+                val secondPart = ((drawn - firstLength) / secondLength).coerceIn(0f, 1f)
+                drawLine(
+                    color = markColor,
+                    start = corner,
+                    end = corner + (end - corner) * secondPart,
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round,
+                    pathEffect = pathEffect
+                )
+            }
         }
     }
 }

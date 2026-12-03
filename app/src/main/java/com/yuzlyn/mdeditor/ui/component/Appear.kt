@@ -1,10 +1,10 @@
 package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -47,14 +47,19 @@ private const val APPEAR_MAX_STEPS = 10
  * 錯開的步進（預設 45ms）與上浮距離（24dp）是設計值——M3 有彈簧 token，
  * 但沒有規定列表要怎麼錯開，這兩項屬於本專案的排版決定。
  *
- * 位移與透明度共用同一個進度：透明度夾在 0..1，所以回彈只表現在位移上，
- * 不會出現「先變透明再彈回來」的閃爍。
+ * 三條視覺屬性共用同一個進度：[translationY] 與 [scale] 走 `fastSpatialSpec()`，
+ * 透明度夾在 0..1。透明度和位移共用進度是效能考量（一屏 16 張卡就少 16 條彈簧），
+ * 夾住之後回彈只表現在位置與尺寸上，不會出現「先變透明再彈回來」的閃爍。
+ *
+ * 0.94→1 的尺寸變化來自 designbookmark 的 Expand card：卡片是「長出來」的，
+ * 不是單純淡入；位移與尺寸用同一條曲線，兩者才不會各彈各的。
  *
  * @param enabled 給延遲列表用：只有「頁面剛進來那一屏」要播。清單是懶載入的，
  *   之後捲進來的項目若也重播，每滑一段就浮一次，比沒有動效更糟。
  *   這個值只在第一次組合時讀，之後改它不會補播或中斷。
  * @param modifier 套在外層 Box 上，用來把 `animateItem` 一起掛上去。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Appear(
     index: Int,
@@ -64,16 +69,16 @@ internal fun Appear(
     offset: Dp = 24.dp,
     content: @Composable () -> Unit
 ) {
+    val motion = MaterialTheme.motionScheme
     val progress = remember { Animatable(if (enabled) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (!enabled) return@LaunchedEffect
         delay(index.coerceIn(0, APPEAR_MAX_STEPS) * stepMillis)
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.72f,
-                stiffness = Spring.StiffnessMediumLow
-            )
+            // fast 對應「小元件」：卡片進場要跟手，等 default 的慢彈簧會讓錯開
+            // 累積成一段拖尾；回彈幅度也只夠讓眼睛讀到「浮上來」。
+            animationSpec = motion.fastSpatialSpec()
         )
     }
     val p = progress.value
@@ -83,6 +88,9 @@ internal fun Appear(
             .graphicsLayer {
                 alpha = p.coerceIn(0f, 1f)
                 translationY = (1f - p) * offset.toPx()
+                val grow = 0.94f + 0.06f * p
+                scaleX = grow
+                scaleY = grow
             }
     ) {
         content()

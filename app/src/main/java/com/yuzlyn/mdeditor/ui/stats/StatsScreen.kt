@@ -164,35 +164,41 @@ fun StatsScreen(
 
             item {
                 NarrowColumn {
-                    HeroCard(
-                        seconds = totals.readSeconds,
-                        summary = buildString {
-                            append(strings.statsBooksCount(totals.booksRead))
-                            append(" · ")
-                            append(strings.statsDocsCount(totals.docsEdited))
-                        }
-                    )
+                    // 統計頁的數字是主角：和招呼卡一起用同一支 Appear 錯開進場，
+                    // 整頁才不會只有最上面那張卡有動效、下面突然靜止。
+                    Appear(index = 1) {
+                        HeroCard(
+                            seconds = totals.readSeconds,
+                            summary = buildString {
+                                append(strings.statsBooksCount(totals.booksRead))
+                                append(" · ")
+                                append(strings.statsDocsCount(totals.docsEdited))
+                            }
+                        )
+                    }
                 }
             }
 
             item {
                 NarrowColumn {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s150)) {
-                        StatTile(
-                            label = strings.statsBooks,
-                            value = totals.booksRead.toString(),
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatTile(
-                            label = strings.statsDocs,
-                            value = totals.docsOpened.toString(),
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatTile(
-                            label = strings.statsEdits,
-                            value = totals.editCount.toString(),
-                            modifier = Modifier.weight(1f)
-                        )
+                    Appear(index = 2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.s150)) {
+                            StatTile(
+                                label = strings.statsBooks,
+                                value = totals.booksRead.toString(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatTile(
+                                label = strings.statsDocs,
+                                value = totals.docsOpened.toString(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatTile(
+                                label = strings.statsEdits,
+                                value = totals.editCount.toString(),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }

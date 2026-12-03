@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -145,7 +146,7 @@ import kotlin.math.roundToInt
  * 版面是「一整頁書 + 兩層浮動控制列」，而且**控制列預設是收起來的**：
  * 打開就是書頁，點一下中間才叫出上下的控制列。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ReaderScreen(
     uriString: String,
@@ -162,6 +163,9 @@ fun ReaderScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    // 書頁本身不參與動效，只有上下兩條控制列會進出；兩條都吃同一組
+    // effects/spatial 規格，否則同一手勢叫出來的控制列會一快一慢。
+    val motion = MaterialTheme.motionScheme
     // 跟隨系統時 settings.language 是 SYSTEM，得先換算，否則中文書會走西文斷行。
     val chinese = settings.language.resolved().let {
         it == AppLanguage.ZH_CN || it == AppLanguage.ZH_TW
@@ -397,8 +401,12 @@ fun ReaderScreen(
 
         AnimatedVisibility(
             visible = chromeVisible && current != null,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
+            // 進場走 default（full-screen 元素）、退場走 fast：先清場再回到書頁，
+            // 和抽屜／多選頂欄同一套節奏；預設的 AnimatedVisibility 規格不在 motionScheme 上。
+            enter = fadeIn(motion.defaultEffectsSpec()) +
+                    slideInVertically(animationSpec = motion.defaultSpatialSpec()) { -it },
+            exit = fadeOut(motion.fastEffectsSpec()) +
+                    slideOutVertically(animationSpec = motion.fastSpatialSpec()) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
             ReaderTopBar(
@@ -414,8 +422,10 @@ fun ReaderScreen(
 
         AnimatedVisibility(
             visible = chromeVisible && current != null,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it },
+            enter = fadeIn(motion.defaultEffectsSpec()) +
+                    slideInVertically(animationSpec = motion.defaultSpatialSpec()) { it },
+            exit = fadeOut(motion.fastEffectsSpec()) +
+                    slideOutVertically(animationSpec = motion.fastSpatialSpec()) { it },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             ReaderBottomBar(
