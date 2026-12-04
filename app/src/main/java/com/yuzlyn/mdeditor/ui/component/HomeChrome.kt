@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,11 +48,16 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -63,6 +70,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -73,15 +81,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.yuzlyn.mdeditor.data.settings.NoteLayout
+import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
+import com.yuzlyn.mdeditor.ui.screen.Avatar
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.delay
 
@@ -259,21 +277,448 @@ class FabMenuEntry(
     val onClick: () -> Unit
 )
 
+
+// ── 常駐側欄 ──────────────────────────────────────────────────────────────
+
 /**
- * 加號選單的一列，帶錯開的進出場。
+ * 側欄要不要展開。
  *
- * 每一列自己管展開／收起：離加號最近的先出，收起時也由它先收，
- * 整疊像被吸回加號裡。若把全部列包在同一個 AnimatedVisibility 裡，
- * 收起只剩一次整體淡出，看起來就跟「直接消失」沒兩樣。
+ * 條件是「夠寬 **而且** 是橫屏」，兩者缺一不可：
+ * - 只看到寬度：1024dp 的平板豎屏也會展開，256dp 的側欄就吃掉四分之一，
+ *   而豎屏本來就有完整的高度可以放頂欄。
+ * - 只看到方向：橫屏手機（約 900×400dp）也會展開，內容只剩 600dp 出頭，得不償失。
  *
- * 手感對齊 designbookmark 的 Fan cards：每列從 0.6 倍以 fast spatial 彈出，
- * 以右下角（加號的位置）為支點，像扇子一樣依序張開；收起走 fast 軌道、
- * 順序反轉，才不會像被同時抽走。
- *
- * 高度用 `expandVertically` / `shrinkVertically` 真的展開收合（不是只淡出），
- * 上面的列才會跟著一起滑動。高度走 default spatial 而不是 fast：
- * 彈簧過衝會讓相鄰列在落位前後互相頂一下，看起來像整疊在抖。
+ * 收回的是頂欄形態（搜尋膠囊、排版、排序、頭像），不是另一條窄軌：
+ * 這一版沒有第二種側欄，少一種形態就少一處要對齊的地方。
+ * 判斷仍用 `LocalConfiguration`：`BoxWithConstraints` 第一幀可能量到 0，
+ * 會讓側欄先以 0 寬出現再撐開，閃一下。
  */
+@Composable
+fun useExpandedSideBar(): Boolean {
+    val config = LocalConfiguration.current
+    return config.screenWidthDp >= 840 && config.screenWidthDp > config.screenHeightDp
+}
+
+/**
+ * 常駐側欄寬度。
+ *
+ * 取 **M3 的展開態導航欄（expanded navigation rail）256dp**：這一欄放的是圖示 + 文字的一列列導覽，
+ * 不是 360dp 的抽屜內容；80dp 的收合態窄軌放不下搜尋欄，360dp 又會把 1205dp 的橫屏逼到只剩 845dp。
+ *
+ * **我的設計決定（不在 M3 規格內）**：把「搜尋欄」也放進這條導覽欄。M3 的展開態導航欄沒有搜尋，
+ * 但筆記與書庫的搜尋是這一類 App 最常用的一個動作，放進常駐欄比留在頂欄少一次視線往返。
+ */
+val SideBarWidth = 256.dp
+
+/**
+ * 側欄上半部那個搜尋位置。
+ *
+ * 兩頁共用同一個位置、同一種外觀，但行為不同：書庫的書全在記憶體裡，就地輸入過濾最快；
+ * 筆記的搜尋是一整頁（有篩選、有高亮預覽），側欄只當入口。
+ * 用密封介面而不是一堆 nullable 參數，是因為**兩種形態互斥**：
+ * 同時傳 query 與 onClick 是無意義的組合，型別上就讓它不存在。
+ */
+sealed interface SideBarSearch {
+    /** 就地輸入（書庫）。 */
+    class Field(
+        val query: String,
+        val placeholder: String,
+        val onQueryChange: (String) -> Unit
+    ) : SideBarSearch
+
+    /** 跳去搜尋頁（筆記）。 */
+    class Entry(val label: String, val onClick: () -> Unit) : SideBarSearch
+}
+
+/**
+ * 主導覽：現在在哪一頁、要去哪一頁。
+ *
+ * 抽屜（手機、平板豎屏）與常駐側欄（平板橫屏）讀**同一份**：兩邊各寫一份清單，
+ * 早晚會出現「抽屜有統計、側欄沒有」這種漂移，而使用者只會覺得其中一個壞了。
+ */
+class HomeNav(
+    val notesSelected: Boolean,
+    val notebookSelected: Boolean,
+    val librarySelected: Boolean,
+    val statsSelected: Boolean,
+    /** 站在設定（含主題／字體／字典…這些子頁）時亮著「設定」。 */
+    val settingsSelected: Boolean = false,
+    val helpSelected: Boolean = false,
+    /** 支持作者頁也算「作者」。 */
+    val authorSelected: Boolean = false,
+    /** 統計整個關掉時不收這一列：留一個點了什麼都不能做的入口，比沒有更糟。 */
+    val showStats: Boolean,
+    val onOpenNotes: () -> Unit,
+    val onOpenNotebooks: () -> Unit,
+    val onOpenLibrary: () -> Unit,
+    val onOpenStats: () -> Unit,
+    val onManageFolders: () -> Unit,
+    val onOpenSettings: () -> Unit,
+    val onOpenHelp: () -> Unit,
+    val onOpenAuthor: () -> Unit
+)
+
+/** 導覽組：去哪裡。統計可在設定裡關掉，關了就不長這一列。 */
+private fun HomeNav.primaryEntries(strings: AppStrings): List<DrawerEntry> = buildList {
+    add(DrawerEntry(Icons.AutoMirrored.Filled.Note, strings.allNotes, notesSelected, onOpenNotes))
+    add(DrawerEntry(Icons.Default.Folder, strings.notebooks, notebookSelected, onOpenNotebooks))
+    add(
+        DrawerEntry(
+            Icons.AutoMirrored.Filled.MenuBook,
+            strings.library,
+            librarySelected,
+            onOpenLibrary
+        )
+    )
+    if (showStats) {
+        add(DrawerEntry(Icons.Default.Insights, strings.stats, statsSelected, onOpenStats))
+    }
+    add(DrawerEntry(Icons.Default.FolderOpen, strings.libraryManageFolders, false, onManageFolders))
+}
+
+/** 動作與設定組：不帶選中狀態，點完就離開（或開一個面板）。 */
+private fun HomeNav.secondaryEntries(strings: AppStrings): List<DrawerEntry> = listOf(
+    // 「更換資料夾」搬到「設定」裡面了：側欄與抽屜只留真正的目的地。
+    DrawerEntry(Icons.Default.Settings, strings.settings, settingsSelected, onOpenSettings),
+    DrawerEntry(Icons.AutoMirrored.Filled.HelpOutline, strings.help, helpSelected, onOpenHelp),
+    // 作者頁排在說明之後、同一組裡：兩者都是「看資料」，但作者頁是獨立目的地。
+    DrawerEntry(Icons.Default.Person, strings.authorTitle, authorSelected, onOpenAuthor)
+)
+
+/**
+ * 平板（橫屏、≥840dp）常駐側欄。
+ *
+ * 這一條**就是導覽本身**，不是「點開才有東西」的抽屜：橫屏時左邊一直站著，
+ * 全部筆記／筆記本／書庫／統計／資料夾都在這裡直接點，不必先按一顆展開鈕。
+ * 手機與平板豎屏沒有它，走頂欄 + 模态抽屜（兩邊讀同一份 [HomeNav]）。
+ *
+ * 幾個刻意的取捨：
+ * - 選中列用 `secondaryContainer` 膠囊，是這一欄唯一「有狀態」的顏色；
+ *   搜尋、排版、排序、設定都不帶色，否則整條欄會有四、五個東西同時在喊「選我」。
+ * - 一列 48dp、圖示 + 文字：260dp 的寬度足夠寫清楚，不該再讓使用者在平板上猜圖示。
+ * - 中間那一段（導覽 + 本頁動作 + 設定）可以捲：橫屏只有 750dp 高，
+ *   再加上大字号，固定高度一定會切掉最後一列。
+ * - 底色用 `surfaceContainerLow`：和內容區的 `surface` 差一階，深色模式下這一階
+ *   （tone 18 對 8）足以看出「左邊是一條獨立的欄」，不必再加陰影。
+ */
+@Composable
+fun HomeSideBar(
+    avatarPath: String,
+    /** 個人名片上的暱稱；沒填就顯示「個人名片」，不留一行空白。 */
+    nickname: String,
+    nav: HomeNav,
+    layout: NoteLayout,
+    onToggleLayout: () -> Unit,
+    onOpenSort: () -> Unit,
+    onOpenProfile: () -> Unit,
+    search: SideBarSearch,
+    /**
+     * 排版與排序是「主頁」的動作：在設定、統計、說明這些頁面上按了沒有意義，
+     * 所以那些頁面只留搜尋，不讓一排按鈕裡藏著兩個按了沒反應的。
+     */
+    pageTools: Boolean = true
+) {
+    val strings = LocalAppStrings.current
+    // 書庫：搜尋是一個圖示，點開才變成輸入框。筆記：圖示直接跳搜尋頁（search 是 Entry）。
+    val searchField = search as? SideBarSearch.Field
+    // 已經有搜尋條件時，側欄預設就該是展開的：側欄在進出全屏時會被重建，
+    // 若收着，清單卻還被一個看不見的關鍵字過濾著——使用者只會覺得「書不見了」。
+    var searchExpanded by remember {
+        mutableStateOf(searchField != null && searchField.query.isNotEmpty())
+    }
+    val searchLabel = when (search) {
+        is SideBarSearch.Field -> search.placeholder
+        is SideBarSearch.Entry -> search.label
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(SideBarWidth),
+        // M3 的區域配色：內容區用 `surface`，**導覽區用 `surface container`**。
+        // 深色模式下兩者差 12 個 tone（8 對 20），一眼就看得出左邊是一條獨立的欄。
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Row(modifier = Modifier.fillMaxHeight()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(SideBarWidth)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    // M3 導覽欄的水平內距 12dp：選中指示器與欄緣之間那一圈留白。
+                    .padding(horizontal = Space.s150, vertical = Space.s200),
+                horizontalAlignment = Alignment.Start
+            ) {
+                // 標頭只剩應用名：這一版沒有「展開」這個動作，硬留一顆選單鈕
+                // 只會讓人以為側欄還能再展開一次。
+                Text(
+                    text = strings.appName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = Space.s150, top = Space.s100)
+                )
+
+                Spacer(modifier = Modifier.height(Space.s200))
+
+                // 搜尋、排版、排序排成一列圓鈕：三個都是「這一頁的動作」，不是目的地，
+                // 佔一整條 48dp 的搜尋欄只是把下面的導覽往下推。
+                if (searchField != null && searchExpanded) {
+                    SideBarSearchField(
+                        field = searchField,
+                        onClose = {
+                            // 收起就一併清掉條件：否則清單還被一個看不見的關鍵字過濾著。
+                            searchField.onQueryChange("")
+                            searchExpanded = false
+                        }
+                    )
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Space.s100),
+                        modifier = Modifier.padding(start = Space.s50)
+                    ) {
+                        RailButton(
+                            icon = Icons.Default.Search,
+                            description = searchLabel,
+                            onClick = {
+                                // 書庫的搜尋是就地過濾，展開成輸入框；其餘頁面直接跳搜尋頁。
+                                if (searchField != null) {
+                                    searchExpanded = true
+                                } else {
+                                    (search as? SideBarSearch.Entry)?.onClick?.invoke()
+                                }
+                            }
+                        )
+                        if (pageTools) {
+                            RailButton(
+                                icon = if (layout == NoteLayout.MASONRY) {
+                                    Icons.AutoMirrored.Rounded.ViewList
+                                } else {
+                                    Icons.Rounded.GridView
+                                },
+                                description = strings.toggleLayout,
+                                onClick = onToggleLayout
+                            )
+                            RailButton(
+                                icon = Icons.Rounded.Sort,
+                                description = strings.sort,
+                                onClick = onOpenSort
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(Space.s150))
+
+                // 中段可捲：橫屏高度有限，大字号時最後幾列不能就這樣被切掉。
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Space.s50)
+                ) {
+                    nav.primaryEntries(strings).forEach { entry ->
+                        SideBarRow(
+                            icon = entry.icon,
+                            label = entry.label,
+                            selected = entry.selected,
+                            onClick = entry.onClick
+                        )
+                    }
+                    SideBarDivider()
+                    nav.secondaryEntries(strings).forEach { entry ->
+                        SideBarRow(
+                            icon = entry.icon,
+                            label = entry.label,
+                            // 這一組也有選中狀態：站在設定／說明／作者頁時要亮對應那一列。
+                            // 之前漏傳 selected，三頁點進去都沒有膠囊高光。
+                            selected = entry.selected,
+                            onClick = entry.onClick
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(Space.s150))
+
+                // 個人入口固定在底部：位置不動，眼睛不必每次重新找。
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.s150),
+                    modifier = Modifier.padding(start = Space.s150)
+                ) {
+                    Avatar(
+                        avatarPath = avatarPath,
+                        size = Space.s500,
+                        contentDescription = strings.profileTitle,
+                        onClick = onOpenProfile
+                    )
+                    Text(
+                        text = nickname.ifBlank { strings.profileTitle },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            VerticalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+        }
+    }
+}
+
+
+/**
+ * 側欄展開後的搜尋輸入框（只有書庫用得到）。
+ *
+ * 點搜尋圖示那一刻才出現，並自動取得焦點、彈出鍵盤——多按一次「這裡可以打字」很煩。
+ * 右端那顆 × 同時負責「清條件」與「收回去」：清單若還被一個看不見的關鍵字過濾著，
+ * 使用者只會覺得書消失了。
+ */
+@Composable
+private fun SideBarSearchField(
+    field: SideBarSearch.Field,
+    onClose: () -> Unit
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(Space.s600),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = Space.s200, end = Space.s50),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.s150)
+        ) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                modifier = Modifier.size(Space.s250),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                if (field.query.isEmpty()) {
+                    Text(
+                        text = field.placeholder,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = field.query,
+                    onValueChange = field.onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+            }
+            CircleIconButton(
+                icon = Icons.Default.Close,
+                description = LocalAppStrings.current.clear,
+                onClick = onClose
+            )
+        }
+    }
+}
+
+/** 側欄分組之間的髮絲線：導覽、本頁動作、設定是三個不同性質的群組。 */
+@Composable
+private fun SideBarDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = Space.s100, vertical = Space.s50),
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
+}
+
+/**
+ * 側欄的一列：48dp 高、整列可點、圖示與文字同一個左緣。
+ *
+ * 選中與否只影響容器色與圖示色，而且走 effects spring——換頁那一下不能「啪」地跳色。
+ * 未選中不塗色：常駐側欄一列接一列，每一列都帶底色的話就分不出哪一列是「現在位置」。
+ */
+@Composable
+private fun SideBarRow(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    val motion = MaterialTheme.motionScheme
+    val container by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = motion.defaultEffectsSpec(),
+        label = "sidebar-row-container"
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = motion.defaultEffectsSpec(),
+        label = "sidebar-row-content"
+    )
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // **我的設計決定（M3 是 56dp）**：列高取 48dp。這一欄有 11 列，
+            // 56dp 光是列表就 616dp，753dp 的橫屏連同標頭、搜尋、頭像一定放不下；
+            // 48dp 仍是 M3 的最小觸控尺寸，圖示 24dp、標籤 label large 都不變。
+            .height(Space.s600)
+            // 圓角取膠囊形：整列寬，波紋收邊才不會出現直角方塊。
+            .clip(CircleShape)
+            .background(container)
+            .pressRipple(interactionSource = interaction, shape = CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = Space.s200),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s150)
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(Space.s300),
+            tint = content
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FabMenuRow(
@@ -401,23 +846,9 @@ fun HomeDrawer(
      * 抽屜動畫的第一幀正好和整頁重組撞在一起，看起來就是卡一下。
      */
     open: State<Boolean>,
-    notesSelected: Boolean,
-    notebookSelected: Boolean,
-    librarySelected: Boolean,
-    statsSelected: Boolean,
-    /** 統計整個關掉時不收這一列：留一個點了什麼都不能做的入口，比沒有更糟。 */
-    showStats: Boolean,
-    onDismiss: () -> Unit,
-    onOpenNotes: () -> Unit,
-    onOpenNotebooks: () -> Unit,
-    onOpenLibrary: () -> Unit,
-    onOpenStats: () -> Unit,
-    onManageFolders: () -> Unit,
-    onChangeFolder: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenHelp: () -> Unit,
-    /** 作者頁自成一列，不再只能從「說明」的頁尾連結鑽進去。 */
-    onOpenAuthor: () -> Unit
+    /** 與平板側欄同一份導覽：清單、順序、選中狀態都只寫在 [HomeNav] 裡。 */
+    nav: HomeNav,
+    onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val motion = MaterialTheme.motionScheme
@@ -555,69 +986,9 @@ fun HomeDrawer(
                 )
 
                 // 固定內容。上面幾列是「去哪裡」（統計可關），下面四列是動作與設定。
-                // 統計接著書庫排在導覽組裡：它是第三個主頁，不是設定項。
-                val navEntries = buildList {
-                    add(
-                        DrawerEntry(
-                            Icons.AutoMirrored.Filled.Note,
-                            strings.allNotes,
-                            notesSelected,
-                            onOpenNotes
-                        )
-                    )
-                    add(
-                        DrawerEntry(
-                            Icons.Default.Folder,
-                            strings.notebooks,
-                            notebookSelected,
-                            onOpenNotebooks
-                        )
-                    )
-                    add(
-                        DrawerEntry(
-                            Icons.AutoMirrored.Filled.MenuBook,
-                            strings.library,
-                            librarySelected,
-                            onOpenLibrary
-                        )
-                    )
-                    if (showStats) {
-                        add(
-                            DrawerEntry(
-                                Icons.Default.Insights,
-                                strings.stats,
-                                statsSelected,
-                                onOpenStats
-                            )
-                        )
-                    }
-                    add(
-                        DrawerEntry(
-                            Icons.Default.FolderOpen,
-                            strings.libraryManageFolders,
-                            false,
-                            onManageFolders
-                        )
-                    )
-                }
-                val entries = navEntries + listOf(
-                    DrawerEntry(Icons.Default.SdCard, strings.changeFolder, false, onChangeFolder),
-                    DrawerEntry(Icons.Default.Settings, strings.settings, false, onOpenSettings),
-                    DrawerEntry(
-                        Icons.AutoMirrored.Filled.HelpOutline,
-                        strings.help,
-                        false,
-                        onOpenHelp
-                    ),
-                    // 作者頁排在說明之後、同一組裡：兩者都是「看資料」，但作者頁
-                    // 是獨立目的地，不該再從說明頁尾的一行字才找得到。
-                    DrawerEntry(
-                        Icons.Default.Person,
-                        strings.authorTitle,
-                        false,
-                        onOpenAuthor
-                    )
-                )
+                // 清單本身來自 HomeNav：平板側欄讀的是同一份，兩邊不會漂。
+                val navEntries = nav.primaryEntries(strings)
+                val entries = navEntries + nav.secondaryEntries(strings)
 
                 entries.forEachIndexed { index, entry ->
                     NavigationDrawerItem(

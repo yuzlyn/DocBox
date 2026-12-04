@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -170,12 +171,7 @@ fun ProfileScreen(
                     Text(strings.profileTitle, style = MaterialTheme.typography.titleLarge)
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = strings.back
-                        )
-                    }
+                    BackNavigationIcon(onBack = onBack, description = strings.back)
                 }
             )
         },

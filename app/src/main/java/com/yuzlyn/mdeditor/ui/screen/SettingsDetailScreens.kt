@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -89,9 +90,7 @@ internal fun SettingsDetailScaffold(
                 windowInsets = WindowInsets.statusBars,
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
+                    BackNavigationIcon(onBack = onBack, description = null)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,

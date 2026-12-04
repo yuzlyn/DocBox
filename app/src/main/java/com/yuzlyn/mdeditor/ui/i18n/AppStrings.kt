@@ -19,6 +19,10 @@ class AppStrings {
     lateinit var allNotes: String
     lateinit var notebooks: String
     lateinit var changeFolder: String
+
+    /** 設定頁的「筆記資料夾」分組標題與說明。 */
+    lateinit var folderSection: String
+    lateinit var folderSectionHint: String
     lateinit var settings: String
     lateinit var help: String
     lateinit var searchNotes: String
@@ -44,6 +48,10 @@ class AppStrings {
     lateinit var preview: String
     lateinit var backToEdit: String
     lateinit var previewSettings: String
+
+    /** 編輯器頂欄的「全螢幕」與「離開全螢幕」。 */
+    lateinit var editorEnterFullscreen: String
+    lateinit var editorExitFullscreen: String
     lateinit var insert: String
     lateinit var style: String
     lateinit var format: String
@@ -567,6 +575,8 @@ val ZhTwStrings = AppStrings().apply {
     allNotes = "全部筆記"
     notebooks = "筆記本"
     changeFolder = "更換資料夾"
+    folderSection = "筆記資料夾"
+    folderSectionHint = "存放 Markdown 檔案的位置"
     settings = "設定"
     help = "說明"
     searchNotes = "搜尋筆記"
@@ -592,6 +602,8 @@ val ZhTwStrings = AppStrings().apply {
     preview = "預覽"
     backToEdit = "返回編輯"
     previewSettings = "預覽設定"
+    editorEnterFullscreen = "全螢幕"
+    editorExitFullscreen = "離開全螢幕"
     insert = "插入"
     style = "樣式"
     format = "格式"
@@ -1034,6 +1046,8 @@ val ZhCnStrings = AppStrings().apply {
     allNotes = "全部笔记"
     notebooks = "笔记本"
     changeFolder = "更换文件夹"
+    folderSection = "笔记文件夹"
+    folderSectionHint = "存放 Markdown 文件的位置"
     settings = "设置"
     help = "说明"
     searchNotes = "搜索笔记"
@@ -1059,6 +1073,8 @@ val ZhCnStrings = AppStrings().apply {
     preview = "预览"
     backToEdit = "返回编辑"
     previewSettings = "预览设置"
+    editorEnterFullscreen = "全屏"
+    editorExitFullscreen = "退出全屏"
     insert = "插入"
     style = "样式"
     format = "格式"
@@ -1501,6 +1517,8 @@ val EnUsStrings = AppStrings().apply {
     allNotes = "All notes"
     notebooks = "Notebooks"
     changeFolder = "Change folder"
+    folderSection = "Notes folder"
+    folderSectionHint = "Where your Markdown files live"
     settings = "Settings"
     help = "Help"
     searchNotes = "Search notes"
@@ -1526,6 +1544,8 @@ val EnUsStrings = AppStrings().apply {
     preview = "Preview"
     backToEdit = "Back to editing"
     previewSettings = "Preview settings"
+    editorEnterFullscreen = "Fullscreen"
+    editorExitFullscreen = "Exit fullscreen"
     insert = "Insert"
     style = "Style"
     format = "Format"
@@ -1967,6 +1987,8 @@ val FrFrStrings = AppStrings().apply {
     allNotes = "Toutes les notes"
     notebooks = "Carnets"
     changeFolder = "Changer de dossier"
+    folderSection = "Dossier des notes"
+    folderSectionHint = "Emplacement des fichiers Markdown"
     settings = "Paramètres"
     help = "Aide"
     searchNotes = "Rechercher des notes"
@@ -1992,6 +2014,8 @@ val FrFrStrings = AppStrings().apply {
     preview = "Aperçu"
     backToEdit = "Retour à l'édition"
     previewSettings = "Réglages de l'aperçu"
+    editorEnterFullscreen = "Plein écran"
+    editorExitFullscreen = "Quitter le plein écran"
     insert = "Insérer"
     style = "Style"
     format = "Format"

@@ -54,6 +54,7 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -133,7 +134,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
@@ -162,7 +162,8 @@ import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
 import com.yuzlyn.mdeditor.ui.component.RailButton
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
-import com.yuzlyn.mdeditor.ui.component.masonryColumns
+import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
+import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
@@ -207,6 +208,14 @@ fun MainScreen(
      */
     onSettingsChange: ((AppSettings) -> AppSettings) -> Unit,
     avatarPath: String,
+    /**
+     * 平板側欄的「排序」只送一個請求進來。
+     *
+     * 側欄已經提到導覽之上，不在這一頁裡面；但排序面板（三個單選）帶著這一頁自己的
+     * 暫時狀態，硬搬上去會變成全域狀態。用「請求 → 這一頁開面板 → 回報已處理」最小化耦合。
+     */
+    sortRequest: Boolean = false,
+    onSortRequestHandled: () -> Unit = {},
     section: HomeSection,
     onSectionChange: (HomeSection) -> Unit,
     /** 目前在看的筆記本；null 就是「全部筆記」。放在主頁之上，抽屜才能清掉它。 */
@@ -295,6 +304,13 @@ fun MainScreen(
 
     var showNewNoteDialog by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
+    // 平板側欄送來的「開排序」請求：轉成這一頁自己的面板狀態再回報已處理。
+    LaunchedEffect(sortRequest) {
+        if (sortRequest) {
+            showSortSheet = true
+            onSortRequestHandled()
+        }
+    }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val folderLauncher = rememberLauncherForActivityResult(
@@ -438,8 +454,8 @@ fun MainScreen(
             // 視窗寬度直接取自 Configuration，而不是 BoxWithConstraints：
             // 後者第一帧可能量到 0，`expanded` 會 false→true 閃一下，
             // 側欄就變成「每次進首頁都從 0 寬展開」——既露縫，又讓整頁重新測量（卡頓）。
-            val windowWidth = LocalConfiguration.current.screenWidthDp.dp
-            val expanded = windowWidth >= 840.dp
+            // 條件（夠寬 + 橫屏）集中在 useExpandedSideBar，兩個主頁讀同一支。
+            val expanded = useExpandedSideBar()
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
@@ -519,34 +535,8 @@ fun MainScreen(
                 }
             }
             Box(modifier = Modifier.fillMaxSize()) {
-                Row(modifier = Modifier.fillMaxSize()) {
-                // 側欄用「展開／收起」進場：旋轉或視窗尺寸變化時，欄位是滑出來的，
-                // 不是突然出現把內容擠走。
-                // 側欄不做任何進場動畫：它一出現就佔著左邊 80dp，
-                // 只要有淡入或展開，那 80dp 在動畫期間就是一片空白——看起來就是「左邊空了」。
-                // 旋轉本來就是一次大幅度的視覺變化，直接切換反而最乾淨。
-                if (expanded) {
-                    HomeSideRail(
-                        avatarPath = avatarPath,
-                        noteLayout = settings.noteLayout,
-                        onToggleLayout = {
-                            onSettingsChange { current ->
-                                current.copy(
-                                    noteLayout = if (current.noteLayout == NoteLayout.MASONRY) {
-                                        NoteLayout.LIST
-                                    } else {
-                                        NoteLayout.MASONRY
-                                    }
-                                )
-                            }
-                        },
-                        onOpenSort = { showSortSheet = true },
-                        onOpenSearch = onOpenSearch,
-                        onOpenProfile = onOpenProfile,
-                        onMenu = onOpenDrawer
-                    )
-                }
-                Box(modifier = Modifier.weight(1f)) {
+                // 側欄已經提到導覽之上（MainActivity），這一頁只管右邊的內容區；
+                // 所以這裡不再有 Row / weight，也不再有「側欄從 0 寬展開」的問題。
                 when (content) {
                     HomeContent.LOADING -> {
                         Box(
@@ -565,12 +555,8 @@ fun MainScreen(
                     }
 
                     HomeContent.NOTEBOOKS -> {
-                        // 單列時網格限寬 840dp，要跟「全部筆記」一樣置中，否則平板上會貼左。
-                        BoxWithConstraints(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.TopCenter
-                        ) {
-                        val notebookColumnCount = masonryColumns(maxWidth - Space.s150 * 2)
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val contentWidth = maxWidth - Space.s150 * 2
                         // 進場動效只覆蓋第一屏：延遲列表是懶載入的，之後捲進來的項目
                         // 若也重播，每滑一段就浮一次，比沒有動效更糟。
                         var notebookEntrance by remember { mutableStateOf(true) }
@@ -578,20 +564,37 @@ fun MainScreen(
                             delay(APPEAR_WINDOW_MS)
                             notebookEntrance = false
                         }
+                        val masonryState = rememberLazyStaggeredGridState()
+                        val listState = rememberLazyStaggeredGridState()
+                        AnimatedContent(
+                            targetState = settings.noteLayout,
+                            // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
+                            transitionSpec = {
+                                (
+                                    fadeIn(motion.defaultEffectsSpec()) +
+                                        scaleIn(
+                                            // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
+                                            // 整块内容像被吸了一下；横向越宽，缩放要越克制。
+                                            // 手机仍是原来的 0.96（这一条不改手机）。
+                                            initialScale = if (expanded) 0.985f else 0.96f,
+                                            animationSpec = motion.defaultSpatialSpec()
+                                        )
+                                    ).togetherWith(
+                                    fadeOut(motion.fastEffectsSpec()) +
+                                        scaleOut(
+                                            targetScale = if (expanded) 0.985f else 0.96f,
+                                            animationSpec = motion.fastSpatialSpec()
+                                        )
+                                )
+                            },
+                            label = "notebooks-layout"
+                        ) { layout ->
                         LazyVerticalStaggeredGrid(
-                            // 和「全部筆記」讀同一份排版設定：這裡原本把列數寫死成瀑布流，
-                            // 按頂欄的切換鈕只改了設定、畫面不動，看起來就是「按鈕失效」。
-                            columns = if (settings.noteLayout == NoteLayout.LIST) {
-                                StaggeredGridCells.Fixed(1)
-                            } else {
-                                StaggeredGridCells.Fixed(notebookColumnCount)
-                            },
-                            modifier = if (settings.noteLayout == NoteLayout.LIST) {
-                                // 單列時保留閱讀版心，和平板上的筆記列表一致。
-                                Modifier.widthIn(max = 840.dp).fillMaxSize()
-                            } else {
-                                Modifier.fillMaxSize()
-                            },
+                            // 和「全部筆記」讀同一份排版設定與同一支欄數計算：
+                            // 這裡原本把列數寫死成瀑布流，按切換鈕只改了設定、畫面不動。
+                            columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
+                            state = if (layout == NoteLayout.MASONRY) masonryState else listState,
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 start = Space.s150,
                                 top = contentTopInset + Space.s200,
@@ -630,6 +633,7 @@ fun MainScreen(
                             }
                         }
                         }
+                        }
                     }
 
                     HomeContent.EMPTY_NOTEBOOKS -> {
@@ -649,31 +653,55 @@ fun MainScreen(
                     }
 
                     HomeContent.NOTES -> {
-                        BoxWithConstraints(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.TopCenter
-                        ) {
-                        // 用這個內容區實際量到的寬度算欄數（平板有側欄時已扣除），
-                        // 不用整窗寬，也不用 Adaptive(180dp)——那會在 360dp 手機只剩一欄。
-                        val masonryColumnCount = masonryColumns(maxWidth - Space.s150 * 2)
-                        // 與筆記本頁同一段節奏：只播第一屏，項目多的時候不會一路等下去。
+                        // 內容區實際寬度算欄數：平板扣掉 260dp 常駐側欄後，
+                        // 列表模式才不會又退回單列、左右留白。
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val contentWidth = maxWidth - Space.s150 * 2
+                        // 進場動效只播第一屏：延迟列表是懒加载的，之後捲進來的項目
+                        // 若也重播，每滑一段就浮一次。兩個排版共用同一顆旗標，
+                        // 切換排版時不會又浮一遍。
                         var notesEntrance by remember { mutableStateOf(true) }
                         LaunchedEffect(Unit) {
                             delay(APPEAR_WINDOW_MS)
                             notesEntrance = false
                         }
+                        // 兩種排版各自的捲動位置：共用一顆會在交叉淡出時互相拉扯，
+                        // 各自一顆則「切回瀑布流還在原來的位置」。
+                        val masonryState = rememberLazyStaggeredGridState()
+                        val listState = rememberLazyStaggeredGridState()
+                        AnimatedContent(
+                            targetState = settings.noteLayout,
+                            // 換排版不是換頁，所以不用位移：舊的一次淡出（fast），
+                            // 新的一邊淡入一邊從 0.96 放大（default）。
+                            // 只有 scale 沒有位移，819 個項目也不會整頁飛起來。
+                            transitionSpec = {
+                                (
+                                    fadeIn(motion.defaultEffectsSpec()) +
+                                        scaleIn(
+                                            // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
+                                            // 整块内容像被吸了一下；横向越宽，缩放要越克制。
+                                            // 手机仍是原来的 0.96（这一条不改手机）。
+                                            initialScale = if (expanded) 0.985f else 0.96f,
+                                            animationSpec = motion.defaultSpatialSpec()
+                                        )
+                                    ).togetherWith(
+                                    fadeOut(motion.fastEffectsSpec()) +
+                                        scaleOut(
+                                            targetScale = if (expanded) 0.985f else 0.96f,
+                                            animationSpec = motion.fastSpatialSpec()
+                                        )
+                                )
+                            },
+                            label = "notes-layout"
+                        ) { layout ->
                         LazyVerticalStaggeredGrid(
-                            columns = if (settings.noteLayout == NoteLayout.MASONRY) {
-                                StaggeredGridCells.Fixed(masonryColumnCount)
-                            } else {
-                                StaggeredGridCells.Fixed(1)
-                            },
-                            modifier = if (settings.noteLayout == NoteLayout.LIST) {
-                                // 單列表在平板上保留閱讀版心；瀑布流仍善用全部剩餘寬度。
-                                Modifier.widthIn(max = 840.dp).fillMaxSize()
-                            } else {
-                                Modifier.fillMaxSize()
-                            },
+                            // 欄數由「排版 + 實際寬度」一起決定（見 noteGridColumns）：
+                            // 瀑布流按 168dp 基準加欄，列表在寬螢幕上兩列並排。
+                            columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
+                            state = if (layout == NoteLayout.MASONRY) masonryState else listState,
+                            // 兩種排版都吃滿內容區：以前列表模式限寬 840dp 置中，
+                            // 平板橫屏左右各留一大片空白，正是這次要修掉的浪費。
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 start = Space.s150,
                                 top = contentTopInset + Space.s200,
@@ -703,7 +731,7 @@ fun MainScreen(
                                         note = note,
                                         selected = note.id in selectedIds,
                                         cardShape = settings.cardShape,
-                                        showDetails = settings.noteLayout == NoteLayout.MASONRY,
+                                        showDetails = layout == NoteLayout.MASONRY,
                                         onClick = {
                                             if (selectedIds.isNotEmpty()) {
                                                 selectedIds = if (note.id in selectedIds) {
@@ -721,7 +749,8 @@ fun MainScreen(
                             }
                         }
                         }
-                    }
+                        }
+                }
                 }
 
                 // 頂欄：覆蓋在內容之上，隨捲動整塊（含背景）上移並淡出。
@@ -768,10 +797,9 @@ fun MainScreen(
                                 onDeleteNotes(selectedIds.toList())
                                 selectedIds = emptySet()
                             },
-                            // 平板：側欄壓在最上層，多選頂欄要讓開 80dp，否則關閉鈕被蓋住。
-                            modifier = Modifier.padding(
-                                start = if (expanded) 80.dp else Space.s0
-                            )
+                            // 側欄是 Row 的左半，這個頂欄本來就畫在「右邊那一塊」裡，
+                            // 不必再為側欄內縮——舊版多墊了一次 80dp，平板多選時整條頂欄
+                            // 會往右推、關閉鈕跟著跑到中間。
                         ) {
                             // 分享／匯出目前是筆記頁獨有的占位動作；書庫不傳這個插槽。
                             IconButton(onClick = {
@@ -808,8 +836,6 @@ fun MainScreen(
                     }
                 }
                 }
-                }
-                }
 
                 // 遮罩比頂欄晚繪製，所以連頂欄一起壓暗；加號與選單在 FAB 槽，仍浮在最上層。
                 if (fabScrimAlpha > 0.001f) {
@@ -826,94 +852,8 @@ fun MainScreen(
                 }
             }
         }
-        }
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-/**
- * 平板／橫屏的左側欄：把「全域入口」從頂欄搬過來。
- *
- * 三個要點（都是和手機頂欄不同的地方）：
- * - 體積：80dp 寬、48dp 圓形按鈕，垂直間距 12dp——rail 的標準尺寸，不隨螢幕變大而放大。
- * - 背景：用 tonal 的 surfaceContainer 並在右緣加一條髮絲線，和內容分開；
- *   跟頁面同色會看起來「沒有側欄、只是圖示浮著」。
- * - 頭像：做成和其他按鈕一樣大的圓形，視覺重量一致（手機上它是小頭像，因為那裡沒有按鈕列）。
- */
-@Composable
-private fun HomeSideRail(
-    avatarPath: String,
-    noteLayout: NoteLayout,
-    onToggleLayout: () -> Unit,
-    onOpenSort: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenProfile: () -> Unit,
-    onMenu: () -> Unit
-) {
-    val strings = LocalAppStrings.current
-    val compactHeight = LocalConfiguration.current.screenHeightDp < 480
-    Surface(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)) {
-        Row(modifier = Modifier.fillMaxHeight()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .width(80.dp)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(vertical = Space.s200)
-                    // 短橫屏放不下整列時允許捲動；此時不能用 weight 無限撐高。
-                    .then(
-                        if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Space.s150)
-            ) {
-                RailButton(
-                    icon = Icons.Default.Menu,
-                    description = strings.menu,
-                    onClick = onMenu
-                )
-                // 搜尋是這一欄裡最主要的功能，用強調色容器把它提出來。
-                RailButton(
-                    icon = Icons.Default.Search,
-                    description = strings.searchNotes,
-                    onClick = onOpenSearch,
-                    emphasized = true
-                )
-                RailButton(
-                    icon = if (noteLayout == NoteLayout.MASONRY) {
-                        Icons.AutoMirrored.Rounded.ViewList
-                    } else {
-                        Icons.Rounded.GridView
-                    },
-                    description = strings.toggleLayout,
-                    onClick = onToggleLayout
-                )
-                RailButton(
-                    icon = Icons.Rounded.Sort,
-                    description = strings.sort,
-                    onClick = onOpenSort
-                )
-                Spacer(
-                    modifier = if (compactHeight) {
-                        Modifier.height(Space.s200)
-                    } else {
-                        Modifier.weight(1f)
-                    }
-                )
-                Avatar(
-                    avatarPath = avatarPath,
-                    // 和上面幾顆按鈕同一個尺寸，不再是小頭像。
-                    size = Space.s600,
-                    contentDescription = strings.profileTitle,
-                    onClick = onOpenProfile
-                )
-            }
-            VerticalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
-        }
-    }
 }
 
 @Composable

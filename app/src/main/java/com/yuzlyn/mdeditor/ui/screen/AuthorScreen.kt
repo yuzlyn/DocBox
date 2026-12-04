@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import android.annotation.SuppressLint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -91,9 +92,7 @@ fun AuthorScreen(
                 windowInsets = WindowInsets.statusBars,
                 title = { Text(strings.authorTitle) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-                    }
+                    BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,

@@ -23,6 +23,7 @@ Notes are plain `.md` files inside a folder you pick through the system folder p
 - **Writing grid.** Grid or ruled paper behind the text, filling the whole writing area rather than stopping at the last line, and using the same cell pitch as the exported image, so the editor and the shared picture are the same paper. In vertical mode every column — written or still blank — shares one pitch, so the cells stay aligned straight across the page.
 - **Two layouts.** A masonry grid, or a single-column list. The list keeps a one-line excerpt and the date so a row is never just a title, and the source-format badge rides at the end of the title's last line in both.
 - **Undo and redo** across edits, with the caret scrolled back into view.
+- **Fullscreen writing.** The toggle sits at the right of the bottom toolbar; the top bar collapses with a spring so the page fills the screen, and tapping it again or pressing Back brings the bar back.
 
 ### Import
 
@@ -58,8 +59,8 @@ Notes are plain `.md` files inside a folder you pick through the system folder p
 - Import your own `.ttf` / `.otf` fonts and set a default for the editor and for the reader separately. Imported fonts can be deleted again.
 - Note background: Monet, a solid colour, or your own image (several can be imported). Text on an image can be forced dark or light.
 - Four languages: 繁體中文, 简体中文, English, Français. Switch at runtime, or leave it on *Follow system* so the app matches whatever the device is set to. Every screen is covered, including error messages.
-- On tablets and foldables the library switches to a side rail from 840dp wide: an 80dp navigation rail, a top bar that keeps only the search field, and a card grid that sizes its columns instead of stretching them.
-- One set of Material 3 Expressive transitions across screens, with content appearing in sequence.
+- Navigation adapts to the window: in landscape at 840dp and wider a 256dp sidebar stays put on the left while pages change on the right — destinations, search, layout and sort, plus the profile card at the bottom — and it persists on Settings, Help, Author and Stats too. Portrait and phones keep the top bar and the drawer. Grids size their own columns: masonry fills the width, the list turns into two columns once there is room.
+- Opening a note is a full-window overlay, not a scene swap: the list and the sidebar are never torn down, so nothing re-flows behind the animation and text is never scaled. Tablets cross-fade, phones add a short horizontal push.
 - Cards rise into place at 45 ms intervals with a spring; only the first screenful animates, so scrolling never replays it.
 - The launcher icon is part of the theme: six glyphs over the active palette, chosen in Settings. The splash screen uses that same icon and follows light/dark and the colour scheme, so it never flashes the wrong colour.
 

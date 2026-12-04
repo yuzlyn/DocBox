@@ -94,6 +94,11 @@ fun StatsScreen(
     onOpenDrawer: () -> Unit,
     onOpenStatsSettings: () -> Unit,
     onEnableStats: () -> Unit,
+    /**
+     * 平板橫屏時側欄常駐在左邊，這一頁的漢堡鈕就沒有意義了（再開一個抽屜只是多一層）。
+     * 傳 false 就不畫那一顆，標題跟著往左靠。
+     */
+    showMenu: Boolean = true,
     onOpenBook: (String, String) -> Unit = { _, _ -> },
     onOpenNote: (String) -> Unit = {},
     /** 點頭像可以回到名片頁補資料；預設不做任何事，讓呼叫端自己決定。 */
@@ -115,7 +120,8 @@ fun StatsScreen(
         StatsHeader(
             subtitle = strings.statsRangeLabel(range.days),
             onOpenDrawer = onOpenDrawer,
-            onOpenStatsSettings = onOpenStatsSettings
+            onOpenStatsSettings = onOpenStatsSettings,
+            showMenu = showMenu
         )
 
         if (!settings.statsEnabled) {
@@ -272,7 +278,8 @@ private fun NarrowColumn(content: @Composable () -> Unit) {
 private fun StatsHeader(
     subtitle: String,
     onOpenDrawer: () -> Unit,
-    onOpenStatsSettings: () -> Unit
+    onOpenStatsSettings: () -> Unit,
+    showMenu: Boolean
 ) {
     val strings = LocalAppStrings.current
     Row(
@@ -283,7 +290,9 @@ private fun StatsHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s150)
     ) {
-        RailButton(icon = Icons.Default.Menu, description = strings.menu, onClick = onOpenDrawer)
+        if (showMenu) {
+            RailButton(icon = Icons.Default.Menu, description = strings.menu, onClick = onOpenDrawer)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = strings.statsTitle,

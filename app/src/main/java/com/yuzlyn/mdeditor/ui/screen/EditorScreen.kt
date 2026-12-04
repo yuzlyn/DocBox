@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +59,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.Code
@@ -95,8 +99,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -108,6 +110,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
@@ -659,6 +662,9 @@ fun EditorScreen(
     var initialized by remember(noteId) { mutableStateOf(false) }
     var autoFocusDone by remember(noteId) { mutableStateOf(false) }
     var isPreview by remember(noteId) { mutableStateOf(false) }
+    // 全螢幕編輯：只收掉頂欄，讓正文吃滿整螢幕。
+    // 用 rememberSaveable 綁 noteId：轉屏、夜間模式重建後仍在全螢幕狀態，換一篇筆記則歸零。
+    var immersive by rememberSaveable(noteId) { mutableStateOf(false) }
     var showPreviewSettings by remember { mutableStateOf(false) }
     var activeSheet by remember { mutableStateOf<EditorSheet?>(null) }
     var actionsEnabled by remember { mutableStateOf(true) }
@@ -981,6 +987,10 @@ fun EditorScreen(
 
     BackHandler(enabled = activeSheet != null) { closeSheet() }
     BackHandler(enabled = isPreview) { isPreview = false }
+    // 全螢幕時，系統返回先還原頂欄，而不是直接離開筆記——否則使用者會「一按就出了編輯器」。
+    // 註冊在 isPreview 之後：兩者不會同時成立（進預覽會自動退出全螢幕），先後只影響優先級。
+    BackHandler(enabled = immersive) { immersive = false }
+    LaunchedEffect(isPreview) { if (isPreview) immersive = false }
 
     // 每次改動都送進自動保存管線：防抖寫草稿，停手後寫回 .md，離開前再強制寫一次。
     fun noteEdited(title: String = titleValue.text, body: String = bodyFieldValue.text) {
@@ -1738,9 +1748,94 @@ fun EditorScreen(
     Scaffold(
         topBar = {
             val topBarColor = editorColors.topBar
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = {
+            val motion = MaterialTheme.motionScheme
+            // 編輯器頂欄：動作全部換成**和底欄同一種**的 40dp 圓鈕，統一靠左；
+            // 右邊從第一個圓鈕之後整條留給標題（文字輸入）。
+            //
+            // 為什麼不用 TopAppBar：它的動作固定在右端，標題被夾在導覽鈕與動作之間；
+            // PDF 鈕會隨筆記來源出現、預覽又多一顆設定鈕，可打字的寬度因此忽寬忽窄。
+            // 動作集中到左側後，輸入區是一整塊、左緣固定，寬度只隨視窗變。
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(topBarColor)
+                    .statusBarsPadding()
+            ) {
+                // 全螢幕切換是一段**高度 + 透明度**的彈簧動畫，不是硬切：
+                // 進場 defaultSpatial 由上往下展開、出場 fastSpatial 收回去（出比進快），
+                // 全程沒有 tween——中途再點一下可以直接被打斷、反向，這正是
+                // designbookmark 那批組件（sidebar collapse / toolbar）的節奏。
+                AnimatedVisibility(
+                    visible = !immersive,
+                    enter = expandVertically(
+                        animationSpec = motion.defaultSpatialSpec(),
+                        expandFrom = Alignment.Top
+                    ) + fadeIn(motion.defaultEffectsSpec()),
+                    exit = shrinkVertically(
+                        animationSpec = motion.fastSpatialSpec(),
+                        shrinkTowards = Alignment.Top
+                    ) + fadeOut(motion.fastEffectsSpec())
+                ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(Space.s800)
+                        .padding(horizontal = Space.s100),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.s100)
+                ) {
+                    EditorToolButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        description = strings.back,
+                        containerColor = editorColors.buttonContainer,
+                        contentColor = editorColors.buttonContent,
+                        onClick = { if (isPreview) isPreview = false else handleExit() }
+                    )
+                    // 從 PDF 匯入的筆記：頂欄多一顆入口。
+                    // 已關聯原始檔→打開原始版面；還沒關聯→當場指定一次（舊筆記就是這種）。
+                    // 轉出來的文字沒有版面（表格、圖片、公式都在轉換中損失），
+                    // 需要對照原文時不必離開 App。
+                    val pdfUri = note?.sourceUri.orEmpty()
+                    if (note?.sourceFormat == ImportFormat.PDF.id) {
+                        val linked = pdfUri.isNotBlank()
+                        EditorToolButton(
+                            icon = if (linked) Icons.Default.PictureAsPdf
+                            else Icons.Default.AddLink,
+                            description = if (linked) strings.editorOpenPdf else strings.editorLinkPdf,
+                            enabled = actionsEnabled,
+                            containerColor = editorColors.buttonContainer,
+                            contentColor = editorColors.buttonContent,
+                            onClick = {
+                                if (linked) {
+                                    onOpenSourcePdf(pdfUri)
+                                } else {
+                                    openPdfPicker()
+                                }
+                            }
+                        )
+                    }
+                    EditorToolButton(
+                        icon = if (isPreview) Icons.Default.Edit else Icons.Default.Visibility,
+                        description = if (isPreview) strings.backToEdit else strings.preview,
+                        enabled = actionsEnabled,
+                        containerColor = editorColors.buttonContainer,
+                        contentColor = editorColors.buttonContent,
+                        onClick = { isPreview = !isPreview }
+                    )
+                    if (isPreview) {
+                        EditorToolButton(
+                            icon = Icons.Default.Settings,
+                            description = strings.previewSettings,
+                            enabled = actionsEnabled,
+                            containerColor = editorColors.buttonContainer,
+                            contentColor = editorColors.buttonContent,
+                            onClick = { showPreviewSettings = true }
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(Space.s100))
+                    // 標題：整個剩餘寬度都給它，且左緣固定在第一顆圓鈕之後。
+                    Box(modifier = Modifier.weight(1f)) {
+
                     if (isPreview) {
                         Text(strings.preview, style = MaterialTheme.typography.titleLarge)
                     } else {
@@ -1807,86 +1902,16 @@ fun EditorScreen(
                             }
                         }
                     }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = { if (isPreview) isPreview = false else handleExit() },
-                        colors = IconButtonDefaults.iconButtonColors(
-                            contentColor = editorColors.onBackground
-                        )
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
+                
                     }
-                },
-                actions = {
-                    // 從 PDF 匯入的筆記：頂欄多一顆入口。
-                    // 已關聯原始檔→打開原始版面；還沒關聯→當場指定一次（舊筆記就是這種）。
-                    // 轉出來的文字沒有版面（表格、圖片、公式都在轉換中損失），
-                    // 需要對照原文時不必離開 App。
-                    val pdfUri = note?.sourceUri.orEmpty()
-                    if (note?.sourceFormat == ImportFormat.PDF.id) {
-                        val linked = pdfUri.isNotBlank()
-                        FilledTonalIconButton(
-                            onClick = {
-                                if (linked) {
-                                    onOpenSourcePdf(pdfUri)
-                                } else {
-                                    openPdfPicker()
-                                }
-                            },
-                            enabled = actionsEnabled,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = editorColors.buttonContainer,
-                                contentColor = editorColors.buttonContent
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (linked) Icons.Default.PictureAsPdf
-                                else Icons.Default.AddLink,
-                                contentDescription = if (linked) strings.editorOpenPdf else strings.editorLinkPdf
-                            )
-                        }
-                    }
-                    FilledTonalIconButton(
-                        onClick = { isPreview = !isPreview },
-                        enabled = actionsEnabled,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = editorColors.buttonContainer,
-                            contentColor = editorColors.buttonContent
-                        )
-                    ) {
-                        Icon(
-                            imageVector = if (isPreview) Icons.Default.Edit
-                            else Icons.Default.Visibility,
-                            contentDescription = if (isPreview) strings.backToEdit else strings.preview
-                        )
-                    }
-                    if (isPreview) {
-                        FilledTonalIconButton(
-                            onClick = { showPreviewSettings = true },
-                            enabled = actionsEnabled,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = editorColors.buttonContainer,
-                                contentColor = editorColors.buttonContent
-                            )
-                        ) {
-                            Icon(Icons.Default.Settings, contentDescription = strings.previewSettings)
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = topBarColor,
-                    scrolledContainerColor = topBarColor,
-                    titleContentColor = editorColors.onBackground,
-                    actionIconContentColor = editorColors.onBackground,
-                    navigationIconContentColor = editorColors.onBackground
-                )
-            )
+                }
+            }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.surface
     ) { innerPadding ->
-        Crossfade(
+            Crossfade(
             targetState = isPreview,
             modifier = Modifier
                 .fillMaxSize()
@@ -2321,6 +2346,20 @@ fun EditorScreen(
                                         )
                                     }
                                 }
+                                // 全螢幕切換放在底欄右側（「更多」左邊）：
+                                // 它只改版面，不是內容動作，放這裡不會壓到正文；
+                                // 全螢幕時頂欄整條消失，這顆就是唯一的回來的入口，
+                                // 所以圖示換成 FullscreenExit 並染上強調色（作用中狀態）。
+                                EditorToolButton(
+                                    icon = if (immersive) Icons.Default.FullscreenExit
+                                    else Icons.Default.Fullscreen,
+                                    description = if (immersive) strings.editorExitFullscreen
+                                    else strings.editorEnterFullscreen,
+                                    containerColor = editorColors.buttonContainer,
+                                    contentColor = if (immersive) editorColors.accent
+                                    else editorColors.buttonContent,
+                                    onClick = { immersive = !immersive }
+                                )
                                 EditorToolButton(
                                     icon = Icons.Default.MoreVert,
                                     description = strings.more,
@@ -2345,12 +2384,13 @@ private fun EditorToolButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier: Modifier = Modifier
 ) {
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
+        modifier = modifier
             .size(Space.s500)
             // indication 沒被裁到形狀時，按住會露出方形遮罩。
             .clip(CircleShape),

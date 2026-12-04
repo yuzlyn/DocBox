@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -61,9 +62,7 @@ fun SupportScreen(onBack: () -> Unit) {
                 windowInsets = WindowInsets.statusBars,
                 title = { Text(strings.authorSupportTitle) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-                    }
+                    BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,

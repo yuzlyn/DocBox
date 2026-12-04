@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TextFields
@@ -85,6 +87,8 @@ fun SettingsScreen(
     onOpenFont: () -> Unit,
     onOpenDictionaries: () -> Unit,
     onOpenNoteBackground: () -> Unit,
+    /** 「更換資料夾」：筆記的存放位置。原本在側欄／抽屜，搬到設定裡。 */
+    onChangeFolder: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenLayout: () -> Unit,
     onOpenStats: () -> Unit,
@@ -206,9 +210,7 @@ fun SettingsScreen(
                 windowInsets = WindowInsets.statusBars,
                 title = { Text(strings.settingsTitle) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-                    }
+                    BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -302,6 +304,22 @@ SegmentedListGroup(
 
             // 詞庫：內建四部 + 自行匯入。放在排版之後、啟動頁之前——
             // 它是「閱讀時會用到」的設定，但與 App 的外觀無關。
+            // 筆記存放位置：本地優先的第一個前提，所以排在前三組。
+            // 原本在側欄／抽屜裡單獨一列，但它一年改不到兩次，放在常駐側欄只是佔位。
+            Appear(index = 2) {
+                SegmentedListGroup(
+                    title = strings.folderSection,
+                    rows = listOf(
+                        SettingsRow(
+                            icon = Icons.Default.SdCard,
+                            title = strings.changeFolder,
+                            subtitle = strings.folderSectionHint,
+                            onClick = onChangeFolder
+                        )
+                    )
+                )
+            }
+
             Appear(index = 2) {
                 SegmentedListGroup(
                     title = strings.dictionaries,

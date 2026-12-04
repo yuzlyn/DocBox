@@ -95,7 +95,7 @@ fun MDEditorTheme(
     }
 
     // CUSTOM_SEED / 低版本 / MONET 取色失敗：標準 M3 TonalSpot（中性色表面），默認對比度。
-    val colorScheme = if (monetScheme != null) {
+    val baseScheme = if (monetScheme != null) {
         monetScheme
     } else {
         rememberDynamicColorScheme(
@@ -103,6 +103,11 @@ fun MDEditorTheme(
             isDark = darkTheme
         )
     }
+
+    // 深色方案把表面家族整體抬一階（見 DarkSurfaces.kt）：M3 原本的表面階梯在近黑底上
+    // 只差 4 個 tone，卡片會和頁面糊在一起。函數自己判斷明暗，亮色方案原樣返回——
+    // 這裡仍包一層 remember，避免每次重組都重算 HCT。
+    val colorScheme = remember(baseScheme) { baseScheme.liftDarkSurfaces() }
 
     // 保留 M3 原始 surfaceContainer 色階：背景、卡片、對話框需要不同層級，
     // 不可把多個 container 全域改成同一色，否則亮暗與對比模式都失去層次。

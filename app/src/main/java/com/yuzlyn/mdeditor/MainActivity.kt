@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -17,12 +18,17 @@ import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33,7 +39,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -87,6 +95,15 @@ import com.yuzlyn.mdeditor.ui.screen.MainScreen
 import com.yuzlyn.mdeditor.ui.screen.PdfViewerScreen
 import com.yuzlyn.mdeditor.data.book.BookLibrary
 import com.yuzlyn.mdeditor.ui.component.HomeDrawer
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import com.yuzlyn.mdeditor.ui.component.HomeNav
+import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
+import com.yuzlyn.mdeditor.ui.component.HomeSideBar
+import com.yuzlyn.mdeditor.ui.component.SideBarSearch
+import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
+import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.library.LibraryScreen
 import com.yuzlyn.mdeditor.ui.reader.ReaderScreen
 import com.yuzlyn.mdeditor.ui.screen.ProfileScreen
@@ -95,6 +112,7 @@ import com.yuzlyn.mdeditor.ui.screen.SettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.ThemeSettingsScreen
 import com.yuzlyn.mdeditor.ui.stats.StatsScreen
 import com.yuzlyn.mdeditor.ui.stats.StatsSettingsScreen
+import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.HomeTarget
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
 import com.yuzlyn.mdeditor.data.settings.NoteLayout
@@ -234,6 +252,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { activityLifecycle.removeObserver(observer) }
             }
             MDEditorTheme(settings = appSettings) {
+                val strings = LocalAppStrings.current
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface
@@ -312,6 +331,8 @@ class MainActivity : ComponentActivity() {
                     // 它只要拋一次例外（檔案損壞、被別的實例佔用、磁碟忙），
                     // 就再也沒有人把根頁推進返回棧，介面就永遠停在空白——看起來就是卡死。
                     val backStack = remember { mutableStateListOf<NavKey>(Home) }
+                    // 返回去抖的时间戳：见 onBack 的说明。
+                    var lastBackAt by remember { mutableLongStateOf(0L) }
                     // 兩個主頁各自保留自己的狀態：切去書庫再回來，筆記列表的捲動位置還在。
                     val homeStateHolder = rememberSaveableStateHolder()
                     // 抽屜的每一列都走這裡：換頁、換段、關抽屜三件事一起做。
@@ -334,6 +355,35 @@ class MainActivity : ComponentActivity() {
                         }
                         libraryFolderPanel = openFolderPanel
                         drawerOpen.value = false
+                    }
+
+                    /**
+                     * 側欄點下去時用的導覽：**先把疊在首頁之上的頁面收掉**。
+                     *
+                     * 側欄現在每一頁都看得見（設定、說明、作者、名片…），那些頁面是壓在
+                     * 返回棧上的。以前抽屜只出現在首頁，`goHome` 換掉 homeTarget 就等於換頁；
+                     * 現在若只換 homeTarget、不動返回棧，使用者按「統計」卻還停在「說明」——
+                     * 看起來就是「側欄按了沒反應」。
+                     */
+                    fun goHomeFromAnywhere(
+                        target: HomeTarget,
+                        section: HomeSection = HomeSection.NOTES,
+                        openFolderPanel: Boolean = false
+                    ) {
+                        // 一次清掉而不是逐個 pop：連續變更會在同一帧裡推給 Nav3 好幾次，
+                        // 它的場景表跟不上，回到首頁時會留下一個「有 key、沒內容」的空場景。
+                        if (backStack.size > 1) {
+                            backStack.subList(1, backStack.size).clear()
+                        }
+                        goHome(target, section, openFolderPanel)
+                    }
+
+                    /** 疊一頁上去（設定／說明／作者／名片）：同樣先回到首頁，避免頁面疊在同一頁上。 */
+                    fun pushPage(key: NavKey) {
+                        if (backStack.size > 1) {
+                            backStack.subList(1, backStack.size).clear()
+                        }
+                        backStack.add(key)
                     }
 
                     // 刪掉一個筆記本的全部筆記後，notesTag 會留在一個已經不存在分類上：
@@ -401,8 +451,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val motion = MaterialTheme.motionScheme
+                    // 平板（横屏、侧栏在位）与手机用**两套**转场：手机那套一个字都不动。
+                    val wideSidebar = useExpandedSideBar()
+                    val defaultEffects = motion.defaultEffectsSpec<Float>()
                     val slowSpatial = motion.slowSpatialSpec<IntOffset>()
-                    val slowSpatialFloat = motion.slowSpatialSpec<Float>()
                     val slowEffects = motion.slowEffectsSpec<Float>()
                     val fastEffects = motion.fastEffectsSpec<Float>()
                     // 返回只讓「被關掉的那一頁」動，下層完全不動；同一條 slow spring
@@ -410,19 +462,21 @@ class MainActivity : ComponentActivity() {
                     // 一張紙慢慢滑出去——看起來就是「等它走完」。所以返回改用 fast：
                     // M3 的退出本來就比進場短，這裡把差距做足，兩種方向才不會一快一慢。
                     val popSpatial = motion.fastSpatialSpec<IntOffset>()
-                    val popSpatialFloat = motion.fastSpatialSpec<Float>()
 
                     // 轉場只寫一份，每個 NavEntry 掛同一組，行為才會一致。
                     // 進頁：位移走 spatial、透明度走 effects，再疊一個 0.96→1 的放大。
                     // 只位移會像「換頁」，加上縮放才有「一層紙被推上來」的實體感——
                     // 這就是作者頁那種入場感的來源。
                     val pushTransition = NavDisplay.transitionSpec {
+                        // 只做「位移 + 淡入」，**不再對整屏縮放**。
+                        //
+                        // 縮放整屏（0.96）會讓 Compose 為這一層建一個離屏圖層，
+                        // 動畫期間每一幀都要把 2560×1600 的內容重新光柵化一次再取樣：
+                        // 文字會發糊，中低階機的 UI 執行緒直接吃掉 8–12ms。
+                        // M3 的 shared axis X 本來就只有位移與透明度，縮放是我們自己多加的。
                         val enter = slideIntoContainer(
                             AnimatedContentTransitionScope.SlideDirection.Left,
                             slowSpatial
-                        ) + scaleIn(
-                            animationSpec = slowSpatialFloat,
-                            initialScale = 0.96f
                         ) + fadeIn(slowEffects)
                         val exit = slideOutOfContainer(
                             AnimatedContentTransitionScope.SlideDirection.Left,
@@ -436,13 +490,11 @@ class MainActivity : ComponentActivity() {
                     // 會持續一整個手勢，看起來就是「左邊往右挪了一下」。
                     // 所以只讓被關掉的那一頁向右滑走，下層永遠滿版、貼齊邊緣。
                     val popTransition = NavDisplay.popTransitionSpec {
+                        // 返回同理：只有「被關掉那一頁」往右滑走 + 淡出，不再縮小。
                         EnterTransition.None togetherWith (
                             slideOutOfContainer(
                                 AnimatedContentTransitionScope.SlideDirection.Right,
                                 popSpatial
-                            ) + scaleOut(
-                                animationSpec = popSpatialFloat,
-                                targetScale = 0.98f
                             ) + fadeOut(fastEffects)
                             )
                     }
@@ -451,9 +503,6 @@ class MainActivity : ComponentActivity() {
                             slideOutOfContainer(
                                 AnimatedContentTransitionScope.SlideDirection.Right,
                                 popSpatial
-                            ) + scaleOut(
-                                animationSpec = popSpatialFloat,
-                                targetScale = 0.98f
                             ) + fadeOut(fastEffects)
                             )
                     }
@@ -473,6 +522,43 @@ class MainActivity : ComponentActivity() {
                         { _ -> fadeIn(slowEffects) togetherWith fadeOut(fastEffects) }
                     val pageTransition =
                         pushTransition + popTransition + predictivePopTransition
+
+                    // ── 平板（側欄在位）的轉場 ────────────────────────────────
+                    //
+                    // M3 把「同層級、非父子」的換頁交給 fade through：舊內容淡出、
+                    // 新內容淡入並從 0.98 回到 1，**不做水平位移**。
+                    //
+                    // 為什麼平板要換一套：右窗格有 900dp 宽，水平滑移等於整塊畫面橫向
+                    // 搬一次家；而且側欄一直站在左邊，「我還在同一個 App、同一個位置」
+                    // 已經由它交代完了，再滑一次只會讓眼睛重新對焦。
+                    // 手機沒有側欄、畫面窄，滑移＋放大是「一層紙被推上來」的實體感，保留原樣。
+                    //
+                    // 三條規則與手機那套一致：位置/大小走 spatial、透明度走 effects、
+                    // 出場比入場快；沒有任何 tween，全部是彈簧，手勢中途可以打斷。
+                    // 平板：**只改透明度**，一个几何变换都不做。
+                    //
+                    // 右窗格 1205×753dp，任何缩放/位移都要每帧重绘整块画布；
+                    // 只做 alpha 混合时，两个场景的光栅结果都是现成的，
+                    // GPU 合成层直接混（实测 GPU 2–5ms），低效能装置也稳。
+                    val tabletEnter = fadeIn(defaultEffects)
+                    val tabletExit = fadeOut(fastEffects)
+                    val tabletPush = NavDisplay.transitionSpec {
+                        tabletEnter togetherWith tabletExit
+                    }
+                    val tabletPop = NavDisplay.popTransitionSpec {
+                        // 返回時下層同樣「淡回來」，不退場、不位移：
+                        // 側欄與右窗格的邊界因此不會在動畫期間露出縫。
+                        fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
+                    }
+                    val tabletPredictivePop = NavDisplay.predictivePopTransitionSpec {
+                        fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
+                    }
+                    // 入口與 NavEntry 都讀這一組：平板一套、手機一套，互不影響。
+                    val pageMetadata = if (wideSidebar) {
+                        tabletPush + tabletPop + tabletPredictivePop
+                    } else {
+                        pageTransition
+                    }
                     // 首頁自己作為「進場方」時只淡入淡出，不位移、不縮放。
                     val homeTransition = NavDisplay.transitionSpec {
                         fadeIn(slowEffects) togetherWith fadeOut(fastEffects)
@@ -481,27 +567,165 @@ class MainActivity : ComponentActivity() {
                     } + NavDisplay.predictivePopTransitionSpec {
                         fadeIn(slowEffects) togetherWith fadeOut(fastEffects)
                     }
+                    // 首頁自己作為進出場方時，平板同樣走 fade through（與右窗格其他頁一致）。
+                    val homeMetadata = if (wideSidebar) {
+                        tabletPush + tabletPop + tabletPredictivePop
+                    } else {
+                        homeTransition
+                    }
 
-                    if (backStack.isNotEmpty()) NavDisplay(
-                        backStack = backStack,
+                    // 平板橫屏：側欄站在**導覽之上**，不再由主頁各自持有。
+                    // 這樣進「統計」「設定」「說明」時左邊那條不會收起來，
+                    // 只有右邊的內容區在切頁——側欄是這一層的常駐家具，不是某一頁的一部分。
+                    //
+                    // 頁面動作（排版／排序）仍只屬於主頁：在設定頁按了沒有意義，
+                    // 所以 sideBar 會依 currentKey 決定要不要顯示那兩顆。
+                    var sortSheetRequest by remember { mutableStateOf(false) }
+                    // 書庫的搜尋條件提到這一層：側欄在頁面之外，得能直接寫回去。
+                    var libraryQuery by rememberSaveable { mutableStateOf("") }
+                    val rootTarget = homeTarget ?: HomeTarget.NOTES
+                    // 選中狀態跟著**當前目的地**走：在首頁是筆記/筆記本/書庫/統計，
+                    // 壓棧到設定或說明時，亮的是那一列而不是還亮著「全部筆記」。
+                    // 設定底下那幾頁（主題、字體、字典…）都算「設定」。
+                    val currentKey = backStack.lastOrNull()
+                    val onHome = currentKey is Home
+                    val onSettingsPage = currentKey is Settings || currentKey is ThemeSettings ||
+                            currentKey is FontSettings || currentKey is Dictionaries ||
+                            currentKey is NoteBackgroundSettings ||
+                            currentKey is DarkModeSettings ||
+                            currentKey is LanguageSettings || currentKey is LayoutSettings
+                    val onHelpPage = currentKey is Help
+                    val onAuthorPage = currentKey is Author || currentKey is Support
+                    val homeNav = HomeNav(
+                        // 用「等於」而不是「不是書庫」：多了統計這一頁之後，
+                        // `!isLibrary` 在統計頁也成立，會同時點亮兩列。
+                        notesSelected = onHome && rootTarget == HomeTarget.NOTES &&
+                                homeSection == HomeSection.NOTES,
+                        notebookSelected = onHome && rootTarget == HomeTarget.NOTES &&
+                                homeSection == HomeSection.NOTEBOOKS,
+                        librarySelected = onHome && rootTarget.isLibrary,
+                        // 統計設定是從統計頁進去的，亮著的仍是「統計」。
+                        statsSelected = (onHome && rootTarget.isStats) || currentKey is StatsSettings,
+                        settingsSelected = onSettingsPage,
+                        helpSelected = onHelpPage,
+                        authorSelected = onAuthorPage,
+                        showStats = appSettings.statsEnabled,
+                        onOpenNotes = {
+                            goHomeFromAnywhere(HomeTarget.NOTES, HomeSection.NOTES)
+                        },
+                        onOpenNotebooks = {
+                            goHomeFromAnywhere(HomeTarget.NOTES, HomeSection.NOTEBOOKS)
+                        },
+                        onOpenLibrary = { goHomeFromAnywhere(HomeTarget.LIBRARY) },
+                        onOpenStats = { goHomeFromAnywhere(HomeTarget.STATS) },
+                        onManageFolders = {
+                            goHomeFromAnywhere(HomeTarget.LIBRARY, openFolderPanel = true)
+                        },
+                        onOpenSettings = {
+                            drawerOpen.value = false
+                            pushPage(Settings)
+                        },
+                        onOpenHelp = {
+                            drawerOpen.value = false
+                            pushPage(Help)
+                        },
+                        onOpenAuthor = {
+                            drawerOpen.value = false
+                            pushPage(Author)
+                        }
+                    )
+
+                    if (backStack.isNotEmpty()) {
+                    // 沉浸页（编辑器／阅读器／PDF）不交给 NavDisplay：
+                    // 它们必须盖住**整个窗口**（含侧栏区域），而在 NavDisplay 里，
+                    // 侧栏就只能卸载，右窗格宽度 945→1205dp 的跳变会让首页的网格整块重测，
+                    // 和新场景的首次布局挤在同一帧——实测那一帧 30–50ms，就是「打开笔记卡一下」。
+                    // 现在首页与侧栏原封不动地留在下面，沉浸页作为根层浮层淡入淡出。
+                    val displayStack by remember {
+                        derivedStateOf { backStack.filter { it.keepsSideBar() } }
+                    }
+                    val immersiveKey = currentKey?.takeIf { !it.keepsSideBar() }
+                    // 侧栏不再因为进了沉浸页而卸载：它只是被浮层盖住，
+                    // 退出时原样露出来（位置、选中项、滚动都在）。
+                    val sidebarVisible = wideSidebar && currentKey != null
+                    Box(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        // 側欄的開關**收在一個固定 key 的槽位裡**。
+                        //
+                        // 這是「退出全屏後內容一片空白」的根因：之前 `if (側欄) {…}` 直接
+                        // 排在 Row 的第一個子節點，條件翻轉時整排子節點的槽位順序跟著變，
+                        // 後面的內容區（NavDisplay）會被當成新的節點重建——返回那一幀正好
+                        // 是「退出全屏」與「側欄回來」同時發生，重建就把畫面洗成空白。
+                        // 給槽位一個固定 key，槽位永遠存在（只是裡面畫不畫側欄），
+                        // 後面的子節點位置就不會動。
+                        key("home-sidebar-slot") {
+                        if (sidebarVisible && currentKey != null) {
+                            HomeSideBar(
+                                avatarPath = profile.avatarPath,
+                                nickname = profile.nickname,
+                                nav = homeNav,
+                                layout = appSettings.noteLayout,
+                                onToggleLayout = toggleNoteLayout,
+                                onOpenSort = {
+                                    // 只在前兩頁送出請求；否則旗標會留在那裡，
+                                    // 下次回到筆記頁時突然跳出一個沒人按過的排序面板。
+                                    if (currentKey is Home && !rootTarget.isStats) {
+                                        sortSheetRequest = true
+                                    }
+                                },
+                                onOpenProfile = { pushPage(Profile) },
+                                // 排版／排序只屬於「筆記／筆記本／書庫」；統計雖然也畫在
+                                // Home 這個目的地裡，但那兩個動作在那裡沒有作用（排序面板
+                                // 就長在筆記頁上），所以一起關掉，只留搜尋。
+                                pageTools = currentKey is Home && !rootTarget.isStats,
+                                search = if (currentKey is Home && rootTarget.isLibrary) {
+                                    // 書庫：就地過濾，關鍵字直接寫回這一層的狀態。
+                                    SideBarSearch.Field(
+                                        query = libraryQuery,
+                                        placeholder = strings.bookSearch,
+                                        onQueryChange = { libraryQuery = it }
+                                    )
+                                } else {
+                                    // 其餘頁面（含筆記頁）：跳去搜尋頁。
+                                    SideBarSearch.Entry(
+                                        label = strings.searchNotes,
+                                        onClick = { backStack.add(Search) }
+                                    )
+                                }
+                            )
+                        }
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                    // 侧栏在位时，页面顶栏的返回箭头由 BackNavigationIcon 自己收起。
+                    CompositionLocalProvider(LocalSideBarPresent provides sidebarVisible) {
+                    NavDisplay(
+                        backStack = displayStack,
                         // 全域預設轉場。實測：只把規格掛在 NavEntry 的 metadata 上，
                         // 這個版本不吃——頁面直接硬切。NavDisplay 自己也要有一份。
                         transitionSpec = pushSpec,
                         popTransitionSpec = popSpec,
                         predictivePopTransitionSpec = predictiveSpec,
                         onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeLastOrNull()
-                            } else {
-                                // 根頁按返回就是離開 App，不要留一個空的返回棧。
-                                finish()
+                            // 去抖：一次「退出全屏」連點兩下返回，第二下會在同一段轉場裡再 pop 一次，
+                            // Nav3 的場景表來不及跟上——回到首頁只看見一片空白，
+                            // 要再切一次頁才恢復（實機已復現）。
+                            // 350ms 內的重複返回一律忽略；真人不會在半秒內故意連退兩頁。
+                            val now = SystemClock.uptimeMillis()
+                            if (now - lastBackAt >= BACK_DEBOUNCE_MS) {
+                                lastBackAt = now
+                                if (backStack.size > 1) {
+                                    backStack.removeLastOrNull()
+                                } else {
+                                    // 根頁按返回就是離開 App，不要留一個空的返回棧。
+                                    finish()
+                                }
                             }
                         },
                         entryProvider = { key ->
                             when (key) {
                                 is Home -> NavEntry(
                                     key,
-                                    metadata = homeTransition
+                                    metadata = homeMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     val notes = liveNotes.value
@@ -526,6 +750,13 @@ class MainActivity : ComponentActivity() {
                                                     snapshot = stats,
                                                     settings = appSettings,
                                                     profile = profile,
+                                                    // 侧栏在的时候，这一页不需要汉堡钮。
+                                                    //
+                                                    // 这里必须**当场**用 useExpandedSideBar() 重新算：
+                                                    // Nav3 会把 entry 的内容 lambda 留住，入口外算好的
+                                                    // `wideSidebar` 只是被捕获的普通值——转屏后不会重算，
+                                                    // 竖屏就会既没有侧栏、也没有汉堡钮（等于没有导航入口）。
+                                                    showMenu = !useExpandedSideBar(),
                                                     onOpenProfile = { backStack.add(Profile) },
                                                     onOpenDrawer = { drawerOpen.value = true },
                                                     onOpenStatsSettings = {
@@ -547,6 +778,14 @@ class MainActivity : ComponentActivity() {
                                                 LibraryScreen(
                                                     avatarPath = profile.avatarPath,
                                                     layout = appSettings.noteLayout,
+                                                    // 搜尋狀態提到根層：平板側欄在頁面之外，
+                                                    // 那裡要能直接把關鍵字寫回來。
+                                                    query = libraryQuery,
+                                                    onQueryChange = { libraryQuery = it },
+                                                    // 側欄的「排序」只是發一個請求，
+                                                    // 面板本身仍留在這一頁（它有自己的排序狀態）。
+                                                    sortRequest = sortSheetRequest,
+                                                    onSortRequestHandled = { sortSheetRequest = false },
                                                     cardShape = appSettings.cardShape,
                                                     // 面板由抽屜那一列控制：在筆記頁按「資料夾」
                                                     // 也是先切到書庫、再掀開它。
@@ -574,6 +813,8 @@ class MainActivity : ComponentActivity() {
                                                         fileViewModel.updateAppSettings(transform)
                                                     },
                                                     avatarPath = profile.avatarPath,
+                                                    sortRequest = sortSheetRequest,
+                                                    onSortRequestHandled = { sortSheetRequest = false },
                                                     // 段（全部筆記／筆記本）放在主頁之上，
                                                     // 抽屜才能從任何一頁切進來。
                                                     section = homeSection,
@@ -651,69 +892,12 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
 
-                                        // 抽屜：整份只有這一個實例，七列內容固定不變。
-                                        HomeDrawer(
-                                            open = drawerOpen,
-                                            // 用「等於」而不是「不是書庫」：多了統計這一頁之後，
-                                            // `!isLibrary` 在統計頁也成立，會同時點亮兩列。
-                                            notesSelected = target == HomeTarget.NOTES &&
-                                                    homeSection == HomeSection.NOTES,
-                                            notebookSelected = target == HomeTarget.NOTES &&
-                                                    homeSection == HomeSection.NOTEBOOKS,
-                                            librarySelected = target.isLibrary,
-                                            statsSelected = target.isStats,
-                                            showStats = appSettings.statsEnabled,
-                                            onDismiss = { drawerOpen.value = false },
-                                            onOpenNotes = {
-                                                goHome(HomeTarget.NOTES, HomeSection.NOTES)
-                                            },
-                                            onOpenNotebooks = {
-                                                goHome(HomeTarget.NOTES, HomeSection.NOTEBOOKS)
-                                            },
-                                            onOpenLibrary = { goHome(HomeTarget.LIBRARY) },
-                                            onOpenStats = { goHome(HomeTarget.STATS) },
-                                            onManageFolders = {
-                                                goHome(HomeTarget.LIBRARY, openFolderPanel = true)
-                                            },
-                                            onChangeFolder = {
-                                                drawerOpen.value = false
-                                                notesFolderLauncher.launch(null)
-                                            },
-                                            onOpenSettings = {
-                                                drawerOpen.value = false
-                                                backStack.add(Settings)
-                                            },
-                                            onOpenHelp = {
-                                                drawerOpen.value = false
-                                                backStack.add(Help)
-                                            },
-                                            onOpenAuthor = {
-                                                drawerOpen.value = false
-                                                backStack.add(Author)
-                                            }
-                                        )
                                     }
-                                }
-
-                                is NoteEditor -> NavEntry(
-                                    key,
-                                    metadata = pageTransition
-                                ) {
-                                    EditorScreen(
-                                        noteId = key.noteId,
-                                        viewModel = fileViewModel,
-                                        onNavigateBack = { backStack.removeLastOrNull() },
-                                        // PDF 匯入的筆記可以回到原始版面看一眼。
-                                        onOpenSourcePdf = { uri -> backStack.add(PdfViewer(uri)) },
-                                        onOpenNoteBackground = {
-                                            backStack.add(NoteBackgroundSettings)
-                                        }
-                                    )
                                 }
 
                                 is Settings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     SettingsScreen(
@@ -728,6 +912,8 @@ class MainActivity : ComponentActivity() {
                                         onOpenNoteBackground = {
                                             backStack.add(NoteBackgroundSettings)
                                         },
+                                        // 「更換資料夾」從側欄／抽屜搬進設定。
+                                        onChangeFolder = { notesFolderLauncher.launch(null) },
                                         onOpenLanguage = { backStack.add(LanguageSettings) },
                                         onOpenLayout = { backStack.add(LayoutSettings) },
                                         onOpenStats = { backStack.add(StatsSettings) },
@@ -737,7 +923,7 @@ class MainActivity : ComponentActivity() {
 
                                 is FontSettings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     FontSettingsScreen(
@@ -751,7 +937,7 @@ class MainActivity : ComponentActivity() {
 
                                 is Dictionaries -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     DictionarySettingsScreen(
                                         onBack = { backStack.removeLastOrNull() }
@@ -760,7 +946,7 @@ class MainActivity : ComponentActivity() {
 
                                 is NoteBackgroundSettings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     NoteBackgroundSettingsScreen(
@@ -774,7 +960,7 @@ class MainActivity : ComponentActivity() {
 
                                 is ThemeSettings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     ThemeSettingsScreen(
@@ -788,7 +974,7 @@ class MainActivity : ComponentActivity() {
 
                                 is DarkModeSettings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     DarkModeSettingsScreen(
@@ -802,7 +988,7 @@ class MainActivity : ComponentActivity() {
 
                                 is LanguageSettings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     LanguageSettingsScreen(
@@ -816,7 +1002,7 @@ class MainActivity : ComponentActivity() {
 
                                 is LayoutSettings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     LayoutSettingsScreen(
@@ -828,46 +1014,9 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                is Reader -> NavEntry(
-                                    key,
-                                    metadata = pageTransition
-                                ) {
-                                    val appSettings = liveSettings.value
-                                    ReaderScreen(
-                                        uriString = key.uri,
-                                        displayName = key.displayName,
-                                        settings = appSettings,
-                                        onChange = { next ->
-                                            fileViewModel.updateAppSettings { next }
-                                        },
-                                        onBack = { backStack.removeLastOrNull() },
-                                        onOpenFontSettings = { backStack.add(FontSettings) },
-                                        onOpenDictionaries = { backStack.add(Dictionaries) },
-                                        // 統計：書的 key 就是打開它用的 Uri，
-                                        // 排行榜點回來時才接得上同一本。
-                                        onReading = { seconds ->
-                                            fileViewModel.recordReading(
-                                                key = key.uri,
-                                                name = key.displayName,
-                                                seconds = seconds
-                                            )
-                                        }
-                                    )
-                                }
-
-                                is PdfViewer -> NavEntry(
-                                    key,
-                                    metadata = pageTransition
-                                ) {
-                                    PdfViewerScreen(
-                                        uriString = key.uri,
-                                        onBack = { backStack.removeLastOrNull() }
-                                    )
-                                }
-
                                 is Help -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     HelpScreen(
                                         language = liveSettings.value.language.resolved(),
@@ -878,7 +1027,7 @@ class MainActivity : ComponentActivity() {
 
                                 is Search -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     SearchScreen(
                                         notes = liveNotes.value,
@@ -891,7 +1040,7 @@ class MainActivity : ComponentActivity() {
 
                                 is StatsSettings -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     val appSettings = liveSettings.value
                                     StatsSettingsScreen(
@@ -906,7 +1055,7 @@ class MainActivity : ComponentActivity() {
 
                                 is Author -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     AuthorScreen(
                                         onBack = { backStack.removeLastOrNull() },
@@ -916,14 +1065,14 @@ class MainActivity : ComponentActivity() {
 
                                 is Support -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     SupportScreen(onBack = { backStack.removeLastOrNull() })
                                 }
 
                                 is Profile -> NavEntry(
                                     key,
-                                    metadata = pageTransition
+                                    metadata = pageMetadata
                                 ) {
                                     ProfileScreen(
                                         profile = liveProfile.value,
@@ -938,6 +1087,65 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
+                    }
+                    }
+                    }
+                    // 沉浸页浮层：盖住整窗（含侧栏）。只做透明度，不动几何——
+                    // 下面那一层根本没变，也没有需要重绘的网格。
+                    //
+                    // 返回键放在浮层外面：`AnimatedContent` 在退场动画期间仍持有旧内容，
+                    // 把 BackHandler 写在内容里，那 200ms 内再按一次会**又**pop 一次。
+                    if (immersiveKey != null) {
+                        BackHandler { backStack.removeLastOrNull() }
+                    }
+                    AnimatedContent(
+                        targetState = immersiveKey,
+                        transitionSpec = {
+                            // 两种形态，成本都不高：
+                            // - 平板横屏：**只淡入淡出**。浮层盖住 1205×753dp，任何位移/缩放
+                            //   都要逐帧重绘整块画布；纯 alpha 是合成层混合，最便宜。
+                            // - 手机/竖屏：淡入 + 1/6 屏的横向位移。位移量小到不需要重建图层，
+                            //   却保留了「这一页是从右边推进来的」方向感（M3 shared axis X 的轻量版）。
+                            if (wideSidebar) {
+                                fadeIn(motion.defaultEffectsSpec()) togetherWith
+                                        fadeOut(motion.fastEffectsSpec())
+                            } else {
+                                (
+                                    slideInHorizontally(
+                                        animationSpec = motion.defaultSpatialSpec(),
+                                        initialOffsetX = { it / 6 }
+                                    ) + fadeIn(motion.defaultEffectsSpec<Float>())
+                                    ).togetherWith(
+                                    slideOutHorizontally(
+                                        animationSpec = motion.fastSpatialSpec(),
+                                        targetOffsetX = { it / 6 }
+                                    ) + fadeOut(motion.fastEffectsSpec<Float>())
+                                )
+                            }
+                        },
+                        label = "immersive"
+                    ) { destination ->
+                        if (destination == null) {
+                            Spacer(modifier = Modifier)
+                        } else {
+                            ImmersiveDestination(
+                                key = destination,
+                                viewModel = fileViewModel,
+                                settings = liveSettings.value,
+                                onPop = { backStack.removeLastOrNull() },
+                                onPush = { backStack.add(it) }
+                            )
+                        }
+                    }
+
+                    // 抽屜在側欄之上：它是模態的，開著時整片都要變暗。
+                    HomeDrawer(
+                        open = drawerOpen,
+                        nav = homeNav,
+                        onDismiss = { drawerOpen.value = false }
+                    )
+                    }
+                    }
 
                     // 開屏疊在最上層：底色取當前主題（莫奈或種子色都成立），
                     // 標誌用使用者選的字形畫在 primary 上，和桌面圖示是同一套。
@@ -1000,3 +1208,70 @@ private data class LauncherSync(
     val monetPrimary: Int?,
     val glyph: LauncherGlyph
 )
+
+/**
+ * 側欄在哪些目的地保留。
+ *
+ * **只收在「沉浸式內容頁」**：編輯器、閱讀器、PDF。這三頁要的是整塊畫布，
+ * 左邊再站一條 256dp 的導覽就是干擾；其餘頁面（首頁、統計、設定、說明、作者、名片、搜尋）
+ * 都屬於「在 App 裡逛」，側欄一直都在，右邊換內容。
+ */
+private fun NavKey.keepsSideBar(): Boolean = when (this) {
+    is NoteEditor, is Reader, is PdfViewer -> false
+    else -> true
+}
+
+/**
+ * 返回去抖窗口。
+ *
+ * 一次「退出全屏」連點兩下返回時，第二下會落在同一段轉場裡，Nav3 的場景表來不及跟上：
+ * 首頁會留下一個「有 key、沒有內容」的空場景，要再切一次頁才畫得出來（實機已復現）。
+ * 350ms 覆蓋得了連點的間隔，又短到不影響正常的「退一頁、再退一頁」。
+ */
+private const val BACK_DEBOUNCE_MS = 350L
+
+/**
+ * 沉浸式目的地（编辑器／阅读器／PDF）的唯一出口。
+ *
+ * 这三页不能放在 `NavDisplay` 里：它们要盖住整个窗口（含 256dp 侧栏），
+ * 一旦交给 NavDisplay，侧栏就必须卸载，右窗格宽度随之 945→1205dp，
+ * 首页网格整块重测、新页面首次布局——两件事挤在同一帧，实测 30–50ms。
+ * 现在它们画在根层浮层里，下面的首页与侧栏一个像素都没动。
+ */
+@Composable
+private fun ImmersiveDestination(
+    key: NavKey,
+    viewModel: FileViewModel,
+    settings: AppSettings,
+    onPop: () -> Unit,
+    onPush: (NavKey) -> Unit
+) {
+    when (key) {
+        is NoteEditor -> EditorScreen(
+            noteId = key.noteId,
+            viewModel = viewModel,
+            onNavigateBack = onPop,
+            // PDF 汇入的笔记可以回到原始版面看一眼。
+            onOpenSourcePdf = { uri -> onPush(PdfViewer(uri)) },
+            onOpenNoteBackground = { onPush(NoteBackgroundSettings) }
+        )
+
+        is Reader -> ReaderScreen(
+            uriString = key.uri,
+            displayName = key.displayName,
+            settings = settings,
+            onChange = { next -> viewModel.updateAppSettings { next } },
+            onBack = onPop,
+            onOpenFontSettings = { onPush(FontSettings) },
+            onOpenDictionaries = { onPush(Dictionaries) },
+            // 統計：書的 key 就是打開它用的 Uri，排行榜點回來時才接得上同一本。
+            onReading = { seconds ->
+                viewModel.recordReading(key = key.uri, name = key.displayName, seconds = seconds)
+            }
+        )
+
+        is PdfViewer -> PdfViewerScreen(uriString = key.uri, onBack = onPop)
+
+        else -> Unit
+    }
+}

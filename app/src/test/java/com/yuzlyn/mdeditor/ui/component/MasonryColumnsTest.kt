@@ -1,6 +1,7 @@
 package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.ui.unit.dp
+import com.yuzlyn.mdeditor.data.settings.NoteLayout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -36,5 +37,33 @@ class MasonryColumnsTest {
     @Test
     fun columnCountIsCapped() {
         assertEquals(6, masonryColumns(1600.dp))
+    }
+
+    @Test
+    fun listModeIsSingleColumnOnPhone() {
+        // 360dp 手機扣掉左右各 12dp：列表模式仍是一列，硬塞兩列每行只剩 160dp。
+        assertEquals(1, listColumns(336.dp))
+        assertEquals(1, listColumns(499.dp))
+    }
+
+    @Test
+    fun listModeGoesTwoColumnsOnWideContent() {
+        // 840dp 平板扣掉 260dp 常駐側欄與左右邊距 = 556dp：
+        // 這是最該並排的那台機器，門檻不能再高。
+        assertEquals(2, listColumns(556.dp))
+        assertEquals(2, listColumns(740.dp))
+    }
+
+    @Test
+    fun listModeNeverGoesBeyondTwoColumns() {
+        // 列表卡片的閱讀節奏是一行一項，再寬也停在兩列。
+        assertEquals(2, listColumns(1600.dp))
+    }
+
+    @Test
+    fun gridColumnsFollowLayout() {
+        assertEquals(2, noteGridColumns(NoteLayout.MASONRY, 336.dp))
+        assertEquals(1, noteGridColumns(NoteLayout.LIST, 336.dp))
+        assertEquals(2, noteGridColumns(NoteLayout.LIST, 556.dp))
     }
 }
