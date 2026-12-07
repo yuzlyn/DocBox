@@ -1,0 +1,266 @@
+package com.yuzlyn.mdeditor.data.book
+
+import com.yuzlyn.docbox.desktop.config.AppConfig
+import com.yuzlyn.docbox.desktop.db.LibraryStore
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.Locale
+import kotlin.io.path.isDirectory
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.name
+
+/**
+ * 书库里的一本书。
+ *
+ * 文件本体存在应用自己的目录（`dataDir/books`），而不是记着用户当初选的路径：
+ * 外部文件会被搬走、被删掉，只记路径的话“回到主页再点就开不起来”。
+ */
+data class ShelfBook(
+    val id: String,
+    /** 书库目录里的档名（已去重）。 */
+    val fileName: String,
+    /** 导入当下的原始档名，用来显示书名、判断格式。 */
+    val displayName: String,
+    val addedAt: Long,
+    val lastOpenedAt: Long = 0L,
+    /** 这本书是从哪个文件夹收进来的；直接导入的单本书为 null。 */
+    val folderId: String? = null
+) {
+    /** 去掉副档名的书名。 */
+    val title: String get() = displayName.substringBeforeLast('.', displayName)
+
+    /** `EPUB` / `FB2` 之类，给列表上的小标签用。 */
+    val extension: String
+        get() = displayName.substringAfterLast('.', "").uppercase(Locale.ROOT)
+}
+
+/**
+ * 书库追踪的一个文件夹。
+ *
+ * 桌面版直接记本机路径（手机版记的是 SAF 树 Uri）；行为不变：
+ * 用户往文件夹里丢新书，下次扫描就自动收进来。
+ */
+data class ShelfFolder(
+    val id: String,
+    /** 本机文件夹路径。 */
+    val path: String,
+    /** 文件夹显示名称。 */
+    val name: String,
+    val addedAt: Long,
+    val lastScanAt: Long = 0L
+) {
+    val directory: Path get() = Path.of(path)
+}
+
+/**
+ * 书库：把导入的电子书留在装置上，重开程序也还在。
+ *
+ * 与手机版的差别只有两处：资料来源从 SAF 树 Uri 换成本机路径，
+ * 书架元资料从 SharedPreferences 换成 MySQL（见 [LibraryStore]）。
+ */
+class BookLibrary(
+    private val config: AppConfig,
+    private val store: LibraryStore
+) {
+
+    fun directory(): Path = config.booksDir
+
+    fun fileOf(book: ShelfBook): Path = config.booksDir.resolve(book.fileName)
+
+    fun books(): List<ShelfBook> = store.books()
+        // 文件被用户在系统里删掉了就别再列出来，否则点下去只会报错。
+        .filter { Files.isRegularFile(fileOf(it)) }
+        .sortedByDescending { maxOf(it.lastOpenedAt, it.addedAt) }
+
+    // ── 文件夹 ────────────────────────────────────────────────────────────
+
+    fun folders(): List<ShelfFolder> = store.folders().sortedBy { it.addedAt }
+
+    fun folderOf(id: String?): ShelfFolder? = id?.let { key -> folders().firstOrNull { it.id == key } }
+
+    fun booksIn(folderId: String): List<ShelfBook> = books().filter { it.folderId == folderId }
+
+    /** 文件夹还读得到吗？失效时界面可以标成“需要重新指定”，而不是静静漏掉书。 */
+    fun canRead(folder: ShelfFolder): Boolean =
+        folder.directory.isDirectory() && Files.isReadable(folder.directory)
+
+    /**
+     * 登记一个文件夹并立刻扫一遍。
+     *
+     * 手机版在此要 `takePersistableUriPermission`；桌面版路径本身就是长期有效的，
+     * 因此只检查目录存在。
+     */
+    fun addFolder(path: Path, fallbackName: String = ""): ShelfFolder {
+        require(path.isDirectory()) { "資料夾不存在：$path" }
+        val normalized = path.toAbsolutePath().normalize()
+        val existing = folders().firstOrNull { Path.of(it.path) == normalized }
+        if (existing != null) {
+            scanFolder(existing)
+            return existing
+        }
+        val folder = ShelfFolder(
+            id = digest(normalized.toString()),
+            path = normalized.toString(),
+            name = normalized.fileName?.toString()?.takeIf { it.isNotBlank() } ?: fallbackName,
+            addedAt = System.currentTimeMillis()
+        )
+        store.upsertFolder(folder)
+        scanFolder(folder)
+        return folder
+    }
+
+    fun removeFolder(folder: ShelfFolder, removeBooks: Boolean = false) {
+        if (removeBooks) {
+            booksIn(folder.id).forEach { remove(it, ignore = false) }
+        } else {
+            booksIn(folder.id).forEach { book -> store.setBookFolder(book.id, null) }
+        }
+        store.deleteFolder(folder.id)
+    }
+
+    /** 扫描文件夹，把还没收进书库的电子书复制进来；回传新增本数。 */
+    fun scanFolder(folder: ShelfFolder): Int {
+        val root = folder.directory
+        if (!canRead(folder)) return 0
+        var added = 0
+        var seenFiles = 0
+        val known = booksIn(folder.id).mapTo(mutableSetOf()) { it.displayName }
+        Files.walk(root, MAX_DEPTH).use { stream ->
+            val iterator = stream.iterator()
+            while (iterator.hasNext()) {
+                if (seenFiles >= MAX_FILES) break
+                val path = iterator.next()
+                if (!path.isRegularFile()) continue
+                seenFiles++
+                val name = path.name
+                if (BookFormat.fromFileName(name) == null) continue
+                if (name in known) continue
+                if (store.isIgnored(name)) continue
+                runCatching {
+                    import(path, displayName = name, folderId = folder.id, fallbackName = name)
+                    added++
+                }
+            }
+        }
+        store.touchFolder(folder.id, System.currentTimeMillis())
+        return added
+    }
+
+    /** 手动重扫所有文件夹。 */
+    fun rescan(): Int {
+        refreshLocal()
+        return folders().sumOf { scanFolder(it) }
+    }
+
+    /** 只清掉“记录在、文件已经不见”的条目；不碰文件夹。 */
+    fun refreshLocal(): Int {
+        var removed = 0
+        store.books().forEach { book ->
+            if (!Files.isRegularFile(fileOf(book))) {
+                store.deleteBook(book.id)
+                removed++
+            }
+        }
+        return removed
+    }
+
+    /**
+     * 导入一本书：复制进书库目录并登记。
+     *
+     * 同名文件会加 ` (2)`、` (3)` 后缀，不覆盖既有书。
+     */
+    fun import(
+        path: Path,
+        displayName: String? = null,
+        folderId: String? = null,
+        fallbackName: String = "untitled.epub"
+    ): ShelfBook {
+        require(Files.isRegularFile(path)) { "檔案不存在：$path" }
+        val originalName = displayName
+            ?: path.fileName?.toString()?.takeIf { it.isNotBlank() }
+            ?: fallbackName
+        val format = BookFormat.fromFileName(originalName) ?: BookFormat.sniff(path.toFile())
+        if (format == null) throw BookException(BookError.UNKNOWN_FORMAT)
+
+        Files.createDirectories(config.booksDir)
+        val fileName = uniqueFile(sanitize(originalName))
+        val target = config.booksDir.resolve(fileName)
+        Files.copy(path, target, StandardCopyOption.COPY_ATTRIBUTES)
+        if (Files.size(target) == 0L) {
+            Files.deleteIfExists(target)
+            throw BookException(BookError.FILE_EMPTY)
+        }
+
+        val now = System.currentTimeMillis()
+        val book = ShelfBook(
+            id = digest(fileName).take(20),
+            fileName = fileName,
+            displayName = originalName,
+            addedAt = now,
+            folderId = folderId
+        )
+        store.upsertBook(book)
+        // 用户主动导入同名文件时，代表他要这本书回来。
+        store.removeIgnored(originalName)
+        return book
+    }
+
+    /** 导入整个文件夹（登记为来源后扫描）。 */
+    fun importFolder(path: Path): Int {
+        val folder = addFolder(path)
+        return scanFolder(folder)
+    }
+
+    fun touch(book: ShelfBook) {
+        store.touchBook(book.id, System.currentTimeMillis())
+    }
+
+    /**
+     * 从书架移除一本书。
+     *
+     * 从文件夹来源来的书会记进 ignored，避免下次扫描又把它收回来；
+     * 用户主动删除的书不该“自己长回来”。
+     */
+    fun remove(book: ShelfBook, ignore: Boolean = true) {
+        runCatching { Files.deleteIfExists(fileOf(book)) }
+        store.deleteBook(book.id)
+        if (ignore && book.folderId != null) {
+            store.addIgnored(book.displayName)
+        }
+    }
+
+    // ── 工具 ──────────────────────────────────────────────────────────────
+
+    private fun sanitize(name: String): String {
+        val cleaned = name
+            .map { ch -> if (ch.code < 0x20 || ch in FORBIDDEN) '_' else ch }
+            .joinToString("")
+        val trimmed = cleaned.take(96).ifBlank { "untitled" }
+        return trimmed
+    }
+
+    private fun uniqueFile(name: String): String {
+        var candidate = name
+        var index = 2
+        while (Files.exists(config.booksDir.resolve(candidate))) {
+            val base = name.substringBeforeLast('.', name)
+            val extension = name.substringAfterLast('.', "")
+            candidate = if (extension.isEmpty()) "$base ($index)" else "$base ($index).$extension"
+            index++
+        }
+        return candidate
+    }
+
+    private fun digest(value: String): String {
+        val bytes = MessageDigest.getInstance("SHA-1").digest(value.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private companion object {
+        const val MAX_DEPTH = 4
+        const val MAX_FILES = 3_000
+        val FORBIDDEN = setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|')
+    }
+}

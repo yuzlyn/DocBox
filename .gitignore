@@ -1,0 +1,16 @@
+# 构建与缓存
+.gradle/
+build/
+.kotlin/
+*.log
+
+# IDE 与本机助手暂存
+.idea/
+.codebuddy/
+.workbuddy/
+*.iml
+local.properties
+
+# 桌面后端产物
+desktop-backend/.gradle/
+desktop-backend/build/
