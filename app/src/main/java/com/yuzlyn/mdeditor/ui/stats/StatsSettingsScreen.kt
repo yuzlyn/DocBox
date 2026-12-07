@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
@@ -36,6 +35,7 @@ import com.yuzlyn.mdeditor.ui.screen.SegmentedListGroup
 import com.yuzlyn.mdeditor.ui.screen.SettingsRow
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 
 /**
  * 統計的開關面板。
@@ -55,12 +55,12 @@ fun StatsSettingsScreen(
     var confirmClear by remember { mutableStateOf(false) }
     val enabled = settings.statsEnabled
 
-    AppScaffold(title = { Text(strings.statsSettingsTitle) },navigationIcon = {
+    AppScaffold(title = strings.statsSettingsTitle,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier
+            modifier = Modifier.padding(innerPadding)
         ) {
             Column(
                 modifier = Modifier
@@ -148,7 +148,7 @@ fun StatsSettingsScreen(
 /** 一行開關：整列可點，行為與右邊的 Switch 一致。 */
 @Composable
 private fun toggleRow(
-    icon: ImageVector,
+    icon: String,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -161,8 +161,9 @@ private fun toggleRow(
     showChevron = false,
     enabled = enabled,
     trailing = {
-        MochiSwitch(checked = checked,enabled = enabled,checked = // 整列統一處理 enabled 與 onCheckedChange，Switch 只顯示目前狀態。
-            onCheckedChange = null)
+        // 整列統一處理 enabled 與 onCheckedChange，Switch 只顯示目前狀態
+        //（onCheckedChange = null 即唯讀，Mochi 與 M3 同語義）。
+        MochiSwitch(checked = checked,enabled = enabled,onCheckedChange = null)
     },
     onClick = { if (enabled) onCheckedChange(!checked) }
 )

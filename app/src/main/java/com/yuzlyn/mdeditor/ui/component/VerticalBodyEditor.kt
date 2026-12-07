@@ -802,6 +802,7 @@ private fun snapOffset(text: String, offset: Int): Int {
     return index
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun VerticalBodyEditor(
     value: TextFieldValue,
@@ -997,20 +998,22 @@ fun VerticalBodyEditor(
 
         // 重排後短暫出現的「光標柄」：淡入 → 停一下 → 淡出。
         // 只有重排（鍵盤升降、旋轉）才觸發，打字時不跳出來干擾。
-        val motion = MochiTheme.motionScheme
         var hintTick by remember { mutableIntStateOf(0) }
         val hintAlpha = remember { Animatable(0f) }
+        // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter），
+        // 先取成 val 給下面的協程用。
+        val hintSpec = AppMotion.fastSpatial<Float>()
         LaunchedEffect(hintTick) {
             if (hintTick == 0) return@LaunchedEffect
             hintAlpha.snapTo(0f)
             hintAlpha.animateTo(
                 targetValue = 1f,
-                animationSpec = AppMotion.fastSpatial<Float>()
+                animationSpec = hintSpec
             )
             delay(1100)
             hintAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = AppMotion.fastSpatial<Float>()
+                animationSpec = hintSpec
             )
         }
 
@@ -1537,7 +1540,11 @@ fun VerticalBodyEditor(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Text(
+                                // 這一欄要拿**自己的排版結果**（基線與行距）去畫書寫輔助線，
+                                // 而 Mochi 的 Text 沒有 onTextLayout、也不收 AnnotatedString。
+                                // 這裡直接用 foundation 的 BasicText：它與 Mochi Text 背後是
+                                // 同一套文字排版，只是多給一個 TextLayoutResult 回呼。
+                                androidx.compose.foundation.text.BasicText(
                                     text = columnAnnotated,
                                     style = columnStyle,
                                     softWrap = false,
@@ -1785,7 +1792,7 @@ fun VerticalBodyEditor(
                             Text(strings.cutSelection)
                         }
                         MochiButton(onClick = {
-                            val clip = clipboard.getText() ?: return@TextButton
+                            val clip = clipboard.getText() ?: return@MochiButton
                             val raw = value.text.toString()
                             val from = value.selection.min.coerceIn(0, raw.length)
                             val to = value.selection.max.coerceIn(from, raw.length)

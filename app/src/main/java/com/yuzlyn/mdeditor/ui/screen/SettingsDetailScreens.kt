@@ -63,6 +63,7 @@ import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 
 /**
  * 設定子頁的「第幾段」計數器。
@@ -80,14 +81,14 @@ internal fun SettingsDetailScaffold(
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    AppScaffold(title = { Text(title, style = MochiTheme.textStyles.titleLarge) },navigationIcon = {
+    AppScaffold(title = title,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = null)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         val counter = remember { intArrayOf(0) }
         CompositionLocalProvider(LocalDetailSectionIndex provides counter) {
             ConstrainedContent(
                 maxWidth = 720.dp,
-                modifier = Modifier
+                modifier = Modifier.padding(innerPadding)
             ) {
                 Column(
                     modifier = Modifier

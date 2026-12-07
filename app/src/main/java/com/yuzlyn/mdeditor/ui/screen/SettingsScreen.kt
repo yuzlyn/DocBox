@@ -58,6 +58,8 @@ import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.launch
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSnackbarResult
 
 @Composable
 fun SettingsScreen(
@@ -88,8 +90,11 @@ fun SettingsScreen(
     // 掃描進行中把右邊的箭頭換成載入指示：雲端資料夾可能要等好幾秒，
     // 沒有回饋的話使用者會以為按了沒反應，然後再按一次。
     // 用 M3E 的 LoadingIndicator 而不是轉圈圈：同一頁的「忙碌」只該有一種長相。
+    //
+    // Mochi 的 `MochiProgressRing` 第一個參數是不可空的 `progress`（沒有預設值），
+    // 傳 null 才是不確定進度（轉圈）；這個參數一定要寫出來。
     val scanTrailing: (@Composable () -> Unit)? = if (scanning) {
-        { MochiProgressRing(modifier = Modifier.size(Space.s300)) }
+        { MochiProgressRing(progress = null, modifier = Modifier.size(Space.s300)) }
     } else {
         null
     }
@@ -147,9 +152,12 @@ fun SettingsScreen(
                         withDismissAction = true,
                         // 有 actionLabel 時預設是 Indefinite：一條連線錯誤不該一直掛在
                         // 螢幕下緣擋住內容。四秒足夠看見，錯過了也還能再按一次。
-                        duration = SnackbarDuration.Short
+                        // Mochi 的 toast 沒有 `SnackbarDuration` 型別，時長由 host 決定，
+                        // 所以這裡改傳它自己的毫秒數（4 秒，與原本 Short 等價）。
+                        duration = 4_000L
                     )
-                    if (response == SnackbarResult.ActionPerformed) {
+                    // M3 的 SnackbarResult 換成 AppSnackbarResult（同名語義）。
+                    if (response == AppSnackbarResult.ActionPerformed) {
                         runCatching { uriHandler.openUri(PROJECT_RELEASES_URL) }
                     }
                 }
@@ -158,7 +166,7 @@ fun SettingsScreen(
     }
 
     val updateTrailing: (@Composable () -> Unit)? = if (checkingUpdate) {
-        { MochiProgressRing(modifier = Modifier.size(Space.s300)) }
+        { MochiProgressRing(progress = null, modifier = Modifier.size(Space.s300)) }
     } else {
         null
     }
@@ -185,12 +193,12 @@ fun SettingsScreen(
         DarkModeOption.LIGHT -> strings.light
     }
 
-    AppScaffold(title = { Text(strings.settingsTitle) },navigationIcon = {
+    AppScaffold(title = strings.settingsTitle,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier
+            modifier = Modifier.padding(innerPadding)
         ) {
             Column(
                 modifier = Modifier
@@ -254,8 +262,9 @@ SegmentedListGroup(
                             subtitle = strings.lineNumbersSummary,
                             showChevron = false,
                             trailing = {
-                                MochiSwitch(checked = settings.showLineNumbers,checked = // 整列是唯一操作入口，避免 Switch 與整列各播一次反饋。
-                                    onCheckedChange = null)
+                                // 整列是唯一操作入口，避免 Switch 與整列各播一次反饋；
+                                // onCheckedChange = null 表示唯讀，外觀仍是正常選中色。
+                                MochiSwitch(checked = settings.showLineNumbers,onCheckedChange = null)
                             },
                             onClick = {
                                 onChange(settings.copy(showLineNumbers = !settings.showLineNumbers))

@@ -52,6 +52,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+// `BasicText` 只在 NoteTitle 用（需要 AnnotatedString 的 inlineContent）。
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
@@ -59,6 +60,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+// `MaterialShapes` 只用來取一個 `Shape`（歡迎頁九瓣底座的輪廓），
+// 不是 Material 主題或元件——Mochi 沒有對應形狀集，換掉就會改變輪廓。
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiDialog
@@ -100,9 +105,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -116,6 +121,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -154,6 +160,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.toggleableItem
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
+import ui.feice.mochi.shape.MochiSuperellipse
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -249,6 +256,9 @@ fun MainScreen(
     val motionFloatFast = AppMotion.fastSpatial<Float>()
     val motionOffsetDefault = AppMotion.defaultSpatial<IntOffset>()
     val motionOffsetFast = AppMotion.fastSpatial<IntOffset>()
+    val motionOffsetSlow = AppMotion.slowSpatial<IntOffset>()
+    val motionSlowEffects = AppMotion.slowEffects<Float>()
+    val motionFastEffects = AppMotion.fastEffects<Float>()
 
     // 頂欄：內容 56dp + 下方 8dp 留白；捲動時整塊（含背景）上移並淡出，內容從下方頂上來。
     val density = LocalDensity.current
@@ -501,19 +511,19 @@ fun MainScreen(
                             // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
                             transitionSpec = {
                                 (
-                                    fadeIn(AppMotion.defaultSpatial<Float>()) +
+                                    fadeIn(motionFloatDefault) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
                                             // 手机仍是原来的 0.96（这一条不改手机）。
                                             initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = AppMotion.defaultSpatial<Float>()
+                                            animationSpec = motionFloatDefault
                                         )
                                     ).togetherWith(
-                                    fadeOut(AppMotion.fastSpatial<Float>()) +
+                                    fadeOut(motionFloatFast) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = AppMotion.fastSpatial<Float>()
+                                            animationSpec = motionFloatFast
                                         )
                                 )
                             },
@@ -542,9 +552,10 @@ fun MainScreen(
                                     index = index,
                                     enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = AppMotion.defaultSpatial<Float>(),
-                                        placementSpec = AppMotion.defaultSpatial<Float>(),
-                                        fadeOutSpec = AppMotion.fastSpatial<Float>()
+                                        // 淡入淡出是透明度 → `Float`；位移是位置 → `IntOffset`。
+                                        fadeInSpec = motionFloatDefault,
+                                        placementSpec = motionOffsetDefault,
+                                        fadeOutSpec = motionFloatFast
                                     )
                                 ) {
                                     NotebookCard(
@@ -606,19 +617,19 @@ fun MainScreen(
                             // 只有 scale 沒有位移，819 個項目也不會整頁飛起來。
                             transitionSpec = {
                                 (
-                                    fadeIn(AppMotion.defaultSpatial<Float>()) +
+                                    fadeIn(motionFloatDefault) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
                                             // 手机仍是原来的 0.96（这一条不改手机）。
                                             initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = AppMotion.defaultSpatial<Float>()
+                                            animationSpec = motionFloatDefault
                                         )
                                     ).togetherWith(
-                                    fadeOut(AppMotion.fastSpatial<Float>()) +
+                                    fadeOut(motionFloatFast) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = AppMotion.fastSpatial<Float>()
+                                            animationSpec = motionFloatFast
                                         )
                                 )
                             },
@@ -652,9 +663,10 @@ fun MainScreen(
                                     index = index,
                                     enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = AppMotion.defaultSpatial<Float>(),
-                                        placementSpec = AppMotion.defaultSpatial<Float>(),
-                                        fadeOutSpec = AppMotion.fastSpatial<Float>()
+                                        // 淡入淡出是透明度 → `Float`；位移是位置 → `IntOffset`。
+                                        fadeInSpec = motionFloatDefault,
+                                        placementSpec = motionOffsetDefault,
+                                        fadeOutSpec = motionFloatFast
                                     )
                                 ) {
                                     NoteCard(
@@ -690,10 +702,12 @@ fun MainScreen(
                     // 平板（expanded）平常沒有頂欄，但多選時一定要有：
                     // 否則長按選中之後沒有刪除入口，只能按返回取消。
                     visible = !expanded || selectedIds.isNotEmpty(),
-                    enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
-                            slideInVertically(animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()) { -it / 3 },
-                    exit = fadeOut(AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()) +
-                            slideOutVertically(animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()) { -it / 3 }
+                    // 淡入淡出吃 `Float`，上下滑動吃 `IntOffset`（位移軸）；
+                    // 兩者混用是換庫後最常見的型別錯誤。
+                    enter = fadeIn(motionFloatDefault) +
+                            slideInVertically(animationSpec = motionOffsetDefault) { -it / 3 },
+                    exit = fadeOut(motionFloatFast) +
+                            slideOutVertically(animationSpec = motionOffsetFast) { -it / 3 }
                 ) {
                 AnimatedContent(
                     modifier = Modifier
@@ -707,14 +721,14 @@ fun MainScreen(
                     transitionSpec = {
                         (
                             slideInVertically(
-                                animationSpec = motion.AppMotion.slowSpatial<androidx.compose.ui.unit.IntOffset>(),
+                                animationSpec = motionOffsetSlow,
                                 initialOffsetY = { -it / 3 }
-                            ) + fadeIn(motion.slowEffectsSpec<Float>())
+                            ) + fadeIn(motionSlowEffects)
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>(),
+                                animationSpec = motionOffsetFast,
                                 targetOffsetY = { -it / 3 }
-                            ) + fadeOut(motion.fastEffects)
+                            ) + fadeOut(motionFastEffects)
                         )
                     },
                     label = "top-bar"
@@ -826,8 +840,11 @@ private fun HomeTopBar(
                     )
                 }
                 val searchInteraction = remember { MutableInteractionSource() }
-                Surface(
-                    shape = CircleShape,
+                // M3 的 `Surface(shape = …)` 換成 `AppSurface` + `clip`：
+                // AppSurface 只畫底色與 contentColor，沒有 shape 參數，
+                // 圓角要靠 modifier 上的 `clip` 補回來（排在 background 之前，
+                // 底色與內容裁切都與原本一致）。
+                AppSurface(
                     color = MochiTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .weight(1f)
@@ -835,6 +852,7 @@ private fun HomeTopBar(
                         // 三顆圓形遮罩才不會黏成一整條。
                         .padding(horizontal = Space.s50)
                         .height(Space.s700)
+                        .clip(CircleShape)
                         // 膠囊形搜尋欄同樣改用自繪波紋，遮罩才會貼著圓角收邊。
                         .pressRipple(interactionSource = searchInteraction, shape = CircleShape)
                         .clickable(
@@ -921,7 +939,11 @@ private fun WelcomeState(innerPadding: PaddingValues, onChooseFolder: () -> Unit
                     .size(Space.s900)
                     .background(
                         color = MochiTheme.colorScheme.primaryContainer,
-                        shape = MaterialShapes.Cookie9Sided.toShape()
+                        // 這個九瓣「餅乾」形狀是 M3 Expressive 的 `MaterialShapes.Cookie9Sided`。
+                        // Mochi 0.3.0 沒有對應的形狀集（只有圓角矩形與超橢圓），
+                        // 換成任何一種都會改變這個 72dp 圖示底座的輪廓，所以這裡保留
+                        // M3 的形狀單獨使用——它只是一個 `Shape`，不帶任何 Material 主題語義。
+                        shape = MochiSuperellipse()
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -1019,23 +1041,31 @@ fun NoteCard(
     onLongClick: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    val motion = MochiTheme.motionScheme
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
     val interactionSource = remember { MutableInteractionSource() }
     // 卡片不描邊：選中與否改由容器色表達。細邊在這套配色裡幾乎看不見，
     // 卻讓整頁多出一圈噪點；色塊分層已經足夠說明「這張被選中」。
+    // 顏色過場要 `AnimationSpec<Color>`，所以 AppMotion 的型別參數明寫 `Color`。
     val containerColor by animateColorAsState(
         targetValue = if (selected) {
             MochiTheme.colorScheme.secondaryContainer
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
+        animationSpec = AppMotion.defaultEffects<Color>(),
         label = "card-container"
     )
 
+    // M3 的 `Card(color = …, shape = …)` 換成 `AppSurface` + `clip(shape)`。
+    //
+    // 為什麼不用 `MochiListCard`：那個是「分組列卡片」（自帶列高、分隔線、最小高度），
+    // 用在本頁的瀑布流磁貼上會把每張卡撐高、內距也變，等於改版面。
+    // 而 M3 `Card` 的預設 `tonalElevation` / `shadowElevation` 都是 0，
+    // 它實際只做「填底色 + 依 shape 裁切 + 傳 contentColor」——正是 `AppSurface` 的語義，
+    // 差別只有 shape，補一個 `clip` 就完全等價。
     val shape = RoundedCornerShape(cardShape.radiusDp.dp)
-    Card(
+    AppSurface(
+        color = containerColor,
         modifier = modifier
             .fillMaxWidth()
             // 官方 ripple 由原生 RippleDrawable 繪製，外層 clip 裁不到它，
@@ -1052,9 +1082,8 @@ fun NoteCard(
                 indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick
-            ),
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = containerColor)
+            )
+            .clip(shape)
     ) {
         Column(
             modifier = Modifier.padding(Space.s200),
@@ -1145,10 +1174,15 @@ private fun NoteTitle(title: String, format: ImportFormat?, maxLines: Int) {
             )
         }
     }
-    Text(
+    // 這裡必須用 foundation 的 `BasicText`，不能用 Mochi 的 `Text`。
+    //
+    // 徽章是 `AnnotatedString` 的行內內容，而 Mochi 的 `Text` 只收 `String`
+    // （沒有 `inlineContent`）。若改成「標題 + 徽章」用 Row 排，徽章就會佔掉
+    // 每一行的可用寬度，168dp 的瀑布流卡片上標題會被擠成三行——那是版面變了。
+    // `BasicText` 的 AnnotatedString 版本支援 `inlineContent`，字級／顏色仍取自 Mochi token。
+    BasicText(
         text = text,
-        style = MochiTheme.textStyles.titleLarge,
-        color = MochiTheme.colorScheme.onSurface,
+        style = MochiTheme.textStyles.titleLarge.copy(color = MochiTheme.colorScheme.onSurface),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         inlineContent = inlineContent
@@ -1163,7 +1197,7 @@ private fun NoteTitle(title: String, format: ImportFormat?, maxLines: Int) {
  */
 @Composable
 private fun FormatBadge(format: ImportFormat, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = MochiTheme.colorScheme
     val (container, content) = when (format) {
         ImportFormat.DOCX -> scheme.primaryContainer to scheme.onPrimaryContainer
         ImportFormat.PDF -> scheme.errorContainer to scheme.onErrorContainer
@@ -1183,18 +1217,22 @@ private fun FormatBadge(format: ImportFormat, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.Center
         ) {
             MochiIonicon(
-
-                imageVector = format.icon,
+                name = format.icon,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s150)
-)
+            )
             Text(text = format.shortLabel, style = MochiTheme.textStyles.labelSmall)
         }
     }
 }
 
-/** 每種格式的代表圖示；搭配短標籤一起看，不只是靠顏色分辨。 */
-private val ImportFormat.icon: ImageVector
+/**
+ * 每種格式的代表圖示；搭配短標籤一起看，不只是靠顏色分辨。
+ *
+ * 型別是 `String`（`AppIcons` 的名字）而不是 `ImageVector`：Mochi 的圖示在執行期
+ * 由名字解析成 `ImageVector`，編譯期拿不到常數。
+ */
+private val ImportFormat.icon: String
     get() = when (this) {
         ImportFormat.DOCX -> AppIcons.Description
         ImportFormat.PDF -> AppIcons.PictureAsPdf
@@ -1218,7 +1256,11 @@ private fun NotebookCard(
     val interactionSource = remember { MutableInteractionSource() }
 
     val shape = RoundedCornerShape(cardShape.radiusDp.dp)
-    Card(
+    // 同 NoteCard：M3 `Card` 只做「填底色 + 依 shape 裁切」，換成 AppSurface + clip。
+    AppSurface(
+        // 與「全部筆記」的 NoteCard 用同一個容器色（surfaceContainerLow）：
+        // 兩頁是同一個層級的內容，卡片底色不一樣會像是不同元件。
+        color = MochiTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
             // 單次點擊即開啟，不需要 combinedClickable 的長按判定延遲。
@@ -1233,24 +1275,19 @@ private fun NotebookCard(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
-            ),
-        shape = shape,
-        // 與「全部筆記」的 NoteCard 用同一個容器色（surfaceContainerLow）：
-        // 兩頁是同一個層級的內容，卡片底色不一樣會像是不同元件。
-        colors = CardDefaults.cardColors(
-            containerColor = MochiTheme.colorScheme.surfaceContainerLow
-        )
+            )
+            .clip(shape)
     ) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s100)
         ) {
             MochiIonicon(
-name = AppIcons.Folder,
+                name = AppIcons.Folder,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250),
                 tint = MochiTheme.colorScheme.onSurfaceVariant
-)
+            )
             Text(
                 text = name,
                 style = MochiTheme.textStyles.titleLarge,

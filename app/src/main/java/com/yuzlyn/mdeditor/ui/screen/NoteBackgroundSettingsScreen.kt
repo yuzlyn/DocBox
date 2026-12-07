@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.appMinimumTouchTarget
 
 /**
  * 筆記背景：預設（莫奈）／純色／圖片，三者互斥。
@@ -357,7 +358,9 @@ name = AppIcons.Check,
                 .padding(Space.s50)
                 .size(Space.s300)
                 // 維持 24dp 圓形視覺，但實際觸控區至少 48dp。
-                .minimumInteractiveComponentSize()
+                // M3 的 `minimumInteractiveComponentSize()` 在 Mochi 沒有對應，
+                // 改用 MochiShims 的 `appMinimumTouchTarget()`（同一個 sizeIn 語義）。
+                .appMinimumTouchTarget()
                 .clip(CircleShape)
                 .background(MochiTheme.colorScheme.surface.copy(alpha = 0.82f))
                 .clickable(onClick = onDelete),

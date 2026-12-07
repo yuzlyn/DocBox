@@ -61,6 +61,7 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiToastHost
@@ -81,6 +82,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -121,6 +123,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 
 /** 書庫的排序方式；只存在這一頁，不進設定（書庫不需要像筆記那樣長期記住偏好）。 */
@@ -335,12 +338,14 @@ fun LibraryScreen(
     )
     val fabCorner by animateDpAsState(
         targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        animationSpec = AppMotion.defaultSpatial<Float>(),
+        // 這裡的量是 Dp，型別要跟著目標值走，所以指定 <Dp>。
+        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.Dp>(),
         label = "lib-fab-corner"
     )
     val fabScrim by animateFloatAsState(
         targetValue = if (fabMenuOpen) 1f else 0f,
-        animationSpec = motion.defaultEffects,
+        // 透明度走 effects spring（不是 spatial），與改版前同一條 token。
+        animationSpec = AppMotion.defaultEffects<Float>(),
         label = "lib-fab-scrim"
     )
 
@@ -371,7 +376,10 @@ fun LibraryScreen(
     }
 
     if (showSortSheet) {
-        MochiSheet(onDismiss = { showSortSheet = false }) {
+        // Mochi 的 MochiSheet 需要一個 state（M3 的 ModalBottomSheetState 對應）。
+        // 開關仍由 showSortSheet 決定：關閉時整棵樹不組合，state 自動失效。
+        val sortSheetState = rememberMochiSheetState()
+        MochiSheet(state = sortSheetState,onDismiss = { showSortSheet = false }) {
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -403,7 +411,9 @@ fun LibraryScreen(
                             .padding(vertical = Space.s100),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MochiCheckbox(selected = sort == option,onClick = null)
+                        // MochiCheckbox 的參數是 checked/onCheckedChange（不是 M3 的
+                        // selected/onClick）；整列才是唯一操作入口，所以傳 null 表示唯讀。
+                        MochiCheckbox(checked = sort == option,onCheckedChange = null)
                         Spacer(modifier = Modifier.size(Space.s150))
                         Text(
                             text = label,
@@ -419,7 +429,8 @@ fun LibraryScreen(
 
     // 資料夾管理：頂欄下面不再有篩選列，登記過哪些資料夾只有這裡看得到。
     if (showFolderPanel) {
-        MochiSheet(onDismiss = onDismissFolderPanel) {
+        val folderSheetState = rememberMochiSheetState()
+        MochiSheet(state = folderSheetState,onDismiss = onDismissFolderPanel) {
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -507,8 +518,17 @@ name = AppIcons.CreateNewFolder,
     Box(modifier = Modifier.fillMaxSize()) {
         // 側欄已經提到導覽之上（MainActivity）：這一頁只負責右邊的內容區，
         // 因為它是被 NavDisplay 畫進去的，換頁時只有這一塊在動。
+        // 內容刻意不用 innerPadding（見上面第 146 行的說明）：頂欄是浮的，
+        // 靜態快照會在收合時留白；topInset 由本頁自己算。title = null 時
+        // AppScaffold 給的 top 也是 0，所以這裡連參數都不必接。
         AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
             Box(modifier = Modifier.fillMaxSize()) {
+                // 頂欄切換的四個 spec：transitionSpec 是普通 lambda，不能直接呼叫
+                // @Composable 的 AppMotion.*，所以在組合這裡（AnimatedContent 外面）先取成 val。
+                val topBarEnterSpatial = AppMotion.slowSpatial<androidx.compose.ui.unit.IntOffset>()
+                val topBarEnterEffects = AppMotion.slowEffects<Float>()
+                val topBarExitSpatial = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()
+                val topBarExitEffects = AppMotion.fastEffects<Float>()
                 if (visibleBooks.isEmpty()) {
                     LibraryEmpty(
                         title = if (query.isNotBlank()) {
@@ -531,23 +551,33 @@ name = AppIcons.CreateNewFolder,
                     }
                     val masonryState = rememberLazyStaggeredGridState()
                     val listState = rememberLazyStaggeredGridState()
+                    // `AppMotion.*` 是 @Composable（要讀 MochiTheme.motionScheme），而
+                    // `Modifier.animateItem(...)` 的參數在非組合語境求值，所以先取成 val。
+                    val itemFadeIn = AppMotion.defaultEffects<Float>()
+                    val itemPlacement = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()
+                    val itemFadeOut = AppMotion.fastEffects<Float>()
+                    // 排版切換的四個 spec（transitionSpec 同樣是普通 lambda）。
+                    val layoutFadeIn = AppMotion.defaultSpatial<Float>()
+                    val layoutFadeOut = AppMotion.fastSpatial<Float>()
+                    val layoutScaleIn = AppMotion.defaultSpatial<Float>()
+                    val layoutScaleOut = AppMotion.fastSpatial<Float>()
                     // 切換排版同樣要有過渡：以前這裡換完 columns 就直接重排，
                     // 卡片像被「啪」地重擺一次，看起來就是沒有動畫。
                     AnimatedContent(
                         targetState = layout,
                         transitionSpec = {
                             (
-                                fadeIn(AppMotion.defaultSpatial<Float>()) +
+                                fadeIn(layoutFadeIn) +
                                     scaleIn(
                                         // 平板右窗格更宽，缩放要比手机克制（手机仍是 0.96）。
                                         initialScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = AppMotion.defaultSpatial<Float>()
+                                        animationSpec = layoutScaleIn
                                     )
                                 ).togetherWith(
-                                fadeOut(AppMotion.fastSpatial<Float>()) +
+                                fadeOut(layoutFadeOut) +
                                     scaleOut(
                                         targetScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = AppMotion.fastSpatial<Float>()
+                                        animationSpec = layoutScaleOut
                                     )
                             )
                         },
@@ -580,9 +610,9 @@ name = AppIcons.CreateNewFolder,
                                 // 與筆記卡同一組進出場：新增淡入、位置用 spatial 彈簧、
                                 // 刪除走 fast effects 先清掉，清單才不會瞬間塌陷。
                                 modifier = Modifier.animateItem(
-                                    fadeInSpec = AppMotion.defaultSpatial<Float>(),
-                                    placementSpec = AppMotion.defaultSpatial<Float>(),
-                                    fadeOutSpec = AppMotion.fastSpatial<Float>()
+                                    fadeInSpec = itemFadeIn,
+                                    placementSpec = itemPlacement,
+                                    fadeOutSpec = itemFadeOut
                                 )
                             ) {
                                 BookCard(
@@ -621,7 +651,10 @@ name = AppIcons.CreateNewFolder,
 
                 // 覆蓋在頂欄下緣，不佔版面：掃描時版面不會跟著跳一下。
                 if (busy) {
-                    MochiProgressBar(modifier = Modifier
+                    // Mochi 的 MochiProgressBar 沒有「不確定進度」模式，第一個參數
+                    // `progress` 是不可空的 Float（沒有預設值）。掃描的完成度不可知，
+                    // 傳 0f 讓它顯示成一根空條；位置與寬度與改版前完全相同。
+                    MochiProgressBar(progress = 0f, modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = topInset)
                             .fillMaxWidth())
@@ -637,14 +670,14 @@ name = AppIcons.CreateNewFolder,
                     transitionSpec = {
                         (
                             slideInVertically(
-                                animationSpec = motion.AppMotion.slowSpatial<androidx.compose.ui.unit.IntOffset>(),
+                                animationSpec = topBarEnterSpatial,
                                 initialOffsetY = { -it / 3 }
-                            ) + fadeIn(motion.slowEffectsSpec<Float>())
+                            ) + fadeIn(topBarEnterEffects)
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>(),
+                                animationSpec = topBarExitSpatial,
                                 targetOffsetY = { -it / 3 }
-                            ) + fadeOut(motion.fastEffects)
+                            ) + fadeOut(topBarExitEffects)
                         )
                     },
                     label = "library-top-bar"
@@ -678,8 +711,8 @@ name = AppIcons.Share, contentDescription = strings.share
                     }
                 }
 
-                // 遮罩放在 Scaffold 內容裡（不是 Scaffold 外面）：這樣加號與展開的選單
-                // 仍由 Scaffold 的 FAB 槽畫在上層。放到外面會連選單一起蓋住，
+                // 遮罩放在內容區裡、FAB 之前：這樣加號與展開的選單
+                // 仍畫在遮罩上層。放到外面會連選單一起蓋住，
                 // 點「匯入書籍」只會打到遮罩、把選單關掉——看起來就是「點了沒反應」。
                 if (fabScrim > 0.001f) {
                     Box(
@@ -692,6 +725,62 @@ name = AppIcons.Share, contentDescription = strings.share
                                 indication = null
                             ) { fabMenuOpen = false }
                     )
+                }
+
+                // 新增／匯入書的 FAB。
+                //
+                // M3 的 `Scaffold(floatingActionButton = …)` 槽位在 AppScaffold 沒有，
+                // Mochi 也沒有 FAB 元件，所以在內容區右下角自繪一顆同尺寸、同位置的圓鈕：
+                // 位置（end/bottom 各 16dp）與大小（fabSize = 56dp×1.5 的原本值）照舊，
+                // 只有外框與按壓回饋改用 Mochi 的 primaryContainer 圓角底。
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(Space.s100),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = Space.s200, bottom = Space.s200)
+                ) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        val entries = listOf(
+                            FabMenuEntry(AppIcons.CreateNewFolder, strings.libraryNewFolder) {
+                                fabMenuOpen = false
+                                pickFolder.launch(null)
+                            },
+                            FabMenuEntry(AppIcons.MenuBook, strings.libraryImport) {
+                                fabMenuOpen = false
+                                pickFile.launch(BookFormat.pickerMimeTypes)
+                            }
+                        )
+                        entries.forEachIndexed { index, entry ->
+                            FabMenuRow(
+                                entry = entry,
+                                // 0 是最靠近加號的那一列。
+                                order = entries.lastIndex - index,
+                                total = entries.size,
+                                expanded = fabMenuOpen
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(fabSize)
+                            .clip(RoundedCornerShape(fabCorner))
+                            .background(MochiTheme.colorScheme.primaryContainer)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { fabMenuOpen = !fabMenuOpen },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MochiIonicon(
+                            name = AppIcons.Add,
+                            contentDescription = strings.libraryImport,
+                            tint = MochiTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier
+                                .size(Space.s400)
+                                .rotate(fabIconRotation)
+                        )
+                    }
                 }
             }
         }
@@ -739,14 +828,17 @@ private fun LibraryTopBar(
                         onClick = onMenu
                     )
                 }
-                Surface(
-                    shape = CircleShape,
+                // M3 `Surface(shape = CircleShape, …)` 換成 AppSurface：
+                // 圓角用 `clip(CircleShape)` 表達（AppSurface 的底色畫在 clip 之後，
+                // 所以圓形裁切與原本的 shape 參數同一個效果），其餘尺寸完全不動。
+                AppSurface(
                     color = MochiTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .weight(1f)
                         // 和筆記頁同一個寬度節奏：左右各讓 4dp。
                         .padding(horizontal = Space.s50)
                         .height(Space.s700)
+                        .clip(CircleShape)
                 ) {
                     Row(
                         modifier = Modifier
@@ -903,7 +995,7 @@ private fun BookCard(
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
+        animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
         label = "book-container"
     )
     AppSurface(color = container,modifier = modifier

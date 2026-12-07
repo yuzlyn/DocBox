@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -208,6 +209,7 @@ class MainActivity : ComponentActivity() {
             // 系统就只能把正在用的界面收走——用户看到的就是「改个主题色，App 突然退出又重开」。
             // 图标不是急着看的东西，等退到后台（ON_STOP）再落，那时即便当前入口被禁也无人察觉。
             val iconContext = LocalContext.current
+            val resourcesRef = LocalResources.current
             var pendingLauncherSync by remember { mutableStateOf<LauncherSync?>(null) }
             var appliedLauncherSync by remember { mutableStateOf<LauncherSync?>(null) }
             LaunchedEffect(
@@ -222,8 +224,17 @@ class MainActivity : ComponentActivity() {
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     ) {
                         // 取色失败时 Theme 会回落到种子色派生，图标也得跟着回落，否则两边又错位。
+                        // 這裡直接用同一個系統資源（`system_accent1_500`）取得壁紙主色，
+                        // 與 `Theme.kt` 走同一條路徑，兩邊的「莫奈主色」保證是同一個值。
                         runCatching {
-                            androidx.compose.material3.dynamicLightColorScheme(iconContext).primary.toArgb()
+                            // 走 LocalResources 讀系統色：`LocalContext.current.getColor(...)`
+                            // 不會隨 Configuration 失效，lint 的 LocalContextGetResourceValueCall
+                            // 就是在擋這個陳舊值問題。
+                            val id = resourcesRef.getIdentifier(
+                                "system_accent1_500", "color", "android"
+                            )
+                            // getColor 回傳的就是 ARGB Int，不必再經過 Compose 的 Color。
+                            if (id == 0) null else resourcesRef.getColor(id, null)
                         }.getOrNull()
                     } else {
                         null

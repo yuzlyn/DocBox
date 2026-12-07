@@ -6,10 +6,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
+import ui.feice.mochi.theme.PaletteStyle
 import com.yuzlyn.mdeditor.data.book.ReadingColors
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
+import ui.feice.mochi.theme.darkColorScheme
+import ui.feice.mochi.theme.lightColorScheme
 
 /**
  * 閱讀主題的莫奈配色表。
@@ -69,11 +70,13 @@ fun readingPalettes(
     ReadingTheme.entries
         .filter { it != ReadingTheme.DEFAULT }
         .forEach { theme ->
-            val derived = dynamicColorScheme(
-                seedColor = seed,
-                isDark = theme.prefersDark,
-                style = theme.paletteStyle
-            )
+            // 閱讀主題的底紙也走 Mochi 的調色盤：換庫之後全 App 只有一套派生邏輯，
+            // 不會出現「App 是 Mochi 的色階、閱讀器還是舊 materialkolor 的色階」。
+            val derived = if (theme.prefersDark) {
+                darkColorScheme(keyColor = seed, style = theme.paletteStyle)
+            } else {
+                lightColorScheme(keyColor = seed, style = theme.paletteStyle)
+            }
             palettes[theme] = ReadingColors(
                 // 素白要「最白」、墨黑要「最黑」：兩端都再走一階，中間兩套留在
                 // surfaceContainerLow，才有一條看得出來的深淺階梯。
@@ -105,7 +108,7 @@ private val ReadingTheme.paletteStyle: PaletteStyle
         // 夜色：同樣的中性色，但走深色方案。
         ReadingTheme.NIGHT -> PaletteStyle.TonalSpot
         // 墨黑：純灰階，深色方案。
-        ReadingTheme.INK -> PaletteStyle.Monochrome
+        ReadingTheme.INK -> PaletteStyle.Neutral
         // 預設不走派生，用不到；補一個值讓 when 完整。
         ReadingTheme.DEFAULT -> PaletteStyle.TonalSpot
     }

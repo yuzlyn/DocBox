@@ -82,9 +82,8 @@ ksp {
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-    // Mochi：整個前端的元件與主題來源（無 material3 依賴）。Ionicon 圖示集另外一支。
+    // 前端全部改用 Mochi：元件、主題、圖示集都來自這裡，不再依賴 material3。
+    // material-icons-extended 也一併移除——圖示統一走 mochi-icons 的 Ionicons。
     implementation(libs.mochi.compose)
     implementation(libs.mochi.icons)
     implementation(libs.androidx.compose.ui)
@@ -97,7 +96,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
-    implementation(libs.material.kolor)
+    implementation(libs.material.color.utilities)
     implementation(libs.androidx.documentfile)
     implementation(libs.pdfbox.android)
     // 只用來解壓 FreeDict／StarDict 的 .tar.xz、.tar.bz2 與 zip：

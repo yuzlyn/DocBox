@@ -52,6 +52,7 @@ import com.yuzlyn.mdeditor.ui.i18n.AUTHOR_GITHUB_USER
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.PROJECT_REPO_URL
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
@@ -80,13 +81,13 @@ fun AuthorScreen(
         context.resources.getIdentifier("author_avatar", "drawable", context.packageName)
     }
 
-    AppScaffold(title = { Text(strings.authorTitle) },navigationIcon = {
+    AppScaffold(title = strings.authorTitle,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                
+                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Space.s200, vertical = Space.s200),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -127,6 +128,14 @@ fun AuthorScreen(
                 Spacer(modifier = Modifier.height(Space.s200))
                 Appear(index = 1) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // emphasized：同字級、更重的字重，用來標記「這是誰」。
+                        // Mochi 的 `Text` 沒有 fontWeight，改走 AppText（併進 TextStyle）。
+                        AppText(
+                            text = AUTHOR_GITHUB_USER,
+                            style = MochiTheme.textStyles.headlineMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MochiTheme.colorScheme.onSurface
+                        )
                         Text(
                             text = strings.authorRole,
                             style = MochiTheme.textStyles.labelLarge,
@@ -151,6 +160,13 @@ fun AuthorScreen(
                                     .fillMaxHeight()
                                     .clip(CircleShape)
                                     .background(MochiTheme.colorScheme.primary)
+                            )
+                            AppText(
+                                text = strings.authorBio,
+                                style = MochiTheme.textStyles.bodyMedium,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
@@ -198,6 +214,15 @@ fun AuthorScreen(
 
                 Spacer(modifier = Modifier.height(Space.s400))
                 Appear(index = 4) {
+                    AppText(
+                        text = listOf(strings.appName, versionName)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" "),
+                        style = MochiTheme.textStyles.bodySmall,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 Spacer(modifier = Modifier.height(Space.s200))
             }

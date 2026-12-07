@@ -53,6 +53,7 @@ import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.pressScale
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 
 /** 讀取本地頭像檔案為 ImageBitmap；路徑為空或解碼失敗時回傳 null。 */
 @Composable
@@ -157,14 +158,12 @@ fun ProfileScreen(
         )
     }
 
-    AppScaffold(title = {
-                    Text(strings.profileTitle, style = MochiTheme.textStyles.titleLarge)
-                },navigationIcon = {
+    AppScaffold(title = strings.profileTitle,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 560.dp,
-            modifier = Modifier.imePadding()
+            modifier = Modifier.padding(innerPadding).imePadding()
         ) {
             Column(
                 modifier = Modifier
@@ -217,5 +216,20 @@ private fun ProfileField(
     supporting: String? = null,
     onValueChange: (String) -> Unit
 ) {
-    MochiTextField(value = value,onValueChange = onValueChange,modifier = Modifier.fillMaxWidth(),singleLine = true)
+    // M3 的 OutlinedTextField 用 `label` 當框內浮動標籤、`supportingText` 當欄位下方說明。
+    // Mochi 的 MochiTextField 沒有 label 槽位，但有 `placeholder`（未輸入時顯示在框內）
+    // 與 `supportingText`（下方說明）。
+    //
+    // 這裡刻意**不**在欄位上另加一行 Text 當標籤：那會多出一行高度，版面就變了。
+    // 改把 label 交給 placeholder——M3 的浮動標籤在「空且未聚焦」時本來就畫在框內同一個位置，
+    // 所以靜止狀態的畫面一模一樣；差別只在「已輸入後標籤不再浮到上緣」。
+    // supportingText 原樣接上，仍是同一段小字、同一個位置。
+    MochiTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = label,
+        singleLine = true,
+        supportingText = supporting
+    )
 }

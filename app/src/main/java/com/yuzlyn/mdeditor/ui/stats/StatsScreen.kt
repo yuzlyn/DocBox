@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Canvas
+import kotlinx.collections.immutable.toPersistentList
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.stats.StatsDates
 import java.util.Locale
@@ -149,19 +150,18 @@ fun StatsScreen(
 
             item {
                 NarrowColumn {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        StatsRange.entries.forEachIndexed { index, option ->
-                            SegmentedButton(
-                                selected = range == option,
-                                onClick = { range = option },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = StatsRange.entries.size
-                                ),
-                                label = { Text(strings.statsRangeLabel(option.days)) }
-                            )
-                        }
-                    }
+                    // M3 的 SingleChoiceSegmentedButtonRow + SegmentedButton 換成 Mochi 的
+                    // MochiSegmentedControl：同樣是全寬的單選分段列，外框與選中位移沿用 Mochi。
+                    // 它的 API 是「選中索引 + 標籤字串清單」，索引與 StatsRange 的序一致，
+                    // 所以點第 n 格＝選 StatsRange.entries[n]，行為與原本逐格 onClick 相同。
+                    val rangeOptions = StatsRange.entries
+                    MochiSegmentedControl(
+                        selectedIndex = rangeOptions.indexOf(range),
+                        onSelect = { index -> range = rangeOptions[index] },
+                        items = rangeOptions.map { option -> strings.statsRangeLabel(option.days) }
+                            .toPersistentList(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -508,7 +508,7 @@ private fun distribution(
 
 @Composable
 private fun DistributionStrip(values: List<Long>, startLabel: String, endLabel: String) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MochiTheme.colorScheme
     val max = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     Column(verticalArrangement = Arrangement.spacedBy(Space.s100)) {
         Canvas(
@@ -573,7 +573,7 @@ private fun HeatmapCard(
     monthLocale: Locale,
     activity: Map<String, com.yuzlyn.mdeditor.data.stats.StatsDay>
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MochiTheme.colorScheme
     val today = StatsDates.today()
     val start = StatsDates.startOfWeek(StatsDates.plusDays(today, -(HEATMAP_DAYS.toLong() - 1)))
     val weeks = remember(start, today) {
@@ -610,11 +610,14 @@ private fun HeatmapCard(
                     (listOf(0, 2, 4).map { weekdays.getOrNull(it).orEmpty() } + List(4) { "" })
                         .forEach { label ->
                         Box(modifier = Modifier.heightIn(min = 14.dp), contentAlignment = Alignment.Center) {
+                            // Mochi 的 `Text` 沒有 `fontSize`；把縮小的字級併進 style，
+                            // 與原本 labelSmall × 0.85 的實際字級完全相同。
                             Text(
                                 text = label,
-                                style = MochiTheme.textStyles.labelSmall,
-                                color = colors.onSurfaceVariant,
-                                fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.85f
+                                style = MochiTheme.textStyles.labelSmall.copy(
+                                    fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.85f
+                                ),
+                                color = colors.onSurfaceVariant
                             )
                         }
                     }
@@ -682,7 +685,7 @@ private fun HeatmapCard(
 
 @Composable
 private fun MonthLabels(weeks: List<List<String>>, locale: Locale) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MochiTheme.colorScheme
     // 一格只有 11dp，直接塞進格子裡會被裁成「11」。改成在整條上**絕對定位**：
     // 月份標籤本來就只出現在月界，一年十二個，彼此至少隔四週，不會撞在一起。
     Box(
@@ -696,8 +699,10 @@ private fun MonthLabels(weeks: List<List<String>>, locale: Locale) {
             if (month != previous) {
                 Text(
                     text = StatsDates.monthLabel(week.first(), locale),
-                    style = MochiTheme.textStyles.labelSmall,
-                    fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.8f,
+                    // 同上一處：Mochi 的 `Text` 沒有 `fontSize`，縮小字級併進 style。
+                    style = MochiTheme.textStyles.labelSmall.copy(
+                        fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.8f
+                    ),
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false,
@@ -711,7 +716,7 @@ private fun MonthLabels(weeks: List<List<String>>, locale: Locale) {
 
 @Composable
 private fun levelColor(level: Int): Color {
-    val colors = MaterialTheme.colorScheme
+    val colors = MochiTheme.colorScheme
     return when (level) {
         // 空格不用主色淡彩，改用中性底：整片格子才不會被「讀過一點」和「完全沒讀」糊在一起。
         0 -> colors.onSurface.copy(alpha = 0.08f)

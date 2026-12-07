@@ -1,7 +1,8 @@
 package com.yuzlyn.mdeditor
 
 import androidx.compose.ui.graphics.Color
-import com.materialkolor.dynamicColorScheme
+import ui.feice.mochi.theme.darkColorScheme
+import ui.feice.mochi.theme.lightColorScheme
 import org.junit.Test
 import java.io.File
 
@@ -47,7 +48,7 @@ class SeedProbeTest {
         val sb = StringBuilder()
         for ((name, argb) in seeds) {
             for (dark in listOf(false, true)) {
-                val cs = dynamicColorScheme(Color(argb), isDark = dark)
+                val cs = if (dark) darkColorScheme(keyColor = Color(argb)) else lightColorScheme(keyColor = Color(argb))
                 val line = buildString {
                     append(name).append(" | ").append(if (dark) "DARK " else "LIGHT")
                     append(" | primary=").append(cs.primary.hex())

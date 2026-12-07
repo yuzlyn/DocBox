@@ -43,6 +43,7 @@ import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 
 /** 獨立搜尋頁：從主頁搜索欄左側進入，即時過濾所有筆記。 */
 @Composable
@@ -69,22 +70,22 @@ fun SearchScreen(
         }
     }
 
-    AppScaffold(title = {
-                    Text(strings.searchPageTitle, style = MochiTheme.textStyles.titleLarge)
-                },navigationIcon = {
+    AppScaffold(title = strings.searchPageTitle,navigationIcon = {
                     MochiIconButton(onClick = onBack,) {
                         MochiIonicon(
 name = AppIcons.ArrowBack,
                             contentDescription = strings.back
 )
                     }
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier.padding(horizontal = Space.s200)
+            modifier = Modifier.padding(innerPadding).padding(horizontal = Space.s200)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-            MochiTextField(value = query,onValueChange = { query = it },placeholder = { Text(strings.searchNotes) },modifier = Modifier
+            // Mochi 的 MochiTextField 只收 `placeholder: String`（沒有 M3 的
+            // composable slot），所以直接傳字串；位置與大小完全不變。
+            MochiTextField(value = query,onValueChange = { query = it },placeholder = strings.searchNotes,modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),singleLine = true)
             Spacer(modifier = Modifier.height(Space.s200))

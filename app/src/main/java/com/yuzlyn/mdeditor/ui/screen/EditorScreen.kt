@@ -186,9 +186,12 @@ import com.yuzlyn.mdeditor.ui.component.buildHCellLayout
 import com.yuzlyn.mdeditor.data.note.TaskLines
 import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
 import com.yuzlyn.mdeditor.ui.theme.toggleableItem
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import com.yuzlyn.mdeditor.ui.theme.AppText
+import ui.feice.mochi.basic.MochiButtonDefaults
 
 private enum class FormatAction(
     val badge: String,
@@ -242,7 +245,9 @@ private fun FormatAction.placeholder(strings: AppStrings): String = when (this) 
     else -> ""
 }
 
-private enum class InsertAction(val icon: ImageVector, val snippet: String) {
+// 圖示型別是 `String`（`AppIcons` 的名字）而不是 `ImageVector`：
+// Mochi 的圖示在執行期由名字解析成 `ImageVector`，編譯期拿不到常數。
+private enum class InsertAction(val icon: String, val snippet: String) {
     IMAGE(AppIcons.Image, ""),
     CODE(AppIcons.Code, "```kotlin\n// code\n```"),
     TABLE(AppIcons.TableChart, "| Column | Column |\n| :--- | ---: |\n| Cell | Cell |"),
@@ -269,8 +274,8 @@ private data class PendingCopy(val bytes: ByteArray, val mimeType: String)
 /** CreateDocument 的輸入：檔名與 MIME 都由呼叫端決定，一支 launcher 就能支援多種格式。 */
 private data class DocumentRequest(val fileName: String, val mimeType: String)
 
-/** 匯出面板每一列左側的圖示。 */
-private val NoteExportFormat.icon: ImageVector
+/** 匯出面板每一列左側的圖示；同 [InsertAction]，型別是 Mochi 的圖示名 `String`。 */
+private val NoteExportFormat.icon: String
     get() = when (this) {
         NoteExportFormat.MARKDOWN -> AppIcons.Code
         NoteExportFormat.TEXT -> AppIcons.Notes
@@ -322,7 +327,7 @@ private fun Modifier.fadeEdges(start: Float, end: Float, tailColor: Color): Modi
 
 @Composable
 private fun SheetAction(
-    icon: ImageVector,
+    icon: String,
     label: String,
     onClick: () -> Unit,
     tint: Color? = null
@@ -347,8 +352,11 @@ private fun SheetAction(
         horizontalArrangement = Arrangement.spacedBy(Space.s200)
     ) {
         MochiIonicon(
-name = icon, contentDescription = null, tint = resolved, modifier = Modifier.size(Space.s300)
-)
+            name = icon,
+            contentDescription = null,
+            tint = resolved,
+            modifier = Modifier.size(Space.s300)
+        )
         Text(text = label, style = MochiTheme.textStyles.bodyLarge, color = resolved)
     }
 }
@@ -377,7 +385,11 @@ private fun ExportCardSection(
     onShowEmailChange: (Boolean) -> Unit,
     onShowGithubChange: (Boolean) -> Unit
 ) {
-    val motion = MochiTheme.motionScheme
+    // 動效 token 先讀成 val：`AnimatedVisibility` 的 enter/exit 是普通參數，
+    // 展開方向是尺寸軸（`IntSize`）、淡入淡出是 `Float`。
+    val effectsDefault = AppMotion.defaultEffects<Float>()
+    val sizeDefault = AppMotion.defaultSpatial<IntSize>()
+    val sizeFast = AppMotion.fastSpatial<IntSize>()
     val strings = LocalAppStrings.current
     val hasNickname = profile.nickname.isNotBlank()
     val hasEmail = profile.email.isNotBlank()
@@ -409,20 +421,24 @@ private fun ExportCardSection(
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
-            MochiSwitch(onCheckedChange = onEnabledChange,enabled = hasAny,checked = // checked 只代表使用者選擇；資料是否存在由 enabled 與禁用樣式表達。
-                checked = enabled)
+            // checked 只代表使用者選擇；資料是否存在由 enabled 與禁用樣式表達。
+            MochiSwitch(
+                checked = enabled,
+                onCheckedChange = onEnabledChange,
+                enabled = hasAny
+            )
         }
 
         AnimatedVisibility(
             visible = enabled && hasAny,
-            enter = fadeIn(motion.defaultEffects) +
+            enter = fadeIn(effectsDefault) +
                     expandVertically(
-                        animationSpec = motion.defaultSpatial,
+                        animationSpec = sizeDefault,
                         expandFrom = Alignment.Top
                     ),
-            exit = fadeOut(motion.defaultEffects) +
+            exit = fadeOut(effectsDefault) +
                     shrinkVertically(
-                        animationSpec = motion.defaultSpatial,
+                        animationSpec = sizeFast,
                         shrinkTowards = Alignment.Top
                     )
         ) {
@@ -540,6 +556,9 @@ private fun CardOptionRow(
     }
 }
 
+// `LocalBringIntoViewSpec` 仍是實驗 API：舊版是包在 M3 的 `@OptIn(ExperimentalMaterial3Api…)`
+// 裡一起放行的，那個註解在換庫時被拿掉了，這裡明確補回來。
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun EditorScreen(
     noteId: String,
@@ -618,10 +637,10 @@ fun EditorScreen(
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
+    // M3 的 `rememberBottomSheetState(initialValue = Hidden, enabledValues = …)` 換成 Mochi 的
+    // `rememberMochiSheetState()`：Mochi 的 detent 只有 Large（預設），面板內容本身就比較矮，
+    // 不需要「半開／全開」兩段；收合狀態由 `hide()`／`isVisible` 表達。
+    val sheetState = rememberMochiSheetState()
     var isExiting by remember { mutableStateOf(false) }
     var initialized by remember(noteId) { mutableStateOf(false) }
     var autoFocusDone by remember(noteId) { mutableStateOf(false) }
@@ -848,7 +867,10 @@ fun EditorScreen(
         }
     }
 
-    val modeChangeSpec = AppMotion.slowEffects<Float>()Spec<Float>()
+    // 直排／橫排切換用的是 effects spring（只改透明度，不動幾何）。
+    // M3 的寫法是 `motion.slowEffectsSpec<Float>()`；Mochi 的 token 是屬性，
+    // 一律經 AppMotion 轉成目標型別（同一組阻尼比／勁度重建的 spring）。
+    val modeChangeSpec = AppMotion.slowEffects<Float>()
     val selection = titleValue.selection
     val fadeStart = if (titleOverflow && selection.start > 0) 1f else 0f
     val fadeEnd = if (titleOverflow && selection.end < titleValue.text.length) 1f else 0f
@@ -920,14 +942,15 @@ fun EditorScreen(
     }
 
     // 先播完收合動畫再把彈窗移出組合，避免點按鈕後彈窗瞬間消失。
-    // 直接以 sheetState 防重入：動畫途中再調 hide() 會打斷 spring，表現出來就是卡頓。
+    //
+    // Mochi 的面板狀態是 `MochiSheetState`：沒有 M3 的 `currentValue == Hidden` /
+    // `targetValue` 這種列舉可比，改用 `isVisible()`（= 有沒有請求顯示）。
+    // 動畫途中再呼叫 `hide()` 一樣會打斷 spring，所以判斷條件照舊保留。
     fun closeSheet(afterClose: () -> Unit = {}) {
         if (activeSheet == null) return
-        if (sheetState.currentValue == SheetValue.Hidden) {
-            if (sheetState.targetValue == SheetValue.Hidden) {
-                activeSheet = null
-                afterClose()
-            }
+        if (!sheetState.isVisible) {
+            activeSheet = null
+            afterClose()
             return
         }
         contentScope.launch {
@@ -1171,7 +1194,7 @@ fun EditorScreen(
     }
 
     if (activeSheet != null) {
-        MochiSheet(onDismiss = { activeSheet = null },sheetState = sheetState) {
+        MochiSheet(onDismiss = { activeSheet = null },state = sheetState) {
             when (activeSheet) {
                 EditorSheet.INSERT -> {
                     Column(
@@ -1341,9 +1364,14 @@ fun EditorScreen(
                                 AppChip(selected = noteFontKey == font.fileName,onClick = {
                                         viewModel.setNoteFont(noteId, font.fileName)
                                     }, label = {
+                                        // Mochi 的 `Text` 沒有 `fontFamily` 參數，
+                                        // 字型要併進 `TextStyle`（`style.copy(fontFamily = …)`）——
+                                        // 這樣字級、行高、字距仍全部取自 Mochi 的 token。
                                         Text(
                                             font.displayName,
-                                            fontFamily = noteFontFamily(font.fileName)
+                                            style = MochiTheme.textStyles.bodyMedium.copy(
+                                                fontFamily = noteFontFamily(font.fileName)
+                                            )
                                         )
                                     })
                             }
@@ -1679,16 +1707,197 @@ fun EditorScreen(
         }
     }
 
-    AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
-            Crossfade(
-            targetState = isPreview,
+    // ── 編輯器外殼 ─────────────────────────────────────────────
+    //
+    // 頂欄的展開／收合與標題淡入淡出共用的那幾條 spec，先在組合範圍內讀成 val：
+    // `AnimatedVisibility` 的 enter/exit 與 `animateFloatAsState` 的 animationSpec
+    // 都是一般參數（不是 @Composable lambda），而 Mochi 的動效 token 是 @Composable getter。
+    // 型別照語義挑：展開／收合走尺寸軸（`IntSize`），透明度／縮放走 `Float`。
+    val coreSizeDefault = AppMotion.defaultSpatial<IntSize>()
+    val coreSizeFast = AppMotion.fastSpatial<IntSize>()
+    val coreEffectsDefault = AppMotion.defaultEffects<Float>()
+    val coreEffectsFast = AppMotion.fastEffects<Float>()
+    //
+    // 這裡刻意**不用** `AppScaffold` 的 `title`：編輯器頂欄不是「標題字串」，
+    // 它是一條自繪列（返回／PDF／預覽切換／可輸入的標題欄），而且全螢幕時整條要能被
+    // `AnimatedVisibility` 收掉。但外殼骨架照用，底色才與其他頁一致。
+    //
+    // 版面語義與原本 M3 `Scaffold(topBar = …) { innerPadding -> … }` 完全一致：
+    // 頂欄是 `Column` 的第一個子節點、照它的實際高度量測，內容吃剩下的 `weight(1f)`。
+    // 因此全螢幕收合頂欄時，內容會跟著往上補滿——這正是原本 innerPadding 在做的事，
+    // 不能改成「覆蓋層 + 固定上內距」，否則收合時上方會留一條 64dp 的空白。
+    AppScaffold(title = null, containerColor = MochiTheme.colorScheme.surface) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // ── 編輯器頂欄 ─────────────────────────────────────
+            // 動作全部換成和底欄同一種的 40dp 圓鈕，統一靠左；
+            // 右邊從第一個圓鈕之後整條留給標題（文字輸入）。
+            //
+            // 為什麼不用 TopAppBar：它的動作固定在右端，標題被夾在導覽鈕與動作之間；
+            // PDF 鈕會隨筆記來源出現、預覽又多一顆設定鈕，可打字的寬度因此忽寬忽窄。
+            // 動作集中到左側後，輸入區是一整塊、左緣固定，寬度只隨視窗變。
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(editorColors.topBar)
+                    .statusBarsPadding()
+            ) {
+                // 全螢幕切換是一段**高度 + 透明度**的彈簧動畫，不是硬切：
+                // 進場 defaultSpatial 由上往下展開、出場 fastSpatial 收回去（出比進快），
+                // 全程沒有 tween——中途再點一下可以直接被打斷、反向。
+                AnimatedVisibility(
+                    visible = !immersive,
+                    enter = expandVertically(
+                        animationSpec = coreSizeDefault,
+                        expandFrom = Alignment.Top
+                    ) + fadeIn(coreEffectsDefault),
+                    exit = shrinkVertically(
+                        animationSpec = coreSizeFast,
+                        shrinkTowards = Alignment.Top
+                    ) + fadeOut(coreEffectsFast)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(Space.s800)
+                            .padding(horizontal = Space.s100),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.s100)
+                    ) {
+                        EditorToolButton(
+                            icon = AppIcons.ArrowBack,
+                            description = strings.back,
+                            containerColor = editorColors.buttonContainer,
+                            contentColor = editorColors.buttonContent,
+                            onClick = { if (isPreview) isPreview = false else handleExit() }
+                        )
+                        // 從 PDF 匯入的筆記：頂欄多一顆入口。
+                        // 已關聯原始檔→打開原始版面；還沒關聯→當場指定一次（舊筆記就是這種）。
+                        // 轉出來的文字沒有版面（表格、圖片、公式都在轉換中損失），
+                        // 需要對照原文時不必離開 App。
+                        val pdfUri = note?.sourceUri.orEmpty()
+                        if (note?.sourceFormat == ImportFormat.PDF.id) {
+                            val linked = pdfUri.isNotBlank()
+                            EditorToolButton(
+                                icon = if (linked) AppIcons.PictureAsPdf
+                                else AppIcons.AddLink,
+                                description = if (linked) strings.editorOpenPdf
+                                else strings.editorLinkPdf,
+                                enabled = actionsEnabled,
+                                containerColor = editorColors.buttonContainer,
+                                contentColor = editorColors.buttonContent,
+                                onClick = {
+                                    if (linked) {
+                                        onOpenSourcePdf(pdfUri)
+                                    } else {
+                                        openPdfPicker()
+                                    }
+                                }
+                            )
+                        }
+                        EditorToolButton(
+                            icon = if (isPreview) AppIcons.Edit else AppIcons.Visibility,
+                            description = if (isPreview) strings.backToEdit else strings.preview,
+                            enabled = actionsEnabled,
+                            containerColor = editorColors.buttonContainer,
+                            contentColor = editorColors.buttonContent,
+                            onClick = { isPreview = !isPreview }
+                        )
+                        if (isPreview) {
+                            EditorToolButton(
+                                icon = AppIcons.Settings,
+                                description = strings.previewSettings,
+                                enabled = actionsEnabled,
+                                containerColor = editorColors.buttonContainer,
+                                contentColor = editorColors.buttonContent,
+                                onClick = { showPreviewSettings = true }
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(Space.s100))
+                        // 標題：整個剩餘寬度都給它，且左緣固定在第一顆圓鈕之後。
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (isPreview) {
+                                Text(strings.preview, style = MochiTheme.textStyles.titleLarge)
+                            } else {
+                                // 標題與保存狀態共用同一個位置：內容存好之後標題淡出、
+                                // 換成「已保存」；一打字（或點一下標題）標題就淡回來。
+                                // 標題內容本身完全不變。
+                                val titleAlpha by animateFloatAsState(
+                                    targetValue = if (showSaveHint) 0f else 1f,
+                                    animationSpec = coreEffectsFast,
+                                    label = "title-alpha"
+                                )
+                                val hintAlpha by animateFloatAsState(
+                                    targetValue = if (showSaveHint) 1f else 0f,
+                                    // 顏色與透明度走 effects spring，不與標題各自寫不同時長。
+                                    animationSpec = coreEffectsFast,
+                                    label = "save-hint-alpha"
+                                )
+                                Box {
+                                    BasicTextField(
+                                        value = titleValue,
+                                        onValueChange = { next ->
+                                            titleValue = next
+                                            noteEdited(title = next.text)
+                                            recordHistory()
+                                        },
+                                        singleLine = true,
+                                        textStyle = MochiTheme.textStyles.titleLarge.copy(
+                                            color = editorColors.onBackground
+                                        ),
+                                        cursorBrush = SolidColor(editorColors.accent),
+                                        onTextLayout = { titleOverflow = it.didOverflowWidth },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .alpha(titleAlpha)
+                                            .onFocusChanged { titleFocused = it.isFocused }
+                                            .fadeEdges(
+                                                start = fadeStart,
+                                                end = fadeEnd,
+                                                tailColor = editorColors.topBar
+                                            ),
+                                        decorationBox = { innerTextField ->
+                                            Box {
+                                                if (titleValue.text.isEmpty()) {
+                                                    Text(
+                                                        text = strings.titlePlaceholder,
+                                                        style = MochiTheme.textStyles.titleLarge,
+                                                        color = editorColors.onBackgroundVariant
+                                                    )
+                                                }
+                                                innerTextField()
+                                            }
+                                        }
+                                    )
+                                    if (hintAlpha > 0.01f) {
+                                        Text(
+                                            text = saveHintText,
+                                            style = MochiTheme.textStyles.labelLarge,
+                                            color = saveHintColor,
+                                            maxLines = 1,
+                                            modifier = Modifier
+                                                .align(Alignment.CenterStart)
+                                                .fillMaxWidth()
+                                                .alpha(hintAlpha)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        // 內容區吃剩下的高度，Crossfade 在裡面照舊滿版。
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                
-                .consumeWindowInsets(innerPadding),
-            animationSpec = modeChangeSpec,
-            label = "edit-preview"
-        ) { preview ->
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            Crossfade(
+                targetState = isPreview,
+                modifier = Modifier.fillMaxSize(),
+                animationSpec = modeChangeSpec,
+                label = "edit-preview"
+            ) { preview ->
             if (preview) {
                 MarkdownPreview(
                     markdown = source,
@@ -2084,11 +2293,11 @@ fun EditorScreen(
                                 AnimatedVisibility(
                                     visible = canUndo || canRedo,
                                     enter = fadeIn(AppMotion.fastSpatial<Float>()) + expandHorizontally(
-                                        animationSpec = AppMotion.fastSpatial<Float>(),
+                                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntSize>(),
                                         expandFrom = Alignment.End
                                     ),
                                     exit = fadeOut(AppMotion.fastSpatial<Float>()) + shrinkHorizontally(
-                                        animationSpec = AppMotion.fastSpatial<Float>(),
+                                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntSize>(),
                                         shrinkTowards = Alignment.End
                                     )
                                 ) {
@@ -2142,12 +2351,17 @@ fun EditorScreen(
                 }
             }
         }
+        }
+        // 提示訊息：M3 的 `Scaffold(snackbarHost = …)` 換成 Mochi 的 toast host。
+        // 放在這個頁面的外層（不隨 Crossfade 進出），與原本的 snackbarHost 層級一致。
+        AppSnackbarHost(hostState = snackbarHostState)
+    }
     }
 }
 
 @Composable
 private fun EditorToolButton(
-    icon: ImageVector,
+    icon: String,
     description: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
@@ -2155,15 +2369,22 @@ private fun EditorToolButton(
     contentColor: Color = MochiTheme.colorScheme.onSurfaceVariant,
     modifier: Modifier = Modifier
 ) {
-    MochiIconButton(onClick = onClick,enabled = enabled,modifier = modifier
-            .size(Space.s500)
-            // indication 沒被裁到形狀時，按住會露出方形遮罩。
-            .clip(CircleShape),shape = CircleShape,style = MochiButtonStyle.Tonal) {
+    // Mochi 的 `MochiIconButton` 沒有 `interactionSource`，也沒有 `shape` 參數
+    // （圓形由它自己的 = 尺寸撐出的正圓決定），所以只保留尺寸與風格：
+    // 40dp 的圓鈕、Tonal 底。相容性上與原本的 `FilledTonalIconButton(40dp)` 一致。
+    MochiIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(Space.s500),
+        style = MochiButtonStyle.Tonal,
+        colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
+            .copy(container = containerColor, content = contentColor),
+    ) {
         MochiIonicon(
-name = icon,
+            name = icon,
             contentDescription = description,
             modifier = Modifier.size(Space.s250)
-)
+        )
     }
 }
 
@@ -2205,7 +2426,7 @@ private fun rememberEditorColors(
     hasImage: Boolean = false,
     ink: NoteBackgroundInk = NoteBackgroundInk.AUTO
 ): EditorColors {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = MochiTheme.colorScheme
     return remember(preset, scheme, hasImage, ink) {
         val background = preset.surface?.let { Color(it) } ?: scheme.surface
         // 圖片背景時 preset 的文字色沒有意義（圖片自己決定底色），改用使用者指定的深淺。

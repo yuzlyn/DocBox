@@ -32,6 +32,8 @@ import com.yuzlyn.mdeditor.ui.i18n.PROJECT_REPO_URL
 import com.yuzlyn.mdeditor.ui.i18n.helpDoc
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppText
 import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
@@ -50,12 +52,16 @@ fun HelpScreen(
     val uriHandler = LocalUriHandler.current
     val versionName = remember(context) { InstalledApp.versionName(context) }
 
-    AppScaffold(title = { Text(strings.help, style = MochiTheme.textStyles.titleLarge) },navigationIcon = {
+    // `AppScaffold` 的 `title` 是 `String`（頂欄字級由它自己套 titleLarge），
+    // 不再像 M3 `TopAppBar` 那樣收一個 title composable；內距仍由 content 的
+    // `innerPadding` 決定，所以下面的 `Modifier.padding(innerPadding)` 原樣保留，
+    // 內文的起始座標與改版前一致。
+    AppScaffold(title = strings.help,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier
+            modifier = Modifier.padding(innerPadding)
         ) {
             Column(
                 modifier = Modifier
@@ -136,6 +142,17 @@ fun HelpScreen(
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
+                // 版號列：Mochi 的 `Text` 沒有 `textAlign`，改走 `AppText`
+                // （把 textAlign 併進 TextStyle），置中與整寬的版面與改版前相同。
+                AppText(
+                    text = listOf(strings.appName, versionName)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" "),
+                    style = MochiTheme.textStyles.bodySmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

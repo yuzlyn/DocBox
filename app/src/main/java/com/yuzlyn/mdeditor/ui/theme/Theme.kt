@@ -7,10 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.materialkolor.dynamicColorScheme
 import com.yuzlyn.mdeditor.data.fonts.FontStore
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.DarkModeOption
@@ -78,27 +78,29 @@ fun MDEditorTheme(
         DarkModeOption.LIGHT -> false
     }
 
-    // MONET：Android 12+ 用系統壁紙動態取色；取色失敗時退回種子色派生（參考 PixelPlayer）。
-    // 取色是普通函數（讀系統資源 + 建整套 ColorScheme），不 remember 的話每次 settings
-    // 變動都會重算，改個筆記背景色也付這筆成本，正好和彈窗收合動畫搶同一幀。
+    // MONET：Android 12+ 用系統壁紙派生的主色；取色失敗時退回使用者自選的種子色。
     //
-    // 這裡刻意仍然用 material3 的 `dynamicLightColorScheme` 取「壁紙主色」，
-    // 但**只把它當種子色**：Mochi 自己的 Monet（ColorSchemeMode.Monet*）是讀
-    // `system_accent1_500`，與 wallpaper 派生的全套 tone 不是同一條路徑，
-    // 直接換過去會讓既有使用者「換一張壁紙、App 主色卻沒換」。
-    // 用同一顆壁紙主色當 keyColor 交給 Mochi 派生，才是把莫奈觀感原樣搬過來。
+    // 為什麼直接讀 `system_accent1_500` 而不是 material3 的 `dynamicLightColorScheme`：
+    // 換到 Mochi 之後整個 UI 層已經不再 import material3，只為了「拿一個主色」把
+    // 一整套 M3 ColorScheme 拉回來並不划算——那個函式內部就是在算同一組 system_accent 色。
+    // 直接讀這個系統資源，得到的仍是壁紙派生的主色，語義與原本一致。
+    //
+    // 這顆色**只當種子色**：Mochi 會用它派生整套 tone。Mochi 內建的
+    // `ColorSchemeMode.Monet*` 走的是同一條資源路徑，但它的 palette style 固定，
+    // 換不過去等於把「使用者自選的配色風格」悄悄改掉，所以在這裡自己取色、自己派生。
+    //
+    // 讀資源用 `LocalResources.current` 而不是 `LocalContext.current.getColor(...)`：
+    // 後者不會因為 Configuration 變更而失效，取到的值可能是舊的
+    // （lint 的 `LocalContextGetResourceValueCall` 就是在擋這件事）。
+    val resources = LocalResources.current
     val monetSeed = if (
         settings.themeMode == ThemeMode.MONET &&
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     ) {
-        remember(context, darkTheme) {
+        remember(resources) {
             runCatching {
-                val scheme = if (darkTheme) {
-                    androidx.compose.material3.dynamicDarkColorScheme(context)
-                } else {
-                    androidx.compose.material3.dynamicLightColorScheme(context)
-                }
-                scheme.primary
+                val id = resources.getIdentifier("system_accent1_500", "color", "android")
+                if (id == 0) null else Color(resources.getColor(id, null))
             }.getOrNull()
         }
     } else {

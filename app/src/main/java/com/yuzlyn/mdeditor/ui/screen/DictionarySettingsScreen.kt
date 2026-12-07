@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 
 /**
  * 詞庫管理：看目前有哪幾本辭書、匯入新的、刪掉不要的。
@@ -128,12 +129,12 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     val builtins = dictionaries.filter { it.builtin }
     val imported = dictionaries.filterNot { it.builtin }
 
-    AppScaffold(title = { Text(strings.dictionaryManage) },navigationIcon = {
+    AppScaffold(title = strings.dictionaryManage,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier
+            modifier = Modifier.padding(innerPadding)
         ) {
             Column(
                 modifier = Modifier
@@ -160,7 +161,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MochiProgressRing(modifier = Modifier.size(Space.s300))
+                        MochiProgressRing(progress = null, modifier = Modifier.size(Space.s300))
                         Spacer(Modifier.width(Space.s200))
                         Text(
                             text = strings.dictionaryLoading,
@@ -240,7 +241,7 @@ name = AppIcons.Delete,
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),style = MochiButtonStyle.Filled) {
                     if (importing) {
-                        MochiProgressRing(modifier = Modifier.size(Space.s250))
+                        MochiProgressRing(progress = null, modifier = Modifier.size(Space.s250))
                         Spacer(Modifier.width(Space.s150))
                         Text(strings.dictionaryImporting)
                     } else {
@@ -306,7 +307,27 @@ name = AppIcons.Add, contentDescription = null
                 MochiButton(onClick = { showKindPicker = false },style = MochiButtonStyle.Text) {
                     Text(strings.cancel)
                 }
-            },title = { Text(strings.dictionaryImportPickKind) })
+            },title = { Text(strings.dictionaryImportPickKind) },text = {
+                // 六個方向直接列出來；選完立刻開檔案選擇器，不再多一顆「確定」。
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    DictionaryKind.entries.forEach { kind ->
+                        MochiButton(
+                            onClick = {
+                                importKind = kind
+                                showKindPicker = false
+                                picker.launch(arrayOf("*/*"))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MochiButtonStyle.Text
+                        ) {
+                            Text(
+                                text = kind.label(strings),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            })
     }
 
     if (showFormat) {

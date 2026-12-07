@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -156,9 +156,12 @@ fun AppButtonGroup(
  * 選中時填色、未選中時只有描邊。Mochi 的 `MochiButtonGroup` 沒有 scope 擴充，
  * 所以這裡用 Mochi 的 `MochiButton` 兩種風格（選中 = Filled、未選中 = Outlined）還原同一個語義。
  *
- * 呼叫點的形狀保持不變：`toggleableItem(checked, label, onCheckedChange)`，
- * 其中 `label` 是 `String`——與原本 M3 的簽名一致，所以 8 處呼叫都不用改。
+ * 名字刻意保留 `toggleableItem` 而不是改成 `ToggleableItem`：
+ * 原本 M3 的 scope 擴充就叫這個名字，改掉就得動 8 處呼叫點，
+ * 而這支函數的目的正是**讓呼叫點不必改**。lint 的 `ComposableNaming` 因此需要抑制，
+ * 理由就寫在這裡，不是為了消警告而消警告。
  */
+@Suppress("ComposableNaming")
 @Composable
 fun toggleableItem(
     checked: Boolean,

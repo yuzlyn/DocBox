@@ -35,6 +35,7 @@ import com.yuzlyn.mdeditor.ui.component.QrZoomDialog
 import com.yuzlyn.mdeditor.ui.component.supportCodes
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
@@ -52,13 +53,13 @@ fun SupportScreen(onBack: () -> Unit) {
     // -1 = 沒有放大任何一張。
     var zoomed by remember { mutableIntStateOf(-1) }
 
-    AppScaffold(title = { Text(strings.authorSupportTitle) },navigationIcon = {
+    AppScaffold(title = strings.authorSupportTitle,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                
+                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Space.s200, vertical = Space.s300),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -68,6 +69,14 @@ fun SupportScreen(onBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Appear(index = 0) {
+                    // Mochi 的 `Text` 沒有 textAlign；置中的導語改走 AppText。
+                    AppText(
+                        text = strings.authorSupportLead,
+                        style = MochiTheme.textStyles.bodyLarge,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(Space.s400))

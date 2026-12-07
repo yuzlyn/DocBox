@@ -2,7 +2,7 @@ package com.yuzlyn.mdeditor
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.materialkolor.dynamicColorScheme
+import ui.feice.mochi.theme.lightColorScheme
 import com.materialkolor.hct.Hct
 import org.junit.Test
 import java.io.File
@@ -53,7 +53,7 @@ class LauncherWheelProbeTest {
         )
         sb.append("---SECTORS---\n")
         for ((k, v) in seeds) {
-            val p = dynamicColorScheme(Color(v), isDark = false).primary.toArgb()
+            val p = lightColorScheme(keyColor = Color(v)).primary.toArgb()
             val h = Hct.fromInt(p)
             sb.append(
                 String.format(
