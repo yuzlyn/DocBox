@@ -1,10 +1,10 @@
 package com.yuzlyn.mdeditor.ui.theme
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.hct.Hct
+import ui.feice.mochi.theme.MochiColorScheme
 
 /**
  * 深色方案裡的「表面」色階整體往上抬。
@@ -28,6 +28,9 @@ import com.materialkolor.hct.Hct
  *
  * 亮色方案**原樣返回**：本函數自己判斷明暗，呼叫端不必（也不該）再判斷一次，
  * 這樣「只改暗色、不動亮色」就成了一個可以被單測釘住的性質，而不是靠呼叫點的 if。
+ *
+ * 換到 Mochi 之後角色名一字未改：`MochiColorScheme` 的 38 個角色是 M3 的完整對應，
+ * 所以這條規則與它的單測可以原封不動地搬過來——這正是「只換元件、不改配色語義」的驗收點。
  */
 private const val DARK_BACKGROUND_LIFT = 2.0
 private const val DARK_CONTAINER_LIFT = 8.0
@@ -41,7 +44,7 @@ private const val DARK_SURFACE_LUMINANCE = 0.5f
  * 用 HCT 抬 tone 而不是混白色：混白會把中性色拉出色偏（深色底本來就幾乎無彩度，
  * 混一點白就變成看得出來的灰藍），而 tone 是 M3 自己那一維，抬完還是同一個色相。
  */
-internal fun ColorScheme.liftDarkSurfaces(): ColorScheme {
+internal fun MochiColorScheme.liftDarkSurfaces(): MochiColorScheme {
     // 亮色方案直接返回同一個實例：呼叫端就算誤用也改不到亮色。
     if (surface.luminance() >= DARK_SURFACE_LUMINANCE) return this
     return copy(

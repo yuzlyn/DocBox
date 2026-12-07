@@ -84,6 +84,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
+    // Mochi：整個前端的元件與主題來源（無 material3 依賴）。Ionicon 圖示集另外一支。
+    implementation(libs.mochi.compose)
+    implementation(libs.mochi.icons)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)

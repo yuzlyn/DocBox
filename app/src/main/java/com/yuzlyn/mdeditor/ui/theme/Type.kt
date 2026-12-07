@@ -1,15 +1,23 @@
 package com.yuzlyn.mdeditor.ui.theme
 
-import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import ui.feice.mochi.theme.MochiTextStyles
 
 /**
- * Expressive typography: 標題以較高字重與緊縮字距呼應較大、較有張力的圓角。
+ * 應用排版表：改成 Mochi 的 [MochiTextStyles]。
+ *
+ * Mochi 的 15 個 M3 角色全部是**必填**參數（沒有預設值），另外多 5 個 iOS 位置式角色
+ * （largeTitle / navTitle / body / subhead / footnote）有預設值，這裡不覆寫，直接用 Mochi 的。
+ *
+ * 數值與舊 `AppTypography` 逐項相同：換元件庫不該順手改字級，
+ * 否則版面會以「每個畫面都微微變高」的方式一起漂走，而那種漂移很難逐頁對回來。
+ * 字重與字距也照抄；Mochi 的 `emphasized()` / `prominent()` 留給畫面按需要再加，
+ * 不在這裡預先加重。
  */
-val AppTypography = Typography(
+val AppTypography = MochiTextStyles(
     displayLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
