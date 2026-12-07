@@ -1372,7 +1372,15 @@ fun NewNoteDialog(
                     }
                 }
                 if (showTagInput) {
-                    MochiTextField(value = customTag,onValueChange = { customTag = it },modifier = Modifier.fillMaxWidth(),singleLine = true)
+                    // MochiTextField 沒有 label 槽位，用 placeholder 承接原本的 label：
+                    // 兩者都畫在框內、空值時同一位置，靜止狀態看起來一樣。
+                    MochiTextField(
+                        value = customTag,
+                        onValueChange = { customTag = it },
+                        placeholder = strings.newCategoryName,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
                 } else {
                     MochiButton(onClick = { showTagInput = true },style = MochiButtonStyle.Text) {
                         Text(strings.newCategory)

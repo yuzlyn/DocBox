@@ -183,6 +183,9 @@ fun ProfileScreen(
             MochiButton(onClick = { launchPicker() },style = MochiButtonStyle.Text) {
                 Text(strings.uploadAvatar)
             }
+            MochiButton(onClick = { launchPicker() }, style = MochiButtonStyle.Text) {
+                Text(strings.uploadAvatar)
+            }
             ProfileField(
                 value = nickname,
                 label = strings.nickname,

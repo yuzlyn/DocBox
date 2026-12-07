@@ -166,10 +166,15 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
             error != null -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    
                     .padding(Space.s300),
                 contentAlignment = Alignment.Center
             ) {
+                AppText(
+                    text = error ?: "",
+                    style = MochiTheme.textStyles.bodyLarge,
+                    color = MochiTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
             }
 
             activeRenderer == null -> Box(

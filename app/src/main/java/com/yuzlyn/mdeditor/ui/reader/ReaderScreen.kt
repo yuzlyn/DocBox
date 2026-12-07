@@ -1105,6 +1105,17 @@ private fun ReaderToc(
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        AppText(
+                            text = entry.title.takeIf { it.isNotBlank() }
+                                ?: fallback(entry.chapter + 1),
+                            style = MochiTheme.textStyles.bodyLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) MochiTheme.colorScheme.primary
+                            else MochiTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                         if (selected) {
                             MochiIonicon(
 name = AppIcons.Check,
@@ -1372,8 +1383,14 @@ private fun ReaderMessage(title: String, body: String, onBack: () -> Unit) {
                 color = MochiTheme.colorScheme.error
             )
             Spacer(Modifier.height(Space.s150))
+            AppText(
+                text = body,
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
             Spacer(Modifier.height(Space.s300))
-            MochiIconButton(onClick = onBack,) {
+            MochiIconButton(onClick = onBack) {
                 MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = null
 )
