@@ -206,7 +206,7 @@ fun MainScreen(
 ) {
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     // 右下角加號的展開選單：一列檔案類型，點哪個開哪個。
     var fabMenuOpen by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -422,76 +422,7 @@ fun MainScreen(
             // 側欄就變成「每次進首頁都從 0 寬展開」——既露縫，又讓整頁重新測量（卡頓）。
             // 條件（夠寬 + 橫屏）集中在 useExpandedSideBar，兩個主頁讀同一支。
             val expanded = useExpandedSideBar()
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            floatingActionButton = {
-                AnimatedVisibility(
-                    visible = fabVisible,
-                    enter = fadeIn(fabEffects) +
-                            scaleIn(animationSpec = fabScale) +
-                            slideInVertically(animationSpec = fabSlide, initialOffsetY = { it / 3 }),
-                    exit = fadeOut(fabEffects) +
-                            scaleOut(animationSpec = fabScale) +
-                            slideOutVertically(animationSpec = fabSlide, targetOffsetY = { it / 3 })
-                ) {
-                    // 選單和加號放在同一個容器：Scaffold 只擺一次，兩者間距與右緣就永遠對齊，
-                    // 不會再出現「選單壓到加號」或兩者各算一次 inset 的錯位。
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(Space.s100),
-                        modifier = Modifier.padding(end = Space.s200, bottom = Space.s200)
-                    ) {
-                        // 每一列自己管展開／收起：離加號最近的先出，收起時也由它先收，
-                        // 整疊像被吸回加號裡。若把六列包在同一個 AnimatedVisibility 裡，
-                        // 收起只剩一次整體淡出，看起來就跟「直接消失」沒兩樣。
-                        Column(horizontalAlignment = Alignment.End) {
-                            val entries = listOf(
-                                FabMenuEntry(AppIcons.FileOpen, strings.importDocument) {
-                                    fabMenuOpen = false
-                                    importLauncher.launch(ImportFormat.pickerMimeTypes)
-                                },
-                                FabMenuEntry(AppIcons.Edit, strings.newNote) {
-                                    fabMenuOpen = false
-                                    showNewNoteDialog = true
-                                }
-                            )
-                            entries.forEachIndexed { index, entry ->
-                                FabMenuRow(
-                                    entry = entry,
-                                    // 0 是最靠近加號的那一列；下面的延遲以它為基準。
-                                    order = entries.lastIndex - index,
-                                    total = entries.size,
-                                    expanded = fabMenuOpen
-                                )
-                            }
-                        }
-                        FloatingActionButton(
-                            onClick = { fabMenuOpen = !fabMenuOpen },
-                            modifier = Modifier.size(fabSize),
-                            shape = RoundedCornerShape(fabCorner),
-                            containerColor = MochiTheme.colorScheme.primaryContainer,
-                            contentColor = MochiTheme.colorScheme.onPrimaryContainer,
-                            elevation = FloatingActionButtonDefaults.elevation(
-                                defaultElevation = Space.s0,
-                                pressedElevation = Space.s50,
-                                focusedElevation = Space.s0,
-                                hoveredElevation = Space.s0
-                            )
-                        ) {
-                            MochiIonicon(
-name = AppIcons.Add,
-                                contentDescription = strings.newNote,
-                                // 轉 45 度就變成叉：同一個圖示交代「再點一次收起」。
-                                modifier = Modifier
-                                    .size(Space.s400)
-                                    .rotate(fabIconRotation)
-)
-                        }
-                    }
-                }
-            },
-            containerColor = MochiTheme.colorScheme.surface
-        ) {
+        AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
             // 頂欄為覆蓋層：內容頂端預留頂欄高度，頂欄上移時內容同步上移填補。
             val contentTopInset = if (expanded) {
                 statusBarHeight

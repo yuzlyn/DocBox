@@ -82,7 +82,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val bookLibrary = remember { BookLibrary(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbarHostState()
     var scanning by remember { mutableStateOf(false) }
     // 掃描進行中把右邊的箭頭換成載入指示：雲端資料夾可能要等好幾秒，
     // 沒有回饋的話使用者會以為按了沒反應，然後再按一次。
@@ -184,27 +184,12 @@ fun SettingsScreen(
         DarkModeOption.LIGHT -> strings.light
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = { Text(strings.settingsTitle) },
-                navigationIcon = {
+    AppScaffold(title = { Text(strings.settingsTitle) },navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MochiTheme.colorScheme.surface,
-                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MochiTheme.colorScheme.onSurface
-                )
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
         ) {
             Column(
                 modifier = Modifier

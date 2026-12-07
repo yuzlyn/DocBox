@@ -49,26 +49,12 @@ fun HelpScreen(
     val uriHandler = LocalUriHandler.current
     val versionName = remember(context) { InstalledApp.versionName(context) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = { Text(strings.help, style = MochiTheme.textStyles.titleLarge) },
-                navigationIcon = {
+    AppScaffold(title = { Text(strings.help, style = MochiTheme.textStyles.titleLarge) },navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MochiTheme.colorScheme.surface,
-                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MochiTheme.colorScheme.onSurface
-                )
-            )
-        },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
         ) {
             Column(
                 modifier = Modifier

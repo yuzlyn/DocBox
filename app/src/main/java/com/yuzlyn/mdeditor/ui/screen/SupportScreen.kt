@@ -51,27 +51,13 @@ fun SupportScreen(onBack: () -> Unit) {
     // -1 = 沒有放大任何一張。
     var zoomed by remember { mutableIntStateOf(-1) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = { Text(strings.authorSupportTitle) },
-                navigationIcon = {
+    AppScaffold(title = { Text(strings.authorSupportTitle) },navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MochiTheme.colorScheme.surface,
-                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MochiTheme.colorScheme.onSurface
-                )
-            )
-        },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Space.s200, vertical = Space.s300),
             horizontalAlignment = Alignment.CenterHorizontally

@@ -69,28 +69,19 @@ fun SearchScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = {
+    AppScaffold(title = {
                     Text(strings.searchPageTitle, style = MochiTheme.textStyles.titleLarge)
-                },
-                navigationIcon = {
+                },navigationIcon = {
                     MochiIconButton(onClick = onBack,) {
                         MochiIonicon(
 name = AppIcons.ArrowBack,
                             contentDescription = strings.back
 )
                     }
-                }
-            )
-        },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding).padding(horizontal = Space.s200)
+            modifier = Modifier.padding(horizontal = Space.s200)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
             MochiTextField(value = query,onValueChange = { query = it },placeholder = { Text(strings.searchNotes) },modifier = Modifier

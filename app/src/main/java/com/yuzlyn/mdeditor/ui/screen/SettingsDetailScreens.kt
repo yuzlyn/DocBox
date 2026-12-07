@@ -80,28 +80,14 @@ internal fun SettingsDetailScaffold(
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = { Text(title, style = MochiTheme.textStyles.titleLarge) },
-                navigationIcon = {
+    AppScaffold(title = { Text(title, style = MochiTheme.textStyles.titleLarge) },navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = null)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MochiTheme.colorScheme.surface,
-                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MochiTheme.colorScheme.onSurface
-                )
-            )
-        },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         val counter = remember { intArrayOf(0) }
         CompositionLocalProvider(LocalDetailSectionIndex provides counter) {
             ConstrainedContent(
                 maxWidth = 720.dp,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
             ) {
                 Column(
                     modifier = Modifier

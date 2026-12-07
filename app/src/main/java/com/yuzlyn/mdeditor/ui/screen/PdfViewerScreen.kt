@@ -84,7 +84,7 @@ fun PdfViewerScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf("PDF") }
     var importing by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
 
     DisposableEffect(uri) {
@@ -122,25 +122,19 @@ fun PdfViewerScreen(
             ?: "PDF"
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
+    AppScaffold(title = {
                     Text(
                         text = title,
                         style = MochiTheme.textStyles.titleLarge,
                         maxLines = 1
                     )
-                },
-                navigationIcon = {
+                },navigationIcon = {
                     MochiIconButton(onClick = onBack,) {
                         MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = strings.back
 )
                     }
-                },
-                actions = {
+                },actions = {
                     // 把 PDF 的文字層抽出來存成筆記；抽不到時這裡會直接說原因。
                     // 從筆記進來的檢視沒有這個回呼，按鈕就不出現。
                     val importAction = onImportAsNote
@@ -167,21 +161,14 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
                             }
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MochiTheme.colorScheme.surface
-                )
-            )
-        },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },containerColor = MochiTheme.colorScheme.surface) {
         // 用局部變數接住：robust smart cast，避免在重組期間 renderer 被清空後 !! 炸掉。
         val activeRenderer = renderer
         when {
             error != null -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    
                     .padding(Space.s300),
                 contentAlignment = Alignment.Center
             ) {
@@ -196,7 +183,7 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
             activeRenderer == null -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    ,
                 contentAlignment = Alignment.Center
             ) {
                 MochiProgressRing()
@@ -205,7 +192,7 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
             else -> LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    
                     .background(MochiTheme.colorScheme.surfaceContainerLow),
                 contentPadding = PaddingValues(Space.s150),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)

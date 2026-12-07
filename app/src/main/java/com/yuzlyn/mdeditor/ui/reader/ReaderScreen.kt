@@ -215,7 +215,7 @@ fun ReaderScreen(
     var webSize by remember { mutableStateOf(IntSize.Zero) }
     val haptic = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbarHostState()
     val uiScope = rememberCoroutineScope()
     val density = LocalDensity.current
     // 選單的 y 上限要扣掉狀態列；WebView 自己已經吃了 statusBars，這裡取的是同一份值。

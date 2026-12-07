@@ -192,7 +192,7 @@ fun LibraryScreen(
     // 多選狀態與筆記頁同一套：長按進入、點卡片切換、返回取消。
     // 書目本身以 id 為 key，跨排序／搜尋都認得同一本。
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
 
     fun reload() {
         books = library.books()
@@ -505,60 +505,7 @@ name = AppIcons.CreateNewFolder,
     Box(modifier = Modifier.fillMaxSize()) {
         // 側欄已經提到導覽之上（MainActivity）：這一頁只負責右邊的內容區，
         // 因為它是被 NavDisplay 畫進去的，換頁時只有這一塊在動。
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            containerColor = MochiTheme.colorScheme.surface,
-            floatingActionButton = {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(Space.s100),
-                    modifier = Modifier.padding(end = Space.s200, bottom = Space.s200)
-                ) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        val entries = listOf(
-                            FabMenuEntry(AppIcons.CreateNewFolder, strings.libraryNewFolder) {
-                                fabMenuOpen = false
-                                pickFolder.launch(null)
-                            },
-                            FabMenuEntry(AppIcons.MenuBook, strings.libraryImport) {
-                                fabMenuOpen = false
-                                pickFile.launch(BookFormat.pickerMimeTypes)
-                            }
-                        )
-                        entries.forEachIndexed { index, entry ->
-                            FabMenuRow(
-                                entry = entry,
-                                // 0 是最靠近加號的那一列。
-                                order = entries.lastIndex - index,
-                                total = entries.size,
-                                expanded = fabMenuOpen
-                            )
-                        }
-                    }
-                    FloatingActionButton(
-                        onClick = { fabMenuOpen = !fabMenuOpen },
-                        modifier = Modifier.size(fabSize),
-                        shape = RoundedCornerShape(fabCorner),
-                        containerColor = MochiTheme.colorScheme.primaryContainer,
-                        contentColor = MochiTheme.colorScheme.onPrimaryContainer,
-                        elevation = FloatingActionButtonDefaults.elevation(
-                            defaultElevation = Space.s0,
-                            pressedElevation = Space.s50,
-                            focusedElevation = Space.s0,
-                            hoveredElevation = Space.s0
-                        )
-                    ) {
-                        MochiIonicon(
-name = AppIcons.Add,
-                            contentDescription = strings.libraryImport,
-                            modifier = Modifier
-                                .size(Space.s400)
-                                .rotate(fabIconRotation)
-)
-                    }
-                }
-            }
-        ) { _ ->
+        AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (visibleBooks.isEmpty()) {
                     LibraryEmpty(

@@ -645,7 +645,7 @@ fun EditorScreen(
 
     var titleFocused by remember(noteId) { mutableStateOf(false) }
 
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     // 系統相片選擇器：Android 13+ 走 Photo Picker，舊版本由 Activity 函式庫自動退回文件選擇器。
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -1675,177 +1675,12 @@ fun EditorScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            val topBarColor = editorColors.topBar
-            val motion = MochiTheme.motionScheme
-            // 編輯器頂欄：動作全部換成**和底欄同一種**的 40dp 圓鈕，統一靠左；
-            // 右邊從第一個圓鈕之後整條留給標題（文字輸入）。
-            //
-            // 為什麼不用 TopAppBar：它的動作固定在右端，標題被夾在導覽鈕與動作之間；
-            // PDF 鈕會隨筆記來源出現、預覽又多一顆設定鈕，可打字的寬度因此忽寬忽窄。
-            // 動作集中到左側後，輸入區是一整塊、左緣固定，寬度只隨視窗變。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(topBarColor)
-                    .statusBarsPadding()
-            ) {
-                // 全螢幕切換是一段**高度 + 透明度**的彈簧動畫，不是硬切：
-                // 進場 defaultSpatial 由上往下展開、出場 fastSpatial 收回去（出比進快），
-                // 全程沒有 tween——中途再點一下可以直接被打斷、反向，這正是
-                // designbookmark 那批組件（sidebar collapse / toolbar）的節奏。
-                AnimatedVisibility(
-                    visible = !immersive,
-                    enter = expandVertically(
-                        animationSpec = MochiTheme.motionScheme.defaultSpatial,
-                        expandFrom = Alignment.Top
-                    ) + fadeIn(MochiTheme.motionScheme.defaultSpatial),
-                    exit = shrinkVertically(
-                        animationSpec = MochiTheme.motionScheme.fastSpatial,
-                        shrinkTowards = Alignment.Top
-                    ) + fadeOut(MochiTheme.motionScheme.fastSpatial)
-                ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(Space.s800)
-                        .padding(horizontal = Space.s100),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.s100)
-                ) {
-                    EditorToolButton(
-                        icon = AppIcons.ArrowBack,
-                        description = strings.back,
-                        containerColor = editorColors.buttonContainer,
-                        contentColor = editorColors.buttonContent,
-                        onClick = { if (isPreview) isPreview = false else handleExit() }
-                    )
-                    // 從 PDF 匯入的筆記：頂欄多一顆入口。
-                    // 已關聯原始檔→打開原始版面；還沒關聯→當場指定一次（舊筆記就是這種）。
-                    // 轉出來的文字沒有版面（表格、圖片、公式都在轉換中損失），
-                    // 需要對照原文時不必離開 App。
-                    val pdfUri = note?.sourceUri.orEmpty()
-                    if (note?.sourceFormat == ImportFormat.PDF.id) {
-                        val linked = pdfUri.isNotBlank()
-                        EditorToolButton(
-                            icon = if (linked) AppIcons.PictureAsPdf
-                            else AppIcons.AddLink,
-                            description = if (linked) strings.editorOpenPdf else strings.editorLinkPdf,
-                            enabled = actionsEnabled,
-                            containerColor = editorColors.buttonContainer,
-                            contentColor = editorColors.buttonContent,
-                            onClick = {
-                                if (linked) {
-                                    onOpenSourcePdf(pdfUri)
-                                } else {
-                                    openPdfPicker()
-                                }
-                            }
-                        )
-                    }
-                    EditorToolButton(
-                        icon = if (isPreview) AppIcons.Edit else AppIcons.Visibility,
-                        description = if (isPreview) strings.backToEdit else strings.preview,
-                        enabled = actionsEnabled,
-                        containerColor = editorColors.buttonContainer,
-                        contentColor = editorColors.buttonContent,
-                        onClick = { isPreview = !isPreview }
-                    )
-                    if (isPreview) {
-                        EditorToolButton(
-                            icon = AppIcons.Settings,
-                            description = strings.previewSettings,
-                            enabled = actionsEnabled,
-                            containerColor = editorColors.buttonContainer,
-                            contentColor = editorColors.buttonContent,
-                            onClick = { showPreviewSettings = true }
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(Space.s100))
-                    // 標題：整個剩餘寬度都給它，且左緣固定在第一顆圓鈕之後。
-                    Box(modifier = Modifier.weight(1f)) {
-
-                    if (isPreview) {
-                        Text(strings.preview, style = MochiTheme.textStyles.titleLarge)
-                    } else {
-                        // 標題與保存狀態共用同一個位置：內容存好之後標題淡出、換成「已保存」；
-                        // 一打字（或點一下標題）標題就淡回來。標題內容本身完全不變。
-                        val titleAlpha by animateFloatAsState(
-                            targetValue = if (showSaveHint) 0f else 1f,
-                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
-                            label = "title-alpha"
-                        )
-                        val hintAlpha by animateFloatAsState(
-                            targetValue = if (showSaveHint) 1f else 0f,
-                            // 顏色與透明度走 effects spring，不與標題各自寫不同時長。
-                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
-                            label = "save-hint-alpha"
-                        )
-                        Box {
-                            BasicTextField(
-                                value = titleValue,
-                                onValueChange = { next ->
-                                    titleValue = next
-                                    noteEdited(title = next.text)
-                                    recordHistory()
-                                },
-                                singleLine = true,
-                                textStyle = MochiTheme.textStyles.titleLarge.copy(
-                                    color = editorColors.onBackground
-                                ),
-                                cursorBrush = SolidColor(editorColors.accent),
-                                onTextLayout = { titleOverflow = it.didOverflowWidth },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .alpha(titleAlpha)
-                                    .onFocusChanged { titleFocused = it.isFocused }
-                                    .fadeEdges(
-                                        start = fadeStart,
-                                        end = fadeEnd,
-                                        tailColor = topBarColor
-                                    ),
-                                decorationBox = { innerTextField ->
-                                    Box {
-                                        if (titleValue.text.isEmpty()) {
-                                            Text(
-                                                text = strings.titlePlaceholder,
-                                                style = MochiTheme.textStyles.titleLarge,
-                                                color = editorColors.onBackgroundVariant
-                                            )
-                                        }
-                                        innerTextField()
-                                    }
-                                }
-                            )
-                            if (hintAlpha > 0.01f) {
-                                Text(
-                                    text = saveHintText,
-                                    style = MochiTheme.textStyles.labelLarge,
-                                    color = saveHintColor,
-                                    maxLines = 1,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .fillMaxWidth()
-                                        .alpha(hintAlpha)
-                                )
-                            }
-                        }
-                    }
-                
-                    }
-                }
-            }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+    AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
             Crossfade(
             targetState = isPreview,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                
                 .consumeWindowInsets(innerPadding),
             animationSpec = modeChangeSpec,
             label = "edit-preview"

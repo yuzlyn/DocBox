@@ -55,26 +55,12 @@ fun StatsSettingsScreen(
     var confirmClear by remember { mutableStateOf(false) }
     val enabled = settings.statsEnabled
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = { Text(strings.statsSettingsTitle) },
-                navigationIcon = {
+    AppScaffold(title = { Text(strings.statsSettingsTitle) },navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MochiTheme.colorScheme.surface,
-                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MochiTheme.colorScheme.onSurface
-                )
-            )
-        },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
         ) {
             Column(
                 modifier = Modifier

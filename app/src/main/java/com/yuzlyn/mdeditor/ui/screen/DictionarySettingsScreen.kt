@@ -80,7 +80,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     val store = remember { DictionaryStore(context) }
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbarHostState()
 
     var dictionaries by remember { mutableStateOf<List<DictionaryInfo>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -127,27 +127,12 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     val builtins = dictionaries.filter { it.builtin }
     val imported = dictionaries.filterNot { it.builtin }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = { Text(strings.dictionaryManage) },
-                navigationIcon = {
+    AppScaffold(title = { Text(strings.dictionaryManage) },navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MochiTheme.colorScheme.surface,
-                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MochiTheme.colorScheme.onSurface
-                )
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         ConstrainedContent(
             maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
         ) {
             Column(
                 modifier = Modifier

@@ -157,23 +157,14 @@ fun ProfileScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.statusBars,
-                title = {
+    AppScaffold(title = {
                     Text(strings.profileTitle, style = MochiTheme.textStyles.titleLarge)
-                },
-                navigationIcon = {
+                },navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
-                }
-            )
-        },
-        containerColor = MochiTheme.colorScheme.surface
-    ) { innerPadding ->
+                },actions = None,containerColor = MochiTheme.colorScheme.surface) {
         ConstrainedContent(
             maxWidth = 560.dp,
-            modifier = Modifier.padding(innerPadding).imePadding()
+            modifier = Modifier.imePadding()
         ) {
             Column(
                 modifier = Modifier
