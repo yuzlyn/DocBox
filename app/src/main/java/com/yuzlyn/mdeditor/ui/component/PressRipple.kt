@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.sqrt
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 自繪按壓回縮與波紋。
@@ -82,15 +83,15 @@ fun Modifier.pressRipple(
                     state.pressPosition.value = interaction.pressPosition
                     state.radius.snapTo(0f)
                     state.alpha.snapTo(0f)
-                    launch { state.alpha.animateTo(pressedAlpha, MochiTheme.motionScheme.fastSpatial) }
+                    launch { state.alpha.animateTo(pressedAlpha, AppMotion.fastSpatial<Float>()) }
                     // 小元件以 spatial spring 回縮；透明度只走 effects，避免過衝。
                     if (animateScale) {
-                        launch { state.scale.animateTo(pressedScale, MochiTheme.motionScheme.fastSpatial) }
+                        launch { state.scale.animateTo(pressedScale, AppMotion.fastSpatial<Float>()) }
                     }
                     launch {
                         state.radius.animateTo(
                             targetValue = 1f,
-                            animationSpec = MochiTheme.motionScheme.defaultSpatial
+                            animationSpec = AppMotion.defaultSpatial<Float>()
                         )
                     }
                 }
@@ -102,12 +103,12 @@ fun Modifier.pressRipple(
                         scaleReturn.value?.cancel()
                         scaleReturn.value = launch {
                             if (remaining > 0) delay(remaining)
-                            state.scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial)
+                            state.scale.animateTo(1f, AppMotion.fastSpatial<Float>())
                         }
                     }
                     // 波紋照常立刻收；只有縮放需要多留一下。
                     launch {
-                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatial)
+                        state.alpha.animateTo(0f, AppMotion.fastSpatial<Float>())
                     }
                 }
 
@@ -116,11 +117,11 @@ fun Modifier.pressRipple(
                     scaleReturn.value?.cancel()
                     if (animateScale) {
                         scaleReturn.value = launch {
-                            state.scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial)
+                            state.scale.animateTo(1f, AppMotion.fastSpatial<Float>())
                         }
                     }
                     launch {
-                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatial)
+                        state.alpha.animateTo(0f, AppMotion.fastSpatial<Float>())
                     }
                 }
             }

@@ -164,12 +164,12 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
         ) {
             AnimatedVisibility(
                 visible = entered,
-                enter = fadeIn(MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatial) +
+                enter = fadeIn(MochiTheme.motionScheme.AppMotion.defaultSpatial<Float>()) +
                     scaleIn(
-                        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatial,
+                        animationSpec = MochiTheme.motionScheme.AppMotion.defaultSpatial<Float>(),
                         initialScale = 0.86f
                     ),
-                exit = fadeOut(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial)
+                exit = fadeOut(MochiTheme.motionScheme.AppMotion.fastSpatial<Float>())
             ) {
                 Image(
                     painter = painterResource(code.drawableId),

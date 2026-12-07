@@ -120,6 +120,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /** 書庫的排序方式；只存在這一頁，不進設定（書庫不需要像筆記那樣長期記住偏好）。 */
 private enum class BookSort { RECENT, TITLE, ADDED }
@@ -328,12 +329,12 @@ fun LibraryScreen(
     val fabSize = Space.s700 * 1.5f
     val fabIconRotation by animateFloatAsState(
         targetValue = if (fabMenuOpen) 45f else 0f,
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "lib-fab-icon"
     )
     val fabCorner by animateDpAsState(
         targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "lib-fab-corner"
     )
     val fabScrim by animateFloatAsState(
@@ -535,17 +536,17 @@ name = AppIcons.CreateNewFolder,
                         targetState = layout,
                         transitionSpec = {
                             (
-                                fadeIn(MochiTheme.motionScheme.defaultSpatial) +
+                                fadeIn(AppMotion.defaultSpatial<Float>()) +
                                     scaleIn(
                                         // 平板右窗格更宽，缩放要比手机克制（手机仍是 0.96）。
                                         initialScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = MochiTheme.motionScheme.defaultSpatial
+                                        animationSpec = AppMotion.defaultSpatial<Float>()
                                     )
                                 ).togetherWith(
-                                fadeOut(MochiTheme.motionScheme.fastSpatial) +
+                                fadeOut(AppMotion.fastSpatial<Float>()) +
                                     scaleOut(
                                         targetScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = MochiTheme.motionScheme.fastSpatial
+                                        animationSpec = AppMotion.fastSpatial<Float>()
                                     )
                             )
                         },
@@ -578,9 +579,9 @@ name = AppIcons.CreateNewFolder,
                                 // 與筆記卡同一組進出場：新增淡入、位置用 spatial 彈簧、
                                 // 刪除走 fast effects 先清掉，清單才不會瞬間塌陷。
                                 modifier = Modifier.animateItem(
-                                    fadeInSpec = MochiTheme.motionScheme.defaultSpatial,
-                                    placementSpec = MochiTheme.motionScheme.defaultSpatial,
-                                    fadeOutSpec = MochiTheme.motionScheme.fastSpatial
+                                    fadeInSpec = AppMotion.defaultSpatial<Float>(),
+                                    placementSpec = AppMotion.defaultSpatial<Float>(),
+                                    fadeOutSpec = AppMotion.fastSpatial<Float>()
                                 )
                             ) {
                                 BookCard(
@@ -635,12 +636,12 @@ name = AppIcons.CreateNewFolder,
                     transitionSpec = {
                         (
                             slideInVertically(
-                                animationSpec = motion.slowSpatialSpec(),
+                                animationSpec = motion.AppMotion.slowSpatial<Float>(),
                                 initialOffsetY = { -it / 3 }
                             ) + fadeIn(motion.slowEffectsSpec<Float>())
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = MochiTheme.motionScheme.fastSpatial,
+                                animationSpec = AppMotion.fastSpatial<Float>(),
                                 targetOffsetY = { -it / 3 }
                             ) + fadeOut(motion.fastEffects)
                         )
@@ -901,7 +902,7 @@ private fun BookCard(
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = MochiTheme.motionScheme.AppMotion.defaultSpatial<Float>(),
         label = "book-container"
     )
     AppSurface(color = container,modifier = modifier

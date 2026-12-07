@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 橫排的「一格一字」版面。
@@ -203,12 +204,12 @@ fun HorizontalCellText(
         handleAlpha.snapTo(0f)
         handleAlpha.animateTo(
             targetValue = 1f,
-            animationSpec = MochiTheme.motionScheme.fastSpatial
+            animationSpec = AppMotion.fastSpatial<Float>()
         )
         delay(900)
         handleAlpha.animateTo(
             targetValue = 0f,
-            animationSpec = MochiTheme.motionScheme.fastSpatial
+            animationSpec = AppMotion.fastSpatial<Float>()
         )
     }
 

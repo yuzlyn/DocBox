@@ -149,6 +149,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -216,14 +217,14 @@ fun MainScreen(
     val fabEffects = motion.defaultEffects
     val fabIconRotation by animateFloatAsState(
         targetValue = if (fabMenuOpen) 45f else 0f,
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "fab-icon"
     )
     // 展開時由圓角矩形變成正圓；用動畫中的圓角值，而不是換一個 shape。
     val fabSize = Space.s700 * 1.5f
     val fabCorner by animateDpAsState(
         targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "fab-corner"
     )
     val fabScrimAlpha by animateFloatAsState(
@@ -468,19 +469,19 @@ fun MainScreen(
                             // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
                             transitionSpec = {
                                 (
-                                    fadeIn(MochiTheme.motionScheme.defaultSpatial) +
+                                    fadeIn(AppMotion.defaultSpatial<Float>()) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
                                             // 手机仍是原来的 0.96（这一条不改手机）。
                                             initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = MochiTheme.motionScheme.defaultSpatial
+                                            animationSpec = AppMotion.defaultSpatial<Float>()
                                         )
                                     ).togetherWith(
-                                    fadeOut(MochiTheme.motionScheme.fastSpatial) +
+                                    fadeOut(AppMotion.fastSpatial<Float>()) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = MochiTheme.motionScheme.fastSpatial
+                                            animationSpec = AppMotion.fastSpatial<Float>()
                                         )
                                 )
                             },
@@ -509,9 +510,9 @@ fun MainScreen(
                                     index = index,
                                     enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatial,
-                                        placementSpec = MochiTheme.motionScheme.defaultSpatial,
-                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatial
+                                        fadeInSpec = AppMotion.defaultSpatial<Float>(),
+                                        placementSpec = AppMotion.defaultSpatial<Float>(),
+                                        fadeOutSpec = AppMotion.fastSpatial<Float>()
                                     )
                                 ) {
                                     NotebookCard(
@@ -573,19 +574,19 @@ fun MainScreen(
                             // 只有 scale 沒有位移，819 個項目也不會整頁飛起來。
                             transitionSpec = {
                                 (
-                                    fadeIn(MochiTheme.motionScheme.defaultSpatial) +
+                                    fadeIn(AppMotion.defaultSpatial<Float>()) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
                                             // 手机仍是原来的 0.96（这一条不改手机）。
                                             initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = MochiTheme.motionScheme.defaultSpatial
+                                            animationSpec = AppMotion.defaultSpatial<Float>()
                                         )
                                     ).togetherWith(
-                                    fadeOut(MochiTheme.motionScheme.fastSpatial) +
+                                    fadeOut(AppMotion.fastSpatial<Float>()) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = MochiTheme.motionScheme.fastSpatial
+                                            animationSpec = AppMotion.fastSpatial<Float>()
                                         )
                                 )
                             },
@@ -619,9 +620,9 @@ fun MainScreen(
                                     index = index,
                                     enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatial,
-                                        placementSpec = MochiTheme.motionScheme.defaultSpatial,
-                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatial
+                                        fadeInSpec = AppMotion.defaultSpatial<Float>(),
+                                        placementSpec = AppMotion.defaultSpatial<Float>(),
+                                        fadeOutSpec = AppMotion.fastSpatial<Float>()
                                     )
                                 ) {
                                     NoteCard(
@@ -657,10 +658,10 @@ fun MainScreen(
                     // 平板（expanded）平常沒有頂欄，但多選時一定要有：
                     // 否則長按選中之後沒有刪除入口，只能按返回取消。
                     visible = !expanded || selectedIds.isNotEmpty(),
-                    enter = fadeIn(MochiTheme.motionScheme.defaultSpatial) +
-                            slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { -it / 3 },
-                    exit = fadeOut(MochiTheme.motionScheme.fastSpatial) +
-                            slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { -it / 3 }
+                    enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
+                            slideInVertically(animationSpec = AppMotion.defaultSpatial<Float>()) { -it / 3 },
+                    exit = fadeOut(AppMotion.fastSpatial<Float>()) +
+                            slideOutVertically(animationSpec = AppMotion.fastSpatial<Float>()) { -it / 3 }
                 ) {
                 AnimatedContent(
                     modifier = Modifier
@@ -674,12 +675,12 @@ fun MainScreen(
                     transitionSpec = {
                         (
                             slideInVertically(
-                                animationSpec = motion.slowSpatialSpec(),
+                                animationSpec = motion.AppMotion.slowSpatial<Float>(),
                                 initialOffsetY = { -it / 3 }
                             ) + fadeIn(motion.slowEffectsSpec<Float>())
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = MochiTheme.motionScheme.fastSpatial,
+                                animationSpec = AppMotion.fastSpatial<Float>(),
                                 targetOffsetY = { -it / 3 }
                             ) + fadeOut(motion.fastEffects)
                         )
@@ -997,7 +998,7 @@ fun NoteCard(
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "card-container"
     )
 

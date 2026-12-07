@@ -128,6 +128,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.yuzlyn.mdeditor.ui.theme.AppChip
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 原生閱讀器。
@@ -395,10 +396,10 @@ fun ReaderScreen(
             visible = chromeVisible && current != null,
             // 進場走 default（full-screen 元素）、退場走 fast：先清場再回到書頁，
             // 和抽屜／多選頂欄同一套節奏；預設的 AnimatedVisibility 規格不在 motionScheme 上。
-            enter = fadeIn(MochiTheme.motionScheme.defaultSpatial) +
-                    slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { -it },
-            exit = fadeOut(MochiTheme.motionScheme.fastSpatial) +
-                    slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { -it },
+            enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
+                    slideInVertically(animationSpec = AppMotion.defaultSpatial<Float>()) { -it },
+            exit = fadeOut(AppMotion.fastSpatial<Float>()) +
+                    slideOutVertically(animationSpec = AppMotion.fastSpatial<Float>()) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
             ReaderTopBar(
@@ -414,10 +415,10 @@ fun ReaderScreen(
 
         AnimatedVisibility(
             visible = chromeVisible && current != null,
-            enter = fadeIn(MochiTheme.motionScheme.defaultSpatial) +
-                    slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { it },
-            exit = fadeOut(MochiTheme.motionScheme.fastSpatial) +
-                    slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { it },
+            enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
+                    slideInVertically(animationSpec = AppMotion.defaultSpatial<Float>()) { it },
+            exit = fadeOut(AppMotion.fastSpatial<Float>()) +
+                    slideOutVertically(animationSpec = AppMotion.fastSpatial<Float>()) { it },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             ReaderBottomBar(

@@ -26,6 +26,7 @@ import androidx.core.graphics.drawable.toBitmap
 import android.graphics.drawable.Drawable
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
 import kotlinx.coroutines.launch
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 開屏標誌的邊長。
@@ -77,8 +78,8 @@ fun SplashOverlay(
     val grow = remember { Animatable(0f) }
     LaunchedEffect(finish) {
         if (!finish) return@LaunchedEffect
-        launch { grow.animateTo(targetValue = 1f, animationSpec = MochiTheme.motionScheme.fastSpatial) }
-        fade.animateTo(targetValue = 1f, animationSpec = MochiTheme.motionScheme.fastSpatial)
+        launch { grow.animateTo(targetValue = 1f, animationSpec = AppMotion.fastSpatial<Float>()) }
+        fade.animateTo(targetValue = 1f, animationSpec = AppMotion.fastSpatial<Float>())
         onFinished()
     }
 

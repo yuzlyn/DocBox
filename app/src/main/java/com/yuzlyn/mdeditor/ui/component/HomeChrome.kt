@@ -81,6 +81,7 @@ import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.screen.Avatar
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.delay
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 兩個主頁（全部筆記、書庫）共用的外殼零件。
@@ -108,7 +109,7 @@ fun RailButton(
             // 任何背景、任何紙色下都保證有圓形底。
             MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "rail-container"
     )
     val content by animateColorAsState(
@@ -117,7 +118,7 @@ fun RailButton(
         } else {
             MochiTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "rail-content"
     )
     // 側欄與頂欄的圓鈕共用同一個按壓語言：縮放和按鈕自己的 state layer 各司其職。
@@ -160,11 +161,11 @@ private fun AnimatedIcon(icon: ImageVector, description: String, iconSize: Dp) {
         targetState = icon,
         transitionSpec = {
             (
-                fadeIn(MochiTheme.motionScheme.defaultSpatial) +
-                    scaleIn(initialScale = 0.72f, animationSpec = MochiTheme.motionScheme.defaultSpatial)
+                fadeIn(AppMotion.defaultSpatial<Float>()) +
+                    scaleIn(initialScale = 0.72f, animationSpec = AppMotion.defaultSpatial<Float>())
                 ).togetherWith(
-                fadeOut(MochiTheme.motionScheme.fastSpatial) +
-                    scaleOut(targetScale = 0.72f, animationSpec = MochiTheme.motionScheme.fastSpatial)
+                fadeOut(AppMotion.fastSpatial<Float>()) +
+                    scaleOut(targetScale = 0.72f, animationSpec = AppMotion.fastSpatial<Float>())
                 ).using(SizeTransform(clip = false))
         },
         label = "rail-icon"
@@ -623,7 +624,7 @@ private fun SideBarRow(
         } else {
             Color.Transparent
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "sidebar-row-container"
     )
     val content by animateColorAsState(
@@ -632,7 +633,7 @@ private fun SideBarRow(
         } else {
             MochiTheme.colorScheme.onSurface
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "sidebar-row-content"
     )
     val interaction = remember { MutableInteractionSource() }
@@ -812,7 +813,7 @@ fun HomeDrawer(
     LaunchedEffect(isOpen) {
         drawerProgress.animateTo(
             targetValue = if (isOpen) 1f else 0f,
-            animationSpec = MochiTheme.motionScheme.defaultSpatial
+            animationSpec = AppMotion.defaultSpatial<Float>()
         )
     }
     // 遮罩用 effects spring：進場 default、退場 fast。MD3 的序列化做法是
@@ -822,9 +823,9 @@ fun HomeDrawer(
         scrimAlpha.animateTo(
             targetValue = if (isOpen) 1f else 0f,
             animationSpec = if (isOpen) {
-                MochiTheme.motionScheme.defaultSpatial
+                AppMotion.defaultSpatial<Float>()
             } else {
-                MochiTheme.motionScheme.fastSpatial
+                AppMotion.fastSpatial<Float>()
             }
         )
     }

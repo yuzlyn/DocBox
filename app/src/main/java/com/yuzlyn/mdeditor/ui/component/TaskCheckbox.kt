@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.note.TaskLine
 import kotlin.math.roundToInt
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /** 方框的可視尺寸與觸控區。行內控制項搆不到 48dp，40dp 是可點又不會壓到上下行的上限。 */
 private val BOX_SIZE = 18.dp
@@ -155,17 +156,17 @@ private fun TaskCheckMark(
     val motion = MochiTheme.motionScheme
     val fill by animateColorAsState(
         targetValue = if (checked) fillColor else Color.Transparent,
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "task-fill"
     )
     val stroke by animateColorAsState(
         targetValue = if (checked) fillColor else borderColor,
-        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
         label = "task-stroke"
     )
     val mark by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = MochiTheme.motionScheme.fastSpatial,
+        animationSpec = AppMotion.fastSpatial<Float>(),
         label = "task-mark"
     )
 

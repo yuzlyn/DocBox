@@ -95,6 +95,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 每一欄的字元範圍，以及「字元索引 → (欄, 列)」的反查表。
@@ -1004,12 +1005,12 @@ fun VerticalBodyEditor(
             hintAlpha.snapTo(0f)
             hintAlpha.animateTo(
                 targetValue = 1f,
-                animationSpec = MochiTheme.motionScheme.fastSpatial
+                animationSpec = AppMotion.fastSpatial<Float>()
             )
             delay(1100)
             hintAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = MochiTheme.motionScheme.fastSpatial
+                animationSpec = AppMotion.fastSpatial<Float>()
             )
         }
 

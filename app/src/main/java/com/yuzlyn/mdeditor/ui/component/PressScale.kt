@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
  * 按壓回縮的比例。
@@ -35,7 +36,7 @@ internal const val PRESSED_SCALE = 0.88f
 /**
  * 按下去至少保持這麼久才開始回彈。
  *
- * 為什麼需要它：`MochiTheme.motionScheme.fastSpatial`（stiffness 800）要 60–70ms 才走到 88%，
+ * 為什麼需要它：`AppMotion.fastSpatial<Float>()`（stiffness 800）要 60–70ms 才走到 88%，
  * 而正常點按的「按下→抬起」常常只有 50–80ms——手指放開時彈簧才走到一半，
  * 立刻反向，畫面上等於沒縮。長按看得到、正常點看不到，就是這個原因。
  * 140ms 足夠讓眼睛收到一次完整的「壓下去」，又不會讓按鈕像卡住。
@@ -92,7 +93,7 @@ fun Modifier.pressScale(
                     // 連按時先取消上一次排隊的回彈，否則它會在 140ms 後把新的按下彈回去。
                     returnJob?.cancel()
                     returnJob = null
-                    launch { scale.animateTo(pressedScale, MochiTheme.motionScheme.fastSpatial) }
+                    launch { scale.animateTo(pressedScale, AppMotion.fastSpatial<Float>()) }
                 }
 
                 is PressInteraction.Release -> {
@@ -101,14 +102,14 @@ fun Modifier.pressScale(
                     returnJob?.cancel()
                     returnJob = launch {
                         if (remaining > 0) delay(remaining)
-                        scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial)
+                        scale.animateTo(1f, AppMotion.fastSpatial<Float>())
                     }
                 }
 
                 is PressInteraction.Cancel -> {
                     // 手指出界／被手勢打斷：立即回彈，不要讓按鈕停在縮小狀態。
                     returnJob?.cancel()
-                    returnJob = launch { scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial) }
+                    returnJob = launch { scale.animateTo(1f, AppMotion.fastSpatial<Float>()) }
                 }
             }
         }

@@ -222,7 +222,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         // 取色失败时 Theme 会回落到种子色派生，图标也得跟着回落，否则两边又错位。
                         runCatching {
-                            dynamicLightColorScheme(iconContext).primary.toArgb()
+                            androidx.compose.material3.dynamicLightColorScheme(iconContext).primary.toArgb()
                         }.getOrNull()
                     } else {
                         null
@@ -1103,17 +1103,17 @@ class MainActivity : ComponentActivity() {
                             // - 手机/竖屏：淡入 + 1/6 屏的横向位移。位移量小到不需要重建图层，
                             //   却保留了「这一页是从右边推进来的」方向感（M3 shared axis X 的轻量版）。
                             if (wideSidebar) {
-                                fadeIn(MochiTheme.motionScheme.defaultSpatial) togetherWith
-                                        fadeOut(MochiTheme.motionScheme.fastSpatial)
+                                fadeIn(AppMotion.defaultSpatial<Float>()) togetherWith
+                                        fadeOut(AppMotion.fastSpatial<Float>())
                             } else {
                                 (
                                     slideInHorizontally(
-                                        animationSpec = MochiTheme.motionScheme.defaultSpatial,
+                                        animationSpec = AppMotion.defaultSpatial<Float>(),
                                         initialOffsetX = { it / 6 }
                                     ) + fadeIn(motion.defaultEffects)
                                     ).togetherWith(
                                     slideOutHorizontally(
-                                        animationSpec = MochiTheme.motionScheme.fastSpatial,
+                                        animationSpec = AppMotion.fastSpatial<Float>(),
                                         targetOffsetX = { it / 6 }
                                     ) + fadeOut(motion.fastEffects)
                                 )
