@@ -111,7 +111,7 @@ private fun ReaderMenuAction(icon: ImageVector, label: String, onClick: () -> Un
     MochiButton(onClick = onClick,modifier = Modifier.heightIn(min = 48.dp),style = MochiButtonStyle.Text) {
         MochiIonicon(
 
-            imageVector = icon,
+            name = icon,
             contentDescription = null,
             modifier = Modifier.size(Space.s200)
 )

@@ -27,7 +27,7 @@ data class PreviewPalette(
 
 @Composable
 fun rememberPreviewPalette(config: PreviewConfig): PreviewPalette {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = MochiTheme.colorScheme
 
     return remember(config, scheme) {
         fun rgb(color: Color) = String.format(Locale.ROOT, "#%06X", 0xFFFFFF and color.toArgb())

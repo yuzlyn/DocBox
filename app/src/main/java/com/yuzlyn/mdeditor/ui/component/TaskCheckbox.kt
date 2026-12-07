@@ -156,12 +156,12 @@ private fun TaskCheckMark(
     val motion = MochiTheme.motionScheme
     val fill by animateColorAsState(
         targetValue = if (checked) fillColor else Color.Transparent,
-        animationSpec = AppMotion.defaultSpatial<Float>(),
+        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
         label = "task-fill"
     )
     val stroke by animateColorAsState(
         targetValue = if (checked) fillColor else borderColor,
-        animationSpec = AppMotion.defaultSpatial<Float>(),
+        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
         label = "task-stroke"
     )
     val mark by animateFloatAsState(

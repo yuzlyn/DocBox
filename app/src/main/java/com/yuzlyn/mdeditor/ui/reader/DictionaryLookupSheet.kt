@@ -87,7 +87,7 @@ fun DictionaryLookupSheet(
         loading = false
     }
 
-    MochiSheet(onDismiss = onDismiss,sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    MochiSheet(onDismiss = onDismiss,state = rememberMochiSheetState()) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。
@@ -127,7 +127,7 @@ fun DictionaryLookupSheet(
                             .height(160.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        MochiProgressRing(modifier = Modifier.size(Space.s400))
+                        MochiProgressRing(progress = null, modifier = Modifier.size(Space.s400))
                     }
 
                     result == null || result?.hits.isNullOrEmpty() -> {
@@ -227,7 +227,7 @@ fun DictionaryLookupSheet(
                     MochiButton(onClick = onOpenDictionaries,style = MochiButtonStyle.Text) {
                         MochiIonicon(
 
-                            imageVector = AppIcons.MenuBook,
+                            name = AppIcons.MenuBook,
                             contentDescription = null,
                             modifier = Modifier.size(Space.s200)
 )

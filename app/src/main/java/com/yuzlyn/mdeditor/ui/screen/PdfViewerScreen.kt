@@ -84,7 +84,7 @@ fun PdfViewerScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf("PDF") }
     var importing by remember { mutableStateOf(false) }
-    val snackbarHostState = rememberAppSnackbarHostState()
+    val snackbarHostState = rememberApprememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
 
     DisposableEffect(uri) {
@@ -153,7 +153,7 @@ name = AppIcons.ArrowBack, contentDescription = strings.back
                                 }
                             },) {
                             if (importing) {
-                                MochiProgressRing(modifier = Modifier.size(Space.s250))
+                                MochiProgressRing(progress = null, modifier = Modifier.size(Space.s250))
                             } else {
                                 MochiIonicon(
 name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
@@ -186,7 +186,7 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
                     ,
                 contentAlignment = Alignment.Center
             ) {
-                MochiProgressRing()
+                MochiProgressRing(progress = null, )
             }
 
             else -> LazyColumn(
@@ -245,7 +245,7 @@ private fun PdfPage(renderer: PdfRenderer, pageIndex: Int, targetWidth: Int) {
                 .background(MochiTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
-            MochiProgressRing()
+            MochiProgressRing(progress = null, )
         }
     } else {
         Image(

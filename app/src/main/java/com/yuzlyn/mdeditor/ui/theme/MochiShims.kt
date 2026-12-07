@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -146,6 +147,33 @@ fun AppButtonGroup(
     content: @Composable RowScope.() -> Unit,
 ) {
     MochiButtonGroup(modifier = modifier, content = content)
+}
+
+/**
+ * `RowScope.toggleableItem(...)` 的替代。
+ *
+ * M3 Expressive 的 `ButtonGroup` 提供這個 scope 擴充：把一個可切換的選項排成組內的一格，
+ * 選中時填色、未選中時只有描邊。Mochi 的 `MochiButtonGroup` 沒有 scope 擴充，
+ * 所以這裡用 Mochi 的 `MochiButton` 兩種風格（選中 = Filled、未選中 = Outlined）還原同一個語義。
+ *
+ * 呼叫點的形狀保持不變：`toggleableItem(checked, label, onCheckedChange)`，
+ * 其中 `label` 是 `String`——與原本 M3 的簽名一致，所以 8 處呼叫都不用改。
+ */
+@Composable
+fun toggleableItem(
+    checked: Boolean,
+    label: String,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    MochiButton(
+        onClick = { onCheckedChange(!checked) },
+        modifier = modifier,
+        enabled = enabled,
+        style = if (checked) MochiButtonStyle.Filled else MochiButtonStyle.Outlined,
+        content = { Text(text = label) },
+    )
 }
 
 /** `FilterChip` / `AssistChip` 的替代。 */

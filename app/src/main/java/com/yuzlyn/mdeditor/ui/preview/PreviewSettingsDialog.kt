@@ -24,6 +24,7 @@ import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.toggleableItem
 
 /** 字級檔位的名字。資料層只存倍率，叫什麼由介面語言決定。 */
 private fun AppStrings.fontScaleLabel(scale: Float): String = when {

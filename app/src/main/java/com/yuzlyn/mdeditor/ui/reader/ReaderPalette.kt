@@ -29,7 +29,7 @@ import com.yuzlyn.mdeditor.data.book.ReadingTheme
  */
 @Composable
 fun rememberReadingPalettes(): Map<ReadingTheme, ReadingColors> {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = MochiTheme.colorScheme
     // 「預設」跟著 App：深淺、底紙、正文全部照抄，連 App 對 surface 的替換一起繼承。
     val appDark = scheme.surface.luminance() < 0.5f
     // 種子色取主色：MONET 模式下它來自壁紙，種子色模式下就是使用者挑的那個色。

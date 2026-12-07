@@ -127,6 +127,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 class MainActivity : ComponentActivity() {
 
@@ -1103,17 +1104,17 @@ class MainActivity : ComponentActivity() {
                             // - 手机/竖屏：淡入 + 1/6 屏的横向位移。位移量小到不需要重建图层，
                             //   却保留了「这一页是从右边推进来的」方向感（M3 shared axis X 的轻量版）。
                             if (wideSidebar) {
-                                fadeIn(AppMotion.defaultSpatial<Float>()) togetherWith
-                                        fadeOut(AppMotion.fastSpatial<Float>())
+                                fadeIn(AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()) togetherWith
+                                        fadeOut(AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>())
                             } else {
                                 (
                                     slideInHorizontally(
-                                        animationSpec = AppMotion.defaultSpatial<Float>(),
+                                        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>(),
                                         initialOffsetX = { it / 6 }
                                     ) + fadeIn(motion.defaultEffects)
                                     ).togetherWith(
                                     slideOutHorizontally(
-                                        animationSpec = AppMotion.fastSpatial<Float>(),
+                                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>(),
                                         targetOffsetX = { it / 6 }
                                     ) + fadeOut(motion.fastEffects)
                                 )

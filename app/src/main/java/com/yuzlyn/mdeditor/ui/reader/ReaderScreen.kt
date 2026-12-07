@@ -76,7 +76,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -321,7 +320,7 @@ fun ReaderScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    MochiProgressRing()
+                    MochiProgressRing(progress = null, )
                     Spacer(Modifier.height(Space.s200))
                     Text(
                         text = strings.readerOpening,
@@ -397,9 +396,9 @@ fun ReaderScreen(
             // 進場走 default（full-screen 元素）、退場走 fast：先清場再回到書頁，
             // 和抽屜／多選頂欄同一套節奏；預設的 AnimatedVisibility 規格不在 motionScheme 上。
             enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
-                    slideInVertically(animationSpec = AppMotion.defaultSpatial<Float>()) { -it },
+                    slideInVertically(animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()) { -it },
             exit = fadeOut(AppMotion.fastSpatial<Float>()) +
-                    slideOutVertically(animationSpec = AppMotion.fastSpatial<Float>()) { -it },
+                    slideOutVertically(animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
             ReaderTopBar(
@@ -416,9 +415,9 @@ fun ReaderScreen(
         AnimatedVisibility(
             visible = chromeVisible && current != null,
             enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
-                    slideInVertically(animationSpec = AppMotion.defaultSpatial<Float>()) { it },
+                    slideInVertically(animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()) { it },
             exit = fadeOut(AppMotion.fastSpatial<Float>()) +
-                    slideOutVertically(animationSpec = AppMotion.fastSpatial<Float>()) { it },
+                    slideOutVertically(animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()) { it },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             ReaderBottomBar(
@@ -489,7 +488,7 @@ fun ReaderScreen(
             )
         }
 
-        AppSnackbarHost(hostState = None)
+        AppSnackbarHost(hostState = snackbar)
     }
 
     // 查詞面板。`query` 是長按選到的原文；面板自己收成詞，再依書的語言猜預設分頁。
@@ -508,7 +507,7 @@ fun ReaderScreen(
     }
 
     if (showToc && current != null) {
-        MochiSheet(onDismiss = { showToc = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        MochiSheet(onDismiss = { showToc = false },state = rememberMochiSheetState()) {
             ReaderToc(
                 toc = current.toc,
                 chapter = chapter,
@@ -530,7 +529,7 @@ fun ReaderScreen(
     }
 
     if (showThemes) {
-        MochiSheet(onDismiss = { showThemes = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        MochiSheet(onDismiss = { showThemes = false },state = rememberMochiSheetState()) {
             ReaderThemePicker(
                 current = theme,
                 palettes = palettes,
@@ -545,7 +544,7 @@ fun ReaderScreen(
     }
 
     if (showFonts) {
-        MochiSheet(onDismiss = { showFonts = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        MochiSheet(onDismiss = { showFonts = false },state = rememberMochiSheetState()) {
             ReaderFontSheet(
                 title = strings.font,
                 current = settings.readerFont,
@@ -562,7 +561,7 @@ fun ReaderScreen(
     }
 
     if (showLayout) {
-        MochiSheet(onDismiss = { showLayout = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        MochiSheet(onDismiss = { showLayout = false },state = rememberMochiSheetState()) {
             ReaderLayoutSheet(
                 strings = strings,
                 settings = settings,
@@ -633,7 +632,7 @@ private sealed interface ReaderBarSlot {
     val label: String
 
     data class Action(
-        val icon: ImageVector,
+        val icon: String,
         override val label: String,
         val onClick: () -> Unit
     ) : ReaderBarSlot
@@ -756,7 +755,7 @@ private fun ReaderBottomBar(
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
-            MochiProgressBar(modifier = Modifier
+            MochiProgressBar(progress = (page.toFloat() / pages.coerceAtLeast(1)), modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp))
             // 先量再排：把六個動作需要的寬度加起來跟可用寬度比，放不下就把最後幾格
@@ -844,7 +843,7 @@ private fun ReaderBottomBar(
     }
 
     if (moreSheet != null) {
-        MochiSheet(onDismiss = { moreSheet = null },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        MochiSheet(onDismiss = { moreSheet = null },state = rememberMochiSheetState()) {
             ReaderMoreSheet(
                 strings = strings,
                 slots = moreSheet.orEmpty(),

@@ -8,7 +8,7 @@ import ui.feice.mochi.theme.MochiTheme
 /**
  * 把 Mochi 的動效 token 轉成任意型別。
  *
- * `AppMotion.fastSpatial<Float>()` 這些 token 的靜態型別是
+ * `MochiTheme.motionScheme.fastSpatial` 這些 token 的靜態型別是
  * `FiniteAnimationSpec<Float>`，但本專案有多處需要 `FiniteAnimationSpec<IntOffset>`
  * （頁面轉場的位移）或 `AnimationSpec<Color>`（底色過場）。M3 的 `MotionScheme`
  * 原本是泛型方法（`fastSpatialSpec<T>()`），換到 Mochi 之後 token 變成屬性，
@@ -31,23 +31,35 @@ fun <T> FiniteAnimationSpec<Float>.asSpec(): FiniteAnimationSpec<T> =
         else -> this as FiniteAnimationSpec<T>
     }
 
-/** 位置／尺寸用的快彈簧，語義同 M3 的 `fastSpatialSpec()`。 */
+/**
+ * 位置／尺寸與透明度／顏色用的動效 token，語義同 M3 的
+ * `fastSpatialSpec()` / `defaultEffectsSpec()` 等六個。
+ *
+ * 六個值全部即時讀自 `MochiTheme.motionScheme`，所以換主題動效檔位時這裡自動跟著換，
+ * 不需要在各畫面散落一份硬編碼的 spring 參數。
+ */
 object AppMotion {
+    @Suppress("UNCHECKED_CAST")
     fun <T> fastSpatial(): FiniteAnimationSpec<T> =
-        AppMotion.fastSpatial<Float>().asSpec()
+        (MochiTheme.motionScheme.fastSpatial as FiniteAnimationSpec<Float>).asSpec()
 
+    @Suppress("UNCHECKED_CAST")
     fun <T> defaultSpatial(): FiniteAnimationSpec<T> =
-        AppMotion.defaultSpatial<Float>().asSpec()
+        (MochiTheme.motionScheme.defaultSpatial as FiniteAnimationSpec<Float>).asSpec()
 
+    @Suppress("UNCHECKED_CAST")
     fun <T> slowSpatial(): FiniteAnimationSpec<T> =
-        AppMotion.slowSpatial<Float>().asSpec()
+        (MochiTheme.motionScheme.slowSpatial as FiniteAnimationSpec<Float>).asSpec()
 
+    @Suppress("UNCHECKED_CAST")
     fun <T> fastEffects(): FiniteAnimationSpec<T> =
-        AppMotion.fastEffects<Float>().asSpec()
+        (MochiTheme.motionScheme.fastEffects as FiniteAnimationSpec<Float>).asSpec()
 
+    @Suppress("UNCHECKED_CAST")
     fun <T> defaultEffects(): FiniteAnimationSpec<T> =
-        AppMotion.defaultEffects<Float>().asSpec()
+        (MochiTheme.motionScheme.defaultEffects as FiniteAnimationSpec<Float>).asSpec()
 
+    @Suppress("UNCHECKED_CAST")
     fun <T> slowEffects(): FiniteAnimationSpec<T> =
-        AppMotion.slowEffects<Float>().asSpec()
+        (MochiTheme.motionScheme.slowEffects as FiniteAnimationSpec<Float>).asSpec()
 }

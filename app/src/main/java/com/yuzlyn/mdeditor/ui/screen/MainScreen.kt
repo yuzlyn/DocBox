@@ -150,6 +150,7 @@ import androidx.compose.animation.expandHorizontally
 import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.theme.toggleableItem
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -659,9 +660,9 @@ fun MainScreen(
                     // 否則長按選中之後沒有刪除入口，只能按返回取消。
                     visible = !expanded || selectedIds.isNotEmpty(),
                     enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
-                            slideInVertically(animationSpec = AppMotion.defaultSpatial<Float>()) { -it / 3 },
-                    exit = fadeOut(AppMotion.fastSpatial<Float>()) +
-                            slideOutVertically(animationSpec = AppMotion.fastSpatial<Float>()) { -it / 3 }
+                            slideInVertically(animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()) { -it / 3 },
+                    exit = fadeOut(AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()) +
+                            slideOutVertically(animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()) { -it / 3 }
                 ) {
                 AnimatedContent(
                     modifier = Modifier
@@ -675,12 +676,12 @@ fun MainScreen(
                     transitionSpec = {
                         (
                             slideInVertically(
-                                animationSpec = motion.AppMotion.slowSpatial<Float>(),
+                                animationSpec = motion.AppMotion.slowSpatial<androidx.compose.ui.unit.IntOffset>(),
                                 initialOffsetY = { -it / 3 }
                             ) + fadeIn(motion.slowEffectsSpec<Float>())
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = AppMotion.fastSpatial<Float>(),
+                                animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>(),
                                 targetOffsetY = { -it / 3 }
                             ) + fadeOut(motion.fastEffects)
                         )
@@ -998,7 +999,7 @@ fun NoteCard(
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = AppMotion.defaultSpatial<Float>(),
+        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
         label = "card-container"
     )
 

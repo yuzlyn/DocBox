@@ -186,6 +186,7 @@ import com.yuzlyn.mdeditor.ui.component.buildHCellLayout
 import com.yuzlyn.mdeditor.data.note.TaskLines
 import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.theme.toggleableItem
 
 private enum class FormatAction(
     val badge: String,
@@ -2080,12 +2081,12 @@ fun EditorScreen(
                                 // 右組本身貼右對齊，新按鈕只會往左長，不會推動左側工具組。
                                 AnimatedVisibility(
                                     visible = canUndo || canRedo,
-                                    enter = fadeIn(MochiTheme.motionScheme.AppMotion.fastSpatial<Float>()) + expandHorizontally(
-                                        animationSpec = MochiTheme.motionScheme.AppMotion.fastSpatial<Float>(),
+                                    enter = fadeIn(AppMotion.fastSpatial<Float>()) + expandHorizontally(
+                                        animationSpec = AppMotion.fastSpatial<Float>(),
                                         expandFrom = Alignment.End
                                     ),
-                                    exit = fadeOut(MochiTheme.motionScheme.AppMotion.fastSpatial<Float>()) + shrinkHorizontally(
-                                        animationSpec = MochiTheme.motionScheme.AppMotion.fastSpatial<Float>(),
+                                    exit = fadeOut(AppMotion.fastSpatial<Float>()) + shrinkHorizontally(
+                                        animationSpec = AppMotion.fastSpatial<Float>(),
                                         shrinkTowards = Alignment.End
                                     )
                                 ) {

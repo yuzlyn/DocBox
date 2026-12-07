@@ -636,12 +636,12 @@ name = AppIcons.CreateNewFolder,
                     transitionSpec = {
                         (
                             slideInVertically(
-                                animationSpec = motion.AppMotion.slowSpatial<Float>(),
+                                animationSpec = motion.AppMotion.slowSpatial<androidx.compose.ui.unit.IntOffset>(),
                                 initialOffsetY = { -it / 3 }
                             ) + fadeIn(motion.slowEffectsSpec<Float>())
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = AppMotion.fastSpatial<Float>(),
+                                animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>(),
                                 targetOffsetY = { -it / 3 }
                             ) + fadeOut(motion.fastEffects)
                         )
@@ -902,7 +902,7 @@ private fun BookCard(
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MochiTheme.motionScheme.AppMotion.defaultSpatial<Float>(),
+        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
         label = "book-container"
     )
     AppSurface(color = container,modifier = modifier

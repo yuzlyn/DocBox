@@ -125,13 +125,17 @@ fun SplashOverlay(
                         .clip(RoundedCornerShape(LOGO_SIZE * 0.22f))
                         .background(MochiTheme.colorScheme.primary)
                 ) {
-                    MochiIonicon(
-
+                    // 這裡畫的是**點陣**（由設定挑選的字形 PNG），不是向量圖示，
+                    // 所以不能用 MochiIonicon（它只吃 Ionicons 的名字）；
+                    // 改用 Compose 原生的 Image + painterResource，行為與改版前一致。
+                    Image(
                         painter = painterResource(glyph.foreground),
                         contentDescription = null,
-                        tint = MochiTheme.colorScheme.onPrimary,
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                            MochiTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier.fillMaxSize()
-)
+                    )
                 }
             }
         }

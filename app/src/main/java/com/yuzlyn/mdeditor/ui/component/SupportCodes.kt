@@ -51,6 +51,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.yuzlyn.mdeditor.R
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /** 一張收款碼的資料：名稱、圖、品牌色點。 */
 internal data class SupportCode(
@@ -164,12 +165,12 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
         ) {
             AnimatedVisibility(
                 visible = entered,
-                enter = fadeIn(MochiTheme.motionScheme.AppMotion.defaultSpatial<Float>()) +
+                enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
                     scaleIn(
-                        animationSpec = MochiTheme.motionScheme.AppMotion.defaultSpatial<Float>(),
+                        animationSpec = AppMotion.defaultSpatial<Float>(),
                         initialScale = 0.86f
                     ),
-                exit = fadeOut(MochiTheme.motionScheme.AppMotion.fastSpatial<Float>())
+                exit = fadeOut(AppMotion.fastSpatial<Float>())
             ) {
                 Image(
                     painter = painterResource(code.drawableId),
@@ -191,7 +192,7 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
                     .background(Color.White.copy(alpha = 0.14f), CircleShape),) {
                 MochiIonicon(
 
-                    imageVector = AppIcons.Close,
+                    name = AppIcons.Close,
                     contentDescription = null,
                     tint = Color.White
 )
