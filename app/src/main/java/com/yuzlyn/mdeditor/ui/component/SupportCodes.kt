@@ -52,6 +52,7 @@ import com.yuzlyn.mdeditor.R
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /** 一張收款碼的資料：名稱、圖、品牌色點。 */
 internal data class SupportCode(
@@ -86,6 +87,10 @@ internal fun QrCard(
     zoomHint: String,
     onClick: () -> Unit
 ) {
+    // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter）。
+    val motionSpecDefaultSpatial = AppMotion.defaultSpatial<Float>()
+    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
+
     val interaction = remember { MutableInteractionSource() }
     val painter = painterResource(code.drawableId)
     val ratio = painter.intrinsicSize.let {
@@ -128,8 +133,8 @@ internal fun QrCard(
             )
             Text(
                 text = code.label,
-                style = MochiTheme.textStyles.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MochiTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.labelMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
         Text(
@@ -146,6 +151,11 @@ internal fun QrCard(
  */
 @Composable
 internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
+    // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter）；
+    // AnimatedVisibility 的 enter/exit 是普通 lambda，先取成 val 才用得到。
+    val motionSpecDefaultSpatial = AppMotion.defaultSpatial<Float>()
+    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
+
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     Dialog(
@@ -165,12 +175,12 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
         ) {
             AnimatedVisibility(
                 visible = entered,
-                enter = fadeIn(AppMotion.defaultSpatial<Float>()) +
+                enter = fadeIn(motionSpecDefaultSpatial) +
                     scaleIn(
-                        animationSpec = AppMotion.defaultSpatial<Float>(),
+                        animationSpec = motionSpecDefaultSpatial,
                         initialScale = 0.86f
                     ),
-                exit = fadeOut(AppMotion.fastSpatial<Float>())
+                exit = fadeOut(motionSpecFastSpatial)
             ) {
                 Image(
                     painter = painterResource(code.drawableId),

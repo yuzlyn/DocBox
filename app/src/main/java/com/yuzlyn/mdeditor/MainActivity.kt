@@ -447,18 +447,26 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val motion = MochiTheme.motionScheme
-                    // 平板（横屏、侧栏在位）与手机用**两套**转场：手机那套一个字都不动。
+                    // 動效 token 一律在這裡先讀成 `val`。
+                    //
+                    // 為什麼不能像以前那樣在 `transitionSpec { }` 裡面讀：那些 lambda 是
+                    // NavDisplay 在**轉場當下**才呼叫的，不在組合範圍內；而 Mochi 的
+                    // `MochiTheme.motionScheme` 是 @Composable getter，只能在組合範圍內讀。
+                    // 在這裡讀完再讓 lambda 捕獲，曲線與數值完全相同，只是換成一次讀取。
+                    //
+                    // 型別也要當場指定：Mochi 的 token 靜態型別固定是 `FiniteAnimationSpec<Float>`，
+                    // 位移要 `IntOffset`、透明度要 `Float`，所以透過 `AppMotion` 轉成目標型別
+                    // （同一組阻尼比／勁度重建的 spring，不是另一套參數）。
                     val wideSidebar = useExpandedSideBar()
-                    val defaultEffects = motion.defaultEffects
-                    val slowSpatial = motion.slowSpatialSpec<IntOffset>()
-                    val slowEffects = motion.slowEffectsSpec<Float>()
-                    val fastEffects = motion.fastEffects
+                    val defaultEffects = AppMotion.defaultEffects<Float>()
+                    val slowSpatial = AppMotion.slowSpatial<IntOffset>()
+                    val slowEffects = AppMotion.slowEffects<Float>()
+                    val fastEffects = AppMotion.fastEffects<Float>()
                     // 返回只讓「被關掉的那一頁」動，下層完全不動；同一條 slow spring
                     // 在進頁時有兩層一起走、還有新內容的入場分散注意力，在返回時卻只剩
                     // 一張紙慢慢滑出去——看起來就是「等它走完」。所以返回改用 fast：
                     // M3 的退出本來就比進場短，這裡把差距做足，兩種方向才不會一快一慢。
-                    val popSpatial = motion.fastSpatial
+                    val popSpatial = AppMotion.fastSpatial<IntOffset>()
 
                     // 轉場只寫一份，每個 NavEntry 掛同一組，行為才會一致。
                     // 進頁：位移走 spatial、透明度走 effects，再疊一個 0.96→1 的放大。
@@ -1095,6 +1103,12 @@ class MainActivity : ComponentActivity() {
                     if (immersiveKey != null) {
                         BackHandler { backStack.removeLastOrNull() }
                     }
+                    // `AnimatedContent` 的 `transitionSpec` 是**普通 lambda**（轉場當下才呼叫），
+                    // 不在組合範圍內；Mochi 的動效 token 是 @Composable getter，
+                    // 所以位移用的兩條 `IntOffset` spec 必須先在這裡讀成 val 再讓 lambda 捕獲。
+                    // 曲線與數值完全相同，只是把「每幀讀一次」換成「組合時讀一次」。
+                    val immersiveSpatialIn = AppMotion.defaultSpatial<IntOffset>()
+                    val immersiveSpatialOut = AppMotion.fastSpatial<IntOffset>()
                     AnimatedContent(
                         targetState = immersiveKey,
                         transitionSpec = {
@@ -1103,20 +1117,21 @@ class MainActivity : ComponentActivity() {
                             //   都要逐帧重绘整块画布；纯 alpha 是合成层混合，最便宜。
                             // - 手机/竖屏：淡入 + 1/6 屏的横向位移。位移量小到不需要重建图层，
                             //   却保留了「这一页是从右边推进来的」方向感（M3 shared axis X 的轻量版）。
+                            // 透明度一律用 `Float` 型別的 spec（fadeIn/fadeOut 吃的就是它），
+                            // 位移才用 `IntOffset`——兩者混用是換庫後最容易編不過的地方。
                             if (wideSidebar) {
-                                fadeIn(AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()) togetherWith
-                                        fadeOut(AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>())
+                                fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
                             } else {
                                 (
                                     slideInHorizontally(
-                                        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>(),
+                                        animationSpec = immersiveSpatialIn,
                                         initialOffsetX = { it / 6 }
-                                    ) + fadeIn(motion.defaultEffects)
+                                    ) + fadeIn(defaultEffects)
                                     ).togetherWith(
                                     slideOutHorizontally(
-                                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>(),
+                                        animationSpec = immersiveSpatialOut,
                                         targetOffsetX = { it / 6 }
-                                    ) + fadeOut(motion.fastEffects)
+                                    ) + fadeOut(fastEffects)
                                 )
                             }
                         },

@@ -60,8 +60,11 @@ fun Modifier.pressRipple(
      */
     minPressHoldMs: Long = 0L
 ): Modifier {
+    // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter）；
+    // 先取成 val，協程與繪製回呼才拿得到同一份規格。
+    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
+    val motionSpecDefaultSpatial = AppMotion.defaultSpatial<Float>()
     val state = remember { PressRippleState() }
-    val motion = MochiTheme.motionScheme
     val pressedAt = remember { mutableLongStateOf(0L) }
     val scaleReturn = remember { mutableStateOf<Job?>(null) }
 
@@ -83,15 +86,15 @@ fun Modifier.pressRipple(
                     state.pressPosition.value = interaction.pressPosition
                     state.radius.snapTo(0f)
                     state.alpha.snapTo(0f)
-                    launch { state.alpha.animateTo(pressedAlpha, AppMotion.fastSpatial<Float>()) }
+                    launch { state.alpha.animateTo(pressedAlpha, motionSpecFastSpatial) }
                     // 小元件以 spatial spring 回縮；透明度只走 effects，避免過衝。
                     if (animateScale) {
-                        launch { state.scale.animateTo(pressedScale, AppMotion.fastSpatial<Float>()) }
+                        launch { state.scale.animateTo(pressedScale, motionSpecFastSpatial) }
                     }
                     launch {
                         state.radius.animateTo(
                             targetValue = 1f,
-                            animationSpec = AppMotion.defaultSpatial<Float>()
+                            animationSpec = motionSpecDefaultSpatial
                         )
                     }
                 }
@@ -103,12 +106,12 @@ fun Modifier.pressRipple(
                         scaleReturn.value?.cancel()
                         scaleReturn.value = launch {
                             if (remaining > 0) delay(remaining)
-                            state.scale.animateTo(1f, AppMotion.fastSpatial<Float>())
+                            state.scale.animateTo(1f, motionSpecFastSpatial)
                         }
                     }
                     // 波紋照常立刻收；只有縮放需要多留一下。
                     launch {
-                        state.alpha.animateTo(0f, AppMotion.fastSpatial<Float>())
+                        state.alpha.animateTo(0f, motionSpecFastSpatial)
                     }
                 }
 
@@ -117,11 +120,11 @@ fun Modifier.pressRipple(
                     scaleReturn.value?.cancel()
                     if (animateScale) {
                         scaleReturn.value = launch {
-                            state.scale.animateTo(1f, AppMotion.fastSpatial<Float>())
+                            state.scale.animateTo(1f, motionSpecFastSpatial)
                         }
                     }
                     launch {
-                        state.alpha.animateTo(0f, AppMotion.fastSpatial<Float>())
+                        state.alpha.animateTo(0f, motionSpecFastSpatial)
                     }
                 }
             }

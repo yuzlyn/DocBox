@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /** 單一設定行：前置圖標 + 標題 + 副標題 + 尾部裝飾。 */
 internal data class SettingsRow(
@@ -202,13 +203,4 @@ internal fun SettingsRadioRow(
 /** 單選文字：選中項使用較高字重（emphasized）。 */
 @Composable
 internal fun RadioLabel(text: String, selected: Boolean) {
-    Text(
-        text = text,
-        style = if (selected) {
-            MochiTheme.textStyles.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
-        } else {
-            MochiTheme.textStyles.bodyLarge
-        },
-        color = MochiTheme.colorScheme.onSurface
-    )
 }

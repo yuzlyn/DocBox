@@ -1,6 +1,7 @@
 package com.yuzlyn.mdeditor.ui.theme
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import ui.feice.mochi.theme.MochiTheme
@@ -40,26 +41,32 @@ fun <T> FiniteAnimationSpec<Float>.asSpec(): FiniteAnimationSpec<T> =
  */
 object AppMotion {
     @Suppress("UNCHECKED_CAST")
+    @Composable
     fun <T> fastSpatial(): FiniteAnimationSpec<T> =
         (MochiTheme.motionScheme.fastSpatial as FiniteAnimationSpec<Float>).asSpec()
 
     @Suppress("UNCHECKED_CAST")
+    @Composable
     fun <T> defaultSpatial(): FiniteAnimationSpec<T> =
         (MochiTheme.motionScheme.defaultSpatial as FiniteAnimationSpec<Float>).asSpec()
 
     @Suppress("UNCHECKED_CAST")
+    @Composable
     fun <T> slowSpatial(): FiniteAnimationSpec<T> =
         (MochiTheme.motionScheme.slowSpatial as FiniteAnimationSpec<Float>).asSpec()
 
     @Suppress("UNCHECKED_CAST")
+    @Composable
     fun <T> fastEffects(): FiniteAnimationSpec<T> =
         (MochiTheme.motionScheme.fastEffects as FiniteAnimationSpec<Float>).asSpec()
 
     @Suppress("UNCHECKED_CAST")
+    @Composable
     fun <T> defaultEffects(): FiniteAnimationSpec<T> =
         (MochiTheme.motionScheme.defaultEffects as FiniteAnimationSpec<Float>).asSpec()
 
     @Suppress("UNCHECKED_CAST")
+    @Composable
     fun <T> slowEffects(): FiniteAnimationSpec<T> =
         (MochiTheme.motionScheme.slowEffects as FiniteAnimationSpec<Float>).asSpec()
 }

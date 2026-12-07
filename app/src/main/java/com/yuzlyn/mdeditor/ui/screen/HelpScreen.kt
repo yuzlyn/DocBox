@@ -32,6 +32,7 @@ import com.yuzlyn.mdeditor.ui.i18n.PROJECT_REPO_URL
 import com.yuzlyn.mdeditor.ui.i18n.helpDoc
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
  * 說明頁：把 README 直接放進 App，依當前語言顯示，頁尾附專案倉庫與作者 GitHub。
@@ -135,15 +136,6 @@ fun HelpScreen(
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
-                Text(
-                    text = listOf(strings.appName, versionName)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" "),
-                    style = MochiTheme.textStyles.bodySmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }

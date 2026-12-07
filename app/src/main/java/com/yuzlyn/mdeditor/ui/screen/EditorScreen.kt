@@ -187,6 +187,8 @@ import com.yuzlyn.mdeditor.data.note.TaskLines
 import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.toggleableItem
+import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
+import com.yuzlyn.mdeditor.ui.theme.AppText
 
 private enum class FormatAction(
     val badge: String,
@@ -2285,14 +2287,6 @@ private fun FormatChip(label: String, onClick: () -> Unit) {
             .padding(horizontal = Space.s200),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.labelLarge,
-            color = MochiTheme.colorScheme.onSurface,
-            maxLines = 1,
-            softWrap = false,
-            textAlign = TextAlign.Center
-        )
     }
 }
 

@@ -72,6 +72,7 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.navigation.MochiCompactTitleScaffold
@@ -80,6 +81,7 @@ import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.rememberMochiToastState
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
 import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
@@ -151,6 +153,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.toggleableItem
+import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -212,10 +215,14 @@ fun MainScreen(
     // 右下角加號的展開選單：一列檔案類型，點哪個開哪個。
     var fabMenuOpen by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val motion = MochiTheme.motionScheme
-    val fabScale = motion.defaultSpatial
-    val fabSlide = motion.defaultSpatial
-    val fabEffects = motion.defaultEffects
+    // 動效 token 一律在組合範圍內讀成 val：Mochi 的 `MochiTheme.motionScheme` 是
+    // @Composable getter，而 `AnimatedContent` 的 `transitionSpec`、`AnimatedVisibility`
+    // 的 `enter`/`exit`、`animateItem` 的 spec 都是**一般參數或一般 lambda**，
+    // 在那裡讀會編不過（`@Composable invocations can only happen from …`）。
+    //
+    // 型別參數照語義挑：位移 `IntOffset`、尺寸 `IntSize`、顏色 `Color`、
+    // 透明度／縮放 `Float`。Mochi 的 token 本體固定是 `FiniteAnimationSpec<Float>`，
+    // 這裡由 AppMotion 用同一組阻尼比／勁度重建目標型別，曲線不變。
     val fabIconRotation by animateFloatAsState(
         targetValue = if (fabMenuOpen) 45f else 0f,
         animationSpec = AppMotion.defaultSpatial<Float>(),
@@ -225,14 +232,23 @@ fun MainScreen(
     val fabSize = Space.s700 * 1.5f
     val fabCorner by animateDpAsState(
         targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        animationSpec = AppMotion.defaultSpatial<Float>(),
+        // `animateDpAsState` 要的是 `AnimationSpec<Dp>`；AppMotion 的 token 靜態型別是
+        // `FiniteAnimationSpec<Float>`，所以型別參數必須明寫成 `Dp`。
+        animationSpec = AppMotion.defaultSpatial<Dp>(),
         label = "fab-corner"
     )
     val fabScrimAlpha by animateFloatAsState(
         targetValue = if (fabMenuOpen) 1f else 0f,
-        animationSpec = motion.defaultEffects,
+        animationSpec = AppMotion.defaultEffects<Float>(),
         label = "fab-scrim"
     )
+
+    // 換排版（瀑布流／列表）與頂欄切換共用的那幾條 spec：在組合範圍內先讀好，
+    // 再讓 `transitionSpec { }` 與 `AnimatedVisibility` 捕獲。
+    val motionFloatDefault = AppMotion.defaultSpatial<Float>()
+    val motionFloatFast = AppMotion.fastSpatial<Float>()
+    val motionOffsetDefault = AppMotion.defaultSpatial<IntOffset>()
+    val motionOffsetFast = AppMotion.fastSpatial<IntOffset>()
 
     // 頂欄：內容 56dp + 下方 8dp 留白；捲動時整塊（含背景）上移並淡出，內容從下方頂上來。
     val density = LocalDensity.current
@@ -364,7 +380,10 @@ fun MainScreen(
     }
 
     if (showSortSheet) {
-        MochiSheet(onDismiss = { showSortSheet = false }) {
+        // Mochi 的 `MochiSheet` 需要一個 `MochiSheetState`（M3 的 `ModalBottomSheet`
+        // 會自己建一個）。狀態用 remember 留在組合裡，`onDismiss` 仍由呼叫端決定關閉。
+        val sortSheetState = rememberMochiSheetState()
+        MochiSheet(onDismiss = { showSortSheet = false }, state = sortSheetState) {
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -399,7 +418,13 @@ fun MainScreen(
                             .padding(vertical = Space.s100),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MochiCheckbox(selected = settings.noteSort == option,onClick = null)
+                        // Mochi 的 checkbox 是 `checked` + `onCheckedChange`，沒有 M3
+                        // 的 `selected`/`onClick` 名字；`onCheckedChange = null` 才是唯讀
+                        // （整列由外面的 Row 負責點擊，這裡只顯示勾選狀態）。
+                        MochiCheckbox(
+                            checked = settings.noteSort == option,
+                            onCheckedChange = null
+                        )
                         Spacer(modifier = Modifier.width(Space.s150))
                         Text(
                             text = label,
@@ -442,7 +467,13 @@ fun MainScreen(
                             modifier = Modifier.fillMaxSize().padding(top = contentTopInset),
                             contentAlignment = Alignment.Center
                         ) {
-                            MochiProgressRing(modifier = Modifier.size(Space.s600))
+                            // `MochiProgressRing` 沒有預設值可省：`progress = null`
+                            // 代表「不確定進度（轉圈）」，對應原本的
+                            // `CircularProgressIndicator()` 無引數版本。
+                            MochiProgressRing(
+                                progress = null,
+                                modifier = Modifier.size(Space.s600)
+                            )
                         }
                     }
 

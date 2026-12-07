@@ -56,6 +56,10 @@ import com.yuzlyn.mdeditor.ui.viewmodel.FileViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.yuzlyn.mdeditor.ui.theme.AppText
+import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
+import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
 
 /**
  * PDF 唯讀檢視。
@@ -84,7 +88,7 @@ fun PdfViewerScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf("PDF") }
     var importing by remember { mutableStateOf(false) }
-    val snackbarHostState = rememberApprememberAppSnackbarHostState()
+    val snackbarHostState = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
 
     DisposableEffect(uri) {
@@ -122,14 +126,8 @@ fun PdfViewerScreen(
             ?: "PDF"
     }
 
-    AppScaffold(title = {
-                    Text(
-                        text = title,
-                        style = MochiTheme.textStyles.titleLarge,
-                        maxLines = 1
-                    )
-                },navigationIcon = {
-                    MochiIconButton(onClick = onBack,) {
+    AppScaffold(title = title,navigationIcon = {
+                    MochiIconButton(onClick = onBack) {
                         MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = strings.back
 )
@@ -172,12 +170,6 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
                     .padding(Space.s300),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = error ?: "",
-                    style = MochiTheme.textStyles.bodyLarge,
-                    color = MochiTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
             }
 
             activeRenderer == null -> Box(

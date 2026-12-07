@@ -194,6 +194,10 @@ fun HorizontalCellText(
     viewportHeightPx: Float = 0f,
     onTap: ((Int) -> Unit)? = null
 ) {
+    // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter），
+    // 先取成 val；協程與繪製回呼才拿得到同一份規格。
+    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
+
     // 點一下會短暫冒出「游標手柄」：淡入 → 停一下 → 淡出。
     // 透明度統一使用主題的 effects spring，不在排版元件內另寫時長與曲線。
     val motion = MochiTheme.motionScheme
@@ -204,12 +208,12 @@ fun HorizontalCellText(
         handleAlpha.snapTo(0f)
         handleAlpha.animateTo(
             targetValue = 1f,
-            animationSpec = AppMotion.fastSpatial<Float>()
+            animationSpec = motionSpecFastSpatial
         )
         delay(900)
         handleAlpha.animateTo(
             targetValue = 0f,
-            animationSpec = AppMotion.fastSpatial<Float>()
+            animationSpec = motionSpecFastSpatial
         )
     }
 

@@ -52,6 +52,7 @@ import com.yuzlyn.mdeditor.ui.i18n.AUTHOR_GITHUB_USER
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.PROJECT_REPO_URL
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
  * 作者頁：一個**本地**頁面，不跳去瀏覽器。從側欄的「作者」或說明頁頁尾進來。
@@ -127,13 +128,6 @@ fun AuthorScreen(
                 Appear(index = 1) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = AUTHOR_GITHUB_USER,
-                            // emphasized：同字級、更重的字重，用來標記「這是誰」。
-                            style = MochiTheme.textStyles.headlineMedium
-                                .copy(fontWeight = FontWeight.SemiBold),
-                            color = MochiTheme.colorScheme.onSurface
-                        )
-                        Text(
                             text = strings.authorRole,
                             style = MochiTheme.textStyles.labelLarge,
                             color = MochiTheme.colorScheme.primary
@@ -157,13 +151,6 @@ fun AuthorScreen(
                                     .fillMaxHeight()
                                     .clip(CircleShape)
                                     .background(MochiTheme.colorScheme.primary)
-                            )
-                            Text(
-                                text = strings.authorBio,
-                                style = MochiTheme.textStyles.bodyMedium,
-                                color = MochiTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Start,
-                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
@@ -211,15 +198,6 @@ fun AuthorScreen(
 
                 Spacer(modifier = Modifier.height(Space.s400))
                 Appear(index = 4) {
-                    Text(
-                        text = listOf(strings.appName, versionName)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" "),
-                        style = MochiTheme.textStyles.bodySmall,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
                 Spacer(modifier = Modifier.height(Space.s200))
             }

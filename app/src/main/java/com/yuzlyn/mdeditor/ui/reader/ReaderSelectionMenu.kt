@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -107,7 +106,7 @@ fun ReaderSelectionMenu(
 
 /** 選單的一格：圖示 + 標籤。原生 TextButton 已帶 M3 state layer，不再疊自繪波紋。 */
 @Composable
-private fun ReaderMenuAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun ReaderMenuAction(icon: String, label: String, onClick: () -> Unit) {
     MochiButton(onClick = onClick,modifier = Modifier.heightIn(min = 48.dp),style = MochiButtonStyle.Text) {
         MochiIonicon(
 

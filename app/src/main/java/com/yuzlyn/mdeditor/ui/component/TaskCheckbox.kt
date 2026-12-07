@@ -153,15 +153,19 @@ private fun TaskCheckMark(
     fillColor: Color,
     markColor: Color
 ) {
+    // 動效 token 一定要在組合期讀（MochiTheme.motionScheme 是 @Composable）；
+    // 這裡先取成 val，協程／繪製回呼才能安全使用同一份規格。
+    // 動效 token 一定要在組合期讀（MochiTheme.motionScheme 是 @Composable）；
+    // 這裡先取成 val，協程／繪製回呼才能安全使用同一份規格。
     val motion = MochiTheme.motionScheme
     val fill by animateColorAsState(
         targetValue = if (checked) fillColor else Color.Transparent,
-        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
+        animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
         label = "task-fill"
     )
     val stroke by animateColorAsState(
         targetValue = if (checked) fillColor else borderColor,
-        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.graphics.Color>(),
+        animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
         label = "task-stroke"
     )
     val mark by animateFloatAsState(

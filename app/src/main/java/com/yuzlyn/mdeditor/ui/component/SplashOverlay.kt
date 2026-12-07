@@ -62,6 +62,7 @@ fun SplashOverlay(
     finish: Boolean,
     onFinished: () -> Unit
 ) {
+
     val density = LocalDensity.current
     val motion = MochiTheme.motionScheme
     // 別名圖示是自適應圖示（會自帶遮罩），點陣化之後就和桌面上那顆一模一樣。
@@ -76,10 +77,12 @@ fun SplashOverlay(
     }
     val fade = remember { Animatable(0f) }
     val grow = remember { Animatable(0f) }
+    // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter）。
+    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
     LaunchedEffect(finish) {
         if (!finish) return@LaunchedEffect
-        launch { grow.animateTo(targetValue = 1f, animationSpec = AppMotion.fastSpatial<Float>()) }
-        fade.animateTo(targetValue = 1f, animationSpec = AppMotion.fastSpatial<Float>())
+        launch { grow.animateTo(targetValue = 1f, animationSpec = motionSpecFastSpatial) }
+        fade.animateTo(targetValue = 1f, animationSpec = motionSpecFastSpatial)
         onFinished()
     }
 

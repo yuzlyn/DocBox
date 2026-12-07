@@ -35,6 +35,7 @@ import com.yuzlyn.mdeditor.ui.component.QrZoomDialog
 import com.yuzlyn.mdeditor.ui.component.supportCodes
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
  * 支持作者：獨立一頁，只放兩張收款碼。
@@ -67,13 +68,6 @@ fun SupportScreen(onBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Appear(index = 0) {
-                    Text(
-                        text = strings.authorSupportLead,
-                        style = MochiTheme.textStyles.bodyLarge,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(Space.s400))

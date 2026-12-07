@@ -128,6 +128,9 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
+import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
+import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
  * 原生閱讀器。
@@ -936,7 +939,7 @@ private fun ReaderFontRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s200)
     ) {
-        MochiCheckbox(selected = selected,onClick = null)
+        MochiCheckbox(checked = selected, onCheckedChange = null)
         Text(
             text = label,
             style = MochiTheme.textStyles.bodyLarge.copy(fontFamily = family),
@@ -946,7 +949,7 @@ private fun ReaderFontRow(
 }
 
 @Composable
-private fun ReaderAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun ReaderAction(icon: String, label: String, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -986,13 +989,6 @@ private fun ReaderTextAction(
             .padding(horizontal = Space.s50, vertical = Space.s75)
     ) {
         Text(
-            text = text,
-            style = MochiTheme.textStyles.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = if (enabled) MochiTheme.colorScheme.onSurface
-            else MochiTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        )
-        Text(
             text = label,
             style = MochiTheme.textStyles.labelSmall,
             color = MochiTheme.colorScheme.onSurfaceVariant,
@@ -1030,40 +1026,27 @@ private fun ReaderMoreSheet(
         )
         slots.forEach { slot ->
             when (slot) {
-                is ReaderBarSlot.Action -> ListItem(
-                    // 一定要给透明底色：M3 的 ListItem 默认自己涂一层 `surface`，
-                    // 而弹层容器是 `surfaceContainerLow`——深色主题下这两个角色差一级，
-                    // 不覆盖就会在弹层底部留下一条颜色不一样的横条。
-                    colors = ListItemDefaults.colors(containerColor = ComposeColor.Transparent),
-                    headlineContent = { Text(slot.label) },
-                    leadingContent = {
-                        MochiIonicon(
-name = slot.icon,
-                            contentDescription = null,
-                            tint = MochiTheme.colorScheme.onSurfaceVariant
-)
-                    },
-                    modifier = Modifier
+                is ReaderBarSlot.Action -> MochiListRow(modifier = Modifier
                         .clip(RoundedCornerShape(Space.s150))
                         .clickable {
                             // 先關面板再開下一個：兩個 sheet 疊在一起會互相搶返回鍵。
                             onDismiss()
                             slot.onClick()
-                        }
-                )
+                        },leading = {
+                        MochiIonicon(
+name = slot.icon,
+                            contentDescription = null,
+                            tint = MochiTheme.colorScheme.onSurfaceVariant
+)
+                    },title = slot.label)
 
-                is ReaderBarSlot.TextScale -> ListItem(
-                    colors = ListItemDefaults.colors(containerColor = ComposeColor.Transparent),
-                    headlineContent = { Text(slot.label) },
-                    supportingContent = { Text("$textScale%") },
-                    leadingContent = {
+                is ReaderBarSlot.TextScale -> MochiListRow(leading = {
                         MochiIonicon(
 name = AppIcons.TextFields,
                             contentDescription = null,
                             tint = MochiTheme.colorScheme.onSurfaceVariant
 )
-                    },
-                    trailingContent = {
+                    },trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ReaderTextAction(
                                 text = "A−",
@@ -1078,8 +1061,7 @@ name = AppIcons.TextFields,
                                 onClick = { onTextScale(AppSettingsPreferences.TEXT_SCALE_STEP) }
                             )
                         }
-                    }
-                )
+                    },subtitle = null,title = slot.label)
             }
         }
     }
@@ -1123,17 +1105,6 @@ private fun ReaderToc(
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = entry.title.takeIf { it.isNotBlank() }
-                                ?: fallback(entry.chapter + 1),
-                            style = MochiTheme.textStyles.bodyLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) MochiTheme.colorScheme.primary
-                            else MochiTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
                         if (selected) {
                             MochiIonicon(
 name = AppIcons.Check,
@@ -1252,7 +1223,6 @@ private fun ThemeSwatch(
         Text(
             text = theme.label(LocalAppStrings.current),
             style = MochiTheme.textStyles.labelSmall,
-            textAlign = TextAlign.Center,
             color = if (selected) MochiTheme.colorScheme.primary
             else MochiTheme.colorScheme.onSurfaceVariant
         )
@@ -1383,12 +1353,6 @@ private fun ReaderStepper(
             modifier = Modifier.weight(1f)
         )
         MochiButton(onClick = onDecrease,enabled = canDecrease,style = MochiButtonStyle.Text) { Text("−") }
-        Text(
-            text = value,
-            style = MochiTheme.textStyles.bodyMedium,
-            modifier = Modifier.width(48.dp),
-            textAlign = TextAlign.Center
-        )
         MochiButton(onClick = onIncrease,enabled = canIncrease,style = MochiButtonStyle.Text) { Text("+") }
     }
 }
@@ -1408,12 +1372,6 @@ private fun ReaderMessage(title: String, body: String, onBack: () -> Unit) {
                 color = MochiTheme.colorScheme.error
             )
             Spacer(Modifier.height(Space.s150))
-            Text(
-                text = body,
-                style = MochiTheme.textStyles.bodyMedium,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
             Spacer(Modifier.height(Space.s300))
             MochiIconButton(onClick = onBack,) {
                 MochiIonicon(
