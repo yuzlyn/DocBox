@@ -23,6 +23,7 @@ import com.yuzlyn.mdeditor.data.preview.PreviewFlavor
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 /** 字級檔位的名字。資料層只存倍率，叫什麼由介面語言決定。 */
 private fun AppStrings.fontScaleLabel(scale: Float): String = when {
@@ -32,7 +33,6 @@ private fun AppStrings.fontScaleLabel(scale: Float): String = when {
     else -> fontSizeHuge
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PreviewSettingsDialog(
     config: PreviewConfig,
@@ -40,10 +40,7 @@ fun PreviewSettingsDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(strings.previewSettings, style = MochiTheme.textStyles.headlineSmall) },
-        text = {
+    AppAlertDialog(onDismissRequest = onDismiss,confirmButton = { MochiButton(onClick = onDismiss,style = MochiButtonStyle.Text) { Text(strings.done) } },title = { Text(strings.previewSettings, style = MochiTheme.textStyles.headlineSmall) },text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -53,10 +50,7 @@ fun PreviewSettingsDialog(
                     style = MochiTheme.textStyles.labelLarge,
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
-                ButtonGroup(
-                    overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                    horizontalArrangement = Arrangement.spacedBy(Space.s100)
-                ) {
+                MochiButtonGroup() {
                     FontScaleOptions.forEach { (scale, _) ->
                         toggleableItem(
                             checked = config.fontScale == scale,
@@ -73,10 +67,7 @@ fun PreviewSettingsDialog(
                     style = MochiTheme.textStyles.labelLarge,
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
-                ButtonGroup(
-                    overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                    horizontalArrangement = Arrangement.spacedBy(Space.s100)
-                ) {
+                MochiButtonGroup() {
                     toggleableItem(
                         checked = config.flavor == PreviewFlavor.COMMONMARK,
                         label = "CommonMark",
@@ -106,12 +97,7 @@ fun PreviewSettingsDialog(
                     onChange(config.copy(cornerQuotes = it))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(strings.done) } },
-        shape = MochiTheme.shapes.extraLarge,
-        containerColor = MochiTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = Space.s0
-    )
+        })
 }
 
 @Composable
@@ -127,6 +113,6 @@ private fun SettingToggle(label: String, checked: Boolean, onCheckedChange: (Boo
             color = MochiTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        MochiSwitch(checked = checked,onCheckedChange = onCheckedChange)
     }
 }

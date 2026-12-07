@@ -252,10 +252,7 @@ class MainActivity : ComponentActivity() {
             }
             MDEditorTheme(settings = appSettings) {
                 val strings = LocalAppStrings.current
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MochiTheme.colorScheme.surface
-                ) {
+                AppSurface(modifier = Modifier.fillMaxSize(),color = MochiTheme.colorScheme.surface) {
                     val notes by fileViewModel.notes.collectAsState()
                     val stats by fileViewModel.stats.collectAsState()
                     val notebookTags by fileViewModel.notebookTags.collectAsState()
@@ -452,15 +449,15 @@ class MainActivity : ComponentActivity() {
                     val motion = MochiTheme.motionScheme
                     // 平板（横屏、侧栏在位）与手机用**两套**转场：手机那套一个字都不动。
                     val wideSidebar = useExpandedSideBar()
-                    val defaultEffects = motion.defaultEffectsSpec<Float>()
+                    val defaultEffects = motion.defaultEffects
                     val slowSpatial = motion.slowSpatialSpec<IntOffset>()
                     val slowEffects = motion.slowEffectsSpec<Float>()
-                    val fastEffects = motion.fastEffectsSpec<Float>()
+                    val fastEffects = motion.fastEffects
                     // 返回只讓「被關掉的那一頁」動，下層完全不動；同一條 slow spring
                     // 在進頁時有兩層一起走、還有新內容的入場分散注意力，在返回時卻只剩
                     // 一張紙慢慢滑出去——看起來就是「等它走完」。所以返回改用 fast：
                     // M3 的退出本來就比進場短，這裡把差距做足，兩種方向才不會一快一慢。
-                    val popSpatial = motion.fastSpatialSpec<IntOffset>()
+                    val popSpatial = motion.fastSpatial
 
                     // 轉場只寫一份，每個 NavEntry 掛同一組，行為才會一致。
                     // 進頁：位移走 spatial、透明度走 effects，再疊一個 0.96→1 的放大。
@@ -1106,19 +1103,19 @@ class MainActivity : ComponentActivity() {
                             // - 手机/竖屏：淡入 + 1/6 屏的横向位移。位移量小到不需要重建图层，
                             //   却保留了「这一页是从右边推进来的」方向感（M3 shared axis X 的轻量版）。
                             if (wideSidebar) {
-                                fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) togetherWith
-                                        fadeOut(MochiTheme.motionScheme.fastSpatialEffect)
+                                fadeIn(MochiTheme.motionScheme.defaultSpatial) togetherWith
+                                        fadeOut(MochiTheme.motionScheme.fastSpatial)
                             } else {
                                 (
                                     slideInHorizontally(
                                         animationSpec = MochiTheme.motionScheme.defaultSpatial,
                                         initialOffsetX = { it / 6 }
-                                    ) + fadeIn(motion.defaultEffectsSpec<Float>())
+                                    ) + fadeIn(motion.defaultEffects)
                                     ).togetherWith(
                                     slideOutHorizontally(
                                         animationSpec = MochiTheme.motionScheme.fastSpatial,
                                         targetOffsetX = { it / 6 }
-                                    ) + fadeOut(motion.fastEffectsSpec<Float>())
+                                    ) + fadeOut(motion.fastEffects)
                                 )
                             }
                         },

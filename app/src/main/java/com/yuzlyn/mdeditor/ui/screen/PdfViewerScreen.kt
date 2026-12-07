@@ -134,7 +134,7 @@ fun PdfViewerScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    MochiIconButton(onClick = onBack,) {
                         MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = strings.back
 )
@@ -145,9 +145,7 @@ name = AppIcons.ArrowBack, contentDescription = strings.back
                     // 從筆記進來的檢視沒有這個回呼，按鈕就不出現。
                     val importAction = onImportAsNote
                     if (importAction != null) {
-                        IconButton(
-                            enabled = !importing && error == null,
-                            onClick = {
+                        MochiIconButton(enabled = !importing && error == null,onClick = {
                                 scope.launch {
                                     importing = true
                                     when (val result = importAction(uri)) {
@@ -159,13 +157,9 @@ name = AppIcons.ArrowBack, contentDescription = strings.back
                                     }
                                     importing = false
                                 }
-                            }
-                        ) {
+                            },) {
                             if (importing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(Space.s250),
-                                    strokeWidth = 2.dp
-                                )
+                                MochiProgressRing(modifier = Modifier.size(Space.s250))
                             } else {
                                 MochiIonicon(
 name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
@@ -205,7 +199,7 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                MochiProgressRing()
             }
 
             else -> LazyColumn(
@@ -264,7 +258,7 @@ private fun PdfPage(renderer: PdfRenderer, pageIndex: Int, targetWidth: Int) {
                 .background(MochiTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            MochiProgressRing()
         }
     } else {
         Image(

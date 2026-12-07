@@ -87,16 +87,10 @@ fun ReaderSelectionMenu(
     val y = if (above >= minY) above else below.coerceAtMost(maxY)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            modifier = Modifier
+        AppSurface(modifier = Modifier
                 .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .onSizeChanged { menuSize = it }
-                .widthIn(max = maxMenuWidth),
-            shape = RoundedCornerShape(percent = 50),
-            color = MochiTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 3.dp,
-            shadowElevation = 6.dp
-        ) {
+                .widthIn(max = maxMenuWidth),color = MochiTheme.colorScheme.surfaceContainerHigh) {
             Row(
                 modifier = Modifier
                     .horizontalScroll(rememberScrollState())
@@ -114,10 +108,7 @@ fun ReaderSelectionMenu(
 /** 選單的一格：圖示 + 標籤。原生 TextButton 已帶 M3 state layer，不再疊自繪波紋。 */
 @Composable
 private fun ReaderMenuAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = 48.dp)
-    ) {
+    MochiButton(onClick = onClick,modifier = Modifier.heightIn(min = 48.dp),style = MochiButtonStyle.Text) {
         MochiIonicon(
 
             imageVector = icon,

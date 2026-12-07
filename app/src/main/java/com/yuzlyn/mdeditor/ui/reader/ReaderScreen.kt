@@ -127,6 +127,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import com.yuzlyn.mdeditor.ui.theme.AppChip
 
 /**
  * 原生閱讀器。
@@ -138,7 +139,6 @@ import kotlin.math.roundToInt
  * 版面是「一整頁書 + 兩層浮動控制列」，而且**控制列預設是收起來的**：
  * 打開就是書頁，點一下中間才叫出上下的控制列。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ReaderScreen(
     uriString: String,
@@ -320,7 +320,7 @@ fun ReaderScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = ComposeColor(colors.foreground))
+                    MochiProgressRing()
                     Spacer(Modifier.height(Space.s200))
                     Text(
                         text = strings.readerOpening,
@@ -395,9 +395,9 @@ fun ReaderScreen(
             visible = chromeVisible && current != null,
             // 進場走 default（full-screen 元素）、退場走 fast：先清場再回到書頁，
             // 和抽屜／多選頂欄同一套節奏；預設的 AnimatedVisibility 規格不在 motionScheme 上。
-            enter = fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+            enter = fadeIn(MochiTheme.motionScheme.defaultSpatial) +
                     slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { -it },
-            exit = fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+            exit = fadeOut(MochiTheme.motionScheme.fastSpatial) +
                     slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
@@ -414,9 +414,9 @@ fun ReaderScreen(
 
         AnimatedVisibility(
             visible = chromeVisible && current != null,
-            enter = fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+            enter = fadeIn(MochiTheme.motionScheme.defaultSpatial) +
                     slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { it },
-            exit = fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+            exit = fadeOut(MochiTheme.motionScheme.fastSpatial) +
                     slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { it },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
@@ -488,13 +488,7 @@ fun ReaderScreen(
             )
         }
 
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = Space.s200, vertical = Space.s200)
-        )
+        AppSnackbarHost(hostState = None)
     }
 
     // 查詞面板。`query` 是長按選到的原文；面板自己收成詞，再依書的語言猜預設分頁。
@@ -513,10 +507,7 @@ fun ReaderScreen(
     }
 
     if (showToc && current != null) {
-        ModalBottomSheet(
-            onDismissRequest = { showToc = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
+        MochiSheet(onDismiss = { showToc = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             ReaderToc(
                 toc = current.toc,
                 chapter = chapter,
@@ -538,10 +529,7 @@ fun ReaderScreen(
     }
 
     if (showThemes) {
-        ModalBottomSheet(
-            onDismissRequest = { showThemes = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
+        MochiSheet(onDismiss = { showThemes = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             ReaderThemePicker(
                 current = theme,
                 palettes = palettes,
@@ -556,10 +544,7 @@ fun ReaderScreen(
     }
 
     if (showFonts) {
-        ModalBottomSheet(
-            onDismissRequest = { showFonts = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
+        MochiSheet(onDismiss = { showFonts = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             ReaderFontSheet(
                 title = strings.font,
                 current = settings.readerFont,
@@ -576,10 +561,7 @@ fun ReaderScreen(
     }
 
     if (showLayout) {
-        ModalBottomSheet(
-            onDismissRequest = { showLayout = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
+        MochiSheet(onDismiss = { showLayout = false },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             ReaderLayoutSheet(
                 strings = strings,
                 settings = settings,
@@ -602,10 +584,7 @@ private fun chapterTitle(book: Book?, chapter: Int, fallback: String): String? {
 
 @Composable
 private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
-    Surface(
-        color = MochiTheme.colorScheme.surface.copy(alpha = 0.97f),
-        tonalElevation = 3.dp
-    ) {
+    AppSurface(color = MochiTheme.colorScheme.surface.copy(alpha = 0.97f)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -615,7 +594,7 @@ private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
                 .padding(horizontal = Space.s50),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            MochiIconButton(onClick = onBack,) {
                 MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = null
 )
@@ -751,10 +730,7 @@ private fun ReaderBottomBar(
     // 這樣面板開著時切換語言或轉向也不會拿到另一組。
     var moreSheet by remember { mutableStateOf<List<ReaderBarSlot>?>(null) }
 
-    Surface(
-        color = MochiTheme.colorScheme.surface.copy(alpha = 0.98f),
-        tonalElevation = 3.dp
-    ) {
+    AppSurface(color = MochiTheme.colorScheme.surface.copy(alpha = 0.98f)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -779,12 +755,9 @@ private fun ReaderBottomBar(
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
-            LinearProgressIndicator(
-                progress = { overall },
-                modifier = Modifier
+            MochiProgressBar(modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp)
-            )
+                    .height(3.dp))
             // 先量再排：把六個動作需要的寬度加起來跟可用寬度比，放不下就把最後幾格
             // 收進右邊的「更多」。這樣任何一種語言都不會有一格被切在螢幕外。
             val measurer = rememberTextMeasurer()
@@ -870,10 +843,7 @@ private fun ReaderBottomBar(
     }
 
     if (moreSheet != null) {
-        ModalBottomSheet(
-            onDismissRequest = { moreSheet = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
+        MochiSheet(onDismiss = { moreSheet = null },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             ReaderMoreSheet(
                 strings = strings,
                 slots = moreSheet.orEmpty(),
@@ -940,10 +910,7 @@ private fun ReaderFontSheet(
                 modifier = Modifier.padding(horizontal = Space.s300, vertical = Space.s100)
             )
         }
-        TextButton(
-            onClick = onOpenFontSettings,
-            modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
-        ) {
+        MochiButton(onClick = onOpenFontSettings,modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100),style = MochiButtonStyle.Text) {
             MochiIonicon(
 name = AppIcons.Settings, contentDescription = null, modifier = Modifier.size(Space.s250)
 )
@@ -969,7 +936,7 @@ private fun ReaderFontRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s200)
     ) {
-        RadioButton(selected = selected, onClick = null)
+        MochiCheckbox(selected = selected,onClick = null)
         Text(
             text = label,
             style = MochiTheme.textStyles.bodyLarge.copy(fontFamily = family),
@@ -1327,24 +1294,12 @@ private fun ReaderLayoutSheet(
             horizontalArrangement = Arrangement.spacedBy(Space.s100),
             verticalArrangement = Arrangement.spacedBy(Space.s100)
         ) {
-            FilterChip(
-                selected = settings.readingMode == ReaderMode.PAGED,
-                onClick = { onMode(ReaderMode.PAGED) },
-                label = { Text(strings.readerModePaged) }
-            )
+            AppChip(selected = settings.readingMode == ReaderMode.PAGED,onClick = { onMode(ReaderMode.PAGED) }, label = { Text(strings.readerModePaged) })
             // 直排的內容在橫向上展開，豎著滾沒有可滾的餘量，所以不提供這一檔。
             if (!settings.readerVertical) {
-                FilterChip(
-                    selected = settings.readingMode == ReaderMode.SCROLL_VERTICAL,
-                    onClick = { onMode(ReaderMode.SCROLL_VERTICAL) },
-                    label = { Text(strings.readerModeScrollVertical) }
-                )
+                AppChip(selected = settings.readingMode == ReaderMode.SCROLL_VERTICAL,onClick = { onMode(ReaderMode.SCROLL_VERTICAL) }, label = { Text(strings.readerModeScrollVertical) })
             }
-            FilterChip(
-                selected = settings.readingMode == ReaderMode.SCROLL_HORIZONTAL,
-                onClick = { onMode(ReaderMode.SCROLL_HORIZONTAL) },
-                label = { Text(strings.readerModeScrollHorizontal) }
-            )
+            AppChip(selected = settings.readingMode == ReaderMode.SCROLL_HORIZONTAL,onClick = { onMode(ReaderMode.SCROLL_HORIZONTAL) }, label = { Text(strings.readerModeScrollHorizontal) })
         }
         ReaderStepper(
             label = strings.readerLineHeight,
@@ -1404,10 +1359,7 @@ private fun ReaderLayoutSheet(
                 )
             }
             Spacer(Modifier.width(Space.s100))
-            Switch(
-                checked = settings.readerCornerQuotes,
-                onCheckedChange = onCornerQuotes
-            )
+            MochiSwitch(checked = settings.readerCornerQuotes,onCheckedChange = onCornerQuotes)
         }
     }
 }
@@ -1430,14 +1382,14 @@ private fun ReaderStepper(
             style = MochiTheme.textStyles.bodyMedium,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = onDecrease, enabled = canDecrease) { Text("−") }
+        MochiButton(onClick = onDecrease,enabled = canDecrease,style = MochiButtonStyle.Text) { Text("−") }
         Text(
             text = value,
             style = MochiTheme.textStyles.bodyMedium,
             modifier = Modifier.width(48.dp),
             textAlign = TextAlign.Center
         )
-        TextButton(onClick = onIncrease, enabled = canIncrease) { Text("+") }
+        MochiButton(onClick = onIncrease,enabled = canIncrease,style = MochiButtonStyle.Text) { Text("+") }
     }
 }
 
@@ -1463,7 +1415,7 @@ private fun ReaderMessage(title: String, body: String, onBack: () -> Unit) {
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(Space.s300))
-            IconButton(onClick = onBack) {
+            MochiIconButton(onClick = onBack,) {
                 MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = null
 )

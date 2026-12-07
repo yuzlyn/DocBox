@@ -102,15 +102,11 @@ internal fun QrCard(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            shape = corner,
-            color = MochiTheme.colorScheme.surfaceContainerHighest,
-            modifier = Modifier
+        AppSurface(color = MochiTheme.colorScheme.surfaceContainerHighest,modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(ratio)
                 // 回縮與波紋只作用在圖片容器；文字仍由外層整卡熱區接收點擊。
-                .pressRipple(interactionSource = interaction, shape = corner)
-        ) {
+                .pressRipple(interactionSource = interaction, shape = corner)) {
             Image(
                 painter = painter,
                 contentDescription = code.label,
@@ -168,12 +164,12 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
         ) {
             AnimatedVisibility(
                 visible = entered,
-                enter = fadeIn(MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatialEffect) +
+                enter = fadeIn(MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatial) +
                     scaleIn(
                         animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatial,
                         initialScale = 0.86f
                     ),
-                exit = fadeOut(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect)
+                exit = fadeOut(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial)
             ) {
                 Image(
                     painter = painterResource(code.drawableId),
@@ -189,13 +185,10 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
                         .clip(RoundedCornerShape(Space.s300))
                 )
             }
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier
+            MochiIconButton(onClick = onDismiss,modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(Space.s200)
-                    .background(Color.White.copy(alpha = 0.14f), CircleShape)
-            ) {
+                    .background(Color.White.copy(alpha = 0.14f), CircleShape),) {
                 MochiIonicon(
 
                     imageVector = AppIcons.Close,

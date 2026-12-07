@@ -82,7 +82,7 @@ fun Modifier.pressRipple(
                     state.pressPosition.value = interaction.pressPosition
                     state.radius.snapTo(0f)
                     state.alpha.snapTo(0f)
-                    launch { state.alpha.animateTo(pressedAlpha, MochiTheme.motionScheme.fastSpatialEffect) }
+                    launch { state.alpha.animateTo(pressedAlpha, MochiTheme.motionScheme.fastSpatial) }
                     // 小元件以 spatial spring 回縮；透明度只走 effects，避免過衝。
                     if (animateScale) {
                         launch { state.scale.animateTo(pressedScale, MochiTheme.motionScheme.fastSpatial) }
@@ -107,7 +107,7 @@ fun Modifier.pressRipple(
                     }
                     // 波紋照常立刻收；只有縮放需要多留一下。
                     launch {
-                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatialEffect)
+                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatial)
                     }
                 }
 
@@ -120,7 +120,7 @@ fun Modifier.pressRipple(
                         }
                     }
                     launch {
-                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatialEffect)
+                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatial)
                     }
                 }
             }

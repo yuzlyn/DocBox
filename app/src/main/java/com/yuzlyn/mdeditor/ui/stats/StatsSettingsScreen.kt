@@ -35,6 +35,7 @@ import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.screen.SegmentedListGroup
 import com.yuzlyn.mdeditor.ui.screen.SettingsRow
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 /**
  * 統計的開關面板。
@@ -145,24 +146,16 @@ fun StatsSettingsScreen(
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(strings.statsClearData) },
-            text = { Text(strings.statsClearDataSummary) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+        AppAlertDialog(onDismissRequest = { confirmClear = false },confirmButton = {
+                MochiButton(onClick = {
                         confirmClear = false
                         onClear()
-                    }
-                ) {
+                    },style = MochiButtonStyle.Text) {
                     Text(strings.statsClearData, color = MochiTheme.colorScheme.error)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text(strings.cancel) }
-            }
-        )
+            },dismissButton = {
+                MochiButton(onClick = { confirmClear = false },style = MochiButtonStyle.Text) { Text(strings.cancel) }
+            },title = { Text(strings.statsClearData) },text = { Text(strings.statsClearDataSummary) })
     }
 }
 
@@ -182,12 +175,8 @@ private fun toggleRow(
     showChevron = false,
     enabled = enabled,
     trailing = {
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            // 整列統一處理 enabled 與 onCheckedChange，Switch 只顯示目前狀態。
-            onCheckedChange = null
-        )
+        MochiSwitch(checked = checked,enabled = enabled,checked = // 整列統一處理 enabled 與 onCheckedChange，Switch 只顯示目前狀態。
+            onCheckedChange = null)
     },
     onClick = { if (enabled) onCheckedChange(!checked) }
 )

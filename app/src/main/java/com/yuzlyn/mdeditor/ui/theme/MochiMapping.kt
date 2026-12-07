@@ -9,6 +9,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import ui.feice.mochi.theme.LocalContentColor
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.navigation.MochiLargeTitleScaffold
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.basic.MochiProgressBar
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.MochiToastHost
 
 /**
  * 換庫時的「一一對應表」。
@@ -29,7 +45,7 @@ name = Icons.X
  * | `IconButton`                      | `MochiIconButton`                         |
  * | `FilledTonalIconButton`           | `MochiIconButton(style = Tonal)`          |
  * | `Scaffold + TopAppBar`            | `MochiCompactTitleScaffold`               |
- * | `Surface(color = …)`              | `AppSurface(color = …)`                   |
+ * | `AppSurface(color = …) {{}}`              | `AppSurface(color = …)`                   |
  * | `HorizontalDivider`               | `AppDivider`                              |
  * | `VerticalDivider`                 | `AppVerticalDivider`                      |
  * | `CircularProgressIndicator`       | `MochiProgressRing(progress = null)`      |
@@ -55,7 +71,7 @@ name = Icons.X
  * `Surface` 的替代。
  *
  * Mochi 沒有 `Surface`（全庫只有 `MochiGlassSurface`），文件要求「頁面底色直接畫在
- * `Box`/`Column` 上，不要在身體裡套卡片」。但本專案有多處 `Surface(color = …)`
+ * `Box`/`Column` 上，不要在身體裡套卡片」。但本專案有多處 `AppSurface(color = …) {{}}`
  * 只是為了「給這塊一個底色 + 吃掉 contentColor 傳遞」，改成裸 `Box` 會丟掉
  * `LocalContentColor`，裡面沒指定顏色的 `Text`／圖示會變黑——深色模式下直接不可讀。
  *
@@ -76,7 +92,7 @@ fun AppSurface(
     }
 }
 
-/** 鋪滿父容器底色的 `AppSurface`，對應 `Surface(Modifier.fillMaxSize(), color = …)`。 */
+/** 鋪滿父容器底色的 `AppSurface`，對應 `AppSurface(modifier = Modifier.fillMaxSize(),color = …) {{}}`。 */
 @Composable
 fun AppSurfaceFill(
     color: Color = MochiTheme.colorScheme.surface,

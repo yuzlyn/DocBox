@@ -28,7 +28,7 @@ val LocalSideBarPresent = staticCompositionLocalOf { false }
 @Composable
 fun BackNavigationIcon(onBack: () -> Unit, description: String? = null) {
     if (LocalSideBarPresent.current) return
-    IconButton(onClick = onBack) {
+    MochiIconButton(onClick = onBack,) {
         MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = description
 )

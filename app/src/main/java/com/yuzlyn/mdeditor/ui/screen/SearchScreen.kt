@@ -77,7 +77,7 @@ fun SearchScreen(
                     Text(strings.searchPageTitle, style = MochiTheme.textStyles.titleLarge)
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    MochiIconButton(onClick = onBack,) {
                         MochiIonicon(
 name = AppIcons.ArrowBack,
                             contentDescription = strings.back
@@ -93,16 +93,9 @@ name = AppIcons.ArrowBack,
             modifier = Modifier.padding(innerPadding).padding(horizontal = Space.s200)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(strings.searchNotes) },
-                singleLine = true,
-                shape = RoundedCornerShape(Space.s600),
-                modifier = Modifier
+            MochiTextField(value = query,onValueChange = { query = it },placeholder = { Text(strings.searchNotes) },modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focusRequester)
-            )
+                    .focusRequester(focusRequester),singleLine = true)
             Spacer(modifier = Modifier.height(Space.s200))
 
             val trimmed = query.trim()
@@ -141,10 +134,7 @@ name = AppIcons.ArrowBack,
                         items(results, key = { it.id }) { note ->
                             val resultShape = RoundedCornerShape(Space.s200)
                             val resultInteraction = remember { MutableInteractionSource() }
-                            Surface(
-                                shape = resultShape,
-                                color = MochiTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier
+                            AppSurface(color = MochiTheme.colorScheme.surfaceContainerLow,modifier = Modifier
                                     .fillMaxWidth()
                                     // 原生 ripple 不受外層 clip 影響，改用自繪且依 shape 裁切的波紋。
                                     .pressRipple(
@@ -154,8 +144,7 @@ name = AppIcons.ArrowBack,
                                     .clickable(
                                         interactionSource = resultInteraction,
                                         indication = null
-                                    ) { onOpenNote(note.id) }
-                            ) {
+                                    ) { onOpenNote(note.id) }) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()

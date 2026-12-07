@@ -148,6 +148,7 @@ import java.util.Locale
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -163,7 +164,6 @@ private enum class HomeContent { LOADING, WELCOME, NOTEBOOKS, EMPTY_NOTEBOOKS, E
 // 同 LibraryScreen：頂欄是覆蓋層，內容用 contentTopInset 跟著頂欄偏移走，
 // Scaffold 的靜態 innerPadding 會讓內容在頂欄上移時留白，所以刻意不用。
 @Suppress("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainScreen(
     notes: List<NoteModel>,
@@ -211,9 +211,9 @@ fun MainScreen(
     var fabMenuOpen by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val motion = MochiTheme.motionScheme
-    val fabScale = motion.defaultSpatialSpec<Float>()
-    val fabSlide = motion.defaultSpatialSpec<IntOffset>()
-    val fabEffects = motion.defaultEffectsSpec<Float>()
+    val fabScale = motion.defaultSpatial
+    val fabSlide = motion.defaultSpatial
+    val fabEffects = motion.defaultEffects
     val fabIconRotation by animateFloatAsState(
         targetValue = if (fabMenuOpen) 45f else 0f,
         animationSpec = MochiTheme.motionScheme.defaultSpatial,
@@ -228,7 +228,7 @@ fun MainScreen(
     )
     val fabScrimAlpha by animateFloatAsState(
         targetValue = if (fabMenuOpen) 1f else 0f,
-        animationSpec = motion.defaultEffectsSpec<Float>(),
+        animationSpec = motion.defaultEffects,
         label = "fab-scrim"
     )
 
@@ -362,10 +362,7 @@ fun MainScreen(
     }
 
     if (showSortSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showSortSheet = false },
-            containerColor = MochiTheme.colorScheme.surfaceContainerLow
-        ) {
+        MochiSheet(onDismiss = { showSortSheet = false }) {
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -400,10 +397,7 @@ fun MainScreen(
                             .padding(vertical = Space.s100),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(
-                            selected = settings.noteSort == option,
-                            onClick = null
-                        )
+                        MochiCheckbox(selected = settings.noteSort == option,onClick = null)
                         Spacer(modifier = Modifier.width(Space.s150))
                         Text(
                             text = label,
@@ -515,7 +509,7 @@ name = AppIcons.Add,
                             modifier = Modifier.fillMaxSize().padding(top = contentTopInset),
                             contentAlignment = Alignment.Center
                         ) {
-                            LoadingIndicator(modifier = Modifier.size(Space.s600))
+                            MochiProgressRing(modifier = Modifier.size(Space.s600))
                         }
                     }
 
@@ -543,7 +537,7 @@ name = AppIcons.Add,
                             // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
                             transitionSpec = {
                                 (
-                                    fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                                    fadeIn(MochiTheme.motionScheme.defaultSpatial) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
@@ -552,7 +546,7 @@ name = AppIcons.Add,
                                             animationSpec = MochiTheme.motionScheme.defaultSpatial
                                         )
                                     ).togetherWith(
-                                    fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                                    fadeOut(MochiTheme.motionScheme.fastSpatial) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
                                             animationSpec = MochiTheme.motionScheme.fastSpatial
@@ -584,9 +578,9 @@ name = AppIcons.Add,
                                     index = index,
                                     enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatial,
                                         placementSpec = MochiTheme.motionScheme.defaultSpatial,
-                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatialEffect
+                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatial
                                     )
                                 ) {
                                     NotebookCard(
@@ -648,7 +642,7 @@ name = AppIcons.Add,
                             // 只有 scale 沒有位移，819 個項目也不會整頁飛起來。
                             transitionSpec = {
                                 (
-                                    fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                                    fadeIn(MochiTheme.motionScheme.defaultSpatial) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
@@ -657,7 +651,7 @@ name = AppIcons.Add,
                                             animationSpec = MochiTheme.motionScheme.defaultSpatial
                                         )
                                     ).togetherWith(
-                                    fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                                    fadeOut(MochiTheme.motionScheme.fastSpatial) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
                                             animationSpec = MochiTheme.motionScheme.fastSpatial
@@ -694,9 +688,9 @@ name = AppIcons.Add,
                                     index = index,
                                     enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatial,
                                         placementSpec = MochiTheme.motionScheme.defaultSpatial,
-                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatialEffect
+                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatial
                                     )
                                 ) {
                                     NoteCard(
@@ -732,9 +726,9 @@ name = AppIcons.Add,
                     // 平板（expanded）平常沒有頂欄，但多選時一定要有：
                     // 否則長按選中之後沒有刪除入口，只能按返回取消。
                     visible = !expanded || selectedIds.isNotEmpty(),
-                    enter = fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                    enter = fadeIn(MochiTheme.motionScheme.defaultSpatial) +
                             slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { -it / 3 },
-                    exit = fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                    exit = fadeOut(MochiTheme.motionScheme.fastSpatial) +
                             slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { -it / 3 }
                 ) {
                 AnimatedContent(
@@ -756,7 +750,7 @@ name = AppIcons.Add,
                             slideOutVertically(
                                 animationSpec = MochiTheme.motionScheme.fastSpatial,
                                 targetOffsetY = { -it / 3 }
-                            ) + fadeOut(motion.fastEffectsSpec<Float>())
+                            ) + fadeOut(motion.fastEffects)
                         )
                     },
                     label = "top-bar"
@@ -774,16 +768,16 @@ name = AppIcons.Add,
                             // 會往右推、關閉鈕跟著跑到中間。
                         ) {
                             // 分享／匯出目前是筆記頁獨有的占位動作；書庫不傳這個插槽。
-                            IconButton(onClick = {
+                            MochiIconButton(onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.share) }
-                            }) {
+                            },) {
                                 MochiIonicon(
 name = AppIcons.Share, contentDescription = strings.share
 )
                             }
-                            IconButton(onClick = {
+                            MochiIconButton(onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.export) }
-                            }) {
+                            },) {
                                 MochiIonicon(
 name = AppIcons.SaveAlt, contentDescription = strings.export
 )
@@ -843,7 +837,7 @@ private fun HomeTopBar(
     onMenu: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    Surface(color = MochiTheme.colorScheme.surface) {
+    AppSurface(color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -984,11 +978,7 @@ name = AppIcons.CreateNewFolder,
                 style = MochiTheme.textStyles.bodyMedium,
                 color = MochiTheme.colorScheme.onSurfaceVariant
             )
-            Button(
-                onClick = onChooseFolder,
-                shape = MochiTheme.shapes.large,
-                contentPadding = PaddingValues(horizontal = Space.s200, vertical = Space.s125)
-            ) {
+            MochiButton(onClick = onChooseFolder,style = MochiButtonStyle.Filled) {
                 MochiIonicon(
 name = AppIcons.CreateNewFolder,
                     contentDescription = null,
@@ -1076,7 +1066,7 @@ fun NoteCard(
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "card-container"
     )
 
@@ -1219,12 +1209,7 @@ private fun FormatBadge(format: ImportFormat, modifier: Modifier = Modifier) {
             scheme.tertiaryContainer to scheme.onTertiaryContainer
         ImportFormat.HTML -> scheme.primaryContainer to scheme.onPrimaryContainer
     }
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = container,
-        contentColor = content
-    ) {
+    AppSurface(modifier = modifier,color = container,contentColor = content) {
         // 行內內容給的是固定佔位，填滿它、置中排列，每個格式的膠囊寬度才會一致。
         Row(
             modifier = Modifier
@@ -1325,7 +1310,6 @@ name = AppIcons.Folder,
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NewNoteDialog(
     existingTags: List<String>,
@@ -1351,21 +1335,18 @@ fun NewNoteDialog(
     var showTagInput by remember { mutableStateOf(false) }
     var customTag by remember { mutableStateOf("") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(strings.newNote, style = MochiTheme.textStyles.headlineSmall) },
-        text = {
+    AppAlertDialog(onDismissRequest = onDismiss,confirmButton = {
+            MochiButton(onClick = {
+                    val finalTag =
+                        if (showTagInput && customTag.isNotBlank()) customTag else selectedTag
+                    onConfirm(title.ifBlank { strings.untitled }, finalTag)
+                },style = MochiButtonStyle.Text) { Text(strings.create) }
+        },dismissButton = { MochiButton(onClick = onDismiss,style = MochiButtonStyle.Text) { Text(strings.cancel) } },title = { Text(strings.newNote, style = MochiTheme.textStyles.headlineSmall) },text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)
             ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(strings.noteTitle) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                MochiTextField(value = title,onValueChange = { title = it },modifier = Modifier.fillMaxWidth(),singleLine = true)
                 Text(
                     text = strings.notebookCategory,
                     style = MochiTheme.textStyles.labelLarge,
@@ -1374,10 +1355,7 @@ fun NewNoteDialog(
                 // 沒有任何既有筆記本時（例如剛把筆記刪光）不要放一個空群組：
                 // 空 ButtonGroup 量出來是 0 高，對話框會只剩標題與輸入框。
                 if (tags.isNotEmpty()) {
-                    ButtonGroup(
-                        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                        horizontalArrangement = Arrangement.spacedBy(Space.s100)
-                    ) {
+                    MochiButtonGroup() {
                         tags.take(3).forEach { tag ->
                             toggleableItem(
                                 checked = selectedTag == tag && !showTagInput,
@@ -1393,32 +1371,12 @@ fun NewNoteDialog(
                     }
                 }
                 if (showTagInput) {
-                    OutlinedTextField(
-                        value = customTag,
-                        onValueChange = { customTag = it },
-                        label = { Text(strings.newCategoryName) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    MochiTextField(value = customTag,onValueChange = { customTag = it },modifier = Modifier.fillMaxWidth(),singleLine = true)
                 } else {
-                    TextButton(onClick = { showTagInput = true }) {
+                    MochiButton(onClick = { showTagInput = true },style = MochiButtonStyle.Text) {
                         Text(strings.newCategory)
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val finalTag =
-                        if (showTagInput && customTag.isNotBlank()) customTag else selectedTag
-                    onConfirm(title.ifBlank { strings.untitled }, finalTag)
-                }
-            ) { Text(strings.create) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
-        shape = MochiTheme.shapes.extraLarge,
-        containerColor = MochiTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = Space.s0
-    )
+        })
 }

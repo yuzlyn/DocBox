@@ -56,8 +56,8 @@ import com.yuzlyn.mdeditor.ui.i18n.label
 import com.yuzlyn.mdeditor.ui.i18n.updateError
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.launch
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -88,7 +88,7 @@ fun SettingsScreen(
     // 沒有回饋的話使用者會以為按了沒反應，然後再按一次。
     // 用 M3E 的 LoadingIndicator 而不是轉圈圈：同一頁的「忙碌」只該有一種長相。
     val scanTrailing: (@Composable () -> Unit)? = if (scanning) {
-        { LoadingIndicator(modifier = Modifier.size(Space.s300)) }
+        { MochiProgressRing(modifier = Modifier.size(Space.s300)) }
     } else {
         null
     }
@@ -157,7 +157,7 @@ fun SettingsScreen(
     }
 
     val updateTrailing: (@Composable () -> Unit)? = if (checkingUpdate) {
-        { LoadingIndicator(modifier = Modifier.size(Space.s300)) }
+        { MochiProgressRing(modifier = Modifier.size(Space.s300)) }
     } else {
         null
     }
@@ -268,11 +268,8 @@ SegmentedListGroup(
                             subtitle = strings.lineNumbersSummary,
                             showChevron = false,
                             trailing = {
-                                Switch(
-                                    checked = settings.showLineNumbers,
-                                    // 整列是唯一操作入口，避免 Switch 與整列各播一次反饋。
-                                    onCheckedChange = null
-                                )
+                                MochiSwitch(checked = settings.showLineNumbers,checked = // 整列是唯一操作入口，避免 Switch 與整列各播一次反饋。
+                                    onCheckedChange = null)
                             },
                             onClick = {
                                 onChange(settings.copy(showLineNumbers = !settings.showLineNumbers))
@@ -338,10 +335,7 @@ SegmentedListGroup(
                             // 關掉「正在用的那一個」不做任何事——啟動頁總得有一個，
                             // 讓它真的可以關成空的，下次開 app 就不知道該去哪了。
                             trailing = {
-                                Switch(
-                                    checked = selected,
-                                    onCheckedChange = null
-                                )
+                                MochiSwitch(checked = selected,onCheckedChange = null)
                             },
                             onClick = { if (!selected) onChange(settings.copy(homeTarget = target)) }
                         )
@@ -390,10 +384,7 @@ SegmentedListGroup(
                             // 三個值同樣互斥；「無」也是其中一檔，所以每個開關都能被關掉，
                             // 關掉任何一個就等於回到「無」。
                             trailing = {
-                                Switch(
-                                    checked = selected,
-                                    onCheckedChange = null
-                                )
+                                MochiSwitch(checked = selected,onCheckedChange = null)
                             },
                             onClick = {
                                 onChange(
@@ -482,33 +473,25 @@ SegmentedListGroup(
     // 新版本提示。用 AlertDialog 而不是自製圖層：更新是「打斷一次、要你決定」的
     // 訊息，不需要容器變形帶來的戲劇性；兩個按鈕（下載／稍後）也剛好對上它的語義。
     pendingRelease?.let { release ->
-        AlertDialog(
-            onDismissRequest = { pendingRelease = null },
-            title = { Text(strings.updateAvailableTitle) },
-            text = {
+        AppAlertDialog(onDismissRequest = { pendingRelease = null },confirmButton = {
+                MochiButton(onClick = {
+                        pendingRelease = null
+                        // 沒有 APK 附件時退回版本頁：寧可讓使用者自己找，
+                        // 也不要給一個不存在的下載連結。
+                        runCatching { uriHandler.openUri(release.apkUrl ?: release.pageUrl) }
+                    },style = MochiButtonStyle.Text) {
+                    Text(strings.downloadUpdate)
+                }
+            },dismissButton = {
+                MochiButton(onClick = { pendingRelease = null },style = MochiButtonStyle.Text) {
+                    Text(strings.later)
+                }
+            },title = { Text(strings.updateAvailableTitle) },text = {
                 // 大字号（200%）下这一句会撑高对话框；可滚动才不会被裁掉半行。
                 Text(
                     text = strings.updateAvailableBody(release.version.toString()),
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingRelease = null
-                        // 沒有 APK 附件時退回版本頁：寧可讓使用者自己找，
-                        // 也不要給一個不存在的下載連結。
-                        runCatching { uriHandler.openUri(release.apkUrl ?: release.pageUrl) }
-                    }
-                ) {
-                    Text(strings.downloadUpdate)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRelease = null }) {
-                    Text(strings.later)
-                }
-            }
-        )
+            })
     }
 }

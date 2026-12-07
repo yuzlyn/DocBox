@@ -65,6 +65,7 @@ import com.yuzlyn.mdeditor.ui.screen.Avatar
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.locale
 import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppChip
 
 /** 統計頁的時間窗。用「最近 N 天」而不是日曆週／月：跨月的那一週不會忽然少一半。 */
 private enum class StatsRange(val days: Long) {
@@ -322,12 +323,7 @@ private fun StatsHeader(
 private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: () -> Unit) {
     val strings = LocalAppStrings.current
     Appear(index = 0) {
-        Surface(
-            shape = MochiTheme.shapes.extraLarge,
-            color = MochiTheme.colorScheme.secondaryContainer,
-            contentColor = MochiTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        AppSurface(color = MochiTheme.colorScheme.secondaryContainer,contentColor = MochiTheme.colorScheme.onSecondaryContainer,modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.padding(Space.s250),
                 verticalAlignment = Alignment.CenterVertically,
@@ -367,12 +363,7 @@ private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: ()
 @Composable
 private fun HeroCard(seconds: Long, summary: String) {
     val strings = LocalAppStrings.current
-    Surface(
-        shape = MochiTheme.shapes.large,
-        color = MochiTheme.colorScheme.primaryContainer,
-        contentColor = MochiTheme.colorScheme.onPrimaryContainer,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    AppSurface(color = MochiTheme.colorScheme.primaryContainer,contentColor = MochiTheme.colorScheme.onPrimaryContainer,modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Space.s300)) {
             Text(
                 text = strings.statsReadingTime,
@@ -398,11 +389,7 @@ private fun HeroCard(seconds: Long, summary: String) {
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MochiTheme.shapes.medium,
-        color = MochiTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier
-    ) {
+    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = modifier) {
         Column(modifier = Modifier.padding(Space.s200)) {
             Text(
                 text = value,
@@ -423,11 +410,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Surface(
-        shape = MochiTheme.shapes.large,
-        color = MochiTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -444,11 +427,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun EmptyCard(title: String) {
-    Surface(
-        shape = MochiTheme.shapes.large,
-        color = MochiTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Space.s300)) {
             Text(title, style = MochiTheme.textStyles.titleMedium)
         }
@@ -473,7 +452,7 @@ private fun StatsDisabled(title: String, body: String, action: String, onEnable:
                 style = MochiTheme.textStyles.bodyMedium,
                 color = MochiTheme.colorScheme.onSurfaceVariant
             )
-            Button(onClick = onEnable) { Text(action) }
+            MochiButton(onClick = onEnable,style = MochiButtonStyle.Filled) { Text(action) }
         }
     }
 }
@@ -605,11 +584,7 @@ private fun HeatmapCard(
         }
     }
 
-    Surface(
-        shape = MochiTheme.shapes.large,
-        color = colors.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    AppSurface(color = colors.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -778,11 +753,7 @@ private fun RankingSection(
     }
     val max = items.maxOfOrNull { it.value }?.coerceAtLeast(1L) ?: 1L
 
-    Surface(
-        shape = MochiTheme.shapes.large,
-        color = MochiTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -793,24 +764,8 @@ private fun RankingSection(
                 color = MochiTheme.colorScheme.onSurface
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
-                FilterChip(
-                    selected = showBooks,
-                    onClick = { showBooks = true },
-                    label = { Text(strings.statsRankingBooks) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MochiTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor = MochiTheme.colorScheme.onSecondaryContainer
-                    )
-                )
-                FilterChip(
-                    selected = !showBooks,
-                    onClick = { showBooks = false },
-                    label = { Text(strings.statsRankingDocs) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MochiTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor = MochiTheme.colorScheme.onSecondaryContainer
-                    )
-                )
+                AppChip(selected = showBooks,onClick = { showBooks = true }, label = { Text(strings.statsRankingBooks) })
+                AppChip(selected = !showBooks,onClick = { showBooks = false }, label = { Text(strings.statsRankingDocs) })
             }
 
             // 空榜不寫提示：沒有資料時整段留白，比一句「這裡會有數字」乾淨。
@@ -851,14 +806,10 @@ private fun RankingRow(
     meta: String,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = MochiTheme.shapes.medium,
-        color = MochiTheme.colorScheme.surface,
-        modifier = Modifier
+    AppSurface(color = MochiTheme.colorScheme.surface,modifier = Modifier
             .fillMaxWidth()
             .clip(MochiTheme.shapes.medium)
-            .clickable(onClick = onClick)
-    ) {
+            .clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(Space.s150),
             verticalAlignment = Alignment.CenterVertically,

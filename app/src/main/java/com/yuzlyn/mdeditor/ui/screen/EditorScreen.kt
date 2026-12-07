@@ -184,6 +184,7 @@ import com.yuzlyn.mdeditor.ui.component.TaskListTransformation
 import com.yuzlyn.mdeditor.ui.component.ROW_PITCH_EM
 import com.yuzlyn.mdeditor.ui.component.buildHCellLayout
 import com.yuzlyn.mdeditor.data.note.TaskLines
+import com.yuzlyn.mdeditor.ui.theme.AppChip
 
 private enum class FormatAction(
     val badge: String,
@@ -404,24 +405,20 @@ private fun ExportCardSection(
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(
-                // checked 只代表使用者選擇；資料是否存在由 enabled 與禁用樣式表達。
-                checked = enabled,
-                onCheckedChange = onEnabledChange,
-                enabled = hasAny
-            )
+            MochiSwitch(onCheckedChange = onEnabledChange,enabled = hasAny,checked = // checked 只代表使用者選擇；資料是否存在由 enabled 與禁用樣式表達。
+                checked = enabled)
         }
 
         AnimatedVisibility(
             visible = enabled && hasAny,
-            enter = fadeIn(motion.defaultEffectsSpec<Float>()) +
+            enter = fadeIn(motion.defaultEffects) +
                     expandVertically(
-                        animationSpec = motion.defaultSpatialSpec<IntSize>(),
+                        animationSpec = motion.defaultSpatial,
                         expandFrom = Alignment.Top
                     ),
-            exit = fadeOut(motion.defaultEffectsSpec<Float>()) +
+            exit = fadeOut(motion.defaultEffects) +
                     shrinkVertically(
-                        animationSpec = motion.defaultSpatialSpec<IntSize>(),
+                        animationSpec = motion.defaultSpatial,
                         shrinkTowards = Alignment.Top
                     )
         ) {
@@ -451,10 +448,7 @@ private fun ExportCardSection(
                             color = MochiTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                        ButtonGroup(
-                            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                            horizontalArrangement = Arrangement.spacedBy(Space.s50)
-                        ) {
+                        MochiButtonGroup() {
                             toggleableItem(
                                 checked = settings.cardPlacement == CardPosition.BEFORE,
                                 label = strings.cardPositionBefore,
@@ -538,15 +532,10 @@ private fun CardOptionRow(
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        MochiSwitch(checked = checked,onCheckedChange = onCheckedChange,enabled = enabled)
     }
 }
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalFoundationApi::class
-)
 @Composable
 fun EditorScreen(
     noteId: String,
@@ -1178,11 +1167,7 @@ fun EditorScreen(
     }
 
     if (activeSheet != null) {
-        ModalBottomSheet(
-            onDismissRequest = { activeSheet = null },
-            sheetState = sheetState,
-            containerColor = MochiTheme.colorScheme.surfaceContainerLow
-        ) {
+        MochiSheet(onDismiss = { activeSheet = null },sheetState = sheetState) {
             when (activeSheet) {
                 EditorSheet.INSERT -> {
                     Column(
@@ -1270,9 +1255,7 @@ fun EditorScreen(
                             verticalArrangement = Arrangement.spacedBy(Space.s100)
                         ) {
                             NoteBackground.entries.forEach { preset ->
-                                FilterChip(
-                                    selected = preset.id == backgroundPreset.id,
-                                    onClick = {
+                                AppChip(selected = preset.id == backgroundPreset.id,onClick = {
                                         // 先在本地套用，背景色這一幀就變；寫入只改這一篇。
                                         pendingBackgroundPreset = preset.id
                                         viewModel.setNoteBackground(noteId, preset)
@@ -1283,10 +1266,7 @@ fun EditorScreen(
                                             withFrameNanos { }
                                             closeSheet()
                                         }
-                                    },
-                                    label = { Text(preset.label) },
-                                    leadingIcon = { BackgroundSwatch(preset) }
-                                )
+                                    }, label = { Text(preset.label) })
                             }
                         }
                         // 背景是圖片時，字色要當場能調：照片偏亮就得換深字，
@@ -1316,9 +1296,7 @@ fun EditorScreen(
                                     NoteBackgroundInk.DARK to strings.noteBackgroundInkDark,
                                     NoteBackgroundInk.LIGHT to strings.noteBackgroundInkLight
                                 ).forEach { (option, label) ->
-                                    FilterChip(
-                                        selected = ink == option,
-                                        onClick = {
+                                    AppChip(selected = ink == option,onClick = {
                                             // 字色也是單篇的：同一張背景圖，深色照片與淺色照片
                                             // 需要的字色不同，共用一份等於每次都互相覆蓋。
                                             viewModel.setNoteBackgroundInk(noteId, option)
@@ -1327,9 +1305,7 @@ fun EditorScreen(
                                                 withFrameNanos { }
                                                 closeSheet()
                                             }
-                                        },
-                                        label = { Text(label) }
-                                    )
+                                        }, label = { Text(label) })
                                 }
                             }
                         }
@@ -1353,27 +1329,19 @@ fun EditorScreen(
                             horizontalArrangement = Arrangement.spacedBy(Space.s100),
                             verticalArrangement = Arrangement.spacedBy(Space.s100)
                         ) {
-                            FilterChip(
-                                selected = noteFontKey == FontStore.SYSTEM ||
-                                    noteFontKey.isBlank(),
-                                onClick = {
+                            AppChip(selected = noteFontKey == FontStore.SYSTEM ||
+                                    noteFontKey.isBlank(),onClick = {
                                     viewModel.setNoteFont(noteId, FontStore.SYSTEM)
-                                },
-                                label = { Text(strings.systemFont) }
-                            )
+                                }, label = { Text(strings.systemFont) })
                             fontList.forEach { font ->
-                                FilterChip(
-                                    selected = noteFontKey == font.fileName,
-                                    onClick = {
+                                AppChip(selected = noteFontKey == font.fileName,onClick = {
                                         viewModel.setNoteFont(noteId, font.fileName)
-                                    },
-                                    label = {
+                                    }, label = {
                                         Text(
                                             font.displayName,
                                             fontFamily = noteFontFamily(font.fileName)
                                         )
-                                    }
-                                )
+                                    })
                             }
                         }
                         SheetAction(
@@ -1481,10 +1449,7 @@ fun EditorScreen(
                                 color = MochiTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
-                            ButtonGroup(
-                                overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                                horizontalArrangement = Arrangement.spacedBy(Space.s50)
-                            ) {
+                            MochiButtonGroup() {
                                 toggleableItem(
                                     checked = !verticalLayout,
                                     label = strings.horizontalLayout,
@@ -1527,10 +1492,7 @@ fun EditorScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
                             ) {
-                                ButtonGroup(
-                                    overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                                    horizontalArrangement = Arrangement.spacedBy(Space.s50)
-                                ) {
+                                MochiButtonGroup() {
                                     // note?.writingGuide 為 null＝跟隨預設，所以「跟隨默認」是第四個選項。
                                     val own = note?.writingGuide
                                     toggleableItem(
@@ -1671,14 +1633,11 @@ fun EditorScreen(
                                 onClick = { closeSheet { startExport(exportMode, format) } }
                             )
                         }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(
+                        AppDivider(modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
                                 top = Space.s100
-                            ),
-                            color = MochiTheme.colorScheme.outlineVariant
-                        )
+                            ),color = MochiTheme.colorScheme.outlineVariant)
                         // ── 個人名片 ──
                         // 一列總開關 + 展開後的細節。展開區塊用 setting 為準（不是暫時狀態），
                         // 調一次之後每次分享都沿用，不必重勾。
@@ -1741,11 +1700,11 @@ fun EditorScreen(
                     enter = expandVertically(
                         animationSpec = MochiTheme.motionScheme.defaultSpatial,
                         expandFrom = Alignment.Top
-                    ) + fadeIn(MochiTheme.motionScheme.defaultSpatialEffect),
+                    ) + fadeIn(MochiTheme.motionScheme.defaultSpatial),
                     exit = shrinkVertically(
                         animationSpec = MochiTheme.motionScheme.fastSpatial,
                         shrinkTowards = Alignment.Top
-                    ) + fadeOut(MochiTheme.motionScheme.fastSpatialEffect)
+                    ) + fadeOut(MochiTheme.motionScheme.fastSpatial)
                 ) {
                 Row(
                     modifier = Modifier
@@ -1814,13 +1773,13 @@ fun EditorScreen(
                         // 一打字（或點一下標題）標題就淡回來。標題內容本身完全不變。
                         val titleAlpha by animateFloatAsState(
                             targetValue = if (showSaveHint) 0f else 1f,
-                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect,
+                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
                             label = "title-alpha"
                         )
                         val hintAlpha by animateFloatAsState(
                             targetValue = if (showSaveHint) 1f else 0f,
                             // 顏色與透明度走 effects spring，不與標題各自寫不同時長。
-                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect,
+                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
                             label = "save-hint-alpha"
                         )
                         Box {
@@ -2285,11 +2244,11 @@ fun EditorScreen(
                                 // 右組本身貼右對齊，新按鈕只會往左長，不會推動左側工具組。
                                 AnimatedVisibility(
                                     visible = canUndo || canRedo,
-                                    enter = fadeIn(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect) + expandHorizontally(
+                                    enter = fadeIn(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial) + expandHorizontally(
                                         animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
                                         expandFrom = Alignment.End
                                     ),
-                                    exit = fadeOut(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect) + shrinkHorizontally(
+                                    exit = fadeOut(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial) + shrinkHorizontally(
                                         animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
                                         shrinkTowards = Alignment.End
                                     )
@@ -2357,22 +2316,10 @@ private fun EditorToolButton(
     contentColor: Color = MochiTheme.colorScheme.onSurfaceVariant,
     modifier: Modifier = Modifier
 ) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier
+    MochiIconButton(onClick = onClick,enabled = enabled,modifier = modifier
             .size(Space.s500)
             // indication 沒被裁到形狀時，按住會露出方形遮罩。
-            .clip(CircleShape),
-        shape = CircleShape,
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = containerColor,
-            contentColor = contentColor,
-            // 不可用時只降透明度，不換色系——固定背景色系下才不會突然冒出主題色。
-            disabledContainerColor = containerColor.copy(alpha = 0.38f),
-            disabledContentColor = contentColor.copy(alpha = 0.38f)
-        )
-    ) {
+            .clip(CircleShape),shape = CircleShape,style = MochiButtonStyle.Tonal) {
         MochiIonicon(
 name = icon,
             contentDescription = description,

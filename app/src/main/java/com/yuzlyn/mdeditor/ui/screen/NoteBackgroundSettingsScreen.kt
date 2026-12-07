@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 /**
  * 筆記背景：預設（莫奈）／純色／圖片，三者互斥。
@@ -60,7 +61,6 @@ import java.io.File
  * 明確指定的結果，不隨系統亮暗改變。選了圖片就自動把純色清掉，
  * 不會出現「圖片底下還藏著一個米紙色」這種曖昧狀態。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NoteBackgroundSettingsScreen(
     settings: AppSettings,
@@ -244,12 +244,8 @@ name = AppIcons.Add,
     }
 
     pendingDelete?.let { file ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(strings.noteBackgroundDeleteTitle) },
-            text = { Text(strings.noteBackgroundDeleteMessage(file.name)) },
-            confirmButton = {
-                TextButton(onClick = {
+        AppAlertDialog(onDismissRequest = { pendingDelete = null },confirmButton = {
+                MochiButton(onClick = {
                     BackgroundStore.delete(file.absolutePath)
                     onChange(
                         if (settings.noteBackground == file.absolutePath) {
@@ -263,12 +259,10 @@ name = AppIcons.Add,
                     )
                     images = BackgroundStore.list(context)
                     pendingDelete = null
-                }) { Text(strings.delete) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text(strings.cancel) }
-            }
-        )
+                },style = MochiButtonStyle.Text) { Text(strings.delete) }
+            },dismissButton = {
+                MochiButton(onClick = { pendingDelete = null },style = MochiButtonStyle.Text) { Text(strings.cancel) }
+            },title = { Text(strings.noteBackgroundDeleteTitle) },text = { Text(strings.noteBackgroundDeleteMessage(file.name)) })
     }
 }
 

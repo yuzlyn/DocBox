@@ -155,12 +155,12 @@ private fun TaskCheckMark(
     val motion = MochiTheme.motionScheme
     val fill by animateColorAsState(
         targetValue = if (checked) fillColor else Color.Transparent,
-        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "task-fill"
     )
     val stroke by animateColorAsState(
         targetValue = if (checked) fillColor else borderColor,
-        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "task-stroke"
     )
     val mark by animateFloatAsState(

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 
 /**
  * `Scaffold + TopAppBar` 的替代，**保留 M3 的 `innerPadding` 語義**。

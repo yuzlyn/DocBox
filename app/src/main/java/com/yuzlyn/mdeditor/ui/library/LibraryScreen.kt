@@ -119,6 +119,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 /** 書庫的排序方式；只存在這一頁，不進設定（書庫不需要像筆記那樣長期記住偏好）。 */
 private enum class BookSort { RECENT, TITLE, ADDED }
@@ -140,7 +141,6 @@ private enum class BookSort { RECENT, TITLE, ADDED }
 // 頂欄是浮在內容上的，垂直偏移還是動畫值；Scaffold 給的 innerPadding 是靜態快照，
 // 用了反而在頂欄收合時留下一條空白。內容改自己算 topInset，所以這裡刻意不用它。
 @Suppress("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LibraryScreen(
     avatarPath: String,
@@ -338,7 +338,7 @@ fun LibraryScreen(
     )
     val fabScrim by animateFloatAsState(
         targetValue = if (fabMenuOpen) 1f else 0f,
-        animationSpec = motion.defaultEffectsSpec<Float>(),
+        animationSpec = motion.defaultEffects,
         label = "lib-fab-scrim"
     )
 
@@ -369,10 +369,7 @@ fun LibraryScreen(
     }
 
     if (showSortSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showSortSheet = false },
-            containerColor = MochiTheme.colorScheme.surfaceContainerLow
-        ) {
+        MochiSheet(onDismiss = { showSortSheet = false }) {
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -404,7 +401,7 @@ fun LibraryScreen(
                             .padding(vertical = Space.s100),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(selected = sort == option, onClick = null)
+                        MochiCheckbox(selected = sort == option,onClick = null)
                         Spacer(modifier = Modifier.size(Space.s150))
                         Text(
                             text = label,
@@ -420,10 +417,7 @@ fun LibraryScreen(
 
     // 資料夾管理：頂欄下面不再有篩選列，登記過哪些資料夾只有這裡看得到。
     if (showFolderPanel) {
-        ModalBottomSheet(
-            onDismissRequest = onDismissFolderPanel,
-            containerColor = MochiTheme.colorScheme.surfaceContainerLow
-        ) {
+        MochiSheet(onDismiss = onDismissFolderPanel) {
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -497,25 +491,15 @@ name = AppIcons.CreateNewFolder,
     }
 
     pendingFolderRemoval?.let { folder ->
-        AlertDialog(
-            onDismissRequest = { pendingFolderRemoval = null },
-            title = { Text(folder.name.ifBlank { strings.libraryFolderFallback }) },
-            text = { Text(strings.libraryRemoveFolderHint) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+        AppAlertDialog(onDismissRequest = { pendingFolderRemoval = null },confirmButton = {
+                MochiButton(onClick = {
                         library.removeFolder(folder)
                         pendingFolderRemoval = null
                         reload()
-                    }
-                ) { Text(strings.delete) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingFolderRemoval = null }) { Text(strings.cancel) }
-            },
-            shape = MochiTheme.shapes.extraLarge,
-            containerColor = MochiTheme.colorScheme.surfaceContainerHigh
-        )
+                    },style = MochiButtonStyle.Text) { Text(strings.delete) }
+            },dismissButton = {
+                MochiButton(onClick = { pendingFolderRemoval = null },style = MochiButtonStyle.Text) { Text(strings.cancel) }
+            },title = { Text(folder.name.ifBlank { strings.libraryFolderFallback }) },text = { Text(strings.libraryRemoveFolderHint) })
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -604,14 +588,14 @@ name = AppIcons.Add,
                         targetState = layout,
                         transitionSpec = {
                             (
-                                fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                                fadeIn(MochiTheme.motionScheme.defaultSpatial) +
                                     scaleIn(
                                         // 平板右窗格更宽，缩放要比手机克制（手机仍是 0.96）。
                                         initialScale = if (expanded) 0.985f else 0.96f,
                                         animationSpec = MochiTheme.motionScheme.defaultSpatial
                                     )
                                 ).togetherWith(
-                                fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                                fadeOut(MochiTheme.motionScheme.fastSpatial) +
                                     scaleOut(
                                         targetScale = if (expanded) 0.985f else 0.96f,
                                         animationSpec = MochiTheme.motionScheme.fastSpatial
@@ -647,9 +631,9 @@ name = AppIcons.Add,
                                 // 與筆記卡同一組進出場：新增淡入、位置用 spatial 彈簧、
                                 // 刪除走 fast effects 先清掉，清單才不會瞬間塌陷。
                                 modifier = Modifier.animateItem(
-                                    fadeInSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+                                    fadeInSpec = MochiTheme.motionScheme.defaultSpatial,
                                     placementSpec = MochiTheme.motionScheme.defaultSpatial,
-                                    fadeOutSpec = MochiTheme.motionScheme.fastSpatialEffect
+                                    fadeOutSpec = MochiTheme.motionScheme.fastSpatial
                                 )
                             ) {
                                 BookCard(
@@ -688,12 +672,10 @@ name = AppIcons.Add,
 
                 // 覆蓋在頂欄下緣，不佔版面：掃描時版面不會跟著跳一下。
                 if (busy) {
-                    LinearProgressIndicator(
-                        modifier = Modifier
+                    MochiProgressBar(modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = topInset)
-                            .fillMaxWidth()
-                    )
+                            .fillMaxWidth())
                 }
 
                 AnimatedContent(
@@ -713,7 +695,7 @@ name = AppIcons.Add,
                             slideOutVertically(
                                 animationSpec = MochiTheme.motionScheme.fastSpatial,
                                 targetOffsetY = { -it / 3 }
-                            ) + fadeOut(motion.fastEffectsSpec<Float>())
+                            ) + fadeOut(motion.fastEffects)
                         )
                     },
                     label = "library-top-bar"
@@ -725,7 +707,7 @@ name = AppIcons.Add,
                             onDelete = { deleteSelectedBooks() }
                         ) {
                             // 分享直接送原檔；放在刪除左邊，位置與筆記頁一致。
-                            IconButton(onClick = { shareSelectedBooks() }) {
+                            MochiIconButton(onClick = { shareSelectedBooks() },) {
                                 MochiIonicon(
 name = AppIcons.Share, contentDescription = strings.share
 )
@@ -786,7 +768,7 @@ private fun LibraryTopBar(
     onOpenProfile: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    Surface(modifier = modifier.fillMaxWidth(), color = MochiTheme.colorScheme.surface) {
+    AppSurface(modifier = modifier.fillMaxWidth(),color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -939,7 +921,7 @@ name = AppIcons.FolderOpen,
                 maxLines = 2
             )
         }
-        IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
+        MochiIconButton(onClick = onRemove,modifier = Modifier.size(48.dp),) {
             MochiIonicon(
 name = AppIcons.DeleteOutline,
                 contentDescription = strings.delete,
@@ -972,13 +954,10 @@ private fun BookCard(
         } else {
             MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatial,
         label = "book-container"
     )
-    Surface(
-        shape = shape,
-        color = container,
-        modifier = modifier
+    AppSurface(color = container,modifier = modifier
             .fillMaxWidth()
             .pressRipple(
                 interactionSource = interaction,
@@ -992,8 +971,7 @@ private fun BookCard(
                 indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick
-            )
-    ) {
+            )) {
         // 內距四邊都是 16dp，跟 NoteCard 的 `padding(Space.s200)` 完全一致。
         // 先前只包了 start/top/end，最後一行元資料（EPUB · 24.9 MB…）直接貼在卡片下緣，
         // 標題一換行就更明顯——看起來像「正文和下面的資訊黏在一起」。

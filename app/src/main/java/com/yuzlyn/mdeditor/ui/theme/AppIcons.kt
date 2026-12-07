@@ -1,5 +1,7 @@
 package com.yuzlyn.mdeditor.ui.theme
 
+import ui.feice.mochi.icons.MochiIonicon
+
 /**
  * 全 App 的圖示名，一個名字對一個 Ionicons 名。
  *

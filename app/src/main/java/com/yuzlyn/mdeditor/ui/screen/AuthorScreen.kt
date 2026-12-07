@@ -158,11 +158,7 @@ fun AuthorScreen(
                 Spacer(modifier = Modifier.height(Space.s300))
                 Appear(index = 2) {
                     // 簡介做成帶主色豎條的容器：M3 的「以容器聚內容」＋一點色彩層次。
-                    Surface(
-                        shape = MochiTheme.shapes.large,
-                        color = MochiTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .height(IntrinsicSize.Min)

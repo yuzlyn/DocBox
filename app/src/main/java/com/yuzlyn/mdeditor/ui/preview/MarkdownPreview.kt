@@ -203,7 +203,7 @@ fun MarkdownPreview(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                LoadingIndicator(modifier = Modifier.size(Space.s600))
+                MochiProgressRing(modifier = Modifier.size(Space.s600))
             }
         }
     }

@@ -72,10 +72,7 @@ fun Avatar(
 ) {
     val bitmap = rememberAvatarBitmap(avatarPath)
     val interactionSource = remember { MutableInteractionSource() }
-    Surface(
-        shape = CircleShape,
-        color = MochiTheme.colorScheme.primaryContainer,
-        modifier = Modifier
+    AppSurface(color = MochiTheme.colorScheme.primaryContainer,modifier = Modifier
             .size(size)
             // 原生 ripple 不受外層 clip 影響，改用自繪且裁成圓形的波紋。
             // 縮放交給 pressScale：和頂欄／側欄圓鈕共用「最短保持 140ms」的節奏，
@@ -90,8 +87,7 @@ fun Avatar(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
-            )
-    ) {
+            )) {
         if (bitmap != null) {
             Image(
                 bitmap = bitmap,
@@ -194,7 +190,7 @@ fun ProfileScreen(
                 contentDescription = strings.avatar,
                 onClick = { launchPicker() }
             )
-            TextButton(onClick = { launchPicker() }) {
+            MochiButton(onClick = { launchPicker() },style = MochiButtonStyle.Text) {
                 Text(strings.uploadAvatar)
             }
             ProfileField(
@@ -230,14 +226,5 @@ private fun ProfileField(
     supporting: String? = null,
     onValueChange: (String) -> Unit
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        supportingText = supporting?.let { text ->
-            { Text(text, style = MochiTheme.textStyles.labelSmall) }
-        },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
+    MochiTextField(value = value,onValueChange = onValueChange,modifier = Modifier.fillMaxWidth(),singleLine = true)
 }

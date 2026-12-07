@@ -801,7 +801,6 @@ private fun snapOffset(text: String, offset: Int): Int {
     return index
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VerticalBodyEditor(
     value: TextFieldValue,
@@ -1005,12 +1004,12 @@ fun VerticalBodyEditor(
             hintAlpha.snapTo(0f)
             hintAlpha.animateTo(
                 targetValue = 1f,
-                animationSpec = MochiTheme.motionScheme.fastSpatialEffect
+                animationSpec = MochiTheme.motionScheme.fastSpatial
             )
             delay(1100)
             hintAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = MochiTheme.motionScheme.fastSpatialEffect
+                animationSpec = MochiTheme.motionScheme.fastSpatial
             )
         }
 
@@ -1740,15 +1739,9 @@ fun VerticalBodyEditor(
             // 選取工具列。固定貼在頂部：直排的選取常常橫跨好幾欄，
             // 跟著選取位置左右跑反而一直跳，找按鈕比找字還費力。
             if (!value.selection.collapsed) {
-                Surface(
-                    modifier = Modifier
+                AppSurface(modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = Space.s100),
-                    shape = RoundedCornerShape(percent = 50),
-                    color = MochiTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 3.dp,
-                    shadowElevation = 2.dp
-                ) {
+                        .padding(top = Space.s100),color = MochiTheme.colorScheme.surfaceContainerHigh) {
                     Row(
                         // 五個動作在窄螢幕會超出寬度；工具列自己可以橫向捲，
                         // 不要讓最後一顆（貼上）被切在螢幕外。
@@ -1766,16 +1759,16 @@ fun VerticalBodyEditor(
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = Space.s100)
                         )
-                        TextButton(onClick = {
+                        MochiButton(onClick = {
                             val body = value.text
                             val from = value.selection.min.coerceIn(0, body.length)
                             val to = value.selection.max.coerceIn(from, body.length)
                             clipboard.setText(AnnotatedString(body.substring(from, to)))
                             copiedHint = true
-                        }) {
+                        },style = MochiButtonStyle.Text) {
                             Text(if (copiedHint) strings.copied else strings.copySelection)
                         }
-                        TextButton(onClick = {
+                        MochiButton(onClick = {
                             val raw = value.text.toString()
                             val from = value.selection.min.coerceIn(0, raw.length)
                             val to = value.selection.max.coerceIn(from, raw.length)
@@ -1787,10 +1780,10 @@ fun VerticalBodyEditor(
                                     selection = TextRange(from)
                                 )
                             )
-                        }) {
+                        },style = MochiButtonStyle.Text) {
                             Text(strings.cutSelection)
                         }
-                        TextButton(onClick = {
+                        MochiButton(onClick = {
                             val clip = clipboard.getText() ?: return@TextButton
                             val raw = value.text.toString()
                             val from = value.selection.min.coerceIn(0, raw.length)
@@ -1802,22 +1795,22 @@ fun VerticalBodyEditor(
                                     selection = TextRange(from + clip.length)
                                 )
                             )
-                        }) {
+                        },style = MochiButtonStyle.Text) {
                             Text(strings.pasteSelection)
                         }
-                        TextButton(onClick = {
+                        MochiButton(onClick = {
                             onValueChange(
                                 value.copy(selection = TextRange(0, value.text.length))
                             )
-                        }) {
+                        },style = MochiButtonStyle.Text) {
                             Text(strings.selectAll)
                         }
-                        TextButton(onClick = {
+                        MochiButton(onClick = {
                             // 取消＝把插入點收在選取末端，接著打字就從那裡繼續。
                             onValueChange(
                                 value.copy(selection = TextRange(value.selection.max))
                             )
-                        }) {
+                        },style = MochiButtonStyle.Text) {
                             Text(strings.cancel)
                         }
                     }

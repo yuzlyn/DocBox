@@ -221,7 +221,6 @@ private fun GlyphChoice(
 }
 
 /** 主題子頁面：主題模式、種子色、桌面圖標、卡片形狀（字型與筆記背景各自獨立成頁）。 */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ThemeSettingsScreen(
     settings: AppSettings,

@@ -62,6 +62,7 @@ import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 /**
  * 詞庫管理：看目前有哪幾本辭書、匯入新的、刪掉不要的。
@@ -72,7 +73,6 @@ import kotlinx.coroutines.withContext
  * 這個頁面只做檔案管理，查詞在閱讀器的選取選單裡；兩邊共用 [DictionaryStore]，
  * 所以匯入完立刻就能查。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DictionarySettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -174,7 +174,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        LoadingIndicator(modifier = Modifier.size(Space.s300))
+                        MochiProgressRing(modifier = Modifier.size(Space.s300))
                         Spacer(Modifier.width(Space.s200))
                         Text(
                             text = strings.dictionaryLoading,
@@ -233,7 +233,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                                             enabled = false,
                                             dimWhenDisabled = false,
                                             trailing = {
-                                                IconButton(onClick = { pendingDelete = info }) {
+                                                MochiIconButton(onClick = { pendingDelete = info },) {
                                                     MochiIonicon(
 name = AppIcons.Delete,
                                                         contentDescription = strings.delete,
@@ -250,15 +250,11 @@ name = AppIcons.Delete,
                     )
                 }
 
-                Button(
-                    onClick = { showKindPicker = true },
-                    enabled = !importing,
-                    modifier = Modifier
+                MochiButton(onClick = { showKindPicker = true },enabled = !importing,modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
+                        .heightIn(min = 48.dp),style = MochiButtonStyle.Filled) {
                     if (importing) {
-                        LoadingIndicator(modifier = Modifier.size(Space.s250))
+                        MochiProgressRing(modifier = Modifier.size(Space.s250))
                         Spacer(Modifier.width(Space.s150))
                         Text(strings.dictionaryImporting)
                     } else {
@@ -299,10 +295,7 @@ name = AppIcons.Add, contentDescription = null
                     }
                 )
 
-                TextButton(
-                    onClick = { showFormat = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                MochiButton(onClick = { showFormat = true },modifier = Modifier.fillMaxWidth(),style = MochiButtonStyle.Text) {
                     Text(strings.dictionaryFormatTitle)
                 }
 
@@ -323,43 +316,19 @@ name = AppIcons.Add, contentDescription = null
     }
 
     if (showKindPicker) {
-        AlertDialog(
-            onDismissRequest = { showKindPicker = false },
-            title = { Text(strings.dictionaryImportPickKind) },
-            // 六個方向直接列出來；選完立刻開檔案選擇器，不再多一顆「確定」。
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    DictionaryKind.entries.forEach { kind ->
-                        TextButton(
-                            onClick = {
-                                importKind = kind
-                                showKindPicker = false
-                                picker.launch(arrayOf("*/*"))
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = kind.label(strings),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showKindPicker = false }) {
+        AppAlertDialog(onDismissRequest = { showKindPicker = false },confirmButton = {},dismissButton = {
+                MochiButton(onClick = { showKindPicker = false },style = MochiButtonStyle.Text) {
                     Text(strings.cancel)
                 }
-            }
-        )
+            },title = { Text(strings.dictionaryImportPickKind) })
     }
 
     if (showFormat) {
-        AlertDialog(
-            onDismissRequest = { showFormat = false },
-            title = { Text(strings.dictionaryFormatTitle) },
-            text = {
+        AppAlertDialog(onDismissRequest = { showFormat = false },confirmButton = {
+                MochiButton(onClick = { showFormat = false },style = MochiButtonStyle.Text) {
+                    Text(strings.done)
+                }
+            },title = { Text(strings.dictionaryFormatTitle) },text = {
                 // 格式範例要能複製：使用者通常是拿這一段去改自己的檔案。
                 SelectionContainer {
                     Text(
@@ -368,28 +337,12 @@ name = AppIcons.Add, contentDescription = null
                         modifier = Modifier.verticalScroll(rememberScrollState())
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showFormat = false }) {
-                    Text(strings.done)
-                }
-            }
-        )
+            })
     }
 
     pendingDelete?.let { info ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(strings.dictionaryDeleteTitle) },
-            text = {
-                Text(
-                    text = strings.dictionaryDeleteBody(info.displayName(strings)),
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+        AppAlertDialog(onDismissRequest = { pendingDelete = null },confirmButton = {
+                MochiButton(onClick = {
                         pendingDelete = null
                         scope.launch {
                             val removed = withContext(Dispatchers.IO) { store.delete(info) }
@@ -403,17 +356,19 @@ name = AppIcons.Add, contentDescription = null
                                 )
                             }
                         }
-                    }
-                ) {
+                    },style = MochiButtonStyle.Text) {
                     Text(strings.delete, color = MochiTheme.colorScheme.error)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+            },dismissButton = {
+                MochiButton(onClick = { pendingDelete = null },style = MochiButtonStyle.Text) {
                     Text(strings.cancel)
                 }
-            }
-        )
+            },title = { Text(strings.dictionaryDeleteTitle) },text = {
+                Text(
+                    text = strings.dictionaryDeleteBody(info.displayName(strings)),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            })
     }
 }
 

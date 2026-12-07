@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.list.MochiListCard
 
 /**
  * 分隔線。

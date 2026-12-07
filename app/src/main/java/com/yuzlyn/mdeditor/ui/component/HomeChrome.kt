@@ -108,7 +108,7 @@ fun RailButton(
             // 任何背景、任何紙色下都保證有圓形底。
             MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "rail-container"
     )
     val content by animateColorAsState(
@@ -117,22 +117,14 @@ fun RailButton(
         } else {
             MochiTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "rail-content"
     )
     // 側欄與頂欄的圓鈕共用同一個按壓語言：縮放和按鈕自己的 state layer 各司其職。
     val interaction = remember { MutableInteractionSource() }
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = Modifier
+    MochiIconButton(onClick = onClick,modifier = Modifier
             .size(Space.s600)
-            .pressScale(interactionSource = interaction),
-        interactionSource = interaction,
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = container,
-            contentColor = content
-        )
-    ) {
+            .pressScale(interactionSource = interaction),interactionSource = interaction,style = MochiButtonStyle.Tonal) {
         AnimatedIcon(icon = icon, description = description, iconSize = Space.s300)
     }
 }
@@ -146,17 +138,9 @@ fun CircleIconButton(
 ) {
     // 頂欄的排版／排序鈕與側欄同一套回縮，切到平板不會覺得換了一個元件。
     val interaction = remember { MutableInteractionSource() }
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = Modifier
+    MochiIconButton(onClick = onClick,modifier = Modifier
             .size(Space.s400)
-            .pressScale(interactionSource = interaction),
-        interactionSource = interaction,
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-            contentColor = MochiTheme.colorScheme.onSurfaceVariant
-        )
-    ) {
+            .pressScale(interactionSource = interaction),interactionSource = interaction,style = MochiButtonStyle.Tonal) {
         AnimatedIcon(icon = icon, description = description, iconSize = Space.s200)
     }
 }
@@ -176,10 +160,10 @@ private fun AnimatedIcon(icon: ImageVector, description: String, iconSize: Dp) {
         targetState = icon,
         transitionSpec = {
             (
-                fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                fadeIn(MochiTheme.motionScheme.defaultSpatial) +
                     scaleIn(initialScale = 0.72f, animationSpec = MochiTheme.motionScheme.defaultSpatial)
                 ).togetherWith(
-                fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                fadeOut(MochiTheme.motionScheme.fastSpatial) +
                     scaleOut(targetScale = 0.72f, animationSpec = MochiTheme.motionScheme.fastSpatial)
                 ).using(SizeTransform(clip = false))
         },
@@ -211,7 +195,7 @@ fun SelectionTopBar(
     secondaryActions: @Composable RowScope.() -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
-    Surface(modifier = modifier, color = MochiTheme.colorScheme.surface) {
+    AppSurface(modifier = modifier,color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -224,7 +208,7 @@ fun SelectionTopBar(
                     .padding(horizontal = Space.s100),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onClose) {
+                MochiIconButton(onClick = onClose,) {
                     MochiIonicon(
 name = AppIcons.Close, contentDescription = strings.cancel
 )
@@ -236,7 +220,7 @@ name = AppIcons.Close, contentDescription = strings.cancel
                     modifier = Modifier.weight(1f)
                 )
                 secondaryActions()
-                IconButton(onClick = onDelete) {
+                MochiIconButton(onClick = onDelete,) {
                     MochiIonicon(
 name = AppIcons.Delete,
                         contentDescription = strings.delete,
@@ -411,14 +395,11 @@ fun HomeSideBar(
         is SideBarSearch.Field -> search.placeholder
         is SideBarSearch.Entry -> search.label
     }
-    Surface(
-        modifier = Modifier
-            .fillMaxHeight()
-            .width(SideBarWidth),
-        // M3 的區域配色：內容區用 `surface`，**導覽區用 `surface container`**。
+    AppSurface(modifier = // M3 的區域配色：內容區用 `surface`，**導覽區用 `surface container`**。
         // 深色模式下兩者差 12 個 tone（8 對 20），一眼就看得出左邊是一條獨立的欄。
-        color = MochiTheme.colorScheme.surfaceContainer
-    ) {
+        color = MochiTheme.colorScheme.surfaceContainer,modifier = Modifier
+            .fillMaxHeight()
+            .width(SideBarWidth)) {
         Row(modifier = Modifier.fillMaxHeight()) {
             Column(
                 modifier = Modifier
@@ -544,9 +525,7 @@ fun HomeSideBar(
                     )
                 }
             }
-            VerticalDivider(
-                color = MochiTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
+            AppVerticalDivider()
         }
     }
 }
@@ -570,13 +549,9 @@ private fun SideBarSearchField(
         focusRequester.requestFocus()
         keyboard?.show()
     }
-    Surface(
-        modifier = Modifier
+    AppSurface(modifier = Modifier
             .fillMaxWidth()
-            .height(Space.s600),
-        shape = CircleShape,
-        color = MochiTheme.colorScheme.surfaceContainerHigh
-    ) {
+            .height(Space.s600),color = MochiTheme.colorScheme.surfaceContainerHigh) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -625,10 +600,7 @@ name = AppIcons.Search,
 /** 側欄分組之間的髮絲線：導覽、本頁動作、設定是三個不同性質的群組。 */
 @Composable
 private fun SideBarDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = Space.s100, vertical = Space.s50),
-        color = MochiTheme.colorScheme.outlineVariant
-    )
+    AppDivider(modifier = Modifier.padding(horizontal = Space.s100, vertical = Space.s50),color = MochiTheme.colorScheme.outlineVariant)
 }
 
 /**
@@ -651,7 +623,7 @@ private fun SideBarRow(
         } else {
             Color.Transparent
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "sidebar-row-container"
     )
     val content by animateColorAsState(
@@ -660,7 +632,7 @@ private fun SideBarRow(
         } else {
             MochiTheme.colorScheme.onSurface
         },
-        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "sidebar-row-content"
     )
     val interaction = remember { MutableInteractionSource() }
@@ -720,26 +692,26 @@ fun FabMenuRow(
 
     AnimatedVisibility(
         visibleState = visibility,
-        enter = fadeIn(motion.defaultEffectsSpec<Float>()) +
+        enter = fadeIn(motion.defaultEffects) +
                 scaleIn(
-                    animationSpec = motion.fastSpatialSpec<Float>(),
+                    animationSpec = motion.fastSpatial,
                     initialScale = 0.6f,
                     // 以右下角為支點：看起來是從加號那個方向長出來。
                     transformOrigin = TransformOrigin(0.9f, 1f)
                 ) +
                 expandVertically(
-                    animationSpec = motion.defaultSpatialSpec<IntSize>(),
+                    animationSpec = motion.defaultSpatial,
                     expandFrom = Alignment.Bottom
                 ),
         // 與 enter 一一對應、規格相同，才是真正的反向播放。
-        exit = fadeOut(motion.fastEffectsSpec<Float>()) +
+        exit = fadeOut(motion.fastEffects) +
                 scaleOut(
-                    animationSpec = motion.fastSpatialSpec<Float>(),
+                    animationSpec = motion.fastSpatial,
                     targetScale = 0.6f,
                     transformOrigin = TransformOrigin(0.9f, 1f)
                 ) +
                 shrinkVertically(
-                    animationSpec = motion.fastSpatialSpec<IntSize>(),
+                    animationSpec = motion.fastSpatial,
                     shrinkTowards = Alignment.Bottom
                 )
     ) {
@@ -762,16 +734,8 @@ private fun FabMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        onClick = onClick,
-        // 統一最小寬度，整列右緣才會切齊，不會像階梯一樣參差。
-        modifier = modifier.widthIn(min = 144.dp),
-        shape = CircleShape,
-        color = MochiTheme.colorScheme.secondaryContainer,
-        contentColor = MochiTheme.colorScheme.onSecondaryContainer,
-        tonalElevation = Space.s0,
-        shadowElevation = Space.s50
-    ) {
+    AppSurface(modifier = // 統一最小寬度，整列右緣才會切齊，不會像階梯一樣參差。
+        modifier = modifier.widthIn(min = 144.dp),color = MochiTheme.colorScheme.secondaryContainer,contentColor = MochiTheme.colorScheme.onSecondaryContainer) {
         Row(
             modifier = Modifier.padding(horizontal = Space.s250, vertical = Space.s125),
             verticalAlignment = Alignment.CenterVertically,
@@ -858,9 +822,9 @@ fun HomeDrawer(
         scrimAlpha.animateTo(
             targetValue = if (isOpen) 1f else 0f,
             animationSpec = if (isOpen) {
-                MochiTheme.motionScheme.defaultSpatialEffect
+                MochiTheme.motionScheme.defaultSpatial
             } else {
-                MochiTheme.motionScheme.fastSpatialEffect
+                MochiTheme.motionScheme.fastSpatial
             }
         )
     }
@@ -922,8 +886,13 @@ fun HomeDrawer(
                 )
         )
 
-        Surface(
-            modifier = Modifier
+        AppSurface(modifier = // MD3 模態抽屜只在**靠內容那一側**做圓角，貼著螢幕的左緣是直角。
+            shape = RoundedCornerShape(
+                topStart = Space.s0,
+                topEnd = Space.s200,
+                bottomEnd = Space.s200,
+                bottomStart = Space.s0
+            ),modifier = Modifier
                 // 手機是 86% 寬；平板橫屏再乘下去就幾乎整屏了，
                 // 所以封頂 320dp——和豎屏同一個寬度，才有「抽屜」的感覺。
                 .width(
@@ -934,16 +903,7 @@ fun HomeDrawer(
                 .graphicsLayer {
                     // 鉗位：彈簧會短暫超過 1，不鉗的話整塊會被推到右邊、左緣露縫。
                     translationX = (drawerProgress.value.coerceIn(0f, 1f) - 1f) * size.width
-                },
-            color = MochiTheme.colorScheme.surfaceContainerLow,
-            // MD3 模態抽屜只在**靠內容那一側**做圓角，貼著螢幕的左緣是直角。
-            shape = RoundedCornerShape(
-                topStart = Space.s0,
-                topEnd = Space.s200,
-                bottomEnd = Space.s200,
-                bottomStart = Space.s0
-            )
-        ) {
+                },color = MochiTheme.colorScheme.surfaceContainerLow) {
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -983,13 +943,10 @@ name = entry.icon, contentDescription = null
                     // 導覽（去哪裡）與設定（做什麼）之間用髮絲線分開：
                     // 這兩組的性質不同，混在一起會讓「資料夾」看起來像另一個目的地。
                     if (index == navEntries.size - 1) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(
+                        AppDivider(modifier = Modifier.padding(
                                 horizontal = Space.s300,
                                 vertical = Space.s100
-                            ),
-                            color = MochiTheme.colorScheme.outlineVariant
-                        )
+                            ),color = MochiTheme.colorScheme.outlineVariant)
                     }
                 }
             }

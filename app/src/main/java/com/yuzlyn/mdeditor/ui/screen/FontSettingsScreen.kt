@@ -37,6 +37,7 @@ import com.yuzlyn.mdeditor.ui.theme.noteFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 /**
  * 字型設定頁：匯入、刪除、分別指定「編輯」與「閱讀」的預設字型。
@@ -107,7 +108,7 @@ fun FontSettingsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    IconButton(onClick = { pendingDelete = font }) {
+                    MochiIconButton(onClick = { pendingDelete = font },) {
                         MochiIonicon(
 name = AppIcons.DeleteOutline,
                             contentDescription = strings.delete,
@@ -187,12 +188,8 @@ name = AppIcons.Add,
     }
 
     pendingDelete?.let { font ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(strings.fontDeleteTitle) },
-            text = { Text(strings.fontDeleteMessage(font.displayName)) },
-            confirmButton = {
-                TextButton(onClick = {
+        AppAlertDialog(onDismissRequest = { pendingDelete = null },confirmButton = {
+                MochiButton(onClick = {
                     FontStore.delete(context, font.fileName)
                     // 正在用的字型被刪掉就退回系統字型，而不是留一個指不到檔案的值。
                     onChange(
@@ -211,22 +208,16 @@ name = AppIcons.Add,
                     )
                     fonts = FontStore.list(context)
                     pendingDelete = null
-                }) { Text(strings.delete) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text(strings.cancel) }
-            }
-        )
+                },style = MochiButtonStyle.Text) { Text(strings.delete) }
+            },dismissButton = {
+                MochiButton(onClick = { pendingDelete = null },style = MochiButtonStyle.Text) { Text(strings.cancel) }
+            },title = { Text(strings.fontDeleteTitle) },text = { Text(strings.fontDeleteMessage(font.displayName)) })
     }
 
     if (failed) {
-        AlertDialog(
-            onDismissRequest = { failed = false },
-            title = { Text(strings.fontImportFailed) },
-            confirmButton = {
-                TextButton(onClick = { failed = false }) { Text(strings.cancel) }
-            }
-        )
+        AppAlertDialog(onDismissRequest = { failed = false },confirmButton = {
+                MochiButton(onClick = { failed = false },style = MochiButtonStyle.Text) { Text(strings.cancel) }
+            },title = { Text(strings.fontImportFailed) })
     }
 }
 

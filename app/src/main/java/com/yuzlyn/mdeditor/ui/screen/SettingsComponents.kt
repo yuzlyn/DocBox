@@ -73,10 +73,7 @@ internal fun SegmentedListItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val contentEnabled = row.enabled || !row.dimWhenDisabled
-    Surface(
-        shape = shape,
-        color = MochiTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
+    AppSurface(color = MochiTheme.colorScheme.surfaceContainerLow,modifier = Modifier
             .fillMaxWidth()
             // 原生 ripple 不受外層 clip 影響，改用自繪且依分段圓角裁切的波紋。
             .then(
@@ -91,8 +88,7 @@ internal fun SegmentedListItem(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = row.onClick
-            )
-    ) {
+            )) {
         Row(
             modifier = Modifier
                 // 高度由內容撐開：長標題／長副標題會換行，固定 72dp 會被裁掉。
@@ -198,11 +194,8 @@ internal fun SettingsRadioRow(
         horizontalArrangement = Arrangement.spacedBy(Space.s200)
     ) {
         Box(modifier = Modifier.weight(1f)) { label() }
-        Switch(
-            checked = selected,
-            // 已選項不接受操作，也不播放空反饋；外觀仍保持選中而不是禁用灰階。
-            onCheckedChange = if (selected) null else { _ -> onClick() }
-        )
+        MochiSwitch(checked = selected,checked = // 已選項不接受操作，也不播放空反饋；外觀仍保持選中而不是禁用灰階。
+            onCheckedChange = if (selected) null else { _ -> onClick() })
     }
 }
 

@@ -4,6 +4,7 @@ import com.yuzlyn.mdeditor.data.book.ReaderMode
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
 import com.yuzlyn.mdeditor.data.export.CardPosition
 import java.util.Locale
+import ui.feice.mochi.theme.MochiTheme
 
 enum class AppLanguage(val tag: String, val nativeName: String) {
     /**

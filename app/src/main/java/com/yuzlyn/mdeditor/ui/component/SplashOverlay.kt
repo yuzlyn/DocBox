@@ -78,7 +78,7 @@ fun SplashOverlay(
     LaunchedEffect(finish) {
         if (!finish) return@LaunchedEffect
         launch { grow.animateTo(targetValue = 1f, animationSpec = MochiTheme.motionScheme.fastSpatial) }
-        fade.animateTo(targetValue = 1f, animationSpec = MochiTheme.motionScheme.fastSpatialEffect)
+        fade.animateTo(targetValue = 1f, animationSpec = MochiTheme.motionScheme.fastSpatial)
         onFinished()
     }
 

@@ -58,7 +58,7 @@ class ReaderPreviewActivity : ComponentActivity() {
                         )
                     )
                 }
-                Surface(modifier = Modifier.fillMaxSize()) {
+                AppSurface(modifier = Modifier.fillMaxSize()) {
                     ReaderScreen(
                         uriString = uri,
                         displayName = intent.getStringExtra("name") ?: "preview.epub",

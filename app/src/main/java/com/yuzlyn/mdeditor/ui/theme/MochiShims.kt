@@ -33,7 +33,7 @@ import ui.feice.mochi.theme.MochiTheme
  * 好處是「排版不變」變成可以推論的事實——每個 `MochiIonicon(
 name = ...
 )` 的 size/tint 位置沒動、
- * 每個 `Switch(...)` 還是同一個參數序；壞處是這一層要多寫一次參數。
+ * 每個 `MochiSwitch(checked = ...)` 還是同一個參數序；壞處是這一層要多寫一次參數。
  * 我選擇可驗證的那一邊。
  */
 

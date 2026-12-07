@@ -203,12 +203,12 @@ fun HorizontalCellText(
         handleAlpha.snapTo(0f)
         handleAlpha.animateTo(
             targetValue = 1f,
-            animationSpec = MochiTheme.motionScheme.fastSpatialEffect
+            animationSpec = MochiTheme.motionScheme.fastSpatial
         )
         delay(900)
         handleAlpha.animateTo(
             targetValue = 0f,
-            animationSpec = MochiTheme.motionScheme.fastSpatialEffect
+            animationSpec = MochiTheme.motionScheme.fastSpatial
         )
     }
 

@@ -50,6 +50,7 @@ import com.yuzlyn.mdeditor.ui.i18n.label
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.yuzlyn.mdeditor.ui.theme.AppChip
 
 /**
  * 查詞面板：六個分頁（英漢／英英／法漢／漢語／漢英／漢法）+ 查詢結果。
@@ -58,11 +59,6 @@ import kotlinx.coroutines.withContext
  * 猜錯只是多按一下，不會擋住任何操作。四本辭書的結果分開列，
  * 使用者才知道這個釋義是誰給的——內建精簡版與自己匯入的大辭書，可信度不一樣。
  */
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalLayoutApi::class
-)
 @Composable
 fun DictionaryLookupSheet(
     /** 長按選取到的原文；面板自己會收成一個可查的詞。 */
@@ -91,10 +87,7 @@ fun DictionaryLookupSheet(
         loading = false
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
+    MochiSheet(onDismiss = onDismiss,sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。
@@ -121,11 +114,7 @@ fun DictionaryLookupSheet(
                         verticalArrangement = Arrangement.spacedBy(Space.s100)
                     ) {
                         DictionaryKind.entries.forEach { entry ->
-                            FilterChip(
-                                selected = entry == kind,
-                                onClick = { kind = entry },
-                                label = { Text(entry.label(strings)) }
-                            )
+                            AppChip(selected = entry == kind,onClick = { kind = entry }, label = { Text(entry.label(strings)) })
                         }
                     }
                     Spacer(Modifier.height(Space.s150))
@@ -138,7 +127,7 @@ fun DictionaryLookupSheet(
                             .height(160.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        LoadingIndicator(modifier = Modifier.size(Space.s400))
+                        MochiProgressRing(modifier = Modifier.size(Space.s400))
                     }
 
                     result == null || result?.hits.isNullOrEmpty() -> {
@@ -170,10 +159,7 @@ fun DictionaryLookupSheet(
                                     verticalArrangement = Arrangement.spacedBy(Space.s100)
                                 ) {
                                     suggestions.forEach { word ->
-                                        AssistChip(
-                                            onClick = { activeQuery = word },
-                                            label = { Text(word) }
-                                        )
+                                        AppChip(selected = false,onClick = { activeQuery = word }, label = { Text(word) })
                                     }
                                 }
                             }
@@ -238,7 +224,7 @@ fun DictionaryLookupSheet(
                         .padding(horizontal = Space.s150, vertical = Space.s100),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onOpenDictionaries) {
+                    MochiButton(onClick = onOpenDictionaries,style = MochiButtonStyle.Text) {
                         MochiIonicon(
 
                             imageVector = AppIcons.MenuBook,
