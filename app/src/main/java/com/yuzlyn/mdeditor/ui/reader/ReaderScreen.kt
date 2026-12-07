@@ -39,35 +39,27 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiProgressBar
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiSheet
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -165,7 +157,7 @@ fun ReaderScreen(
     val strings = LocalAppStrings.current
     // 書頁本身不參與動效，只有上下兩條控制列會進出；兩條都吃同一組
     // effects/spatial 規格，否則同一手勢叫出來的控制列會一快一慢。
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     // 跟隨系統時 settings.language 是 SYSTEM，得先換算，否則中文書會走西文斷行。
     val chinese = settings.language.resolved().let {
         it == AppLanguage.ZH_CN || it == AppLanguage.ZH_TW
@@ -333,7 +325,7 @@ fun ReaderScreen(
                     Text(
                         text = strings.readerOpening,
                         color = ComposeColor(colors.foreground),
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MochiTheme.textStyles.bodyMedium
                     )
                 }
             }
@@ -403,10 +395,10 @@ fun ReaderScreen(
             visible = chromeVisible && current != null,
             // 進場走 default（full-screen 元素）、退場走 fast：先清場再回到書頁，
             // 和抽屜／多選頂欄同一套節奏；預設的 AnimatedVisibility 規格不在 motionScheme 上。
-            enter = fadeIn(motion.defaultEffectsSpec()) +
-                    slideInVertically(animationSpec = motion.defaultSpatialSpec()) { -it },
-            exit = fadeOut(motion.fastEffectsSpec()) +
-                    slideOutVertically(animationSpec = motion.fastSpatialSpec()) { -it },
+            enter = fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                    slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { -it },
+            exit = fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                    slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
             ReaderTopBar(
@@ -422,10 +414,10 @@ fun ReaderScreen(
 
         AnimatedVisibility(
             visible = chromeVisible && current != null,
-            enter = fadeIn(motion.defaultEffectsSpec()) +
-                    slideInVertically(animationSpec = motion.defaultSpatialSpec()) { it },
-            exit = fadeOut(motion.fastEffectsSpec()) +
-                    slideOutVertically(animationSpec = motion.fastSpatialSpec()) { it },
+            enter = fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                    slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { it },
+            exit = fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                    slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { it },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             ReaderBottomBar(
@@ -611,7 +603,7 @@ private fun chapterTitle(book: Book?, chapter: Int, fallback: String): String? {
 @Composable
 private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+        color = MochiTheme.colorScheme.surface.copy(alpha = 0.97f),
         tonalElevation = 3.dp
     ) {
         Row(
@@ -624,20 +616,22 @@ private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                MochiIonicon(
+name = AppIcons.ArrowBack, contentDescription = null
+)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MochiTheme.textStyles.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MochiTheme.textStyles.bodySmall,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -733,7 +727,6 @@ private fun fitBarSlots(
     return slots.take(keep) to slots.drop(keep)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReaderBottomBar(
     strings: AppStrings,
@@ -759,7 +752,7 @@ private fun ReaderBottomBar(
     var moreSheet by remember { mutableStateOf<List<ReaderBarSlot>?>(null) }
 
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+        color = MochiTheme.colorScheme.surface.copy(alpha = 0.98f),
         tonalElevation = 3.dp
     ) {
         Column(
@@ -772,8 +765,8 @@ private fun ReaderBottomBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = strings.readerChapter(chapter + 1) + " / " + total,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelMedium,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -782,8 +775,8 @@ private fun ReaderBottomBar(
                     } else {
                         strings.readerProgress(page, pages)
                     },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelMedium,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
             LinearProgressIndicator(
@@ -795,20 +788,20 @@ private fun ReaderBottomBar(
             // 先量再排：把六個動作需要的寬度加起來跟可用寬度比，放不下就把最後幾格
             // 收進右邊的「更多」。這樣任何一種語言都不會有一格被切在螢幕外。
             val measurer = rememberTextMeasurer()
-            val labelStyle = MaterialTheme.typography.labelSmall
-            val valueStyle = MaterialTheme.typography.titleMedium
+            val labelStyle = MochiTheme.textStyles.labelSmall
+            val valueStyle = MochiTheme.textStyles.titleMedium
             val density = LocalDensity.current
             val slots = listOf(
                 ReaderBarSlot.Action(
-                    Icons.AutoMirrored.Filled.List,
+                    AppIcons.List,
                     strings.readerContents,
                     onOpenToc
                 ),
-                ReaderBarSlot.Action(Icons.Default.Palette, strings.theme, onOpenThemes),
-                ReaderBarSlot.Action(Icons.Default.Tune, strings.readerLayout, onOpenLayout),
-                ReaderBarSlot.Action(Icons.Default.TextFields, strings.font, onOpenFonts),
+                ReaderBarSlot.Action(AppIcons.Palette, strings.theme, onOpenThemes),
+                ReaderBarSlot.Action(AppIcons.Tune, strings.readerLayout, onOpenLayout),
+                ReaderBarSlot.Action(AppIcons.TextFields, strings.font, onOpenFonts),
                 ReaderBarSlot.Action(
-                    Icons.Default.SwapHoriz,
+                    AppIcons.SwapHoriz,
                     if (settings.readerVertical) strings.horizontalLayout
                     else strings.verticalLayoutLabel,
                     onToggleVertical
@@ -819,7 +812,7 @@ private fun ReaderBottomBar(
                 val widthOf: (ReaderBarSlot) -> Float = {
                     it.widthPx(measurer, labelStyle, valueStyle, density)
                 }
-                val moreWidth = ReaderBarSlot.Action(Icons.Default.MoreVert, strings.more) {}
+                val moreWidth = ReaderBarSlot.Action(AppIcons.MoreVert, strings.more) {}
                     .widthPx(measurer, labelStyle, valueStyle, density)
                 val (visible, overflow) = fitBarSlots(
                     slots = slots,
@@ -866,7 +859,7 @@ private fun ReaderBottomBar(
                     }
                     if (overflow.isNotEmpty()) {
                         ReaderAction(
-                            icon = Icons.Default.MoreVert,
+                            icon = AppIcons.MoreVert,
                             label = strings.more,
                             onClick = { moreSheet = overflow }
                         )
@@ -916,8 +909,8 @@ private fun ReaderFontSheet(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MochiTheme.textStyles.titleLarge,
+            color = MochiTheme.colorScheme.onSurface,
             modifier = Modifier.padding(
                 start = Space.s300,
                 end = Space.s300,
@@ -942,8 +935,8 @@ private fun ReaderFontSheet(
         if (fonts.isEmpty()) {
             Text(
                 text = strings.fontEmpty,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MochiTheme.textStyles.bodySmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Space.s300, vertical = Space.s100)
             )
         }
@@ -951,7 +944,9 @@ private fun ReaderFontSheet(
             onClick = onOpenFontSettings,
             modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
         ) {
-            Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(Space.s250))
+            MochiIonicon(
+name = AppIcons.Settings, contentDescription = null, modifier = Modifier.size(Space.s250)
+)
             Spacer(Modifier.size(Space.s100))
             Text(strings.fontImport)
         }
@@ -977,8 +972,8 @@ private fun ReaderFontRow(
         RadioButton(selected = selected, onClick = null)
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = family),
-            color = MaterialTheme.colorScheme.onSurface
+            style = MochiTheme.textStyles.bodyLarge.copy(fontFamily = family),
+            color = MochiTheme.colorScheme.onSurface
         )
     }
 }
@@ -996,11 +991,13 @@ private fun ReaderAction(icon: ImageVector, label: String, onClick: () -> Unit) 
             .clickable(onClick = onClick)
             .padding(horizontal = Space.s50, vertical = Space.s75)
     ) {
-        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface)
+        MochiIonicon(
+name = icon, contentDescription = label, tint = MochiTheme.colorScheme.onSurface
+)
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MochiTheme.textStyles.labelSmall,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
     }
@@ -1023,15 +1020,15 @@ private fun ReaderTextAction(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium,
+            style = MochiTheme.textStyles.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            color = if (enabled) MochiTheme.colorScheme.onSurface
+            else MochiTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MochiTheme.textStyles.labelSmall,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
     }
@@ -1060,8 +1057,8 @@ private fun ReaderMoreSheet(
     ) {
         Text(
             text = strings.more,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MochiTheme.textStyles.titleMedium,
+            color = MochiTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
         )
         slots.forEach { slot ->
@@ -1073,11 +1070,11 @@ private fun ReaderMoreSheet(
                     colors = ListItemDefaults.colors(containerColor = ComposeColor.Transparent),
                     headlineContent = { Text(slot.label) },
                     leadingContent = {
-                        Icon(
-                            slot.icon,
+                        MochiIonicon(
+name = slot.icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            tint = MochiTheme.colorScheme.onSurfaceVariant
+)
                     },
                     modifier = Modifier
                         .clip(RoundedCornerShape(Space.s150))
@@ -1093,11 +1090,11 @@ private fun ReaderMoreSheet(
                     headlineContent = { Text(slot.label) },
                     supportingContent = { Text("$textScale%") },
                     leadingContent = {
-                        Icon(
-                            Icons.Default.TextFields,
+                        MochiIonicon(
+name = AppIcons.TextFields,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            tint = MochiTheme.colorScheme.onSurfaceVariant
+)
                     },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1133,14 +1130,14 @@ private fun ReaderToc(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = emptyHint,
-            style = MaterialTheme.typography.titleMedium,
+            style = MochiTheme.textStyles.titleMedium,
             modifier = Modifier.padding(Space.s200)
         )
         if (toc.isEmpty()) {
             Text(
                 text = "—",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
             )
         } else {
@@ -1162,20 +1159,20 @@ private fun ReaderToc(
                         Text(
                             text = entry.title.takeIf { it.isNotBlank() }
                                 ?: fallback(entry.chapter + 1),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MochiTheme.textStyles.bodyLarge,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) MochiTheme.colorScheme.primary
+                            else MochiTheme.colorScheme.onSurface,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         if (selected) {
-                            Icon(
-                                Icons.Default.Check,
+                            MochiIonicon(
+name = AppIcons.Check,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                                tint = MochiTheme.colorScheme.primary
+)
                         }
                     }
                 }
@@ -1193,7 +1190,7 @@ private fun ReaderThemePicker(
     onPick: (ReadingTheme) -> Unit
 ) {
     Column(modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s200)) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        Text(text = title, style = MochiTheme.textStyles.titleMedium)
         Spacer(Modifier.height(Space.s200))
         // 六套排成 3×2，不是一列六個。
         // 360dp 的手機扣掉邊距只剩 328dp，一列六個的話每個不到 46dp，
@@ -1241,9 +1238,9 @@ private fun ThemeSwatch(
     // 「預設」的底紙就是 App 的底，和面板同色，只靠邊框會看不出那是一顆圓。
     // 給它一圈主色，順便說明「這個是跟著主色走的」。
     val ring = if (selected || theme == ReadingTheme.DEFAULT) {
-        MaterialTheme.colorScheme.primary
+        MochiTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        MochiTheme.colorScheme.outlineVariant
     }
     val rowInteraction = remember { MutableInteractionSource() }
     Column(
@@ -1281,16 +1278,16 @@ private fun ThemeSwatch(
             Text(
                 text = "文",
                 color = ink,
-                style = MaterialTheme.typography.titleMedium
+                style = MochiTheme.textStyles.titleMedium
             )
         }
         Spacer(Modifier.height(Space.s75))
         Text(
             text = theme.label(LocalAppStrings.current),
-            style = MaterialTheme.typography.labelSmall,
+            style = MochiTheme.textStyles.labelSmall,
             textAlign = TextAlign.Center,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (selected) MochiTheme.colorScheme.primary
+            else MochiTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -1322,7 +1319,7 @@ private fun ReaderLayoutSheet(
     ) {
         Text(
             text = strings.readerLayout,
-            style = MaterialTheme.typography.titleMedium
+            style = MochiTheme.textStyles.titleMedium
         )
         // 模式名稱會隨語言與字級變長，放不下時換行，避免選項被裁掉。
         FlowRow(
@@ -1398,12 +1395,12 @@ private fun ReaderLayoutSheet(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = strings.readerCornerQuotes,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MochiTheme.textStyles.bodyMedium
                 )
                 Text(
                     text = strings.readerCornerQuotesHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.bodySmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.width(Space.s100))
@@ -1430,13 +1427,13 @@ private fun ReaderStepper(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MochiTheme.textStyles.bodyMedium,
             modifier = Modifier.weight(1f)
         )
         TextButton(onClick = onDecrease, enabled = canDecrease) { Text("−") }
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MochiTheme.textStyles.bodyMedium,
             modifier = Modifier.width(48.dp),
             textAlign = TextAlign.Center
         )
@@ -1455,19 +1452,21 @@ private fun ReaderMessage(title: String, body: String, onBack: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.error
+                style = MochiTheme.textStyles.titleMedium,
+                color = MochiTheme.colorScheme.error
             )
             Spacer(Modifier.height(Space.s150))
             Text(
                 text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(Space.s300))
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                MochiIonicon(
+name = AppIcons.ArrowBack, contentDescription = null
+)
             }
         }
     }

@@ -17,8 +17,8 @@ import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.appStrings
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiColorScheme
-import ui.feice.mochi.theme.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiShapes
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.animateMochiColorScheme

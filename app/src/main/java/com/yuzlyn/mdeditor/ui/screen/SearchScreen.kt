@@ -16,17 +16,16 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,7 +45,6 @@ import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 
 /** 獨立搜尋頁：從主頁搜索欄左側進入，即時過濾所有筆記。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     notes: List<NoteModel>,
@@ -76,19 +74,19 @@ fun SearchScreen(
             TopAppBar(
                 windowInsets = WindowInsets.statusBars,
                 title = {
-                    Text(strings.searchPageTitle, style = MaterialTheme.typography.titleLarge)
+                    Text(strings.searchPageTitle, style = MochiTheme.textStyles.titleLarge)
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                        MochiIonicon(
+name = AppIcons.ArrowBack,
                             contentDescription = strings.back
-                        )
+)
                     }
                 }
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
@@ -116,8 +114,8 @@ fun SearchScreen(
                     ) {
                         Text(
                             text = strings.searchNotes,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MochiTheme.textStyles.bodyLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -129,8 +127,8 @@ fun SearchScreen(
                     ) {
                         Text(
                             text = strings.noMatchNotes,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MochiTheme.textStyles.bodyLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -145,7 +143,7 @@ fun SearchScreen(
                             val resultInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 shape = resultShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                color = MochiTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     // 原生 ripple 不受外層 clip 影響，改用自繪且依 shape 裁切的波紋。
@@ -166,16 +164,16 @@ fun SearchScreen(
                                 ) {
                                     Text(
                                         text = note.title.ifBlank { strings.untitled },
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MochiTheme.textStyles.titleMedium,
+                                        color = MochiTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (note.content.isNotBlank()) {
                                         Text(
                                             text = note.content,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MochiTheme.textStyles.bodyMedium,
+                                            color = MochiTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )

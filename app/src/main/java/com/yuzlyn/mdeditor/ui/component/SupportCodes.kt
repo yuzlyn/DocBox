@@ -23,13 +23,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -103,7 +104,7 @@ internal fun QrCard(
     ) {
         Surface(
             shape = corner,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            color = MochiTheme.colorScheme.surfaceContainerHighest,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(ratio)
@@ -130,14 +131,14 @@ internal fun QrCard(
             )
             Text(
                 text = code.label,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MochiTheme.colorScheme.onSurface
             )
         }
         Text(
             text = zoomHint,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MochiTheme.textStyles.bodySmall,
+            color = MochiTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -167,12 +168,12 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
         ) {
             AnimatedVisibility(
                 visible = entered,
-                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                enter = fadeIn(MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatialEffect) +
                     scaleIn(
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatial,
                         initialScale = 0.86f
                     ),
-                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+                exit = fadeOut(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect)
             ) {
                 Image(
                     painter = painterResource(code.drawableId),
@@ -195,11 +196,12 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
                     .padding(Space.s200)
                     .background(Color.White.copy(alpha = 0.14f), CircleShape)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
+                MochiIonicon(
+
+                    imageVector = AppIcons.Close,
                     contentDescription = null,
                     tint = Color.White
-                )
+)
             }
         }
     }

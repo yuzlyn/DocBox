@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,16 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -143,7 +140,7 @@ fun NoteBackgroundSettingsScreen(
                                     .background(Color(preset.surface ?: 0xFF000000))
                                     .border(
                                         width = 1.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                        color = MochiTheme.colorScheme.outlineVariant,
                                         shape = RoundedCornerShape(Space.s100)
                                     )
                             )
@@ -157,8 +154,8 @@ fun NoteBackgroundSettingsScreen(
             if (images.isEmpty()) {
                 Text(
                     text = strings.noteBackgroundEmpty,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.bodyMedium,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s150)
                 )
             }
@@ -187,7 +184,7 @@ fun NoteBackgroundSettingsScreen(
                         .clip(RoundedCornerShape(Space.s200))
                         .border(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
+                            color = MochiTheme.colorScheme.outlineVariant,
                             shape = RoundedCornerShape(Space.s200)
                         )
                         .clickable {
@@ -197,17 +194,17 @@ fun NoteBackgroundSettingsScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Default.Add,
+                    MochiIonicon(
+name = AppIcons.Add,
                         contentDescription = strings.noteBackgroundImport,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                        tint = MochiTheme.colorScheme.primary
+)
                 }
             }
             Text(
                 text = strings.noteBackgroundImport,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MochiTheme.textStyles.bodySmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Space.s100)
             )
         }
@@ -238,8 +235,8 @@ fun NoteBackgroundSettingsScreen(
                 }
                 Text(
                     text = strings.noteBackgroundInkHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.bodySmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
                 )
             }
@@ -279,12 +276,12 @@ fun NoteBackgroundSettingsScreen(
 private fun InkSwatch(option: NoteBackgroundInk) {
     // 跟隨主題畫成棋盤格（＝交給主題），深／淺各畫一個對應的小方塊。
     val box = when (option) {
-        NoteBackgroundInk.AUTO -> MaterialTheme.colorScheme.surfaceContainerHigh
+        NoteBackgroundInk.AUTO -> MochiTheme.colorScheme.surfaceContainerHigh
         NoteBackgroundInk.DARK -> Color(0xFFF3EFE8)
         NoteBackgroundInk.LIGHT -> Color(0xFF232527)
     }
     val ink = when (option) {
-        NoteBackgroundInk.AUTO -> MaterialTheme.colorScheme.onSurfaceVariant
+        NoteBackgroundInk.AUTO -> MochiTheme.colorScheme.onSurfaceVariant
         NoteBackgroundInk.DARK -> Color(0xFF1C1B1F)
         NoteBackgroundInk.LIGHT -> Color(0xFFF7F5F2)
     }
@@ -295,14 +292,14 @@ private fun InkSwatch(option: NoteBackgroundInk) {
             .background(box)
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
+                color = MochiTheme.colorScheme.outlineVariant,
                 shape = RoundedCornerShape(Space.s100)
             ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "字",
-            style = MaterialTheme.typography.labelSmall,
+            style = MochiTheme.textStyles.labelSmall,
             color = ink
         )
     }
@@ -325,9 +322,9 @@ private fun ImageThumb(
                 .border(
                     width = if (selected) 2.dp else 1.dp,
                     color = if (selected) {
-                        MaterialTheme.colorScheme.primary
+                        MochiTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.outlineVariant
+                        MochiTheme.colorScheme.outlineVariant
                     },
                     shape = shape
                 )
@@ -348,15 +345,15 @@ private fun ImageThumb(
                         .padding(Space.s75)
                         .size(Space.s300)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(MochiTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Default.Check,
+                    MochiIonicon(
+name = AppIcons.Check,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = MochiTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(Space.s200)
-                    )
+)
                 }
             }
         }
@@ -368,16 +365,16 @@ private fun ImageThumb(
                 // 維持 24dp 圓形視覺，但實際觸控區至少 48dp。
                 .minimumInteractiveComponentSize()
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
+                .background(MochiTheme.colorScheme.surface.copy(alpha = 0.82f))
                 .clickable(onClick = onDelete),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Default.Close,
+            MochiIonicon(
+name = AppIcons.Close,
                 contentDescription = LocalAppStrings.current.delete,
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = MochiTheme.colorScheme.onSurface,
                 modifier = Modifier.size(Space.s200)
-            )
+)
         }
     }
 }

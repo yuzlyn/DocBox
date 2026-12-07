@@ -23,21 +23,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MailOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -69,7 +63,6 @@ import com.yuzlyn.mdeditor.ui.theme.Space
  * 「支持作者」只是列表裡的一列，樣式與上面的信箱／GitHub 完全一致；
  * 兩張收款碼搬到獨立頁（[SupportScreen]），不再把這一頁撐長。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthorScreen(
     onBack: () -> Unit,
@@ -95,13 +88,13 @@ fun AuthorScreen(
                     BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = MochiTheme.colorScheme.surface,
+                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MochiTheme.colorScheme.onSurface
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -131,13 +124,13 @@ fun AuthorScreen(
                                 modifier = Modifier
                                     .size(112.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                    .background(MochiTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = AUTHOR_GITHUB_USER.take(1).uppercase(),
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    style = MochiTheme.textStyles.displaySmall,
+                                    color = MochiTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         }
@@ -150,14 +143,14 @@ fun AuthorScreen(
                         Text(
                             text = AUTHOR_GITHUB_USER,
                             // emphasized：同字級、更重的字重，用來標記「這是誰」。
-                            style = MaterialTheme.typography.headlineMedium
+                            style = MochiTheme.textStyles.headlineMedium
                                 .copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MochiTheme.colorScheme.onSurface
                         )
                         Text(
                             text = strings.authorRole,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
+                            style = MochiTheme.textStyles.labelLarge,
+                            color = MochiTheme.colorScheme.primary
                         )
                     }
                 }
@@ -166,8 +159,8 @@ fun AuthorScreen(
                 Appear(index = 2) {
                     // 簡介做成帶主色豎條的容器：M3 的「以容器聚內容」＋一點色彩層次。
                     Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = MochiTheme.shapes.large,
+                        color = MochiTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -181,12 +174,12 @@ fun AuthorScreen(
                                     .width(3.dp)
                                     .fillMaxHeight()
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
+                                    .background(MochiTheme.colorScheme.primary)
                             )
                             Text(
                                 text = strings.authorBio,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MochiTheme.textStyles.bodyMedium,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Start,
                                 modifier = Modifier.weight(1f)
                             )
@@ -200,7 +193,7 @@ fun AuthorScreen(
                         title = strings.authorTitle,
                         rows = listOf(
                             SettingsRow(
-                                icon = Icons.Default.MailOutline,
+                                icon = AppIcons.MailOutline,
                                 title = strings.authorEmail,
                                 subtitle = AUTHOR_EMAIL,
                                 onClick = {
@@ -208,7 +201,7 @@ fun AuthorScreen(
                                 }
                             ),
                             SettingsRow(
-                                icon = Icons.Default.Code,
+                                icon = AppIcons.Code,
                                 title = strings.authorGithub,
                                 subtitle = AUTHOR_GITHUB_URL,
                                 onClick = {
@@ -216,7 +209,7 @@ fun AuthorScreen(
                                 }
                             ),
                             SettingsRow(
-                                icon = Icons.Default.Folder,
+                                icon = AppIcons.Folder,
                                 title = strings.authorRepo,
                                 subtitle = PROJECT_REPO_URL,
                                 onClick = {
@@ -225,7 +218,7 @@ fun AuthorScreen(
                             ),
                             // 與上面三列同一款式：一條可點的列，收款碼在下一頁。
                             SettingsRow(
-                                icon = Icons.Default.Favorite,
+                                icon = AppIcons.Favorite,
                                 title = strings.authorSupportTitle,
                                 subtitle = strings.authorSupportEntry,
                                 onClick = onOpenSupport
@@ -240,8 +233,8 @@ fun AuthorScreen(
                         text = listOf(strings.appName, versionName)
                             .filter { it.isNotBlank() }
                             .joinToString(" "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MochiTheme.textStyles.bodySmall,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )

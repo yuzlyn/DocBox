@@ -23,7 +23,9 @@ import ui.feice.mochi.theme.MochiTheme
  * | Material3                         | 這裡用                                    |
  * |-----------------------------------|-------------------------------------------|
  * | `Text`                            | `ui.feice.mochi.basic.Text`（參數同名）    |
- * | `Icon(Icons.X)`                   | `MochiIonicon(AppIcons.X)`（見 AppIcons）  |
+ * | `MochiIonicon(
+name = Icons.X
+)`                   | `MochiIonicon(AppIcons.X)`（見 AppIcons）  |
  * | `IconButton`                      | `MochiIconButton`                         |
  * | `FilledTonalIconButton`           | `MochiIconButton(style = Tonal)`          |
  * | `Scaffold + TopAppBar`            | `MochiCompactTitleScaffold`               |

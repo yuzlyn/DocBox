@@ -25,20 +25,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiSegmentedControl
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,7 +81,6 @@ private enum class StatsRange(val days: Long) {
  *
  * 版面在大螢幕上收斂到 840dp：熱力圖與排行榜都是橫向資訊，鋪滿整片平板反而更難掃視。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
     snapshot: StatsSnapshot,
@@ -291,22 +287,22 @@ private fun StatsHeader(
         horizontalArrangement = Arrangement.spacedBy(Space.s150)
     ) {
         if (showMenu) {
-            RailButton(icon = Icons.Default.Menu, description = strings.menu, onClick = onOpenDrawer)
+            RailButton(icon = AppIcons.Menu, description = strings.menu, onClick = onOpenDrawer)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = strings.statsTitle,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.headlineSmall,
+                color = MochiTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.labelMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
         RailButton(
-            icon = Icons.Default.Tune,
+            icon = AppIcons.Tune,
             description = strings.statsSettingsTitle,
             onClick = onOpenStatsSettings
         )
@@ -327,9 +323,9 @@ private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: ()
     val strings = LocalAppStrings.current
     Appear(index = 0) {
         Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = MochiTheme.shapes.extraLarge,
+            color = MochiTheme.colorScheme.secondaryContainer,
+            contentColor = MochiTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -350,15 +346,15 @@ private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: ()
                         } else {
                             strings.statsGreeting(nickname)
                         },
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MochiTheme.textStyles.headlineSmall,
+                        color = MochiTheme.colorScheme.onSecondaryContainer,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = strings.statsGreetingHint,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                        style = MochiTheme.textStyles.bodyMedium,
+                        color = MochiTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                         maxLines = 2
                     )
                 }
@@ -372,29 +368,29 @@ private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: ()
 private fun HeroCard(seconds: Long, summary: String) {
     val strings = LocalAppStrings.current
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MochiTheme.shapes.large,
+        color = MochiTheme.colorScheme.primaryContainer,
+        contentColor = MochiTheme.colorScheme.onPrimaryContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(Space.s300)) {
             Text(
                 text = strings.statsReadingTime,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                style = MochiTheme.textStyles.labelLarge,
+                color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
             )
             Text(
                 text = strings.statsDuration(seconds),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MochiTheme.textStyles.displaySmall,
+                color = MochiTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(Space.s100))
             Text(
                 text = summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.86f)
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.86f)
             )
         }
     }
@@ -403,21 +399,21 @@ private fun HeroCard(seconds: Long, summary: String) {
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MochiTheme.shapes.medium,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(Space.s200)) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MochiTheme.textStyles.headlineSmall,
+                color = MochiTheme.colorScheme.onSurface,
                 maxLines = 1
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MochiTheme.textStyles.labelMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -428,8 +424,8 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MochiTheme.shapes.large,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -438,8 +434,8 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.titleSmall,
+                color = MochiTheme.colorScheme.onSurface
             )
             content()
         }
@@ -449,12 +445,12 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun EmptyCard(title: String) {
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MochiTheme.shapes.large,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(Space.s300)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MochiTheme.textStyles.titleMedium)
         }
     }
 }
@@ -471,11 +467,11 @@ private fun StatsDisabled(title: String, body: String, action: String, onEnable:
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.s150)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MochiTheme.textStyles.titleLarge)
             Text(
                 text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
             Button(onClick = onEnable) { Text(action) }
         }
@@ -567,13 +563,13 @@ private fun DistributionStrip(values: List<Long>, startLabel: String, endLabel: 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = startLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.labelSmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = endLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.labelSmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -610,7 +606,7 @@ private fun HeatmapCard(
     }
 
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = MochiTheme.shapes.large,
         color = colors.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -620,7 +616,7 @@ private fun HeatmapCard(
         ) {
             Text(
                 text = LocalAppStrings.current.statsActivity,
-                style = MaterialTheme.typography.titleSmall,
+                style = MochiTheme.textStyles.titleSmall,
                 color = colors.onSurface
             )
 
@@ -641,9 +637,9 @@ private fun HeatmapCard(
                         Box(modifier = Modifier.heightIn(min = 14.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MochiTheme.textStyles.labelSmall,
                                 color = colors.onSurfaceVariant,
-                                fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.85f
+                                fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.85f
                             )
                         }
                     }
@@ -685,24 +681,24 @@ private fun HeatmapCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
             ) {
-                Text(less, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text(less, style = MochiTheme.textStyles.labelSmall, color = colors.onSurfaceVariant)
                 Spacer(modifier = Modifier.width(Space.s100))
                 (0..4).forEach { level ->
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 1.dp)
                             .size(10.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
+                            .clip(MochiTheme.shapes.extraSmall)
                             .background(levelColor(level))
                     )
                 }
                 Spacer(modifier = Modifier.width(Space.s100))
-                Text(more, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text(more, style = MochiTheme.textStyles.labelSmall, color = colors.onSurfaceVariant)
             }
 
             Text(
                 text = hint,
-                style = MaterialTheme.typography.bodySmall,
+                style = MochiTheme.textStyles.bodySmall,
                 color = colors.onSurfaceVariant
             )
         }
@@ -725,8 +721,8 @@ private fun MonthLabels(weeks: List<List<String>>, locale: Locale) {
             if (month != previous) {
                 Text(
                     text = StatsDates.monthLabel(week.first(), locale),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f,
+                    style = MochiTheme.textStyles.labelSmall,
+                    fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.8f,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false,
@@ -783,8 +779,8 @@ private fun RankingSection(
     val max = items.maxOfOrNull { it.value }?.coerceAtLeast(1L) ?: 1L
 
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MochiTheme.shapes.large,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -793,8 +789,8 @@ private fun RankingSection(
         ) {
             Text(
                 text = strings.statsRanking,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.titleSmall,
+                color = MochiTheme.colorScheme.onSurface
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
                 FilterChip(
@@ -802,8 +798,8 @@ private fun RankingSection(
                     onClick = { showBooks = true },
                     label = { Text(strings.statsRankingBooks) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        selectedContainerColor = MochiTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor = MochiTheme.colorScheme.onSecondaryContainer
                     )
                 )
                 FilterChip(
@@ -811,8 +807,8 @@ private fun RankingSection(
                     onClick = { showBooks = false },
                     label = { Text(strings.statsRankingDocs) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        selectedContainerColor = MochiTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor = MochiTheme.colorScheme.onSecondaryContainer
                     )
                 )
             }
@@ -856,11 +852,11 @@ private fun RankingRow(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
+        shape = MochiTheme.shapes.medium,
+        color = MochiTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MochiTheme.shapes.medium)
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -874,35 +870,35 @@ private fun RankingRow(
                     .clip(CircleShape)
                     .background(
                         if (rank <= 3) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            MochiTheme.colorScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                            MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         }
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = rank.toString(),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MochiTheme.textStyles.labelLarge,
                     color = if (rank <= 3) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        MochiTheme.colorScheme.onPrimaryContainer
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MochiTheme.colorScheme.onSurfaceVariant
                     }
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MochiTheme.textStyles.titleSmall,
+                    color = MochiTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = meta,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
                 Spacer(modifier = Modifier.height(Space.s75))
@@ -913,21 +909,21 @@ private fun RankingRow(
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                        .background(MochiTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(MochiTheme.colorScheme.primary)
                     )
                 }
             }
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MochiTheme.textStyles.labelLarge,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }

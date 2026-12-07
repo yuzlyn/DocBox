@@ -11,18 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -42,7 +36,6 @@ import com.yuzlyn.mdeditor.ui.theme.Space
 /**
  * 說明頁：把 README 直接放進 App，依當前語言顯示，頁尾附專案倉庫與作者 GitHub。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HelpScreen(
     language: AppLanguage,
@@ -60,18 +53,18 @@ fun HelpScreen(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets.statusBars,
-                title = { Text(strings.help, style = MaterialTheme.typography.titleLarge) },
+                title = { Text(strings.help, style = MochiTheme.textStyles.titleLarge) },
                 navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = MochiTheme.colorScheme.surface,
+                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MochiTheme.colorScheme.onSurface
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
@@ -88,8 +81,8 @@ fun HelpScreen(
                 // 段落間距 16dp、區塊之間 32dp，眼睛才會把這幾段讀成同一篇文章。
                 Text(
                     text = strings.appName,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MochiTheme.textStyles.headlineMedium,
+                    color = MochiTheme.colorScheme.onSurface
                 )
 
                 Column(
@@ -100,8 +93,8 @@ fun HelpScreen(
                         Appear(index = index) {
                             Text(
                                 text = paragraph,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MochiTheme.textStyles.bodyMedium,
+                                color = MochiTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -111,13 +104,13 @@ fun HelpScreen(
                     title = doc.linksTitle,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.Link,
+                            icon = AppIcons.Link,
                             title = doc.repoLabel,
                             subtitle = PROJECT_REPO_URL,
                             onClick = { uriHandler.openUri(PROJECT_REPO_URL) }
                         ),
                         SettingsRow(
-                            icon = Icons.Default.Person,
+                            icon = AppIcons.Person,
                             title = doc.githubLabel,
                             subtitle = strings.authorRole,
                             onClick = onOpenAuthor
@@ -129,39 +122,39 @@ fun HelpScreen(
                 // 這一行也不能跟著刪。壓成 labelSmall，讀起來是註腳而不是正文。
                 Text(
                     text = doc.credit,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
                 // 更新檢查的邊界說明：與版本號排在同一段小字裡，
                 // 讓「這個程式會連到哪裡」和「你現在裝的是哪一版」讀起來是同一件事。
                 Text(
                     text = doc.updateNotice,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
                 // 詞庫的邊界：匯入的是「別人的檔案」，查詞卻不該把選取的字送出去。
                 // 和上面那段排在一起，讀者一次看完「會連到哪裡、檔案去哪裡」。
                 Text(
                     text = doc.dictionaryNotice,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
                 // 授權聲明：GPLv3 要求隨程式提供授權資訊；完整條文在 assets/licenses。
                 Text(
                     text = doc.licenseNotice,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
                 Text(
                     text = listOf(strings.appName, versionName)
                         .filter { it.isNotBlank() }
                         .joinToString(" "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.bodySmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )

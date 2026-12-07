@@ -52,35 +52,25 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiProgressBar
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.rememberMochiToastState
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -179,7 +169,7 @@ fun LibraryScreen(
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     val library = remember { BookLibrary(context) }
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
 
     // 與「全部筆記」同一個判斷：平板橫屏才展開側欄，豎屏收回頂欄形態。
     val expanded = useExpandedSideBar()
@@ -338,12 +328,12 @@ fun LibraryScreen(
     val fabSize = Space.s700 * 1.5f
     val fabIconRotation by animateFloatAsState(
         targetValue = if (fabMenuOpen) 45f else 0f,
-        animationSpec = motion.defaultSpatialSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "lib-fab-icon"
     )
     val fabCorner by animateDpAsState(
         targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        animationSpec = motion.defaultSpatialSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "lib-fab-corner"
     )
     val fabScrim by animateFloatAsState(
@@ -381,7 +371,7 @@ fun LibraryScreen(
     if (showSortSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSortSheet = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MochiTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
                 modifier = Modifier
@@ -390,8 +380,8 @@ fun LibraryScreen(
             ) {
                 Text(
                     text = strings.sortTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MochiTheme.textStyles.titleLarge,
+                    color = MochiTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(Space.s150))
                 listOf(
@@ -418,8 +408,8 @@ fun LibraryScreen(
                         Spacer(modifier = Modifier.size(Space.s150))
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MochiTheme.textStyles.bodyLarge,
+                            color = MochiTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -432,7 +422,7 @@ fun LibraryScreen(
     if (showFolderPanel) {
         ModalBottomSheet(
             onDismissRequest = onDismissFolderPanel,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MochiTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
                 modifier = Modifier
@@ -443,14 +433,14 @@ fun LibraryScreen(
             ) {
                 Text(
                     text = strings.libraryManageFolders,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MochiTheme.textStyles.titleLarge,
+                    color = MochiTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(Space.s100))
                 Text(
                     text = strings.libraryFolderHint,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.bodyMedium,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(Space.s150))
 
@@ -466,8 +456,8 @@ fun LibraryScreen(
                 if (folders.isEmpty()) {
                     Text(
                         text = strings.libraryNoFolderYet,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MochiTheme.textStyles.bodyMedium,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = Space.s200)
                     )
                 }
@@ -489,16 +479,16 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.s150)
                 ) {
-                    Icon(
-                        Icons.Default.CreateNewFolder,
+                    MochiIonicon(
+name = AppIcons.CreateNewFolder,
                         contentDescription = null,
                         modifier = Modifier.size(Space.s250),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                        tint = MochiTheme.colorScheme.primary
+)
                     Text(
                         text = strings.libraryNewFolder,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MochiTheme.textStyles.bodyLarge,
+                        color = MochiTheme.colorScheme.primary
                     )
                 }
                 Spacer(modifier = Modifier.height(Space.s300))
@@ -523,8 +513,8 @@ fun LibraryScreen(
             dismissButton = {
                 TextButton(onClick = { pendingFolderRemoval = null }) { Text(strings.cancel) }
             },
-            shape = MaterialTheme.shapes.extraLarge,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            shape = MochiTheme.shapes.extraLarge,
+            containerColor = MochiTheme.colorScheme.surfaceContainerHigh
         )
     }
 
@@ -533,7 +523,7 @@ fun LibraryScreen(
         // 因為它是被 NavDisplay 畫進去的，換頁時只有這一塊在動。
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MochiTheme.colorScheme.surface,
             floatingActionButton = {
                 Column(
                     horizontalAlignment = Alignment.End,
@@ -542,11 +532,11 @@ fun LibraryScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.End) {
                         val entries = listOf(
-                            FabMenuEntry(Icons.Default.CreateNewFolder, strings.libraryNewFolder) {
+                            FabMenuEntry(AppIcons.CreateNewFolder, strings.libraryNewFolder) {
                                 fabMenuOpen = false
                                 pickFolder.launch(null)
                             },
-                            FabMenuEntry(Icons.AutoMirrored.Filled.MenuBook, strings.libraryImport) {
+                            FabMenuEntry(AppIcons.MenuBook, strings.libraryImport) {
                                 fabMenuOpen = false
                                 pickFile.launch(BookFormat.pickerMimeTypes)
                             }
@@ -565,8 +555,8 @@ fun LibraryScreen(
                         onClick = { fabMenuOpen = !fabMenuOpen },
                         modifier = Modifier.size(fabSize),
                         shape = RoundedCornerShape(fabCorner),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = MochiTheme.colorScheme.primaryContainer,
+                        contentColor = MochiTheme.colorScheme.onPrimaryContainer,
                         elevation = FloatingActionButtonDefaults.elevation(
                             defaultElevation = Space.s0,
                             pressedElevation = Space.s50,
@@ -574,13 +564,13 @@ fun LibraryScreen(
                             hoveredElevation = Space.s0
                         )
                     ) {
-                        Icon(
-                            Icons.Default.Add,
+                        MochiIonicon(
+name = AppIcons.Add,
                             contentDescription = strings.libraryImport,
                             modifier = Modifier
                                 .size(Space.s400)
                                 .rotate(fabIconRotation)
-                        )
+)
                     }
                 }
             }
@@ -614,17 +604,17 @@ fun LibraryScreen(
                         targetState = layout,
                         transitionSpec = {
                             (
-                                fadeIn(motion.defaultEffectsSpec()) +
+                                fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
                                     scaleIn(
                                         // 平板右窗格更宽，缩放要比手机克制（手机仍是 0.96）。
                                         initialScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = motion.defaultSpatialSpec()
+                                        animationSpec = MochiTheme.motionScheme.defaultSpatial
                                     )
                                 ).togetherWith(
-                                fadeOut(motion.fastEffectsSpec()) +
+                                fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
                                     scaleOut(
                                         targetScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = motion.fastSpatialSpec()
+                                        animationSpec = MochiTheme.motionScheme.fastSpatial
                                     )
                             )
                         },
@@ -657,9 +647,9 @@ fun LibraryScreen(
                                 // 與筆記卡同一組進出場：新增淡入、位置用 spatial 彈簧、
                                 // 刪除走 fast effects 先清掉，清單才不會瞬間塌陷。
                                 modifier = Modifier.animateItem(
-                                    fadeInSpec = motion.defaultEffectsSpec(),
-                                    placementSpec = motion.defaultSpatialSpec(),
-                                    fadeOutSpec = motion.fastEffectsSpec()
+                                    fadeInSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+                                    placementSpec = MochiTheme.motionScheme.defaultSpatial,
+                                    fadeOutSpec = MochiTheme.motionScheme.fastSpatialEffect
                                 )
                             ) {
                                 BookCard(
@@ -721,7 +711,7 @@ fun LibraryScreen(
                             ) + fadeIn(motion.slowEffectsSpec<Float>())
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = motion.fastSpatialSpec(),
+                                animationSpec = MochiTheme.motionScheme.fastSpatial,
                                 targetOffsetY = { -it / 3 }
                             ) + fadeOut(motion.fastEffectsSpec<Float>())
                         )
@@ -736,7 +726,9 @@ fun LibraryScreen(
                         ) {
                             // 分享直接送原檔；放在刪除左邊，位置與筆記頁一致。
                             IconButton(onClick = { shareSelectedBooks() }) {
-                                Icon(Icons.Default.Share, contentDescription = strings.share)
+                                MochiIonicon(
+name = AppIcons.Share, contentDescription = strings.share
+)
                             }
                         }
                     } else if (!expanded) {
@@ -763,7 +755,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = fabScrim }
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                            .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
@@ -794,7 +786,7 @@ private fun LibraryTopBar(
     onOpenProfile: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+    Surface(modifier = modifier.fillMaxWidth(), color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -811,14 +803,14 @@ private fun LibraryTopBar(
                     contentAlignment = Alignment.Center
                 ) {
                     RailButton(
-                        icon = Icons.Default.Menu,
+                        icon = AppIcons.Menu,
                         description = strings.menu,
                         onClick = onMenu
                     )
                 }
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = MochiTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .weight(1f)
                         // 和筆記頁同一個寬度節奏：左右各讓 4dp。
@@ -835,8 +827,8 @@ private fun LibraryTopBar(
                             if (query.isEmpty()) {
                                 Text(
                                     text = strings.bookSearch,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MochiTheme.textStyles.bodyLarge,
+                                    color = MochiTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -845,10 +837,10 @@ private fun LibraryTopBar(
                                 value = query,
                                 onValueChange = onQueryChange,
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                    color = MaterialTheme.colorScheme.onSurface
+                                textStyle = MochiTheme.textStyles.bodyLarge.copy(
+                                    color = MochiTheme.colorScheme.onSurface
                                 ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                cursorBrush = SolidColor(MochiTheme.colorScheme.primary),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .align(Alignment.CenterStart)
@@ -862,22 +854,22 @@ private fun LibraryTopBar(
                         ) {
                             if (query.isNotEmpty()) {
                                 CircleIconButton(
-                                    icon = Icons.Default.Close,
+                                    icon = AppIcons.Close,
                                     description = strings.clear,
                                     onClick = { onQueryChange("") }
                                 )
                             }
                             CircleIconButton(
                                 icon = if (layout == NoteLayout.MASONRY) {
-                                    Icons.AutoMirrored.Rounded.ViewList
+                                    AppIcons.ViewList
                                 } else {
-                                    Icons.Rounded.GridView
+                                    AppIcons.GridView
                                 },
                                 description = strings.toggleLayout,
                                 onClick = onToggleLayout
                             )
                             CircleIconButton(
-                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                icon = AppIcons.Sort,
                                 description = strings.sort,
                                 onClick = onOpenSort
                             )
@@ -918,17 +910,17 @@ private fun FolderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s150)
     ) {
-        Icon(
-            Icons.Default.FolderOpen,
+        MochiIonicon(
+name = AppIcons.FolderOpen,
             contentDescription = null,
             modifier = Modifier.size(Space.s250),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            tint = MochiTheme.colorScheme.onSurfaceVariant
+)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MochiTheme.textStyles.bodyLarge,
+                color = MochiTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -938,26 +930,25 @@ private fun FolderRow(
                 } else {
                     strings.libraryFolderBooks(count)
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MochiTheme.textStyles.bodySmall,
                 color = if (denied) {
-                    MaterialTheme.colorScheme.error
+                    MochiTheme.colorScheme.error
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    MochiTheme.colorScheme.onSurfaceVariant
                 },
                 maxLines = 2
             )
         }
         IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
-            Icon(
-                Icons.Default.DeleteOutline,
+            MochiIonicon(
+name = AppIcons.DeleteOutline,
                 contentDescription = strings.delete,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                tint = MochiTheme.colorScheme.onSurfaceVariant
+)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BookCard(
     book: ShelfBook,
@@ -977,11 +968,11 @@ private fun BookCard(
     // 選中只換容器色，與 NoteCard 完全一致；走 effects spring，取消選取不會跳色。
     val container by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            MochiTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.defaultSpatialEffect,
         label = "book-container"
     )
     Surface(
@@ -1010,16 +1001,16 @@ private fun BookCard(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s100)
         ) {
-            Icon(
-                Icons.AutoMirrored.Filled.MenuBook,
+            MochiIonicon(
+name = AppIcons.MenuBook,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250),
-                tint = MaterialTheme.colorScheme.primary
-            )
+                tint = MochiTheme.colorScheme.primary
+)
             Text(
                 text = book.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MochiTheme.textStyles.titleLarge,
+                color = MochiTheme.colorScheme.onSurface,
                 maxLines = if (compact) 1 else 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1038,8 +1029,8 @@ private fun BookCard(
                         append(folderName)
                     }
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MochiTheme.textStyles.bodySmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1064,15 +1055,15 @@ private fun LibraryEmpty(
             verticalArrangement = Arrangement.spacedBy(Space.s150),
             modifier = Modifier.widthIn(max = 320.dp)
         ) {
-            Icon(
-                Icons.AutoMirrored.Filled.MenuBook,
+            MochiIonicon(
+name = AppIcons.MenuBook,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                tint = MochiTheme.colorScheme.onSurfaceVariant
+)
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.titleMedium,
+                color = MochiTheme.colorScheme.onSurface
             )
         }
     }

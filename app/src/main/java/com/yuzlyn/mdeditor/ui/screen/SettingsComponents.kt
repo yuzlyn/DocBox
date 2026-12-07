@@ -12,14 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,7 +66,6 @@ internal fun segmentedShape(
 }
 
 /** 一行設定項：雙行高 72dp，無陰影，水波紋貼合該行分段圓角。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SegmentedListItem(
     shape: RoundedCornerShape,
@@ -76,7 +75,7 @@ internal fun SegmentedListItem(
     val contentEnabled = row.enabled || !row.dimWhenDisabled
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MochiTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             // 原生 ripple 不受外層 clip 影響，改用自繪且依分段圓角裁切的波紋。
@@ -103,50 +102,50 @@ internal fun SegmentedListItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.s200)
         ) {
-            Icon(
-                row.icon,
+            MochiIonicon(
+name = row.icon,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250),
                 tint = if (contentEnabled) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    MochiTheme.colorScheme.onSurfaceVariant
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                 }
-            )
+)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = row.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MochiTheme.textStyles.titleMedium,
                     color = if (contentEnabled) {
-                        MaterialTheme.colorScheme.onSurface
+                        MochiTheme.colorScheme.onSurface
                     } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        MochiTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                     }
                 )
                 if (row.subtitle.isNotBlank()) {
                     Text(
                         text = row.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MochiTheme.textStyles.bodySmall,
                         color = if (contentEnabled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MochiTheme.colorScheme.onSurfaceVariant
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                            MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                         }
                     )
                 }
             }
             row.trailing?.invoke()
             if (row.showChevron) {
-                Icon(
-                    Icons.Default.ChevronRight,
+                MochiIonicon(
+name = AppIcons.ChevronRight,
                     contentDescription = null,
                     modifier = Modifier.size(Space.s250),
                     tint = if (contentEnabled) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    MochiTheme.colorScheme.onSurfaceVariant
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                 }
-                )
+)
             }
         }
     }
@@ -158,13 +157,13 @@ internal fun SegmentedListGroup(
     title: String,
     rows: List<SettingsRow>
 ) {
-    val outer = MaterialTheme.shapes.large.topStart
-    val inner = MaterialTheme.shapes.extraSmall.topStart
+    val outer = MochiTheme.shapes.large.topStart
+    val inner = MochiTheme.shapes.extraSmall.topStart
     Column(verticalArrangement = Arrangement.spacedBy(Space.s100)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            style = MochiTheme.textStyles.labelLarge,
+            color = MochiTheme.colorScheme.primary,
             modifier = Modifier.padding(start = Space.s200)
         )
         Column(verticalArrangement = Arrangement.spacedBy(Space.s25)) {
@@ -213,10 +212,10 @@ internal fun RadioLabel(text: String, selected: Boolean) {
     Text(
         text = text,
         style = if (selected) {
-            MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+            MochiTheme.textStyles.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
         } else {
-            MaterialTheme.typography.bodyLarge
+            MochiTheme.textStyles.bodyLarge
         },
-        color = MaterialTheme.colorScheme.onSurface
+        color = MochiTheme.colorScheme.onSurface
     )
 }

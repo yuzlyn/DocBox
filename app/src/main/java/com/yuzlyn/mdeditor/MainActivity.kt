@@ -30,10 +30,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import ui.feice.mochi.theme.MochiTheme
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -128,7 +128,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 class MainActivity : ComponentActivity() {
 
     private val fileViewModel: FileViewModel by viewModels()
@@ -255,7 +254,7 @@ class MainActivity : ComponentActivity() {
                 val strings = LocalAppStrings.current
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.surface
+                    color = MochiTheme.colorScheme.surface
                 ) {
                     val notes by fileViewModel.notes.collectAsState()
                     val stats by fileViewModel.stats.collectAsState()
@@ -274,7 +273,7 @@ class MainActivity : ComponentActivity() {
                     // 若從 onCreate 起算，App 自己這一段往往只剩一瞬，等於沒播。
                     val splashShownAt = remember { SystemClock.uptimeMillis() }
                     if (settingsLoaded) {
-                        val surfaceColor = MaterialTheme.colorScheme.surface.toArgb()
+                        val surfaceColor = MochiTheme.colorScheme.surface.toArgb()
                         SideEffect {
                             // 只記底色與字形：開屏標誌就是桌面上那顆別名圖示，
                             // 由系統元件管理，不必（也不能）快照顏色。
@@ -450,7 +449,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val motion = MaterialTheme.motionScheme
+                    val motion = MochiTheme.motionScheme
                     // 平板（横屏、侧栏在位）与手机用**两套**转场：手机那套一个字都不动。
                     val wideSidebar = useExpandedSideBar()
                     val defaultEffects = motion.defaultEffectsSpec<Float>()
@@ -1107,17 +1106,17 @@ class MainActivity : ComponentActivity() {
                             // - 手机/竖屏：淡入 + 1/6 屏的横向位移。位移量小到不需要重建图层，
                             //   却保留了「这一页是从右边推进来的」方向感（M3 shared axis X 的轻量版）。
                             if (wideSidebar) {
-                                fadeIn(motion.defaultEffectsSpec()) togetherWith
-                                        fadeOut(motion.fastEffectsSpec())
+                                fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) togetherWith
+                                        fadeOut(MochiTheme.motionScheme.fastSpatialEffect)
                             } else {
                                 (
                                     slideInHorizontally(
-                                        animationSpec = motion.defaultSpatialSpec(),
+                                        animationSpec = MochiTheme.motionScheme.defaultSpatial,
                                         initialOffsetX = { it / 6 }
                                     ) + fadeIn(motion.defaultEffectsSpec<Float>())
                                     ).togetherWith(
                                     slideOutHorizontally(
-                                        animationSpec = motion.fastSpatialSpec(),
+                                        animationSpec = MochiTheme.motionScheme.fastSpatial,
                                         targetOffsetX = { it / 6 }
                                     ) + fadeOut(motion.fastEffectsSpec<Float>())
                                 )
@@ -1165,7 +1164,7 @@ class MainActivity : ComponentActivity() {
                                 splashSnapshot.glyph
                             },
                             surface = if (settingsLoaded) {
-                                MaterialTheme.colorScheme.surface
+                                MochiTheme.colorScheme.surface
                             } else {
                                 Color(splashSnapshot.surface)
                             },

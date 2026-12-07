@@ -11,41 +11,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Note
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.FormatLineSpacing
-import androidx.compose.material.icons.filled.GridOn
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SdCard
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Wallpaper
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -213,14 +193,14 @@ fun SettingsScreen(
                     BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = MochiTheme.colorScheme.surface,
+                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MochiTheme.colorScheme.onSurface
                 )
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
@@ -238,13 +218,13 @@ SegmentedListGroup(
                     title = strings.theme,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.Palette,
+                            icon = AppIcons.Palette,
                             title = strings.theme,
                             subtitle = themeSubtitle,
                             onClick = onOpenTheme
                         ),
                         SettingsRow(
-                            icon = Icons.Default.DarkMode,
+                            icon = AppIcons.DarkMode,
                             title = strings.darkMode,
                             subtitle = darkSubtitle,
                             onClick = onOpenDarkMode
@@ -252,13 +232,13 @@ SegmentedListGroup(
                         // 字型與筆記背景各有自己的子頁：一個管「字長什麼樣」，
                         // 一個管「紙長什麼樣」，都不適合擠在主題頁裡當一段選項。
                         SettingsRow(
-                            icon = Icons.Default.TextFields,
+                            icon = AppIcons.TextFields,
                             title = strings.font,
                             subtitle = fontSubtitle,
                             onClick = onOpenFont
                         ),
                         SettingsRow(
-                            icon = Icons.Default.Wallpaper,
+                            icon = AppIcons.Wallpaper,
                             title = strings.noteBackgroundPage,
                             subtitle = backgroundSubtitle,
                             onClick = onOpenNoteBackground
@@ -272,7 +252,7 @@ SegmentedListGroup(
                     title = strings.layout,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.SwapVert,
+                            icon = AppIcons.SwapVert,
                             title = strings.defaultLayout,
                             subtitle = if (settings.verticalLayout) {
                                 strings.verticalLayoutLabel
@@ -283,7 +263,7 @@ SegmentedListGroup(
                         ),
                         // 行號是直接切換的開關，不像排版那樣再開一層子頁面。
                         SettingsRow(
-                            icon = Icons.Default.FormatListNumbered,
+                            icon = AppIcons.FormatListNumbered,
                             title = strings.lineNumbersLabel,
                             subtitle = strings.lineNumbersSummary,
                             showChevron = false,
@@ -311,7 +291,7 @@ SegmentedListGroup(
                     title = strings.folderSection,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.SdCard,
+                            icon = AppIcons.SdCard,
                             title = strings.changeFolder,
                             subtitle = strings.folderSectionHint,
                             onClick = onChangeFolder
@@ -325,7 +305,7 @@ SegmentedListGroup(
                     title = strings.dictionaries,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            icon = AppIcons.MenuBook,
                             title = strings.dictionaryManage,
                             subtitle = strings.dictionarySubtitle,
                             onClick = onOpenDictionaries
@@ -346,8 +326,8 @@ SegmentedListGroup(
                         val selected = settings.homeTarget == target
                         SettingsRow(
                             icon = when (target) {
-                                HomeTarget.NOTES -> Icons.AutoMirrored.Filled.Note
-                                else -> Icons.AutoMirrored.Filled.MenuBook
+                                HomeTarget.NOTES -> AppIcons.Note
+                                else -> AppIcons.MenuBook
                             },
                             title = label,
                             subtitle = if (selected) strings.startPageHint else "",
@@ -376,7 +356,7 @@ SegmentedListGroup(
                     title = strings.library,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.Refresh,
+                            icon = AppIcons.Refresh,
                             title = strings.libraryScan,
                             subtitle = strings.libraryScanHint,
                             showChevron = false,
@@ -400,9 +380,9 @@ SegmentedListGroup(
                         val selected = settings.guide == guide
                         SettingsRow(
                             icon = when (guide) {
-                                WritingGuide.NONE -> Icons.Default.CheckBoxOutlineBlank
-                                WritingGuide.RULED -> Icons.Default.FormatLineSpacing
-                                WritingGuide.GRID -> Icons.Default.GridOn
+                                WritingGuide.NONE -> AppIcons.CheckBoxOutlineBlank
+                                WritingGuide.RULED -> AppIcons.FormatLineSpacing
+                                WritingGuide.GRID -> AppIcons.GridOn
                             },
                             title = label,
                             subtitle = if (selected) strings.guideHint else "",
@@ -437,7 +417,7 @@ SegmentedListGroup(
                     title = strings.stats,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.Insights,
+                            icon = AppIcons.Insights,
                             title = strings.statsTitle,
                             subtitle = if (settings.statsEnabled) {
                                 strings.statsEnabledLabel
@@ -455,7 +435,7 @@ SegmentedListGroup(
                     title = strings.language,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.Translate,
+                            icon = AppIcons.Translate,
                             title = strings.language,
                             // 跟隨系統時直接寫出系統目前是哪一語，不必再點進去確認。
                             subtitle = if (settings.language == AppLanguage.SYSTEM) {
@@ -479,7 +459,7 @@ SegmentedListGroup(
                     title = strings.about,
                     rows = listOf(
                         SettingsRow(
-                            icon = Icons.Default.SystemUpdate,
+                            icon = AppIcons.SystemUpdate,
                             title = strings.checkUpdate,
                             subtitle = if (checkingUpdate) {
                                 strings.checkingUpdate

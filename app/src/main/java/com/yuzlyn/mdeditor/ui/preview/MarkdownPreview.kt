@@ -18,9 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -87,7 +86,6 @@ private fun WebView.installJsBridges(bridge: PreviewBridge, clipboard: PreviewCl
     addJavascriptInterface(clipboard, "AndroidClipboard")
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MarkdownPreview(
@@ -129,7 +127,7 @@ fun MarkdownPreview(
         readyState.value = true
     }
 
-    Box(modifier = modifier.background(MaterialTheme.colorScheme.surface)) {
+    Box(modifier = modifier.background(MochiTheme.colorScheme.surface)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->

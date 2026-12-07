@@ -60,55 +60,28 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FileOpen
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Html
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Notes
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.toShape
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiButtonGroup
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.rememberMochiToastState
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,8 +147,7 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.IconButtonDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -238,20 +210,20 @@ fun MainScreen(
     // 右下角加號的展開選單：一列檔案類型，點哪個開哪個。
     var fabMenuOpen by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val fabScale = motion.defaultSpatialSpec<Float>()
     val fabSlide = motion.defaultSpatialSpec<IntOffset>()
     val fabEffects = motion.defaultEffectsSpec<Float>()
     val fabIconRotation by animateFloatAsState(
         targetValue = if (fabMenuOpen) 45f else 0f,
-        animationSpec = motion.defaultSpatialSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "fab-icon"
     )
     // 展開時由圓角矩形變成正圓；用動畫中的圓角值，而不是換一個 shape。
     val fabSize = Space.s700 * 1.5f
     val fabCorner by animateDpAsState(
         targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        animationSpec = motion.defaultSpatialSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatial,
         label = "fab-corner"
     )
     val fabScrimAlpha by animateFloatAsState(
@@ -392,7 +364,7 @@ fun MainScreen(
     if (showSortSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSortSheet = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MochiTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
                 modifier = Modifier
@@ -401,8 +373,8 @@ fun MainScreen(
             ) {
                 Text(
                     text = strings.sortTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MochiTheme.textStyles.titleLarge,
+                    color = MochiTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(Space.s150))
                 listOf(
@@ -435,8 +407,8 @@ fun MainScreen(
                         Spacer(modifier = Modifier.width(Space.s150))
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MochiTheme.textStyles.bodyLarge,
+                            color = MochiTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -480,11 +452,11 @@ fun MainScreen(
                         // 收起只剩一次整體淡出，看起來就跟「直接消失」沒兩樣。
                         Column(horizontalAlignment = Alignment.End) {
                             val entries = listOf(
-                                FabMenuEntry(Icons.Default.FileOpen, strings.importDocument) {
+                                FabMenuEntry(AppIcons.FileOpen, strings.importDocument) {
                                     fabMenuOpen = false
                                     importLauncher.launch(ImportFormat.pickerMimeTypes)
                                 },
-                                FabMenuEntry(Icons.Default.Edit, strings.newNote) {
+                                FabMenuEntry(AppIcons.Edit, strings.newNote) {
                                     fabMenuOpen = false
                                     showNewNoteDialog = true
                                 }
@@ -503,8 +475,8 @@ fun MainScreen(
                             onClick = { fabMenuOpen = !fabMenuOpen },
                             modifier = Modifier.size(fabSize),
                             shape = RoundedCornerShape(fabCorner),
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            containerColor = MochiTheme.colorScheme.primaryContainer,
+                            contentColor = MochiTheme.colorScheme.onPrimaryContainer,
                             elevation = FloatingActionButtonDefaults.elevation(
                                 defaultElevation = Space.s0,
                                 pressedElevation = Space.s50,
@@ -512,19 +484,19 @@ fun MainScreen(
                                 hoveredElevation = Space.s0
                             )
                         ) {
-                            Icon(
-                                Icons.Default.Add,
+                            MochiIonicon(
+name = AppIcons.Add,
                                 contentDescription = strings.newNote,
                                 // 轉 45 度就變成叉：同一個圖示交代「再點一次收起」。
                                 modifier = Modifier
                                     .size(Space.s400)
                                     .rotate(fabIconRotation)
-                            )
+)
                         }
                     }
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MochiTheme.colorScheme.surface
         ) {
             // 頂欄為覆蓋層：內容頂端預留頂欄高度，頂欄上移時內容同步上移填補。
             val contentTopInset = if (expanded) {
@@ -571,19 +543,19 @@ fun MainScreen(
                             // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
                             transitionSpec = {
                                 (
-                                    fadeIn(motion.defaultEffectsSpec()) +
+                                    fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
                                             // 手机仍是原来的 0.96（这一条不改手机）。
                                             initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motion.defaultSpatialSpec()
+                                            animationSpec = MochiTheme.motionScheme.defaultSpatial
                                         )
                                     ).togetherWith(
-                                    fadeOut(motion.fastEffectsSpec()) +
+                                    fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motion.fastSpatialSpec()
+                                            animationSpec = MochiTheme.motionScheme.fastSpatial
                                         )
                                 )
                             },
@@ -612,9 +584,9 @@ fun MainScreen(
                                     index = index,
                                     enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = motion.defaultEffectsSpec(),
-                                        placementSpec = motion.defaultSpatialSpec(),
-                                        fadeOutSpec = motion.fastEffectsSpec()
+                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+                                        placementSpec = MochiTheme.motionScheme.defaultSpatial,
+                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatialEffect
                                     )
                                 ) {
                                     NotebookCard(
@@ -676,19 +648,19 @@ fun MainScreen(
                             // 只有 scale 沒有位移，819 個項目也不會整頁飛起來。
                             transitionSpec = {
                                 (
-                                    fadeIn(motion.defaultEffectsSpec()) +
+                                    fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
                                             // 手机仍是原来的 0.96（这一条不改手机）。
                                             initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motion.defaultSpatialSpec()
+                                            animationSpec = MochiTheme.motionScheme.defaultSpatial
                                         )
                                     ).togetherWith(
-                                    fadeOut(motion.fastEffectsSpec()) +
+                                    fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motion.fastSpatialSpec()
+                                            animationSpec = MochiTheme.motionScheme.fastSpatial
                                         )
                                 )
                             },
@@ -722,9 +694,9 @@ fun MainScreen(
                                     index = index,
                                     enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = motion.defaultEffectsSpec(),
-                                        placementSpec = motion.defaultSpatialSpec(),
-                                        fadeOutSpec = motion.fastEffectsSpec()
+                                        fadeInSpec = MochiTheme.motionScheme.defaultSpatialEffect,
+                                        placementSpec = MochiTheme.motionScheme.defaultSpatial,
+                                        fadeOutSpec = MochiTheme.motionScheme.fastSpatialEffect
                                     )
                                 ) {
                                     NoteCard(
@@ -760,10 +732,10 @@ fun MainScreen(
                     // 平板（expanded）平常沒有頂欄，但多選時一定要有：
                     // 否則長按選中之後沒有刪除入口，只能按返回取消。
                     visible = !expanded || selectedIds.isNotEmpty(),
-                    enter = fadeIn(motion.defaultEffectsSpec()) +
-                            slideInVertically(animationSpec = motion.defaultSpatialSpec()) { -it / 3 },
-                    exit = fadeOut(motion.fastEffectsSpec()) +
-                            slideOutVertically(animationSpec = motion.fastSpatialSpec()) { -it / 3 }
+                    enter = fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                            slideInVertically(animationSpec = MochiTheme.motionScheme.defaultSpatial) { -it / 3 },
+                    exit = fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                            slideOutVertically(animationSpec = MochiTheme.motionScheme.fastSpatial) { -it / 3 }
                 ) {
                 AnimatedContent(
                     modifier = Modifier
@@ -782,7 +754,7 @@ fun MainScreen(
                             ) + fadeIn(motion.slowEffectsSpec<Float>())
                             ).togetherWith(
                             slideOutVertically(
-                                animationSpec = motion.fastSpatialSpec(),
+                                animationSpec = MochiTheme.motionScheme.fastSpatial,
                                 targetOffsetY = { -it / 3 }
                             ) + fadeOut(motion.fastEffectsSpec<Float>())
                         )
@@ -805,12 +777,16 @@ fun MainScreen(
                             IconButton(onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.share) }
                             }) {
-                                Icon(Icons.Default.Share, contentDescription = strings.share)
+                                MochiIonicon(
+name = AppIcons.Share, contentDescription = strings.share
+)
                             }
                             IconButton(onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.export) }
                             }) {
-                                Icon(Icons.Default.SaveAlt, contentDescription = strings.export)
+                                MochiIonicon(
+name = AppIcons.SaveAlt, contentDescription = strings.export
+)
                             }
                         }
                     } else {
@@ -843,7 +819,7 @@ fun MainScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = fabScrimAlpha }
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                            .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
@@ -867,7 +843,7 @@ private fun HomeTopBar(
     onMenu: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    Surface(color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -886,7 +862,7 @@ private fun HomeTopBar(
                 ) {
                     // 和側欄按鈕同一種圓形遮罩，切到平板時不會覺得換了一套控制項。
                     RailButton(
-                        icon = Icons.Default.Menu,
+                        icon = AppIcons.Menu,
                         description = strings.menu,
                         onClick = onMenu
                     )
@@ -894,7 +870,7 @@ private fun HomeTopBar(
                 val searchInteraction = remember { MutableInteractionSource() }
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = MochiTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .weight(1f)
                         // 左右各讓 4dp：膠囊和兩側圓鈕之間留一道縫，
@@ -917,8 +893,8 @@ private fun HomeTopBar(
                     ) {
                         Text(
                             text = strings.searchNotes,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.bodyLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             modifier = Modifier.weight(1f)
                         )
@@ -931,15 +907,15 @@ private fun HomeTopBar(
                         ) {
                             CircleIconButton(
                                 icon = if (noteLayout == NoteLayout.MASONRY) {
-                                    Icons.AutoMirrored.Rounded.ViewList
+                                    AppIcons.ViewList
                                 } else {
-                                    Icons.Rounded.GridView
+                                    AppIcons.GridView
                                 },
                                 description = strings.toggleLayout,
                                 onClick = onToggleLayout
                             )
                             CircleIconButton(
-                                icon = Icons.Rounded.Sort,
+                                icon = AppIcons.Sort,
                                 description = strings.sort,
                                 onClick = onOpenSort
                             )
@@ -966,7 +942,6 @@ private fun HomeTopBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WelcomeState(innerPadding: PaddingValues, onChooseFolder: () -> Unit) {
     val strings = LocalAppStrings.current
@@ -987,38 +962,38 @@ private fun WelcomeState(innerPadding: PaddingValues, onChooseFolder: () -> Unit
                 modifier = Modifier
                     .size(Space.s900)
                     .background(
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = MochiTheme.colorScheme.primaryContainer,
                         shape = MaterialShapes.Cookie9Sided.toShape()
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Default.CreateNewFolder,
+                MochiIonicon(
+name = AppIcons.CreateNewFolder,
                     contentDescription = null,
                     modifier = Modifier.size(Space.s400),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                    tint = MochiTheme.colorScheme.onPrimaryContainer
+)
             }
             Text(
                 text = strings.welcomeTitle,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.headlineSmall,
+                color = MochiTheme.colorScheme.onSurface
             )
             Text(
                 text = strings.welcomeBody,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
             Button(
                 onClick = onChooseFolder,
-                shape = MaterialTheme.shapes.large,
+                shape = MochiTheme.shapes.large,
                 contentPadding = PaddingValues(horizontal = Space.s200, vertical = Space.s125)
             ) {
-                Icon(
-                    Icons.Default.CreateNewFolder,
+                MochiIonicon(
+name = AppIcons.CreateNewFolder,
                     contentDescription = null,
                     modifier = Modifier.size(Space.s250)
-                )
+)
                 Spacer(modifier = Modifier.width(Space.s100))
                 Text(strings.chooseFolder)
             }
@@ -1037,21 +1012,21 @@ private fun EmptyState(innerPadding: PaddingValues, title: String, hint: String)
             verticalArrangement = Arrangement.spacedBy(Space.s100),
             modifier = Modifier.padding(Space.s400)
         ) {
-            Icon(
-                Icons.Default.BookmarkBorder,
+            MochiIonicon(
+name = AppIcons.BookmarkBorder,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s800),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                tint = MochiTheme.colorScheme.onSurfaceVariant
+)
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MochiTheme.textStyles.bodyLarge,
+                color = MochiTheme.colorScheme.onSurface
             )
             Text(
                 text = hint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1090,18 +1065,18 @@ fun NoteCard(
     onLongClick: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
     val interactionSource = remember { MutableInteractionSource() }
     // 卡片不描邊：選中與否改由容器色表達。細邊在這套配色裡幾乎看不見，
     // 卻讓整頁多出一圈噪點；色塊分層已經足夠說明「這張被選中」。
     val containerColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            MochiTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MochiTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
         label = "card-container"
     )
 
@@ -1137,8 +1112,8 @@ fun NoteCard(
             if (showDetails && note.notebookTag.isNotBlank()) {
                 Text(
                     text = note.notebookTag,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.labelMedium,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1155,16 +1130,16 @@ fun NoteCard(
             if (note.content.isNotEmpty()) {
                 Text(
                     text = summaryOf(note.content.trimStart(), if (showDetails) 80 else 120),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.bodySmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     maxLines = if (showDetails) 3 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Text(
                 text = dateFormat.format(Date(note.lastModified)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.labelSmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1218,8 +1193,8 @@ private fun NoteTitle(title: String, format: ImportFormat?, maxLines: Int) {
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
+        style = MochiTheme.textStyles.titleLarge,
+        color = MochiTheme.colorScheme.onSurface,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         inlineContent = inlineContent
@@ -1258,12 +1233,13 @@ private fun FormatBadge(format: ImportFormat, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Icon(
+            MochiIonicon(
+
                 imageVector = format.icon,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s150)
-            )
-            Text(text = format.shortLabel, style = MaterialTheme.typography.labelSmall)
+)
+            Text(text = format.shortLabel, style = MochiTheme.textStyles.labelSmall)
         }
     }
 }
@@ -1271,12 +1247,12 @@ private fun FormatBadge(format: ImportFormat, modifier: Modifier = Modifier) {
 /** 每種格式的代表圖示；搭配短標籤一起看，不只是靠顏色分辨。 */
 private val ImportFormat.icon: ImageVector
     get() = when (this) {
-        ImportFormat.DOCX -> Icons.Default.Description
-        ImportFormat.PDF -> Icons.Default.PictureAsPdf
-        ImportFormat.MARKDOWN -> Icons.Default.Code
-        ImportFormat.TEXT -> Icons.Default.Notes
-        ImportFormat.EPUB, ImportFormat.MOBI, ImportFormat.AZW3 -> Icons.Default.MenuBook
-        ImportFormat.HTML -> Icons.Default.Html
+        ImportFormat.DOCX -> AppIcons.Description
+        ImportFormat.PDF -> AppIcons.PictureAsPdf
+        ImportFormat.MARKDOWN -> AppIcons.Code
+        ImportFormat.TEXT -> AppIcons.Notes
+        ImportFormat.EPUB, ImportFormat.MOBI, ImportFormat.AZW3 -> AppIcons.MenuBook
+        ImportFormat.HTML -> AppIcons.Html
     }
 
 @Composable
@@ -1313,36 +1289,36 @@ private fun NotebookCard(
         // 與「全部筆記」的 NoteCard 用同一個容器色（surfaceContainerLow）：
         // 兩頁是同一個層級的內容，卡片底色不一樣會像是不同元件。
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MochiTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s100)
         ) {
-            Icon(
-                Icons.Default.Folder,
+            MochiIonicon(
+name = AppIcons.Folder,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                tint = MochiTheme.colorScheme.onSurfaceVariant
+)
             Text(
                 text = name,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MochiTheme.textStyles.titleLarge,
+                color = MochiTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = strings.notesCount(count),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.bodySmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
             if (lastModified > 0L) {
                 Text(
                     text = dateFormat.format(Date(lastModified)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -1377,7 +1353,7 @@ fun NewNoteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.newNote, style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(strings.newNote, style = MochiTheme.textStyles.headlineSmall) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1392,8 +1368,8 @@ fun NewNoteDialog(
                 )
                 Text(
                     text = strings.notebookCategory,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelLarge,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
                 // 沒有任何既有筆記本時（例如剛把筆記刪光）不要放一個空群組：
                 // 空 ButtonGroup 量出來是 0 高，對話框會只剩標題與輸入框。
@@ -1441,8 +1417,8 @@ fun NewNoteDialog(
             ) { Text(strings.create) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MochiTheme.shapes.extraLarge,
+        containerColor = MochiTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = Space.s0
     )
 }

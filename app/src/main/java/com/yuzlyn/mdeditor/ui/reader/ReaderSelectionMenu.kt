@@ -11,15 +11,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,7 +93,7 @@ fun ReaderSelectionMenu(
                 .onSizeChanged { menuSize = it }
                 .widthIn(max = maxMenuWidth),
             shape = RoundedCornerShape(percent = 50),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = MochiTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
             shadowElevation = 6.dp
         ) {
@@ -103,9 +103,9 @@ fun ReaderSelectionMenu(
                     .padding(horizontal = Space.s50),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ReaderMenuAction(Icons.Default.ContentCopy, strings.copySelection, onCopy)
-                ReaderMenuAction(Icons.Default.SelectAll, strings.selectAll, onSelectAll)
-                ReaderMenuAction(Icons.Default.Search, strings.lookUp, onLookUp)
+                ReaderMenuAction(AppIcons.ContentCopy, strings.copySelection, onCopy)
+                ReaderMenuAction(AppIcons.SelectAll, strings.selectAll, onSelectAll)
+                ReaderMenuAction(AppIcons.Search, strings.lookUp, onLookUp)
             }
         }
     }
@@ -118,14 +118,15 @@ private fun ReaderMenuAction(icon: ImageVector, label: String, onClick: () -> Un
         onClick = onClick,
         modifier = Modifier.heightIn(min = 48.dp)
     ) {
-        Icon(
+        MochiIonicon(
+
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(Space.s200)
-        )
+)
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MochiTheme.textStyles.labelLarge,
             modifier = Modifier.padding(start = Space.s100)
         )
     }

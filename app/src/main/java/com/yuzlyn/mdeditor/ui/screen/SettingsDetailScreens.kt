@@ -29,18 +29,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -77,7 +74,6 @@ import com.yuzlyn.mdeditor.ui.theme.Space
 private val LocalDetailSectionIndex = compositionLocalOf { intArrayOf(0) }
 
 /** 子頁面通用骨架：返回頂欄 + 可滾動內容。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsDetailScaffold(
     title: String,
@@ -88,18 +84,18 @@ internal fun SettingsDetailScaffold(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets.statusBars,
-                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+                title = { Text(title, style = MochiTheme.textStyles.titleLarge) },
                 navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = null)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = MochiTheme.colorScheme.surface,
+                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MochiTheme.colorScheme.onSurface
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         val counter = remember { intArrayOf(0) }
         CompositionLocalProvider(LocalDetailSectionIndex provides counter) {
@@ -133,8 +129,8 @@ internal fun DetailSection(
         Column(verticalArrangement = Arrangement.spacedBy(Space.s100)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                style = MochiTheme.textStyles.labelLarge,
+                color = MochiTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = Space.s200)
             )
             Column(content = content)
@@ -189,7 +185,7 @@ private fun GlyphChoice(
                 .then(
                     if (selected) {
                         Modifier
-                            .border(Space.s25, MaterialTheme.colorScheme.primary, CircleShape)
+                            .border(Space.s25, MochiTheme.colorScheme.primary, CircleShape)
                             .padding(Space.s50)
                     } else {
                         Modifier.padding(Space.s50)
@@ -201,7 +197,7 @@ private fun GlyphChoice(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MochiTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -213,11 +209,11 @@ private fun GlyphChoice(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MochiTheme.textStyles.labelSmall,
             color = if (selected) {
-                MaterialTheme.colorScheme.primary
+                MochiTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                MochiTheme.colorScheme.onSurfaceVariant
             },
             maxLines = 1
         )
@@ -273,7 +269,7 @@ fun ThemeSettingsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         if (selected) {
-                            Text("✓", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Text("✓", color = Color.White, style = MochiTheme.textStyles.titleMedium)
                         }
                     }
                 }
@@ -306,8 +302,8 @@ fun ThemeSettingsScreen(
             Spacer(modifier = Modifier.height(Space.s150))
             Text(
                 text = strings.launcherIconHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MochiTheme.textStyles.bodySmall,
+                color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -327,7 +323,6 @@ fun ThemeSettingsScreen(
 }
 
 /** 深色模式子頁面。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DarkModeSettingsScreen(
     settings: AppSettings,
@@ -355,7 +350,6 @@ fun DarkModeSettingsScreen(
 }
 
 /** 預設排版子頁面：新筆記與還沒指定排版的筆記都套用這裡的選擇。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LayoutSettingsScreen(
     settings: AppSettings,
@@ -380,15 +374,14 @@ fun LayoutSettingsScreen(
         }
         Text(
             text = strings.layoutHint,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MochiTheme.textStyles.bodySmall,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Space.s200)
         )
     }
 }
 
 /** 語言子頁面。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LanguageSettingsScreen(
     settings: AppSettings,
@@ -413,8 +406,8 @@ fun LanguageSettingsScreen(
                                 text = strings.languageFollowSystemHint(
                                     AppLanguage.systemDefault().nativeName
                                 ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MochiTheme.textStyles.bodySmall,
+                                color = MochiTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {

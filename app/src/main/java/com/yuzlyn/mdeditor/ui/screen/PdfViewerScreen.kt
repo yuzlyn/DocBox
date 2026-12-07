@@ -20,20 +20,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.NoteAdd
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +64,6 @@ import kotlinx.coroutines.withContext
  * 也不必把整份文件一次載進記憶體——[LazyColumn] 只會渲染可見的幾頁。
  * PDF 無法在 App 內編輯，這裡只提供閱讀。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PdfViewerScreen(
     uriString: String,
@@ -134,13 +129,15 @@ fun PdfViewerScreen(
                 title = {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MochiTheme.textStyles.titleLarge,
                         maxLines = 1
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
+                        MochiIonicon(
+name = AppIcons.ArrowBack, contentDescription = strings.back
+)
                     }
                 },
                 actions = {
@@ -170,17 +167,19 @@ fun PdfViewerScreen(
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Icon(Icons.Default.NoteAdd, contentDescription = strings.pdfImportAsNote)
+                                MochiIonicon(
+name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
+)
                             }
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MochiTheme.colorScheme.surface
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         // 用局部變數接住：robust smart cast，避免在重組期間 renderer 被清空後 !! 炸掉。
         val activeRenderer = renderer
@@ -194,8 +193,8 @@ fun PdfViewerScreen(
             ) {
                 Text(
                     text = error ?: "",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
+                    style = MochiTheme.textStyles.bodyLarge,
+                    color = MochiTheme.colorScheme.error,
                     textAlign = TextAlign.Center
                 )
             }
@@ -213,7 +212,7 @@ fun PdfViewerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                    .background(MochiTheme.colorScheme.surfaceContainerLow),
                 contentPadding = PaddingValues(Space.s150),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)
             ) {
@@ -262,7 +261,7 @@ private fun PdfPage(renderer: PdfRenderer, pageIndex: Int, targetWidth: Int) {
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f / 1.414f)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(MochiTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
             CircularProgressIndicator()

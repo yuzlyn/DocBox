@@ -7,9 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -54,7 +53,6 @@ private const val LOGO_GROW = 0.08f
  * @param icon 別名圖示的點陣；取不到時退回用 [glyph] 畫在主題 primary 上。
  * @param finish 設為 true 後開始退場，動畫結束回呼 [onFinished]。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplashOverlay(
     icon: Drawable?,
@@ -64,7 +62,7 @@ fun SplashOverlay(
     onFinished: () -> Unit
 ) {
     val density = LocalDensity.current
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     // 別名圖示是自適應圖示（會自帶遮罩），點陣化之後就和桌面上那顆一模一樣。
     // 換算只做一次；取不到就留 null，走下面的退回畫法。
     val bitmap = remember(icon, density) {
@@ -79,8 +77,8 @@ fun SplashOverlay(
     val grow = remember { Animatable(0f) }
     LaunchedEffect(finish) {
         if (!finish) return@LaunchedEffect
-        launch { grow.animateTo(targetValue = 1f, animationSpec = motion.fastSpatialSpec()) }
-        fade.animateTo(targetValue = 1f, animationSpec = motion.fastEffectsSpec())
+        launch { grow.animateTo(targetValue = 1f, animationSpec = MochiTheme.motionScheme.fastSpatial) }
+        fade.animateTo(targetValue = 1f, animationSpec = MochiTheme.motionScheme.fastSpatialEffect)
         onFinished()
     }
 
@@ -124,14 +122,15 @@ fun SplashOverlay(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(LOGO_SIZE * 0.22f))
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(MochiTheme.colorScheme.primary)
                 ) {
-                    Icon(
+                    MochiIonicon(
+
                         painter = painterResource(glyph.foreground),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = MochiTheme.colorScheme.onPrimary,
                         modifier = Modifier.fillMaxSize()
-                    )
+)
                 }
             }
         }

@@ -1,9 +1,8 @@
 package com.yuzlyn.mdeditor.ui.component
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -30,6 +29,8 @@ val LocalSideBarPresent = staticCompositionLocalOf { false }
 fun BackNavigationIcon(onBack: () -> Unit, description: String? = null) {
     if (LocalSideBarPresent.current) return
     IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = description)
+        MochiIonicon(
+name = AppIcons.ArrowBack, contentDescription = description
+)
     }
 }

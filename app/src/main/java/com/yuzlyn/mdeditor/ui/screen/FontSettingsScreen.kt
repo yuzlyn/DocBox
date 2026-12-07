@@ -9,16 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +46,6 @@ import kotlinx.coroutines.withContext
  *
  * 每一列的預覽直接用該字型渲染自己的名字 —— 選字型這件事，看比讀有用。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FontSettingsScreen(
     settings: AppSettings,
@@ -77,8 +75,8 @@ fun FontSettingsScreen(
             if (fonts.isEmpty()) {
                 Text(
                     text = strings.fontEmpty,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.bodyMedium,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s150)
                 )
             }
@@ -94,27 +92,27 @@ fun FontSettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = font.displayName,
-                            style = MaterialTheme.typography.bodyLarge.copy(
+                            style = MochiTheme.textStyles.bodyLarge.copy(
                                 fontFamily = family
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MochiTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${font.fileName} · ${font.sizeBytes / 1024} KB",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.bodySmall,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     IconButton(onClick = { pendingDelete = font }) {
-                        Icon(
-                            Icons.Default.DeleteOutline,
+                        MochiIonicon(
+name = AppIcons.DeleteOutline,
                             contentDescription = strings.delete,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            tint = MochiTheme.colorScheme.onSurfaceVariant
+)
                     }
                 }
             }
@@ -136,22 +134,22 @@ fun FontSettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.s200)
             ) {
-                Icon(
-                    Icons.Default.Add,
+                MochiIonicon(
+name = AppIcons.Add,
                     contentDescription = null,
                     modifier = Modifier.size(Space.s250),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                    tint = MochiTheme.colorScheme.primary
+)
                 Column {
                     Text(
                         text = strings.fontImport,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MochiTheme.textStyles.bodyLarge,
+                        color = MochiTheme.colorScheme.primary
                     )
                     Text(
                         text = strings.fontImportHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MochiTheme.textStyles.bodySmall,
+                        color = MochiTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -10,25 +10,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +43,6 @@ import com.yuzlyn.mdeditor.ui.theme.Space
  * 下面四個子開關只有在總開關開著時才有意義，關著時全部禁用（不是隱藏）——
  * 讓使用者還看得到自己先前怎麼設定的，重新打開時不必重配。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsSettingsScreen(
     settings: AppSettings,
@@ -72,13 +63,13 @@ fun StatsSettingsScreen(
                     BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = MochiTheme.colorScheme.surface,
+                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MochiTheme.colorScheme.onSurface
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
@@ -95,7 +86,7 @@ fun StatsSettingsScreen(
                 title = strings.statsSettingsTitle,
                 rows = listOf(
                     toggleRow(
-                        icon = Icons.Default.BarChart,
+                        icon = AppIcons.BarChart,
                         title = strings.statsEnabledLabel,
                         subtitle = strings.statsEnabledSummary,
                         checked = enabled,
@@ -103,7 +94,7 @@ fun StatsSettingsScreen(
                         onCheckedChange = { onChange(settings.copy(statsEnabled = it)) }
                     ),
                     toggleRow(
-                        icon = Icons.Default.Schedule,
+                        icon = AppIcons.Schedule,
                         title = strings.statsTrackReading,
                         subtitle = strings.statsTrackReadingSummary,
                         checked = settings.statsTrackReading,
@@ -111,7 +102,7 @@ fun StatsSettingsScreen(
                         onCheckedChange = { onChange(settings.copy(statsTrackReading = it)) }
                     ),
                     toggleRow(
-                        icon = Icons.Default.EditNote,
+                        icon = AppIcons.EditNote,
                         title = strings.statsTrackDocuments,
                         subtitle = strings.statsTrackDocumentsSummary,
                         checked = settings.statsTrackDocuments,
@@ -119,7 +110,7 @@ fun StatsSettingsScreen(
                         onCheckedChange = { onChange(settings.copy(statsTrackDocuments = it)) }
                     ),
                     toggleRow(
-                        icon = Icons.Default.DateRange,
+                        icon = AppIcons.DateRange,
                         title = strings.statsShowHeatmap,
                         subtitle = "",
                         checked = settings.statsShowHeatmap,
@@ -127,7 +118,7 @@ fun StatsSettingsScreen(
                         onCheckedChange = { onChange(settings.copy(statsShowHeatmap = it)) }
                     ),
                     toggleRow(
-                        icon = Icons.Default.MenuBook,
+                        icon = AppIcons.MenuBook,
                         title = strings.statsShowRanking,
                         subtitle = "",
                         checked = settings.statsShowRanking,
@@ -141,7 +132,7 @@ fun StatsSettingsScreen(
                 title = strings.statsClearData,
                 rows = listOf(
                     SettingsRow(
-                        icon = Icons.Default.Delete,
+                        icon = AppIcons.Delete,
                         title = strings.statsClearData,
                         subtitle = strings.statsClearDataSummary,
                         showChevron = false,
@@ -165,7 +156,7 @@ fun StatsSettingsScreen(
                         onClear()
                     }
                 ) {
-                    Text(strings.statsClearData, color = MaterialTheme.colorScheme.error)
+                    Text(strings.statsClearData, color = MochiTheme.colorScheme.error)
                 }
             },
             dismissButton = {

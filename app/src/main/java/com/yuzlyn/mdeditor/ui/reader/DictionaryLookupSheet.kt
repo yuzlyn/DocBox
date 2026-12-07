@@ -20,19 +20,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,13 +103,13 @@ fun DictionaryLookupSheet(
                 Column(modifier = Modifier.padding(horizontal = Space.s200)) {
                     Text(
                         text = activeQuery.ifBlank { query },
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MochiTheme.textStyles.headlineSmall,
+                        color = MochiTheme.colorScheme.onSurface
                     )
                     Text(
                         text = kind.label(strings),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MochiTheme.textStyles.labelMedium,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = Space.s50)
                     )
                     Spacer(Modifier.height(Space.s150))
@@ -156,16 +153,16 @@ fun DictionaryLookupSheet(
                         ) {
                             Text(
                                 text = strings.dictionaryNoResult(activeQuery.ifBlank { query }),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MochiTheme.textStyles.titleMedium,
+                                color = MochiTheme.colorScheme.onSurface
                             )
                             val suggestions = result?.suggestions.orEmpty()
                             if (suggestions.isNotEmpty()) {
                                 Spacer(Modifier.height(Space.s150))
                                 Text(
                                     text = strings.dictionarySuggestions,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MochiTheme.textStyles.labelMedium,
+                                    color = MochiTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(Space.s100))
                                 FlowRow(
@@ -199,8 +196,8 @@ fun DictionaryLookupSheet(
                             item(key = "src-${hit.info.id}") {
                                 Text(
                                     text = hit.info.displayName(strings),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MochiTheme.textStyles.labelMedium,
+                                    color = MochiTheme.colorScheme.primary,
                                     modifier = Modifier.padding(top = Space.s150, bottom = Space.s50)
                                 )
                             }
@@ -217,16 +214,16 @@ fun DictionaryLookupSheet(
                                 ) {
                                     Text(
                                         text = entry.headword,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        style = MochiTheme.textStyles.titleMedium,
+                                        color = MochiTheme.colorScheme.onSurface
                                     )
                                     Spacer(Modifier.height(Space.s50))
                                     // 釋義可以選取複製：查到的例句、譯名常被拿去做筆記。
                                     SelectionContainer {
                                         Text(
                                             text = entry.definition,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            style = MochiTheme.textStyles.bodyMedium,
+                                            color = MochiTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -242,11 +239,12 @@ fun DictionaryLookupSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = onOpenDictionaries) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                        MochiIonicon(
+
+                            imageVector = AppIcons.MenuBook,
                             contentDescription = null,
                             modifier = Modifier.size(Space.s200)
-                        )
+)
                         Spacer(Modifier.width(Space.s100))
                         Text(strings.dictionaryManage)
                     }

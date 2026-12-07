@@ -8,8 +8,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -97,9 +96,9 @@ fun TaskCheckboxOverlay(
     val density = LocalDensity.current
     val touchPx = with(density) { TOUCH_SIZE.toPx() }
     val textLength = layout.layoutInput.text.length
-    val borderColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val fillColor = MaterialTheme.colorScheme.primary
-    val markColor = MaterialTheme.colorScheme.onPrimary
+    val borderColor = MochiTheme.colorScheme.onSurfaceVariant
+    val fillColor = MochiTheme.colorScheme.primary
+    val markColor = MochiTheme.colorScheme.onPrimary
 
     Box(modifier) {
         tasks.forEach { task ->
@@ -146,7 +145,6 @@ fun TaskCheckboxOverlay(
  *
  * 尺寸不變，所以同一行的文字不會因此重排。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TaskCheckMark(
     checked: Boolean,
@@ -154,20 +152,20 @@ private fun TaskCheckMark(
     fillColor: Color,
     markColor: Color
 ) {
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val fill by animateColorAsState(
         targetValue = if (checked) fillColor else Color.Transparent,
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
         label = "task-fill"
     )
     val stroke by animateColorAsState(
         targetValue = if (checked) fillColor else borderColor,
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
         label = "task-stroke"
     )
     val mark by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = motion.fastSpatialSpec(),
+        animationSpec = MochiTheme.motionScheme.fastSpatial,
         label = "task-mark"
     )
 

@@ -39,43 +39,22 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Note
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SdCard
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import com.yuzlyn.mdeditor.ui.theme.AppDivider
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiSidebarItem
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
+import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -118,27 +97,27 @@ fun RailButton(
     onClick: () -> Unit,
     emphasized: Boolean = false
 ) {
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     // 選中／取消選中走 effects spring：顏色不能彈，換頁的那一下才不會「啪」地跳色。
     val container by animateColorAsState(
         targetValue = if (emphasized) {
-            MaterialTheme.colorScheme.secondaryContainer
+            MochiTheme.colorScheme.secondaryContainer
         } else {
             // 本 App 的主題把 surface / surfaceContainer* 全部映射成同一個顏色，
             // 用 container 色階會「有遮罩但看不見」。改用 onSurface 的淡色疊加，
             // 任何背景、任何紙色下都保證有圓形底。
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         },
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
         label = "rail-container"
     )
     val content by animateColorAsState(
         targetValue = if (emphasized) {
-            MaterialTheme.colorScheme.onSecondaryContainer
+            MochiTheme.colorScheme.onSecondaryContainer
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            MochiTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
         label = "rail-content"
     )
     // 側欄與頂欄的圓鈕共用同一個按壓語言：縮放和按鈕自己的 state layer 各司其職。
@@ -174,8 +153,8 @@ fun CircleIconButton(
             .pressScale(interactionSource = interaction),
         interactionSource = interaction,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            containerColor = MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            contentColor = MochiTheme.colorScheme.onSurfaceVariant
         )
     ) {
         AnimatedIcon(icon = icon, description = description, iconSize = Space.s200)
@@ -190,29 +169,29 @@ fun CircleIconButton(
  * 不用 tween，速度差就是節奏。`SizeTransform(clip = false)` 讓 24dp/16dp 的
  * 圖示在縮放過程不會被按鈕的內容槽裁掉。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AnimatedIcon(icon: ImageVector, description: String, iconSize: Dp) {
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     AnimatedContent(
         targetState = icon,
         transitionSpec = {
             (
-                fadeIn(motion.defaultEffectsSpec()) +
-                    scaleIn(initialScale = 0.72f, animationSpec = motion.defaultSpatialSpec())
+                fadeIn(MochiTheme.motionScheme.defaultSpatialEffect) +
+                    scaleIn(initialScale = 0.72f, animationSpec = MochiTheme.motionScheme.defaultSpatial)
                 ).togetherWith(
-                fadeOut(motion.fastEffectsSpec()) +
-                    scaleOut(targetScale = 0.72f, animationSpec = motion.fastSpatialSpec())
+                fadeOut(MochiTheme.motionScheme.fastSpatialEffect) +
+                    scaleOut(targetScale = 0.72f, animationSpec = MochiTheme.motionScheme.fastSpatial)
                 ).using(SizeTransform(clip = false))
         },
         label = "rail-icon"
     ) { vector ->
-        Icon(
+        MochiIonicon(
+
             imageVector = vector,
             // 交叉淡出中的舊圖不再重複報讀，無障礙只留目前這一顆。
             contentDescription = if (vector == icon) description else null,
             modifier = Modifier.size(iconSize)
-        )
+)
     }
 }
 
@@ -232,7 +211,7 @@ fun SelectionTopBar(
     secondaryActions: @Composable RowScope.() -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
-    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface) {
+    Surface(modifier = modifier, color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -246,21 +225,23 @@ fun SelectionTopBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = strings.cancel)
+                    MochiIonicon(
+name = AppIcons.Close, contentDescription = strings.cancel
+)
                 }
                 Text(
                     text = strings.selectedCount(count),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MochiTheme.textStyles.titleMedium,
+                    color = MochiTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 secondaryActions()
                 IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Default.Delete,
+                    MochiIonicon(
+name = AppIcons.Delete,
                         contentDescription = strings.delete,
-                        tint = MaterialTheme.colorScheme.error
-                    )
+                        tint = MochiTheme.colorScheme.error
+)
                 }
             }
             Spacer(modifier = Modifier.height(Space.s150))
@@ -360,29 +341,29 @@ class HomeNav(
 
 /** 導覽組：去哪裡。統計可在設定裡關掉，關了就不長這一列。 */
 private fun HomeNav.primaryEntries(strings: AppStrings): List<DrawerEntry> = buildList {
-    add(DrawerEntry(Icons.AutoMirrored.Filled.Note, strings.allNotes, notesSelected, onOpenNotes))
-    add(DrawerEntry(Icons.Default.Folder, strings.notebooks, notebookSelected, onOpenNotebooks))
+    add(DrawerEntry(AppIcons.Note, strings.allNotes, notesSelected, onOpenNotes))
+    add(DrawerEntry(AppIcons.Folder, strings.notebooks, notebookSelected, onOpenNotebooks))
     add(
         DrawerEntry(
-            Icons.AutoMirrored.Filled.MenuBook,
+            AppIcons.MenuBook,
             strings.library,
             librarySelected,
             onOpenLibrary
         )
     )
     if (showStats) {
-        add(DrawerEntry(Icons.Default.Insights, strings.stats, statsSelected, onOpenStats))
+        add(DrawerEntry(AppIcons.Insights, strings.stats, statsSelected, onOpenStats))
     }
-    add(DrawerEntry(Icons.Default.FolderOpen, strings.libraryManageFolders, false, onManageFolders))
+    add(DrawerEntry(AppIcons.FolderOpen, strings.libraryManageFolders, false, onManageFolders))
 }
 
 /** 動作與設定組：不帶選中狀態，點完就離開（或開一個面板）。 */
 private fun HomeNav.secondaryEntries(strings: AppStrings): List<DrawerEntry> = listOf(
     // 「更換資料夾」搬到「設定」裡面了：側欄與抽屜只留真正的目的地。
-    DrawerEntry(Icons.Default.Settings, strings.settings, settingsSelected, onOpenSettings),
-    DrawerEntry(Icons.AutoMirrored.Filled.HelpOutline, strings.help, helpSelected, onOpenHelp),
+    DrawerEntry(AppIcons.Settings, strings.settings, settingsSelected, onOpenSettings),
+    DrawerEntry(AppIcons.HelpOutline, strings.help, helpSelected, onOpenHelp),
     // 作者頁排在說明之後、同一組裡：兩者都是「看資料」，但作者頁是獨立目的地。
-    DrawerEntry(Icons.Default.Person, strings.authorTitle, authorSelected, onOpenAuthor)
+    DrawerEntry(AppIcons.Person, strings.authorTitle, authorSelected, onOpenAuthor)
 )
 
 /**
@@ -436,7 +417,7 @@ fun HomeSideBar(
             .width(SideBarWidth),
         // M3 的區域配色：內容區用 `surface`，**導覽區用 `surface container`**。
         // 深色模式下兩者差 12 個 tone（8 對 20），一眼就看得出左邊是一條獨立的欄。
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = MochiTheme.colorScheme.surfaceContainer
     ) {
         Row(modifier = Modifier.fillMaxHeight()) {
             Column(
@@ -453,8 +434,8 @@ fun HomeSideBar(
                 // 只會讓人以為側欄還能再展開一次。
                 Text(
                     text = strings.appName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MochiTheme.textStyles.titleLarge,
+                    color = MochiTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = Space.s150, top = Space.s100)
@@ -479,7 +460,7 @@ fun HomeSideBar(
                         modifier = Modifier.padding(start = Space.s50)
                     ) {
                         RailButton(
-                            icon = Icons.Default.Search,
+                            icon = AppIcons.Search,
                             description = searchLabel,
                             onClick = {
                                 // 書庫的搜尋是就地過濾，展開成輸入框；其餘頁面直接跳搜尋頁。
@@ -493,15 +474,15 @@ fun HomeSideBar(
                         if (pageTools) {
                             RailButton(
                                 icon = if (layout == NoteLayout.MASONRY) {
-                                    Icons.AutoMirrored.Rounded.ViewList
+                                    AppIcons.ViewList
                                 } else {
-                                    Icons.Rounded.GridView
+                                    AppIcons.GridView
                                 },
                                 description = strings.toggleLayout,
                                 onClick = onToggleLayout
                             )
                             RailButton(
-                                icon = Icons.Rounded.Sort,
+                                icon = AppIcons.Sort,
                                 description = strings.sort,
                                 onClick = onOpenSort
                             )
@@ -556,15 +537,15 @@ fun HomeSideBar(
                     )
                     Text(
                         text = nickname.ifBlank { strings.profileTitle },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MochiTheme.textStyles.bodyMedium,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             VerticalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                color = MochiTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
         }
     }
@@ -594,7 +575,7 @@ private fun SideBarSearchField(
             .fillMaxWidth()
             .height(Space.s600),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        color = MochiTheme.colorScheme.surfaceContainerHigh
     ) {
         Row(
             modifier = Modifier
@@ -603,18 +584,18 @@ private fun SideBarSearchField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.s150)
         ) {
-            Icon(
-                Icons.Default.Search,
+            MochiIonicon(
+name = AppIcons.Search,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                tint = MochiTheme.colorScheme.onSurfaceVariant
+)
             Box(modifier = Modifier.weight(1f)) {
                 if (field.query.isEmpty()) {
                     Text(
                         text = field.placeholder,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MochiTheme.textStyles.bodyLarge,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -623,17 +604,17 @@ private fun SideBarSearchField(
                     value = field.query,
                     onValueChange = field.onQueryChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface
+                    textStyle = MochiTheme.textStyles.bodyLarge.copy(
+                        color = MochiTheme.colorScheme.onSurface
                     ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    cursorBrush = SolidColor(MochiTheme.colorScheme.primary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
                 )
             }
             CircleIconButton(
-                icon = Icons.Default.Close,
+                icon = AppIcons.Close,
                 description = LocalAppStrings.current.clear,
                 onClick = onClose
             )
@@ -646,7 +627,7 @@ private fun SideBarSearchField(
 private fun SideBarDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = Space.s100, vertical = Space.s50),
-        color = MaterialTheme.colorScheme.outlineVariant
+        color = MochiTheme.colorScheme.outlineVariant
     )
 }
 
@@ -663,23 +644,23 @@ private fun SideBarRow(
     selected: Boolean = false,
     onClick: () -> Unit
 ) {
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val container by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            MochiTheme.colorScheme.secondaryContainer
         } else {
             Color.Transparent
         },
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
         label = "sidebar-row-container"
     )
     val content by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
+            MochiTheme.colorScheme.onSecondaryContainer
         } else {
-            MaterialTheme.colorScheme.onSurface
+            MochiTheme.colorScheme.onSurface
         },
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = MochiTheme.motionScheme.defaultSpatialEffect,
         label = "sidebar-row-content"
     )
     val interaction = remember { MutableInteractionSource() }
@@ -703,15 +684,15 @@ private fun SideBarRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s150)
     ) {
-        Icon(
-            icon,
+        MochiIonicon(
+name = icon,
             contentDescription = null,
             modifier = Modifier.size(Space.s300),
             tint = content
-        )
+)
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MochiTheme.textStyles.labelLarge,
             color = content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -719,7 +700,6 @@ private fun SideBarRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FabMenuRow(
     entry: FabMenuEntry,
@@ -727,7 +707,7 @@ fun FabMenuRow(
     total: Int,
     expanded: Boolean
 ) {
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val visibility = remember { MutableTransitionState(false) }
 
     // 展開：order 0 先出；收起：倒過來，最後出來的那列最先收。
@@ -787,8 +767,8 @@ private fun FabMenuItem(
         // 統一最小寬度，整列右緣才會切齊，不會像階梯一樣參差。
         modifier = modifier.widthIn(min = 144.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = MochiTheme.colorScheme.secondaryContainer,
+        contentColor = MochiTheme.colorScheme.onSecondaryContainer,
         tonalElevation = Space.s0,
         shadowElevation = Space.s50
     ) {
@@ -797,12 +777,13 @@ private fun FabMenuItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.s150)
         ) {
-            Icon(
+            MochiIonicon(
+
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250)
-            )
-            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+)
+            Text(text = label, style = MochiTheme.textStyles.bodyLarge)
         }
     }
 }
@@ -836,7 +817,6 @@ private class DrawerEntry(
  *
  * @param notesSelected / notebooksSelected / librarySelected 目前所在的那一列（只亮一列）
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeDrawer(
     /**
@@ -851,7 +831,7 @@ fun HomeDrawer(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val isOpen = open.value
 
     // 初值跟著當下的 open 走，不是寫死 0：這個節點只有在 NavEntry 重建時才重新
@@ -868,7 +848,7 @@ fun HomeDrawer(
     LaunchedEffect(isOpen) {
         drawerProgress.animateTo(
             targetValue = if (isOpen) 1f else 0f,
-            animationSpec = motion.defaultSpatialSpec()
+            animationSpec = MochiTheme.motionScheme.defaultSpatial
         )
     }
     // 遮罩用 effects spring：進場 default、退場 fast。MD3 的序列化做法是
@@ -878,9 +858,9 @@ fun HomeDrawer(
         scrimAlpha.animateTo(
             targetValue = if (isOpen) 1f else 0f,
             animationSpec = if (isOpen) {
-                motion.defaultEffectsSpec()
+                MochiTheme.motionScheme.defaultSpatialEffect
             } else {
-                motion.fastEffectsSpec()
+                MochiTheme.motionScheme.fastSpatialEffect
             }
         )
     }
@@ -928,7 +908,7 @@ fun HomeDrawer(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = scrimAlpha.value.coerceIn(0f, 1f) }
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
                 .then(
                     if (isOpen) {
                         Modifier.clickable(
@@ -955,7 +935,7 @@ fun HomeDrawer(
                     // 鉗位：彈簧會短暫超過 1，不鉗的話整塊會被推到右邊、左緣露縫。
                     translationX = (drawerProgress.value.coerceIn(0f, 1f) - 1f) * size.width
                 },
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MochiTheme.colorScheme.surfaceContainerLow,
             // MD3 模態抽屜只在**靠內容那一側**做圓角，貼著螢幕的左緣是直角。
             shape = RoundedCornerShape(
                 topStart = Space.s0,
@@ -975,8 +955,8 @@ fun HomeDrawer(
             ) {
                 Text(
                     text = strings.appName,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MochiTheme.textStyles.headlineMedium,
+                    color = MochiTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(
                         start = Space.s300,
                         end = Space.s300,
@@ -992,7 +972,9 @@ fun HomeDrawer(
 
                 entries.forEachIndexed { index, entry ->
                     NavigationDrawerItem(
-                        icon = { Icon(entry.icon, contentDescription = null) },
+                        icon = { MochiIonicon(
+name = entry.icon, contentDescription = null
+) },
                         label = { Text(entry.label) },
                         selected = entry.selected,
                         onClick = entry.onClick,
@@ -1006,7 +988,7 @@ fun HomeDrawer(
                                 horizontal = Space.s300,
                                 vertical = Space.s100
                             ),
-                            color = MaterialTheme.colorScheme.outlineVariant
+                            color = MochiTheme.colorScheme.outlineVariant
                         )
                     }
                 }

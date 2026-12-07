@@ -19,28 +19,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,14 +136,14 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                     BackNavigationIcon(onBack = onBack, description = strings.back)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = MochiTheme.colorScheme.surface,
+                    scrolledContainerColor = MochiTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MochiTheme.colorScheme.onSurface
                 )
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
         ConstrainedContent(
             maxWidth = 720.dp,
@@ -166,14 +158,14 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
             ) {
                 Text(
                     text = strings.dictionaryImportHint,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.bodyMedium,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
                 Text(
                     text = strings.dictionarySubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.bodySmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
                 if (loading) {
@@ -186,8 +178,8 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(Space.s200))
                         Text(
                             text = strings.dictionaryLoading,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MochiTheme.textStyles.bodyMedium,
+                            color = MochiTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
@@ -196,7 +188,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                             title = strings.dictionaryBuiltin,
                             rows = builtins.map { info ->
                                 SettingsRow(
-                                    icon = Icons.AutoMirrored.Filled.MenuBook,
+                                    icon = AppIcons.MenuBook,
                                     title = info.displayName(strings),
                                     subtitle = listOf(
                                         info.kind.label(strings),
@@ -218,7 +210,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                             if (imported.isEmpty()) {
                                 add(
                                     SettingsRow(
-                                        icon = Icons.Default.Info,
+                                        icon = AppIcons.Info,
                                         title = strings.dictionaryEmpty,
                                         showChevron = false,
                                         enabled = false,
@@ -230,7 +222,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                                 imported.forEach { info ->
                                     add(
                                         SettingsRow(
-                                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                                            icon = AppIcons.MenuBook,
                                             title = info.displayName(strings),
                                             subtitle = listOf(
                                                 info.kind.label(strings),
@@ -242,11 +234,11 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                                             dimWhenDisabled = false,
                                             trailing = {
                                                 IconButton(onClick = { pendingDelete = info }) {
-                                                    Icon(
-                                                        Icons.Default.Delete,
+                                                    MochiIonicon(
+name = AppIcons.Delete,
                                                         contentDescription = strings.delete,
-                                                        tint = MaterialTheme.colorScheme.error
-                                                    )
+                                                        tint = MochiTheme.colorScheme.error
+)
                                                 }
                                             },
                                             onClick = {}
@@ -270,7 +262,9 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(Space.s150))
                         Text(strings.dictionaryImporting)
                     } else {
-                        Icon(Icons.Default.Add, contentDescription = null)
+                        MochiIonicon(
+name = AppIcons.Add, contentDescription = null
+)
                         Spacer(Modifier.width(Space.s150))
                         Text(strings.dictionaryImport)
                     }
@@ -281,15 +275,15 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                 // 不發出任何請求，下載與解壓都在 App 之外完成。
                 Text(
                     text = strings.dictionarySourcesHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.bodySmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
 
                 SegmentedListGroup(
                     title = strings.dictionarySourcesTitle,
                     rows = DictionarySource.entries.map { source ->
                         SettingsRow(
-                            icon = Icons.Default.Download,
+                            icon = AppIcons.Download,
                             title = source.title(strings),
                             // 格式與條目數是語言中立的事實，直接由資料層帶過來；
                             // 「約十萬條」這種等級用同一個 dictionaryEntries 換算。
@@ -316,8 +310,8 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                 // 這句話放在詞庫管理頁，使用者不必翻說明頁才看得到。
                 Text(
                     text = strings.dictionaryLicenseNote,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = Space.s100)
@@ -370,7 +364,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                 SelectionContainer {
                     Text(
                         text = strings.dictionaryFormatBody,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MochiTheme.textStyles.bodySmall,
                         modifier = Modifier.verticalScroll(rememberScrollState())
                     )
                 }
@@ -411,7 +405,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                         }
                     }
                 ) {
-                    Text(strings.delete, color = MaterialTheme.colorScheme.error)
+                    Text(strings.delete, color = MochiTheme.colorScheme.error)
                 }
             },
             dismissButton = {

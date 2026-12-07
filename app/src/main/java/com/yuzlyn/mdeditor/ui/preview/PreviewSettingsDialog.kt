@@ -6,15 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiButtonGroup
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +42,7 @@ fun PreviewSettingsDialog(
     val strings = LocalAppStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.previewSettings, style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(strings.previewSettings, style = MochiTheme.textStyles.headlineSmall) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -51,8 +50,8 @@ fun PreviewSettingsDialog(
             ) {
                 Text(
                     text = strings.previewFontSize,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelLarge,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
                 ButtonGroup(
                     overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
@@ -71,8 +70,8 @@ fun PreviewSettingsDialog(
 
                 Text(
                     text = strings.previewSyntax,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelLarge,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
                 ButtonGroup(
                     overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
@@ -109,8 +108,8 @@ fun PreviewSettingsDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(strings.done) } },
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MochiTheme.shapes.extraLarge,
+        containerColor = MochiTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = Space.s0
     )
 }
@@ -124,8 +123,8 @@ private fun SettingToggle(label: String, checked: Boolean, onCheckedChange: (Boo
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MochiTheme.textStyles.bodyLarge,
+            color = MochiTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         Switch(checked = checked, onCheckedChange = onCheckedChange)

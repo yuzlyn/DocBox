@@ -1,6 +1,6 @@
 package com.yuzlyn.mdeditor.data.preview
 
-import androidx.compose.material3.MaterialTheme
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -12,7 +12,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 所有 CSS 变量都由 MaterialTheme 的 color role 在运行时推导，
+ * 所有 CSS 变量都由 MochiTheme 的 color role 在运行时推导，
  * 不写死任何 hex；spacing 沿用 M3 spacing scale。
  * WebView 的 viewport width=device-width 会把 1 CSS px 映射到 1dp，
  * 因此这里直接使用 dp 数值，不再乘像素密度。

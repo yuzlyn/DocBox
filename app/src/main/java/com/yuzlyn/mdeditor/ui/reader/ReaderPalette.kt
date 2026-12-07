@@ -1,6 +1,6 @@
 package com.yuzlyn.mdeditor.ui.reader
 
-import androidx.compose.material3.MaterialTheme
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color

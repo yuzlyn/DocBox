@@ -54,52 +54,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddLink
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.HorizontalRule
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notes
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.TableChart
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiButtonGroup
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiChip
+import com.yuzlyn.mdeditor.ui.theme.AppDivider
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -268,11 +238,11 @@ private fun FormatAction.placeholder(strings: AppStrings): String = when (this) 
 }
 
 private enum class InsertAction(val icon: ImageVector, val snippet: String) {
-    IMAGE(Icons.Default.Image, ""),
-    CODE(Icons.Default.Code, "```kotlin\n// code\n```"),
-    TABLE(Icons.Default.TableChart, "| Column | Column |\n| :--- | ---: |\n| Cell | Cell |"),
-    LINK(Icons.Default.Link, "[文字](https://example.com)"),
-    RULE(Icons.Default.HorizontalRule, "---")
+    IMAGE(AppIcons.Image, ""),
+    CODE(AppIcons.Code, "```kotlin\n// code\n```"),
+    TABLE(AppIcons.TableChart, "| Column | Column |\n| :--- | ---: |\n| Cell | Cell |"),
+    LINK(AppIcons.Link, "[文字](https://example.com)"),
+    RULE(AppIcons.HorizontalRule, "---")
 }
 
 /** 插入選單上的名字；帶進來的表格與連結範例本身是 Markdown 語法，不動。 */
@@ -297,11 +267,11 @@ private data class DocumentRequest(val fileName: String, val mimeType: String)
 /** 匯出面板每一列左側的圖示。 */
 private val NoteExportFormat.icon: ImageVector
     get() = when (this) {
-        NoteExportFormat.MARKDOWN -> Icons.Default.Code
-        NoteExportFormat.TEXT -> Icons.Default.Notes
-        NoteExportFormat.WORD -> Icons.Default.Description
-        NoteExportFormat.PDF -> Icons.Default.PictureAsPdf
-        NoteExportFormat.IMAGE -> Icons.Default.Image
+        NoteExportFormat.MARKDOWN -> AppIcons.Code
+        NoteExportFormat.TEXT -> AppIcons.Notes
+        NoteExportFormat.WORD -> AppIcons.Description
+        NoteExportFormat.PDF -> AppIcons.PictureAsPdf
+        NoteExportFormat.IMAGE -> AppIcons.Image
     }
 
 /** 匯出格式在選單上的名字；Markdown 是格式名本身，不翻。 */
@@ -352,7 +322,7 @@ private fun SheetAction(
     onClick: () -> Unit,
     tint: Color? = null
 ) {
-    val resolved = tint ?: MaterialTheme.colorScheme.onSurface
+    val resolved = tint ?: MochiTheme.colorScheme.onSurface
     val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
@@ -371,8 +341,10 @@ private fun SheetAction(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s200)
     ) {
-        Icon(icon, contentDescription = null, tint = resolved, modifier = Modifier.size(Space.s300))
-        Text(text = label, style = MaterialTheme.typography.bodyLarge, color = resolved)
+        MochiIonicon(
+name = icon, contentDescription = null, tint = resolved, modifier = Modifier.size(Space.s300)
+)
+        Text(text = label, style = MochiTheme.textStyles.bodyLarge, color = resolved)
     }
 }
 
@@ -385,7 +357,6 @@ private fun SheetAction(
  * 下面那行預覽刻意用 `·` 串起來而不是分行：面板只有一行的高度，
  * 分行會把手機上的分享面板撐成兩屏。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ExportCardSection(
     enabled: Boolean,
@@ -401,7 +372,7 @@ private fun ExportCardSection(
     onShowEmailChange: (Boolean) -> Unit,
     onShowGithubChange: (Boolean) -> Unit
 ) {
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val strings = LocalAppStrings.current
     val hasNickname = profile.nickname.isNotBlank()
     val hasEmail = profile.email.isNotBlank()
@@ -419,8 +390,8 @@ private fun ExportCardSection(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = strings.cardSectionTitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MochiTheme.textStyles.bodyLarge,
+                    color = MochiTheme.colorScheme.onSurface
                 )
                 Text(
                     text = when {
@@ -429,8 +400,8 @@ private fun ExportCardSection(
                         !enabled -> strings.cardNotAttached
                         else -> card.lines.joinToString(" · ")
                     },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
             Switch(
@@ -463,8 +434,8 @@ private fun ExportCardSection(
                     // 直排：名片固定是落款，位置不必選，直接說明。
                     Text(
                         text = strings.cardVerticalNote,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MochiTheme.textStyles.labelSmall,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = Space.s100)
                     )
                 } else {
@@ -476,8 +447,8 @@ private fun ExportCardSection(
                     ) {
                         Text(
                             text = strings.cardPositionLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MochiTheme.textStyles.bodyMedium,
+                            color = MochiTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         ButtonGroup(
@@ -552,18 +523,18 @@ private fun CardOptionRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MochiTheme.textStyles.bodyMedium,
                 color = if (enabled) {
-                    MaterialTheme.colorScheme.onSurface
+                    MochiTheme.colorScheme.onSurface
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 }
             )
             if (hint != null) {
                 Text(
                     text = hint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -884,7 +855,7 @@ fun EditorScreen(
         }
     }
 
-    val modeChangeSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    val modeChangeSpec = MochiTheme.motionScheme.slowEffectsSpec<Float>()
     val selection = titleValue.selection
     val fadeStart = if (titleOverflow && selection.start > 0) 1f else 0f
     val fadeEnd = if (titleOverflow && selection.end < titleValue.text.length) 1f else 0f
@@ -1210,7 +1181,7 @@ fun EditorScreen(
         ModalBottomSheet(
             onDismissRequest = { activeSheet = null },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MochiTheme.colorScheme.surfaceContainerLow
         ) {
             when (activeSheet) {
                 EditorSheet.INSERT -> {
@@ -1221,8 +1192,8 @@ fun EditorScreen(
                     ) {
                         Text(
                             text = strings.insert,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MochiTheme.textStyles.titleLarge,
+                            color = MochiTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
@@ -1274,8 +1245,8 @@ fun EditorScreen(
                     ) {
                         Text(
                             text = strings.style,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MochiTheme.textStyles.titleLarge,
+                            color = MochiTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
@@ -1285,8 +1256,8 @@ fun EditorScreen(
                         )
                         Text(
                             text = strings.backgroundColor,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.labelLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = Space.s300)
                         )
                         // 固定色系：選了哪一個，整個編輯頁（文字／頂欄／底欄）就跟著那一套，
@@ -1323,8 +1294,8 @@ fun EditorScreen(
                         if (backgroundBitmap != null) {
                             Text(
                                 text = strings.noteBackgroundInk,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MochiTheme.textStyles.labelLarge,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(
                                     start = Space.s300,
                                     top = Space.s200
@@ -1364,8 +1335,8 @@ fun EditorScreen(
                         }
                         Text(
                             text = strings.font,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.labelLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 top = Space.s200
@@ -1406,7 +1377,7 @@ fun EditorScreen(
                             }
                         }
                         SheetAction(
-                            icon = Icons.Default.Image,
+                            icon = AppIcons.Image,
                             label = strings.backgroundImage,
                             onClick = {
                                 closeSheet()
@@ -1425,8 +1396,8 @@ fun EditorScreen(
                     ) {
                         Text(
                             text = strings.format,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MochiTheme.textStyles.titleLarge,
+                            color = MochiTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
@@ -1450,8 +1421,8 @@ fun EditorScreen(
                         }
                         Text(
                             text = strings.editorMathSymbols,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.labelLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 top = Space.s250,
@@ -1484,8 +1455,8 @@ fun EditorScreen(
                     ) {
                         Text(
                             text = strings.lastEdited(lastEdited),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.labelLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
@@ -1506,8 +1477,8 @@ fun EditorScreen(
                         ) {
                             Text(
                                 text = strings.layout,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                style = MochiTheme.textStyles.bodyLarge,
+                                color = MochiTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
                             ButtonGroup(
@@ -1548,8 +1519,8 @@ fun EditorScreen(
                         ) {
                             Text(
                                 text = strings.writingGuide,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MochiTheme.textStyles.bodyLarge,
+                                color = MochiTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(Space.s100))
                             Row(
@@ -1605,24 +1576,24 @@ fun EditorScreen(
                         // 型別也是空的；這裡讓使用者補一次，不必重新匯入產出重複筆記。
                         if (note?.sourceUri.isNullOrEmpty()) {
                             SheetAction(
-                                icon = Icons.Default.AddLink,
+                                icon = AppIcons.AddLink,
                                 label = strings.editorLinkPdf,
                                 onClick = { closeSheet { openPdfPicker() } }
                             )
                         }
                         SheetAction(
-                            icon = Icons.Default.Delete,
+                            icon = AppIcons.Delete,
                             label = strings.delete,
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = MochiTheme.colorScheme.error,
                             onClick = { closeSheet { handleDelete() } }
                         )
                         SheetAction(
-                            icon = Icons.AutoMirrored.Filled.Label,
+                            icon = AppIcons.Label,
                             label = strings.label,
                             onClick = { closeSheet() }
                         )
                         SheetAction(
-                            icon = Icons.Default.Share,
+                            icon = AppIcons.Share,
                             label = strings.share,
                             onClick = {
                                 exportMode = ExportMode.SHARE
@@ -1630,7 +1601,7 @@ fun EditorScreen(
                             }
                         )
                         SheetAction(
-                            icon = Icons.Default.SaveAlt,
+                            icon = AppIcons.SaveAlt,
                             label = strings.editorSaveCopy,
                             onClick = {
                                 exportMode = ExportMode.SAVE_COPY
@@ -1638,7 +1609,7 @@ fun EditorScreen(
                             }
                         )
                         SheetAction(
-                            icon = Icons.Default.Search,
+                            icon = AppIcons.Search,
                             label = strings.find,
                             onClick = { closeSheet() }
                         )
@@ -1655,8 +1626,8 @@ fun EditorScreen(
                     ) {
                         Text(
                             text = if (exportMode == ExportMode.SHARE) strings.share else strings.editorSaveCopy,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MochiTheme.textStyles.titleLarge,
+                            color = MochiTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
@@ -1670,8 +1641,8 @@ fun EditorScreen(
                             } else {
                                 strings.exportHint
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.bodySmall,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
@@ -1685,8 +1656,8 @@ fun EditorScreen(
                             } else {
                                 strings.exportDirectionHorizontal
                             },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            style = MochiTheme.textStyles.labelSmall,
+                            color = MochiTheme.colorScheme.primary,
                             modifier = Modifier.padding(
                                 start = Space.s300,
                                 end = Space.s300,
@@ -1706,7 +1677,7 @@ fun EditorScreen(
                                 end = Space.s300,
                                 top = Space.s100
                             ),
-                            color = MaterialTheme.colorScheme.outlineVariant
+                            color = MochiTheme.colorScheme.outlineVariant
                         )
                         // ── 個人名片 ──
                         // 一列總開關 + 展開後的細節。展開區塊用 setting 為準（不是暫時狀態），
@@ -1748,7 +1719,7 @@ fun EditorScreen(
     Scaffold(
         topBar = {
             val topBarColor = editorColors.topBar
-            val motion = MaterialTheme.motionScheme
+            val motion = MochiTheme.motionScheme
             // 編輯器頂欄：動作全部換成**和底欄同一種**的 40dp 圓鈕，統一靠左；
             // 右邊從第一個圓鈕之後整條留給標題（文字輸入）。
             //
@@ -1768,13 +1739,13 @@ fun EditorScreen(
                 AnimatedVisibility(
                     visible = !immersive,
                     enter = expandVertically(
-                        animationSpec = motion.defaultSpatialSpec(),
+                        animationSpec = MochiTheme.motionScheme.defaultSpatial,
                         expandFrom = Alignment.Top
-                    ) + fadeIn(motion.defaultEffectsSpec()),
+                    ) + fadeIn(MochiTheme.motionScheme.defaultSpatialEffect),
                     exit = shrinkVertically(
-                        animationSpec = motion.fastSpatialSpec(),
+                        animationSpec = MochiTheme.motionScheme.fastSpatial,
                         shrinkTowards = Alignment.Top
-                    ) + fadeOut(motion.fastEffectsSpec())
+                    ) + fadeOut(MochiTheme.motionScheme.fastSpatialEffect)
                 ) {
                 Row(
                     modifier = Modifier
@@ -1785,7 +1756,7 @@ fun EditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.s100)
                 ) {
                     EditorToolButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        icon = AppIcons.ArrowBack,
                         description = strings.back,
                         containerColor = editorColors.buttonContainer,
                         contentColor = editorColors.buttonContent,
@@ -1799,8 +1770,8 @@ fun EditorScreen(
                     if (note?.sourceFormat == ImportFormat.PDF.id) {
                         val linked = pdfUri.isNotBlank()
                         EditorToolButton(
-                            icon = if (linked) Icons.Default.PictureAsPdf
-                            else Icons.Default.AddLink,
+                            icon = if (linked) AppIcons.PictureAsPdf
+                            else AppIcons.AddLink,
                             description = if (linked) strings.editorOpenPdf else strings.editorLinkPdf,
                             enabled = actionsEnabled,
                             containerColor = editorColors.buttonContainer,
@@ -1815,7 +1786,7 @@ fun EditorScreen(
                         )
                     }
                     EditorToolButton(
-                        icon = if (isPreview) Icons.Default.Edit else Icons.Default.Visibility,
+                        icon = if (isPreview) AppIcons.Edit else AppIcons.Visibility,
                         description = if (isPreview) strings.backToEdit else strings.preview,
                         enabled = actionsEnabled,
                         containerColor = editorColors.buttonContainer,
@@ -1824,7 +1795,7 @@ fun EditorScreen(
                     )
                     if (isPreview) {
                         EditorToolButton(
-                            icon = Icons.Default.Settings,
+                            icon = AppIcons.Settings,
                             description = strings.previewSettings,
                             enabled = actionsEnabled,
                             containerColor = editorColors.buttonContainer,
@@ -1837,19 +1808,19 @@ fun EditorScreen(
                     Box(modifier = Modifier.weight(1f)) {
 
                     if (isPreview) {
-                        Text(strings.preview, style = MaterialTheme.typography.titleLarge)
+                        Text(strings.preview, style = MochiTheme.textStyles.titleLarge)
                     } else {
                         // 標題與保存狀態共用同一個位置：內容存好之後標題淡出、換成「已保存」；
                         // 一打字（或點一下標題）標題就淡回來。標題內容本身完全不變。
                         val titleAlpha by animateFloatAsState(
                             targetValue = if (showSaveHint) 0f else 1f,
-                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect,
                             label = "title-alpha"
                         )
                         val hintAlpha by animateFloatAsState(
                             targetValue = if (showSaveHint) 1f else 0f,
                             // 顏色與透明度走 effects spring，不與標題各自寫不同時長。
-                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect,
                             label = "save-hint-alpha"
                         )
                         Box {
@@ -1861,7 +1832,7 @@ fun EditorScreen(
                                     recordHistory()
                                 },
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.titleLarge.copy(
+                                textStyle = MochiTheme.textStyles.titleLarge.copy(
                                     color = editorColors.onBackground
                                 ),
                                 cursorBrush = SolidColor(editorColors.accent),
@@ -1880,7 +1851,7 @@ fun EditorScreen(
                                         if (titleValue.text.isEmpty()) {
                                             Text(
                                                 text = strings.titlePlaceholder,
-                                                style = MaterialTheme.typography.titleLarge,
+                                                style = MochiTheme.textStyles.titleLarge,
                                                 color = editorColors.onBackgroundVariant
                                             )
                                         }
@@ -1891,7 +1862,7 @@ fun EditorScreen(
                             if (hintAlpha > 0.01f) {
                                 Text(
                                     text = saveHintText,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MochiTheme.textStyles.labelLarge,
                                     color = saveHintColor,
                                     maxLines = 1,
                                     modifier = Modifier
@@ -1909,7 +1880,7 @@ fun EditorScreen(
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MochiTheme.colorScheme.surface
     ) { innerPadding ->
             Crossfade(
             targetState = isPreview,
@@ -1966,7 +1937,7 @@ fun EditorScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
-                        val bodyTextStyle = MaterialTheme.typography.bodyLarge.copy(
+                        val bodyTextStyle = MochiTheme.textStyles.bodyLarge.copy(
                             color = editorColors.onBackground,
                             fontFamily = bodyFontFamily
                         )
@@ -2197,7 +2168,7 @@ fun EditorScreen(
                                                     if (bodyFieldValue.text.isEmpty()) {
                                                         Text(
                                                             text = strings.bodyPlaceholder,
-                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            style = MochiTheme.textStyles.bodyLarge,
                                                             color = editorColors.onBackgroundVariant
                                                         )
                                                     }
@@ -2264,7 +2235,7 @@ fun EditorScreen(
                                         if (bodyFieldValue.text.isEmpty()) {
                                             Text(
                                                 text = strings.bodyPlaceholder,
-                                                style = MaterialTheme.typography.bodyLarge,
+                                                style = MochiTheme.textStyles.bodyLarge,
                                                 color = editorColors.onBackgroundVariant
                                             )
                                         }
@@ -2285,21 +2256,21 @@ fun EditorScreen(
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
                                 EditorToolButton(
-                                    icon = Icons.Default.Add,
+                                    icon = AppIcons.Add,
                                     description = strings.insert,
                                     containerColor = editorColors.buttonContainer,
                                     contentColor = editorColors.buttonContent,
                                     onClick = { openSheet(EditorSheet.INSERT) }
                                 )
                                 EditorToolButton(
-                                    icon = Icons.Default.Palette,
+                                    icon = AppIcons.Palette,
                                     description = strings.style,
                                     containerColor = editorColors.buttonContainer,
                                     contentColor = editorColors.buttonContent,
                                     onClick = { openSheet(EditorSheet.STYLE) }
                                 )
                                 EditorToolButton(
-                                    icon = Icons.Default.FormatSize,
+                                    icon = AppIcons.FormatSize,
                                     description = strings.format,
                                     containerColor = editorColors.buttonContainer,
                                     contentColor = editorColors.buttonContent,
@@ -2314,18 +2285,18 @@ fun EditorScreen(
                                 // 右組本身貼右對齊，新按鈕只會往左長，不會推動左側工具組。
                                 AnimatedVisibility(
                                     visible = canUndo || canRedo,
-                                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + expandHorizontally(
-                                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                                    enter = fadeIn(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect) + expandHorizontally(
+                                        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
                                         expandFrom = Alignment.End
                                     ),
-                                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkHorizontally(
-                                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                                    exit = fadeOut(MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatialEffect) + shrinkHorizontally(
+                                        animationSpec = MochiTheme.motionScheme.MochiTheme.motionScheme.fastSpatial,
                                         shrinkTowards = Alignment.End
                                     )
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
                                         EditorToolButton(
-                                            icon = Icons.AutoMirrored.Filled.Undo,
+                                            icon = AppIcons.Undo,
                                             description = strings.editorUndo,
                                             enabled = canUndo,
                                             containerColor = editorColors.buttonContainer,
@@ -2335,7 +2306,7 @@ fun EditorScreen(
                                             }
                                         )
                                         EditorToolButton(
-                                            icon = Icons.AutoMirrored.Filled.Redo,
+                                            icon = AppIcons.Redo,
                                             description = strings.editorRedo,
                                             enabled = canRedo,
                                             containerColor = editorColors.buttonContainer,
@@ -2351,8 +2322,8 @@ fun EditorScreen(
                                 // 全螢幕時頂欄整條消失，這顆就是唯一的回來的入口，
                                 // 所以圖示換成 FullscreenExit 並染上強調色（作用中狀態）。
                                 EditorToolButton(
-                                    icon = if (immersive) Icons.Default.FullscreenExit
-                                    else Icons.Default.Fullscreen,
+                                    icon = if (immersive) AppIcons.FullscreenExit
+                                    else AppIcons.Fullscreen,
                                     description = if (immersive) strings.editorExitFullscreen
                                     else strings.editorEnterFullscreen,
                                     containerColor = editorColors.buttonContainer,
@@ -2361,7 +2332,7 @@ fun EditorScreen(
                                     onClick = { immersive = !immersive }
                                 )
                                 EditorToolButton(
-                                    icon = Icons.Default.MoreVert,
+                                    icon = AppIcons.MoreVert,
                                     description = strings.more,
                                     containerColor = editorColors.buttonContainer,
                                     contentColor = editorColors.buttonContent,
@@ -2376,15 +2347,14 @@ fun EditorScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EditorToolButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    containerColor: Color = MochiTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MochiTheme.colorScheme.onSurfaceVariant,
     modifier: Modifier = Modifier
 ) {
     FilledTonalIconButton(
@@ -2403,23 +2373,23 @@ private fun EditorToolButton(
             disabledContentColor = contentColor.copy(alpha = 0.38f)
         )
     ) {
-        Icon(
-            icon,
+        MochiIonicon(
+name = icon,
             contentDescription = description,
             modifier = Modifier.size(Space.s250)
-        )
+)
     }
 }
 
 /** 背景色預覽圓點；「默認」用當前主題 surface，讓「跟隨主題」這件事看得出來。 */
 @Composable
 private fun BackgroundSwatch(preset: NoteBackground) {
-    val color = preset.surface?.let { Color(it) } ?: MaterialTheme.colorScheme.surface
+    val color = preset.surface?.let { Color(it) } ?: MochiTheme.colorScheme.surface
     Box(
         modifier = Modifier
             .size(Space.s200)
             .background(color, CircleShape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .border(1.dp, MochiTheme.colorScheme.outlineVariant, CircleShape)
     )
 }
 
@@ -2520,7 +2490,7 @@ private fun FormatChip(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .heightIn(min = Space.s600)
             .widthIn(min = Space.s600)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+            .background(MochiTheme.colorScheme.surfaceContainerHigh, CircleShape)
             // 波紋自繪並裁成圓角，按住時才不會出現方形遮罩。
             .pressRipple(interactionSource = interactionSource, shape = CircleShape)
             .clickable(
@@ -2533,8 +2503,8 @@ private fun FormatChip(label: String, onClick: () -> Unit) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MochiTheme.textStyles.labelLarge,
+            color = MochiTheme.colorScheme.onSurface,
             maxLines = 1,
             softWrap = false,
             textAlign = TextAlign.Center

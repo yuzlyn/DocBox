@@ -4,8 +4,7 @@ import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,12 +36,11 @@ import kotlin.math.sqrt
  * 這裡改成純 Compose 繪製，並在 draw 內用 shape 明確裁切，
  * 遮罩形狀因此一定跟著元件圓角，不依賴外層 clip 是否生效。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Modifier.pressRipple(
     interactionSource: InteractionSource,
     shape: Shape,
-    color: Color = MaterialTheme.colorScheme.onSurface,
+    color: Color = MochiTheme.colorScheme.onSurface,
     pressedAlpha: Float = 0.1f,
     /** 回縮比例；卡片沿用較含蓄的預設。 */
     pressedScale: Float = 0.98f,
@@ -62,7 +60,7 @@ fun Modifier.pressRipple(
     minPressHoldMs: Long = 0L
 ): Modifier {
     val state = remember { PressRippleState() }
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val pressedAt = remember { mutableLongStateOf(0L) }
     val scaleReturn = remember { mutableStateOf<Job?>(null) }
 
@@ -84,15 +82,15 @@ fun Modifier.pressRipple(
                     state.pressPosition.value = interaction.pressPosition
                     state.radius.snapTo(0f)
                     state.alpha.snapTo(0f)
-                    launch { state.alpha.animateTo(pressedAlpha, motion.fastEffectsSpec()) }
+                    launch { state.alpha.animateTo(pressedAlpha, MochiTheme.motionScheme.fastSpatialEffect) }
                     // 小元件以 spatial spring 回縮；透明度只走 effects，避免過衝。
                     if (animateScale) {
-                        launch { state.scale.animateTo(pressedScale, motion.fastSpatialSpec()) }
+                        launch { state.scale.animateTo(pressedScale, MochiTheme.motionScheme.fastSpatial) }
                     }
                     launch {
                         state.radius.animateTo(
                             targetValue = 1f,
-                            animationSpec = motion.defaultSpatialSpec()
+                            animationSpec = MochiTheme.motionScheme.defaultSpatial
                         )
                     }
                 }
@@ -104,12 +102,12 @@ fun Modifier.pressRipple(
                         scaleReturn.value?.cancel()
                         scaleReturn.value = launch {
                             if (remaining > 0) delay(remaining)
-                            state.scale.animateTo(1f, motion.fastSpatialSpec())
+                            state.scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial)
                         }
                     }
                     // 波紋照常立刻收；只有縮放需要多留一下。
                     launch {
-                        state.alpha.animateTo(0f, motion.fastEffectsSpec())
+                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatialEffect)
                     }
                 }
 
@@ -118,11 +116,11 @@ fun Modifier.pressRipple(
                     scaleReturn.value?.cancel()
                     if (animateScale) {
                         scaleReturn.value = launch {
-                            state.scale.animateTo(1f, motion.fastSpatialSpec())
+                            state.scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial)
                         }
                     }
                     launch {
-                        state.alpha.animateTo(0f, motion.fastEffectsSpec())
+                        state.alpha.animateTo(0f, MochiTheme.motionScheme.fastSpatialEffect)
                     }
                 }
             }

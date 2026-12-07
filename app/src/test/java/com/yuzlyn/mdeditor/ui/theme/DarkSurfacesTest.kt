@@ -1,6 +1,6 @@
 package com.yuzlyn.mdeditor.ui.theme
 
-import androidx.compose.material3.ColorScheme
+import ui.feice.mochi.theme.MochiColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb

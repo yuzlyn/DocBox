@@ -4,8 +4,7 @@ import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +35,7 @@ internal const val PRESSED_SCALE = 0.88f
 /**
  * 按下去至少保持這麼久才開始回彈。
  *
- * 為什麼需要它：`fastSpatialSpec()`（stiffness 800）要 60–70ms 才走到 88%，
+ * 為什麼需要它：`MochiTheme.motionScheme.fastSpatial`（stiffness 800）要 60–70ms 才走到 88%，
  * 而正常點按的「按下→抬起」常常只有 50–80ms——手指放開時彈簧才走到一半，
  * 立刻反向，畫面上等於沒縮。長按看得到、正常點看不到，就是這個原因。
  * 140ms 足夠讓眼睛收到一次完整的「壓下去」，又不會讓按鈕像卡住。
@@ -65,18 +64,17 @@ internal const val CARD_RIPPLE_ALPHA = 0.12f
  *
  * 只做縮放，不畫波紋：套用的都是 Material3 原生按鈕（`FilledTonalIconButton`），
  * 它們自己已有 state layer；再疊一層自繪波紋會變成兩套反饋。
- * 彈性曲線取自 `MaterialTheme.motionScheme`，不寫死時長或 easing；
+ * 彈性曲線取自 `MochiTheme.motionScheme`，不寫死時長或 easing；
  * 最短保持時間是這支微互動自己的節奏，不屬於 M3 token。
  *
  * [interactionSource] 必須和按鈕本身共用同一個，否則按鈕按下去這個 modifier 收不到事件。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
     pressedScale: Float = PRESSED_SCALE
 ): Modifier {
-    val motion = MaterialTheme.motionScheme
+    val motion = MochiTheme.motionScheme
     val scale = remember { Animatable(1f) }
     // graphicsLayer 直接讀 Animatable.value 不一定會重繪；同步到明確的 snapshot state。
     val scaleDraw = remember { mutableFloatStateOf(1f) }
@@ -94,7 +92,7 @@ fun Modifier.pressScale(
                     // 連按時先取消上一次排隊的回彈，否則它會在 140ms 後把新的按下彈回去。
                     returnJob?.cancel()
                     returnJob = null
-                    launch { scale.animateTo(pressedScale, motion.fastSpatialSpec()) }
+                    launch { scale.animateTo(pressedScale, MochiTheme.motionScheme.fastSpatial) }
                 }
 
                 is PressInteraction.Release -> {
@@ -103,14 +101,14 @@ fun Modifier.pressScale(
                     returnJob?.cancel()
                     returnJob = launch {
                         if (remaining > 0) delay(remaining)
-                        scale.animateTo(1f, motion.fastSpatialSpec())
+                        scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial)
                     }
                 }
 
                 is PressInteraction.Cancel -> {
                     // 手指出界／被手勢打斷：立即回彈，不要讓按鈕停在縮小狀態。
                     returnJob?.cancel()
-                    returnJob = launch { scale.animateTo(1f, motion.fastSpatialSpec()) }
+                    returnJob = launch { scale.animateTo(1f, MochiTheme.motionScheme.fastSpatial) }
                 }
             }
         }

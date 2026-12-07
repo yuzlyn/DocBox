@@ -250,7 +250,7 @@ enum class NoteBackground(
  * 不如直接問使用者，選完就固定——這是唯一能保證「一定看得見」的做法。
  */
 enum class NoteBackgroundInk(val id: String, val label: String) {
-    /** 跟隨主題：與純色背景一樣用 MaterialTheme 的 onSurface。 */
+    /** 跟隨主題：與純色背景一樣用 MochiTheme 的 onSurface。 */
     AUTO("auto", "跟隨主題"),
     DARK("dark", "深色字"),
     LIGHT("light", "淺色字");

@@ -27,11 +27,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import ui.feice.mochi.theme.MochiTheme
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.contentColorFor
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -812,8 +814,8 @@ fun VerticalBodyEditor(
     /** 書寫輔助線；直排的分隔線是豎線、格子按 1em 字身對齊。 */
     writingGuide: WritingGuide = WritingGuide.NONE,
     placeholder: String = "",
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-    variantColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    accentColor: Color = MochiTheme.colorScheme.primary,
+    variantColor: Color = MochiTheme.colorScheme.onSurfaceVariant
 ) {
     val strings = LocalAppStrings.current
     val clipboard = LocalClipboardManager.current
@@ -845,7 +847,7 @@ fun VerticalBodyEditor(
     // 只有半透明底色時，分不清從哪一格開始、到哪一格結束。
     val selectionHandleColor = accentColor
     val textColor = if (textStyle.color != Color.Unspecified) textStyle.color
-    else MaterialTheme.colorScheme.onSurface
+    else MochiTheme.colorScheme.onSurface
 
     val measurer = rememberTextMeasurer()
     val columnStyle = textStyle.copy(
@@ -875,7 +877,7 @@ fun VerticalBodyEditor(
     val placeholderStyle = columnStyle.copy(
         color = variantColor.copy(alpha = 0.6f)
     )
-    val numberStyle = MaterialTheme.typography.labelSmall.copy(
+    val numberStyle = MochiTheme.textStyles.labelSmall.copy(
         color = variantColor.copy(alpha = 0.55f),
         fontSize = 9.sp,
         lineHeight = 11.sp
@@ -995,7 +997,7 @@ fun VerticalBodyEditor(
 
         // 重排後短暫出現的「光標柄」：淡入 → 停一下 → 淡出。
         // 只有重排（鍵盤升降、旋轉）才觸發，打字時不跳出來干擾。
-        val motion = MaterialTheme.motionScheme
+        val motion = MochiTheme.motionScheme
         var hintTick by remember { mutableIntStateOf(0) }
         val hintAlpha = remember { Animatable(0f) }
         LaunchedEffect(hintTick) {
@@ -1003,12 +1005,12 @@ fun VerticalBodyEditor(
             hintAlpha.snapTo(0f)
             hintAlpha.animateTo(
                 targetValue = 1f,
-                animationSpec = motion.fastEffectsSpec()
+                animationSpec = MochiTheme.motionScheme.fastSpatialEffect
             )
             delay(1100)
             hintAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = motion.fastEffectsSpec()
+                animationSpec = MochiTheme.motionScheme.fastSpatialEffect
             )
         }
 
@@ -1743,7 +1745,7 @@ fun VerticalBodyEditor(
                         .align(Alignment.TopCenter)
                         .padding(top = Space.s100),
                     shape = RoundedCornerShape(percent = 50),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MochiTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 3.dp,
                     shadowElevation = 2.dp
                 ) {
@@ -1759,8 +1761,8 @@ fun VerticalBodyEditor(
                         // 只靠底色很難確認到底圈了幾行、幾個字。
                         Text(
                             text = strings.selectionSummary(selectionChars, selectionLines),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MochiTheme.textStyles.labelMedium,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = Space.s100)
                         )
