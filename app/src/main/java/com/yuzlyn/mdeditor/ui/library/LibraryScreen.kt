@@ -379,6 +379,8 @@ fun LibraryScreen(
         // Mochi 的 MochiSheet 需要一個 state（M3 的 ModalBottomSheetState 對應）。
         // 開關仍由 showSortSheet 決定：關閉時整棵樹不組合，state 自動失效。
         val sortSheetState = rememberMochiSheetState()
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        LaunchedEffect(Unit) { sortSheetState.show() }
         MochiSheet(state = sortSheetState,onDismiss = { showSortSheet = false }) {
             Column(
                 modifier = Modifier
@@ -430,6 +432,8 @@ fun LibraryScreen(
     // 資料夾管理：頂欄下面不再有篩選列，登記過哪些資料夾只有這裡看得到。
     if (showFolderPanel) {
         val folderSheetState = rememberMochiSheetState()
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        LaunchedEffect(Unit) { folderSheetState.show() }
         MochiSheet(state = folderSheetState,onDismiss = onDismissFolderPanel) {
             Column(
                 modifier = Modifier
@@ -998,7 +1002,7 @@ private fun BookCard(
         animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
         label = "book-container"
     )
-    AppSurface(color = container,modifier = modifier
+    AppSurface(shape = shape,color = container,modifier = modifier
             .fillMaxWidth()
             .pressRipple(
                 interactionSource = interaction,

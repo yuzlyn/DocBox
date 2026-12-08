@@ -84,7 +84,7 @@ internal fun SegmentedListItem(
     // Mochi 的 AppSurface 沒有 shape 參數（它刻意只畫底色、不改尺寸），
     // 所以圓角改由 `clip(shape)` 表達。clip 放在 padding/clickable 之前，
     // 裁剪範圍與原本 Surface 的 shape 完全一致，分段之間才咬得住。
-    AppSurface(color = MochiTheme.colorScheme.surfaceContainerLow,modifier = Modifier
+    AppSurface(shape = shape,color = MochiTheme.colorScheme.surfaceContainerLow,modifier = Modifier
             .fillMaxWidth()
             // 原生 ripple 不受外層 clip 影響，改用自繪且依分段圓角裁切的波紋。
             .then(

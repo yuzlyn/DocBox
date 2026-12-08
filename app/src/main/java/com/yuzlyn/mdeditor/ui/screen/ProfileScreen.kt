@@ -73,7 +73,7 @@ fun Avatar(
 ) {
     val bitmap = rememberAvatarBitmap(avatarPath)
     val interactionSource = remember { MutableInteractionSource() }
-    AppSurface(color = MochiTheme.colorScheme.primaryContainer,modifier = Modifier
+    AppSurface(shape = CircleShape,color = MochiTheme.colorScheme.primaryContainer,modifier = Modifier
             .size(size)
             // 原生 ripple 不受外層 clip 影響，改用自繪且裁成圓形的波紋。
             // 縮放交給 pressScale：和頂欄／側欄圓鈕共用「最短保持 140ms」的節奏，

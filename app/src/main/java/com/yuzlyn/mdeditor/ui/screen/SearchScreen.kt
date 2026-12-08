@@ -127,7 +127,7 @@ name = AppIcons.ArrowBack,
                         items(results, key = { it.id }) { note ->
                             val resultShape = RoundedCornerShape(Space.s200)
                             val resultInteraction = remember { MutableInteractionSource() }
-                            AppSurface(color = MochiTheme.colorScheme.surfaceContainerLow,modifier = Modifier
+                            AppSurface(shape = resultShape,color = MochiTheme.colorScheme.surfaceContainerLow,modifier = Modifier
                                     .fillMaxWidth()
                                     // 原生 ripple 不受外層 clip 影響，改用自繪且依 shape 裁切的波紋。
                                     .pressRipple(

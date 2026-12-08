@@ -394,6 +394,8 @@ fun MainScreen(
         // Mochi 的 `MochiSheet` 需要一個 `MochiSheetState`（M3 的 `ModalBottomSheet`
         // 會自己建一個）。狀態用 remember 留在組合裡，`onDismiss` 仍由呼叫端決定關閉。
         val sortSheetState = rememberMochiSheetState()
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        LaunchedEffect(Unit) { sortSheetState.show() }
         MochiSheet(onDismiss = { showSortSheet = false }, state = sortSheetState) {
             Column(
                 modifier = Modifier
@@ -834,7 +836,7 @@ private fun HomeTopBar(
     onMenu: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(shape = CircleShape,color = MochiTheme.colorScheme.surface) {
+    AppSurface(color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -859,11 +861,10 @@ private fun HomeTopBar(
                     )
                 }
                 val searchInteraction = remember { MutableInteractionSource() }
-                // M3 的 `Surface(shape = …)` 換成 `AppSurface` + `clip`：
-                // AppSurface 只畫底色與 contentColor，沒有 shape 參數，
-                // 圓角要靠 modifier 上的 `clip` 補回來（排在 background 之前，
-                // 底色與內容裁切都與原本一致）。
+                // 搜尋欄是膠囊形：`AppSurface` 的 shape 只裁底色，
+                // 這裡直接把 `shape = CircleShape` 交給它，底色與內容才會是同一個圓。
                 AppSurface(
+                    shape = CircleShape,
                     color = MochiTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .weight(1f)
@@ -1086,6 +1087,9 @@ fun NoteCard(
         color = containerColor,
         modifier = modifier
             .fillMaxWidth()
+            // AppSurface 的 shape 參數只裁底色；內容（文字、縮圖）要靠這裡的 clip
+            // 同一個形狀裁切，卡片才會是圓角而不是直角。
+            .clip(shape)
             // 官方 ripple 由原生 RippleDrawable 繪製，外層 clip 裁不到它，
             // 按住時四角會冒出方形遮罩；改用自繪且依 shape 裁切的波紋。
             .pressRipple(
@@ -1278,6 +1282,7 @@ private fun NotebookCard(
         // 與「全部筆記」的 NoteCard 用同一個容器色（surfaceContainerLow）：
         // 兩頁是同一個層級的內容，卡片底色不一樣會像是不同元件。
         color = MochiTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
         modifier = modifier
             .fillMaxWidth()
             // 單次點擊即開啟，不需要 combinedClickable 的長按判定延遲。

@@ -510,7 +510,10 @@ fun ReaderScreen(
     }
 
     if (showToc && current != null) {
-        MochiSheet(onDismiss = { showToc = false },state = rememberMochiSheetState()) {
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        val tocSheetState = rememberMochiSheetState()
+        LaunchedEffect(Unit) { tocSheetState.show() }
+        MochiSheet(onDismiss = { showToc = false },state = tocSheetState) {
             ReaderToc(
                 toc = current.toc,
                 chapter = chapter,
@@ -532,7 +535,10 @@ fun ReaderScreen(
     }
 
     if (showThemes) {
-        MochiSheet(onDismiss = { showThemes = false },state = rememberMochiSheetState()) {
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        val themesSheetState = rememberMochiSheetState()
+        LaunchedEffect(Unit) { themesSheetState.show() }
+        MochiSheet(onDismiss = { showThemes = false },state = themesSheetState) {
             ReaderThemePicker(
                 current = theme,
                 palettes = palettes,
@@ -547,7 +553,10 @@ fun ReaderScreen(
     }
 
     if (showFonts) {
-        MochiSheet(onDismiss = { showFonts = false },state = rememberMochiSheetState()) {
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        val fontsSheetState = rememberMochiSheetState()
+        LaunchedEffect(Unit) { fontsSheetState.show() }
+        MochiSheet(onDismiss = { showFonts = false },state = fontsSheetState) {
             ReaderFontSheet(
                 title = strings.font,
                 current = settings.readerFont,
@@ -564,7 +573,10 @@ fun ReaderScreen(
     }
 
     if (showLayout) {
-        MochiSheet(onDismiss = { showLayout = false },state = rememberMochiSheetState()) {
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        val layoutSheetState = rememberMochiSheetState()
+        LaunchedEffect(Unit) { layoutSheetState.show() }
+        MochiSheet(onDismiss = { showLayout = false },state = layoutSheetState) {
             ReaderLayoutSheet(
                 strings = strings,
                 settings = settings,
@@ -846,7 +858,10 @@ private fun ReaderBottomBar(
     }
 
     if (moreSheet != null) {
-        MochiSheet(onDismiss = { moreSheet = null },state = rememberMochiSheetState()) {
+        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
+        val moreSheetState = rememberMochiSheetState()
+        LaunchedEffect(Unit) { moreSheetState.show() }
+        MochiSheet(onDismiss = { moreSheet = null },state = moreSheetState) {
             ReaderMoreSheet(
                 strings = strings,
                 slots = moreSheet.orEmpty(),

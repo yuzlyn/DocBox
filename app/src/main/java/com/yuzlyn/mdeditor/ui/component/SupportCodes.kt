@@ -109,7 +109,7 @@ internal fun QrCard(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AppSurface(color = MochiTheme.colorScheme.surfaceContainerHighest,modifier = Modifier
+        AppSurface(shape = corner,color = MochiTheme.colorScheme.surfaceContainerHighest,modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(ratio)
                 // 回縮與波紋只作用在圖片容器；文字仍由外層整卡熱區接收點擊。
