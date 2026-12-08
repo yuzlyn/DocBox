@@ -143,7 +143,7 @@ import com.yuzlyn.mdeditor.ui.component.CircleIconButton
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
-import com.yuzlyn.mdeditor.ui.component.trackCardBounds
+import com.yuzlyn.mdeditor.ui.component.noteSource
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
@@ -217,14 +217,6 @@ fun MainScreen(
     selectedTag: String?,
     onSelectTag: (String?) -> Unit,
     onNoteClick: (NoteModel) -> Unit,
-    /**
-     * 打开笔记时把「被点卡片的位置」一起交出去。
-     *
-     * 与 [onNoteClick] 分成两个回调，是因为它们回答两个不同的问题：
-     * 前者是「要开哪一篇」（必选），后者是「从哪个矩形长出来」（可选）。
-     * 搜索页、统计页没有卡片，只传 [onNoteClick] 就退回普通转场。
-     */
-    onNoteOpen: (NoteModel, androidx.compose.ui.geometry.Rect?) -> Unit = { _, _ -> },
     onCreateNewNote: (String, String) -> Unit,
     onFolderSelected: (Uri) -> Unit,
     onDeleteNotes: (List<String>) -> Unit = {},
@@ -238,15 +230,6 @@ fun MainScreen(
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = rememberAppSnackbarHostState()
-    // 每張卡最後一次佈局的窗口矩形，key 是筆記 id。
-    //
-    // 為什麼是「每張卡一份」而不是一個共用欄位：瀑布流一屏十幾張卡，
-    // 它們會隨捲動各自更新自己的位置；共用一個欄位時，最後佈局的那張
-    // 會蓋掉前面所有卡的座標——點第一張卻從第三張的位置放大。
-    //
-    // 用一般的 `mutableMapOf` 而不是 snapshot state：這份資料只在點擊那一刻被讀，
-    // 寫入本身不該觸發重組（每滾動一格就重組整頁會很卡）。
-    val cardBounds = remember { mutableMapOf<String, androidx.compose.ui.geometry.Rect>() }
     // 右下角加號的展開選單：一列檔案類型，點哪個開哪個。
     var fabMenuOpen by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -695,11 +678,6 @@ fun MainScreen(
                                         selected = note.id in selectedIds,
                                         cardShape = settings.cardShape,
                                         showDetails = layout == NoteLayout.MASONRY,
-                                        // 每张卡各自记住自己的窗口矩形：滚动时不断更新，
-                                        // 但只有被点的那一张会在下面被 capture 成转场起点。
-                                        onBoundsChanged = { rect ->
-                                            cardBounds[note.id] = rect
-                                        },
                                         onClick = {
                                             if (selectedIds.isNotEmpty()) {
                                                 selectedIds = if (note.id in selectedIds) {
@@ -708,9 +686,8 @@ fun MainScreen(
                                                     selectedIds + note.id
                                                 }
                                             } else {
-                                                // 先把矩形交给转场层，再触发导航：
-                                                // 顺序反过来，编辑器已经在组合、矩形却还是上一张的。
-                                                onNoteOpen(note, cardBounds[note.id])
+                                                // 「從卡片放大」的幾何交給 Mochi 的源元素導航：
+                                                // 卡片上掛了 noteSource(note.id)，宿主會自己算。
                                                 onNoteClick(note)
                                             }
                                         },
@@ -1095,9 +1072,7 @@ fun NoteCard(
     showDetails: Boolean = true,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    /** 这张卡最后一次布局时的窗口矩形；用来让编辑器「从卡片放大」。 */
-    onBoundsChanged: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null
+    onLongClick: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
@@ -1136,15 +1111,10 @@ fun NoteCard(
         color = containerColor,
         modifier = modifier
             .fillMaxWidth()
-            // 記錄這張卡的窗口矩形：點開時用它當「放大」的起點。
-            // 每張卡各自追蹤自己那份，所以點第幾張就從第幾張長出來。
-            .then(
-                if (onBoundsChanged == null) {
-                    Modifier
-                } else {
-                    Modifier.trackCardBounds(onBoundsChanged)
-                }
-            )
+            // 登記成 Mochi 的源元素：打開編輯器時，MochiNavHost 會拿這張卡**活的**
+            // LayoutCoordinates 與 GraphicsLayer 去插值，所以卡片滾到哪就跟到哪，
+            // 不會像「量一次矩形快照」那樣只有第一次對得上。
+            .noteSource(key = note.id, cornerRadius = cardShape.radiusDp.dp)
             // 官方 ripple 由原生 RippleDrawable 繪製，外層 clip 裁不到它，
             // 按住時四角會冒出方形遮罩；改用自繪且依 shape 裁切的波紋。
             // `animateScale` 交給 pressRipple：卡片的面積大，0.94 的回縮本身就看得出來，

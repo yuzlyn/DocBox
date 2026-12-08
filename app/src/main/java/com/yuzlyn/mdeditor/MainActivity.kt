@@ -341,10 +341,16 @@ class MainActivity : ComponentActivity() {
                     // 它只要拋一次例外（檔案損壞、被別的實例佔用、磁碟忙），
                     // 就再也沒有人把根頁推進返回棧，介面就永遠停在空白——看起來就是卡死。
                     val backStack = remember { mutableStateListOf<NavKey>(Home) }
-                    // 被点开的那张卡片在窗口里的矩形。编辑器「从卡片放大、缩回卡片」
-                    // 就是靠它；没有卡片起点的入口（搜索页、统计页）这里会是 null，
-                    // 转场自动退回原本的横向推入。
-                    val cardOpen = remember { com.yuzlyn.mdeditor.ui.component.CardOpenState() }
+                    // ── 最小驗證：Mochi 的源元素導航 ──────────────────────────
+                    //
+                    // 只承載「主頁 ⇄ 編輯器」這一跳。卡片上掛的 `noteSource(key)`
+                    // 必須在 `MochiNavHost` **內部**才會生效——它讀的是
+                    // `LocalMochiNavigator`，宿主不在就只是個空殼（有 null 保護，不會崩）。
+                    //
+                    // 這一步是為了先確認手感：Mochi 拿的是卡片**活的** LayoutCoordinates
+                    // 與 GraphicsLayer，不是「量一次的快照」，所以理論上不會再出現
+                    // 「只有第一次跟隨」。確認達標後再決定是否把 19 個目的地全搬過來。
+                    val noteNavigator = com.yuzlyn.mdeditor.ui.component.rememberNoteNavigator()
                     // 返回去抖的时间戳：见 onBack 的说明。
                     var lastBackAt by remember { mutableLongStateOf(0L) }
                     // 兩個主頁各自保留自己的狀態：切去書庫再回來，筆記列表的捲動位置還在。
@@ -445,9 +451,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             },
-                            // 這個入口沒有卡片（是清單列），明寫 null 覆蓋上一次的卡片矩形。
                             onNote = { noteId ->
-                                cardOpen.capture(null)
                                 backStack.add(NoteEditor(noteId))
                             }
                         )
@@ -670,7 +674,15 @@ class MainActivity : ComponentActivity() {
                     val displayStack by remember {
                         derivedStateOf { backStack.filter { it.keepsSideBar() } }
                     }
-                    val immersiveKey = currentKey?.takeIf { !it.keepsSideBar() }
+                    // 最小驗證期間，`NoteEditor` 已改由 Mochi 導航器承載（見下方
+                    // `NoteNavHost` 的 editor 參數）。所以這裡把它排除掉，
+                    // 否則同一篇筆記會被畫兩次：一次在 Mochi 宿主裡、一次在沉浸層浮層裡。
+                    //
+                    // 讀者與 PDF 仍然走浮層：它們沒有「從卡片放大」的需求，
+                    // 也還沒換過去，行為與改版前一模一樣。
+                    val immersiveKey = currentKey?.takeIf {
+                        !it.keepsSideBar() && it !is NoteEditor
+                    }
                     // 侧栏不再因为进了沉浸页而卸载：它只是被浮层盖住，
                     // 退出时原样露出来（位置、选中项、滚动都在）。
                     val sidebarVisible = wideSidebar && currentKey != null
@@ -724,6 +736,18 @@ class MainActivity : ComponentActivity() {
                         Box(modifier = Modifier.weight(1f)) {
                     // 侧栏在位时，页面顶栏的返回箭头由 BackNavigationIcon 自己收起。
                     CompositionLocalProvider(LocalSideBarPresent provides sidebarVisible) {
+                    // ── 最小驗證：Mochi 源元素導航 ────────────────────────────
+                    //
+                    // `MochiNavHost` 包住「主頁 + 編輯器」這一跳。它必須包在卡片
+                    // **外層**，因為卡片上的 `noteSource(key)` 讀的是
+                    // `LocalMochiNavigator`——宿主不在就只是個空殼。
+                    //
+                    // 為什麼值得換：Mochi 拿的是卡片**活的** LayoutCoordinates 與
+                    // GraphicsLayer 去插值，不是「量一次的快照」。上一版「只有第一次
+                    // 跟隨、之後亂開亂關」正是快照方案的天花板。
+                    com.yuzlyn.mdeditor.ui.component.NoteNavHost(
+                        navigator = noteNavigator,
+                        home = {
                     NavDisplay(
                         backStack = displayStack,
                         // 全域預設轉場。實測：只把規格掛在 NavEntry 的 metadata 上，
@@ -797,8 +821,6 @@ class MainActivity : ComponentActivity() {
                                                         backStack.add(Reader(uri, name))
                                                     },
                                                     onOpenNote = { noteId ->
-                                                        // 統計頁的卡片不是筆記卡；明寫 null 覆蓋舊矩形。
-                                                        cardOpen.capture(null)
                                                         backStack.add(NoteEditor(noteId))
                                                     }
                                                 )
@@ -850,13 +872,15 @@ class MainActivity : ComponentActivity() {
                                                     selectedTag = notesTag,
                                                     onSelectTag = { notesTag = it },
                                                     onNoteClick = { note ->
-                                                        backStack.add(NoteEditor(note.id))
+                                                        // 走 Mochi 的源元素導航：來源 key 就是卡片上
+                                                        // `noteSource(key)` 掛的那個 id，Mochi 靠它把
+                                                        // 「哪張卡」和「打開哪一頁」配對。
+                                                        noteNavigator.push(
+                                                            route = com.yuzlyn.mdeditor.ui.component
+                                                                .mochiEditorRoute(note.id),
+                                                            from = note.id
+                                                        )
                                                     },
-                                                    // 卡片矩形交给转场层：编辑器要从这一张卡片
-                                                    // 放大展开，关闭时再缩回去（见下方的
-                                                    // immersive 转场）。没有矩形时传 null，
-                                                    // 那条路径（搜索页、统计页）就走普通转场。
-                                                    onNoteOpen = { _, rect -> cardOpen.capture(rect) },
                                                     onCreateNewNote = { title, tag ->
                                                         fileViewModel.createNewNote(title, tag) { id ->
                                                             // 建好就直接打開：以前只把檔案寫進去，
@@ -870,9 +894,6 @@ class MainActivity : ComponentActivity() {
                                                                     notesTag = null
                                                                 }
                                                                 homeSection = HomeSection.NOTES
-                                                                // 新筆記還沒有卡片，明寫 null：
-                                                                // 否則會沿用上一次開合過的那張卡的位置。
-                                                                cardOpen.capture(null)
                                                                 backStack.add(NoteEditor(id))
                                                             }
                                                         }
@@ -920,8 +941,6 @@ class MainActivity : ComponentActivity() {
                                                                 }
                                                             },
                                                             onNote = { noteId ->
-                                                                // 書庫裡的筆記列同樣不是卡片；明寫 null。
-                                                                cardOpen.capture(null)
                                                                 backStack.add(NoteEditor(noteId))
                                                             }
                                                         )
@@ -1070,9 +1089,6 @@ class MainActivity : ComponentActivity() {
                                     SearchScreen(
                                         notes = liveNotes.value,
                                         onOpenNote = { noteId ->
-                                            // 搜尋結果是清單列，沒有卡片矩形；明寫 null，
-                                            // 才不會沿用上一次從卡片打開留下的位置。
-                                            cardOpen.capture(null)
                                             backStack.add(NoteEditor(noteId))
                                         },
                                         onBack = { backStack.removeLastOrNull() }
@@ -1128,8 +1144,32 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
+                    },
+                        // 編輯器：只在「從卡片打開」時經由 Mochi 進來。
+                        // 這條分支目前刻意**不**接 Nav3 的 NoteEditor 路由——
+                        // 最小驗證只驗一條路徑的手感，其餘入口（搜尋、統計、
+                        // 新建筆記）仍走原本的沉浸層浮層，行為完全沒變。
+                        editor = { noteId ->
+                            ImmersiveDestination(
+                                key = NoteEditor(noteId),
+                                viewModel = fileViewModel,
+                                settings = liveSettings.value,
+                                onPop = { noteNavigator.pop() },
+                                onPush = { backStack.add(it) }
+                            )
+                        }
+                    )
                     }
                     }
+                    }
+                    // Mochi 導航器自己也是一層返回目標：編輯器開著時按返回要先收它。
+                    //
+                    // 為什麼不能只靠上面那個 `immersiveKey` 的 BackHandler：
+                    // 進入編輯器不再寫進 Nav3 的 `backStack`（`currentKey` 仍是 `Home`），
+                    // 所以 `immersiveKey` 在這裡是 null，那條 BackHandler 不會註冊——
+                    // 少了這一段，按返回會直接退出 App。
+                    if (noteNavigator.canPop) {
+                        BackHandler { noteNavigator.pop() }
                     }
                     // 沉浸页浮层：盖住整窗（含侧栏）。只做透明度，不动几何——
                     // 下面那一层根本没变，也没有需要重绘的网格。
@@ -1145,79 +1185,17 @@ class MainActivity : ComponentActivity() {
                     // 曲線與數值完全相同，只是把「每幀讀一次」換成「組合時讀一次」。
                     val immersiveSpatialIn = AppMotion.defaultSpatial<IntOffset>()
                     val immersiveSpatialOut = AppMotion.fastSpatial<IntOffset>()
-                    // 卡片放大的缩放走 spatial spring（尺寸轴），不是 tween：
-                    // 中途反向（打开到一半就按返回）时会带着当前速度转回去。
-                    // 进场用 default、退场用 fast，与既有「退场更快」的节奏一致。
-                    val immersiveScaleIn = AppMotion.defaultSpatial<Float>()
-                    val immersiveScaleOut = AppMotion.fastSpatial<Float>()
-                    // 整窗尺寸：把卡片的像素矩形换算成 `TransformOrigin` 的 0–1 归一化坐标。
-                    // 卡片坐标本来就是窗口坐标（`boundsInWindow()`），两者同一个基准，
-                    // 不需要再减状态栏或加上任何内距。
-                    val windowInfo = LocalWindowInfo.current
-                    // 卡片起点的矩形：编辑器打开时从它放大、关闭时缩回它。
-                    //
-                    // 读成 val 再让 transitionSpec 捕获，理由同上面那几条：那个 lambda
-                    // 是转场当下才呼叫的，不在组合范围内。
-                    val cardOrigin = cardOpen.bounds
-                    // 缩放比例 = 卡片高度 / 满屏高度。用「实测比例」而不是固定 0.9 之类的
-                    // 常数：小卡片就从小尺寸长出来，大卡片几乎不动，视觉上永远是
-                    // 「这一张长大的」，而不是「所有笔记都从同一个角落冒出来」。
-                    //
-                    // 约束在 0.15–1 之间：卡片特别小（只有一行摘要的列表卡）时比例会接近 0，
-                    // 缩到 0 会让转场头几帧像凭空出现；封顶 1 是防止卡片比屏幕还大。
-                    val windowHeight = windowInfo.containerSize.height.toFloat()
-                    val originScale = cardOrigin?.let { rect ->
-                        if (rect.height <= 0f || windowHeight <= 0f) {
-                            0.85f
-                        } else {
-                            (rect.height / windowHeight).coerceIn(0.15f, 1f)
-                        }
-                    }
-                    // 缩放的支点落在**卡片中心**，不是画面中心。
-                    //
-                    // `TransformOrigin` 是 0–1 的归一化坐标；卡片矩形的中心换算成
-                    // 相对整窗的比例后交给它，放大时看起来才是「这张卡在自己身上长大」。
-                    // 少了这一步，无论点哪一张都会从屏幕中央（视觉上接近左上）放大
-                    // ——正是使用者这次要修掉的那个现象。
-                    val originPivot = cardOrigin?.let { rect ->
-                        val w = windowInfo.containerSize.width
-                        val h = windowInfo.containerSize.height
-                        if (rect.width <= 0f || rect.height <= 0f || w <= 0 || h <= 0) {
-                            null
-                        } else {
-                            TransformOrigin(
-                                rect.center.x / w.toFloat(),
-                                rect.center.y / h.toFloat()
-                            )
-                        }
-                    }
                     AnimatedContent(
                         targetState = immersiveKey,
                         transitionSpec = {
-                            // 有卡片起点（从笔记卡片进编辑器）就走「从那张卡片放大」；
-                            // 其余入口保持原样：平板只淡入淡出，手机淡入 + 1/6 屏横向位移。
+                            // 這裡只剩「讀者 / PDF」——編輯器已經交給上面的
+                            // `NoteNavHost`（Mochi 源元素導航），不再經過這個浮層。
                             //
-                            // 为什么这条分支优先于平板那条：平板从卡片打开同样是
-                            // 「这一张长大的」，与窄屏是同一个视觉语义，不该因为屏宽换动作。
-                            if (cardOrigin != null) {
-                                (
-                                    scaleIn(
-                                        animationSpec = immersiveScaleIn,
-                                        initialScale = originScale ?: 0.85f,
-                                        transformOrigin = originPivot
-                                            ?: androidx.compose.ui.graphics.TransformOrigin.Center
-                                    ) + fadeIn(defaultEffects)
-                                    ).togetherWith(
-                                    // 关闭：缩回卡片。用 fast 那组，与「退场比进场快」的
-                                    // 既有节奏一致；同时淡出，缩到一半就不会是一块实心矩形。
-                                    scaleOut(
-                                        animationSpec = immersiveScaleOut,
-                                        targetScale = originScale ?: 0.85f,
-                                        transformOrigin = originPivot
-                                            ?: androidx.compose.ui.graphics.TransformOrigin.Center
-                                    ) + fadeOut(fastEffects)
-                                )
-                            } else if (wideSidebar) {
+                            // 两种形态，成本都不高：
+                            // - 平板横屏：**只淡入淡出**。浮层盖住 1205×753dp，任何位移/缩放
+                            //   都要逐帧重绘整块画布；纯 alpha 是合成层混合，最便宜。
+                            // - 手机/竖屏：淡入 + 1/6 屏的横向位移。
+                            if (wideSidebar) {
                                 fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
                             } else {
                                 (

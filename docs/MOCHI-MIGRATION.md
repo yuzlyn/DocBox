@@ -9,6 +9,7 @@
 > | 第三轮：顶栏两钮缩放 | 2026-12-08 | `versionCode 73 / 2.2.0-test.15` | 顶栏展开钮与头像按同一比例缩小，按住放大回原尺寸 |
 > | 第三轮续：多选顶栏 | 2026-12-08 | `versionCode 74 / 2.2.0-test.16` | 长按进入多选后的关闭/分享/导出/删除同样缩小 |
 > | 第四轮：滚动与转场 | 2026-12-08 | `versionCode 77 / 2.2.0-test.19` | 全页弹簧 overscroll、FAB 右侧移出、笔记从卡片放大与缩回 |
+> | 第五轮：换 Mochi 导航 | 2026-12-08 | `versionCode 78 / 2.2.0-test.20` | 卡片打开改用 `MochiNavHost` + `mochiNavSource`（最小验证：只接主页⇄编辑器） |
 
 第二轮是本文件新增的第 1、4、5 条坑的来源：这些缺陷**在第一轮迁移后全部存在**，
 但直到使用者装机试用才被发现——它们都编译通过、也都能跑。
@@ -331,6 +332,59 @@ exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
 没有卡片起点时（搜索页、统计页、新建笔记对话框）**保留原来的转场**：
 平板只淡入淡出，手机淡入 + 1/6 屏横向位移。
 
+### 四、第五轮：改用 Mochi 自己的导航（取代上面那套快照方案）
+
+**上面那套「量矩形快照 + 按比例缩放」是错的，已废弃并删除**（`CardOpenBounds.kt` 已移除）。
+真机反馈是「只有第一次打开跟随、之后都不跟随，而且跟得不紧、像乱开乱关」——
+这是快照方案的天花板，不是参数没调好：
+
+- 快照是**死的**。卡片一滚动、多选一变、列表一重组，它就和实际位置脱节；
+  只有第一次（还没动过）恰好对得上。
+- 「按比例缩放 + 一个支点」**不是形变**，只是把整屏当矩形缩一下，
+  所以永远像从某个固定角落冒出来。
+
+**Mochi 0.3.0 自带这套组件**，是官方为解决同一问题而设计的：
+
+| API | 作用 |
+|---|---|
+| `rememberMochiNavigator(root)` | 建导航器 |
+| `MochiNavHost(navigator, spec, corners) { route -> … }` | 宿主；内部用 `NavSourceElement` / `SharedHandle` 做几何过渡 |
+| `mochiNavSource(key, cornerRadius, color)` | **标记源元素**（也就是笔记卡片） |
+| `mochiSharedElement(key)` | 跨页共享元素（标题、封面这类） |
+| `MochiNavDefaults.spec()` | 一整套 `open/close/cancel/underScale/backScale/sourceScrim/openMove`，配合源形变调过 |
+| `MochiNavModifiers` | `mochiNavOccluder` / `mochiHideWhenCovered` |
+
+它拿的是卡片**活的** `LayoutCoordinates` 与 `GraphicsLayer` 去插值，所以位置天然跟随、
+开合天然对称。路由是 `push(route: String, from: String?)`（第二个参数叫 **`from`**，不是 `source`）。
+
+#### 当前状态：最小验证，只接了一条跳
+
+`MainActivity` 里 `NoteNavHost`（`ui/component/MochiNavBridge.kt`）只承载
+**主页 ⇄ 编辑器**，其余 18 个目的地仍走 Nav3：
+
+- 卡片：`Modifier.noteSource(key = note.id, cornerRadius = cardShape.radiusDp.dp)`
+- 打开：`noteNavigator.push(route = mochiEditorRoute(note.id), from = note.id)`
+- 返回：`noteNavigator.pop()`；另注册 `BackHandler(enabled = noteNavigator.canPop)`
+
+**四个必须知道的点：**
+
+1. **`noteSource` 必须在 `MochiNavHost` 内部才生效**——它读 `LocalMochiNavigator`。
+   宿主不在时只是空壳（有 null 保护，不会崩）。
+2. **编辑器不再进 `backStack`**，所以 `currentKey` 仍是 `Home`、`immersiveKey` 是 null。
+   为此 `immersiveKey` 显式排除了 `NoteEditor`，并**另外**注册了 Mochi 的 BackHandler；
+   漏掉的话按返回会直接退出 App。
+3. **不要两套机制并存**：旧的 `onNoteOpen` / `cardBounds` / `cardOpen.capture(null)`
+   全部删除。一边推 Mochi、一边喂快照，就会出现「乱开乱关」。
+4. `MochiScreenCorners` 传 0：本项目是 edge-to-edge 透明系统栏，页面自己吃 inset；
+   给窗口加圆角会在刘海机与手势条上露底色。
+
+#### 下一步（尚未做）
+
+若这次最小验证的手感达标，把剩下 18 个目的地搬进 `MochiNavHost`：
+`NavKey` → route 字符串、`entryProvider` 的 `when` 重写成 `content(route)`、
+沉浸层浮层与侧栏的层级关系按 `MochiNavHost` 的 `under/above` 重新表达。
+那一步是换地基，改动面比这一轮大得多。
+
 ---
 
 ## 3. 系统栏 / 底部小白条
@@ -463,6 +517,18 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 → 74 → 77 
 
 ## 8. 未验证 / 已知差异（交给使用者验收）
 
+### 需要你确认的（第五轮）
+
+1. **卡片打开是否真的跟得紧了**：这是本轮唯一要验的事。重点看
+   **第二次、第三次打开不同位置的卡片**——上一版就是只有第一次对。
+   以及卡片滚动后再点、多选取消后再点。
+2. **返回是否缩回原来那张卡**，而不是缩到屏幕中心或左上。
+3. 打开到一半按返回，spring 反向是否顺滑。
+4. 曲线与时长是否与 App 其余部分一致（用的是 `MochiNavDefaults.spec()` 官方默认，
+   刻意没手调——这套数字是配合源形变调过的）。
+
+验收通过后再谈把 18 个目的地全搬进 `MochiNavHost`。
+
 ### 需要你确认的（第四轮）
 
 按 AGENTS 第 9 条，手感与主观观感交给使用者，AI 只做可量化的静态测量。以下未验证：
@@ -549,4 +615,7 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 → 74 → 77 
 14. **打开笔记要带上卡片矩形**：新入口（搜索结果、统计、其他列表）如果是「点某一张卡」，
     记得调 `onNoteOpen(..., rect)`；没有矩形就传 `null`，转场会自动退回普通推入。
     **不要**只传 `onNoteClick` 却又期望从卡片放大。
+    **→ 第五轮已作废这一条**：卡片的几何现在由 `noteSource(key)` + `MochiNavHost` 自己算，
+    不再需要传矩形。新入口若是「点卡片」，给那张卡挂 `noteSource`、并
+    `noteNavigator.push(route, from = key)` 即可。**两套不要并存。**
 15. 改完跑 `test` + `lintDebug`，**并且装机截图核对每个弹出面板**——几轮问题全都是编译通过但真机不对。
