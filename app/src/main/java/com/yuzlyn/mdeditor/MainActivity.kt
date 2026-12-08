@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -339,6 +341,10 @@ class MainActivity : ComponentActivity() {
                     // 它只要拋一次例外（檔案損壞、被別的實例佔用、磁碟忙），
                     // 就再也沒有人把根頁推進返回棧，介面就永遠停在空白——看起來就是卡死。
                     val backStack = remember { mutableStateListOf<NavKey>(Home) }
+                    // 被点开的那张卡片在窗口里的矩形。编辑器「从卡片放大、缩回卡片」
+                    // 就是靠它；没有卡片起点的入口（搜索页、统计页）这里会是 null，
+                    // 转场自动退回原本的横向推入。
+                    val cardOpen = remember { com.yuzlyn.mdeditor.ui.component.CardOpenState() }
                     // 返回去抖的时间戳：见 onBack 的说明。
                     var lastBackAt by remember { mutableLongStateOf(0L) }
                     // 兩個主頁各自保留自己的狀態：切去書庫再回來，筆記列表的捲動位置還在。
@@ -439,7 +445,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             },
-                            onNote = { noteId -> backStack.add(NoteEditor(noteId)) }
+                            // 這個入口沒有卡片（是清單列），明寫 null 覆蓋上一次的卡片矩形。
+                            onNote = { noteId ->
+                                cardOpen.capture(null)
+                                backStack.add(NoteEditor(noteId))
+                            }
                         )
                     }
                     // 書庫抽屜裡的「更換資料夾」是筆記的儲存位置，選擇器留在這裡共用。
@@ -787,6 +797,8 @@ class MainActivity : ComponentActivity() {
                                                         backStack.add(Reader(uri, name))
                                                     },
                                                     onOpenNote = { noteId ->
+                                                        // 統計頁的卡片不是筆記卡；明寫 null 覆蓋舊矩形。
+                                                        cardOpen.capture(null)
                                                         backStack.add(NoteEditor(noteId))
                                                     }
                                                 )
@@ -840,6 +852,11 @@ class MainActivity : ComponentActivity() {
                                                     onNoteClick = { note ->
                                                         backStack.add(NoteEditor(note.id))
                                                     },
+                                                    // 卡片矩形交给转场层：编辑器要从这一张卡片
+                                                    // 放大展开，关闭时再缩回去（见下方的
+                                                    // immersive 转场）。没有矩形时传 null，
+                                                    // 那条路径（搜索页、统计页）就走普通转场。
+                                                    onNoteOpen = { _, rect -> cardOpen.capture(rect) },
                                                     onCreateNewNote = { title, tag ->
                                                         fileViewModel.createNewNote(title, tag) { id ->
                                                             // 建好就直接打開：以前只把檔案寫進去，
@@ -853,6 +870,9 @@ class MainActivity : ComponentActivity() {
                                                                     notesTag = null
                                                                 }
                                                                 homeSection = HomeSection.NOTES
+                                                                // 新筆記還沒有卡片，明寫 null：
+                                                                // 否則會沿用上一次開合過的那張卡的位置。
+                                                                cardOpen.capture(null)
                                                                 backStack.add(NoteEditor(id))
                                                             }
                                                         }
@@ -900,6 +920,8 @@ class MainActivity : ComponentActivity() {
                                                                 }
                                                             },
                                                             onNote = { noteId ->
+                                                                // 書庫裡的筆記列同樣不是卡片；明寫 null。
+                                                                cardOpen.capture(null)
                                                                 backStack.add(NoteEditor(noteId))
                                                             }
                                                         )
@@ -1048,6 +1070,9 @@ class MainActivity : ComponentActivity() {
                                     SearchScreen(
                                         notes = liveNotes.value,
                                         onOpenNote = { noteId ->
+                                            // 搜尋結果是清單列，沒有卡片矩形；明寫 null，
+                                            // 才不會沿用上一次從卡片打開留下的位置。
+                                            cardOpen.capture(null)
                                             backStack.add(NoteEditor(noteId))
                                         },
                                         onBack = { backStack.removeLastOrNull() }
@@ -1120,17 +1145,79 @@ class MainActivity : ComponentActivity() {
                     // 曲線與數值完全相同，只是把「每幀讀一次」換成「組合時讀一次」。
                     val immersiveSpatialIn = AppMotion.defaultSpatial<IntOffset>()
                     val immersiveSpatialOut = AppMotion.fastSpatial<IntOffset>()
+                    // 卡片放大的缩放走 spatial spring（尺寸轴），不是 tween：
+                    // 中途反向（打开到一半就按返回）时会带着当前速度转回去。
+                    // 进场用 default、退场用 fast，与既有「退场更快」的节奏一致。
+                    val immersiveScaleIn = AppMotion.defaultSpatial<Float>()
+                    val immersiveScaleOut = AppMotion.fastSpatial<Float>()
+                    // 整窗尺寸：把卡片的像素矩形换算成 `TransformOrigin` 的 0–1 归一化坐标。
+                    // 卡片坐标本来就是窗口坐标（`boundsInWindow()`），两者同一个基准，
+                    // 不需要再减状态栏或加上任何内距。
+                    val windowInfo = LocalWindowInfo.current
+                    // 卡片起点的矩形：编辑器打开时从它放大、关闭时缩回它。
+                    //
+                    // 读成 val 再让 transitionSpec 捕获，理由同上面那几条：那个 lambda
+                    // 是转场当下才呼叫的，不在组合范围内。
+                    val cardOrigin = cardOpen.bounds
+                    // 缩放比例 = 卡片高度 / 满屏高度。用「实测比例」而不是固定 0.9 之类的
+                    // 常数：小卡片就从小尺寸长出来，大卡片几乎不动，视觉上永远是
+                    // 「这一张长大的」，而不是「所有笔记都从同一个角落冒出来」。
+                    //
+                    // 约束在 0.15–1 之间：卡片特别小（只有一行摘要的列表卡）时比例会接近 0，
+                    // 缩到 0 会让转场头几帧像凭空出现；封顶 1 是防止卡片比屏幕还大。
+                    val windowHeight = windowInfo.containerSize.height.toFloat()
+                    val originScale = cardOrigin?.let { rect ->
+                        if (rect.height <= 0f || windowHeight <= 0f) {
+                            0.85f
+                        } else {
+                            (rect.height / windowHeight).coerceIn(0.15f, 1f)
+                        }
+                    }
+                    // 缩放的支点落在**卡片中心**，不是画面中心。
+                    //
+                    // `TransformOrigin` 是 0–1 的归一化坐标；卡片矩形的中心换算成
+                    // 相对整窗的比例后交给它，放大时看起来才是「这张卡在自己身上长大」。
+                    // 少了这一步，无论点哪一张都会从屏幕中央（视觉上接近左上）放大
+                    // ——正是使用者这次要修掉的那个现象。
+                    val originPivot = cardOrigin?.let { rect ->
+                        val w = windowInfo.containerSize.width
+                        val h = windowInfo.containerSize.height
+                        if (rect.width <= 0f || rect.height <= 0f || w <= 0 || h <= 0) {
+                            null
+                        } else {
+                            TransformOrigin(
+                                rect.center.x / w.toFloat(),
+                                rect.center.y / h.toFloat()
+                            )
+                        }
+                    }
                     AnimatedContent(
                         targetState = immersiveKey,
                         transitionSpec = {
-                            // 两种形态，成本都不高：
-                            // - 平板横屏：**只淡入淡出**。浮层盖住 1205×753dp，任何位移/缩放
-                            //   都要逐帧重绘整块画布；纯 alpha 是合成层混合，最便宜。
-                            // - 手机/竖屏：淡入 + 1/6 屏的横向位移。位移量小到不需要重建图层，
-                            //   却保留了「这一页是从右边推进来的」方向感（M3 shared axis X 的轻量版）。
-                            // 透明度一律用 `Float` 型別的 spec（fadeIn/fadeOut 吃的就是它），
-                            // 位移才用 `IntOffset`——兩者混用是換庫後最容易編不過的地方。
-                            if (wideSidebar) {
+                            // 有卡片起点（从笔记卡片进编辑器）就走「从那张卡片放大」；
+                            // 其余入口保持原样：平板只淡入淡出，手机淡入 + 1/6 屏横向位移。
+                            //
+                            // 为什么这条分支优先于平板那条：平板从卡片打开同样是
+                            // 「这一张长大的」，与窄屏是同一个视觉语义，不该因为屏宽换动作。
+                            if (cardOrigin != null) {
+                                (
+                                    scaleIn(
+                                        animationSpec = immersiveScaleIn,
+                                        initialScale = originScale ?: 0.85f,
+                                        transformOrigin = originPivot
+                                            ?: androidx.compose.ui.graphics.TransformOrigin.Center
+                                    ) + fadeIn(defaultEffects)
+                                    ).togetherWith(
+                                    // 关闭：缩回卡片。用 fast 那组，与「退场比进场快」的
+                                    // 既有节奏一致；同时淡出，缩到一半就不会是一块实心矩形。
+                                    scaleOut(
+                                        animationSpec = immersiveScaleOut,
+                                        targetScale = originScale ?: 0.85f,
+                                        transformOrigin = originPivot
+                                            ?: androidx.compose.ui.graphics.TransformOrigin.Center
+                                    ) + fadeOut(fastEffects)
+                                )
+                            } else if (wideSidebar) {
                                 fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
                             } else {
                                 (
@@ -1155,7 +1242,19 @@ class MainActivity : ComponentActivity() {
                                 key = destination,
                                 viewModel = fileViewModel,
                                 settings = liveSettings.value,
-                                onPop = { backStack.removeLastOrNull() },
+                                onPop = {
+                                    backStack.removeLastOrNull()
+                                    // **不要**在这里 cardOpen.clear()。
+                                    //
+                                    // 返回的转场正是靠这个矩形「缩回那张卡」，而 clear() 会
+                                    // 立刻触发重组；转场是同一帧里起跑的，很容易读到已经
+                                    // 清空的值，于是退场就退回成淡出——看起来就是「返回时
+                                    // 没有缩回卡片」。
+                                    //
+                                    // 改成「每次打开都显式覆盖」：卡片入口写矩形，
+                                    // 其余入口（搜索页、统计页、新建笔记）写 null。
+                                    // 这样既不会读到上一次的旧位置，也不影响正在播的退场。
+                                },
                                 onPush = { backStack.add(it) }
                             )
                         }

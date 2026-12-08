@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -14,7 +15,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -729,6 +732,19 @@ name = AppIcons.CreateNewFolder,
                 //     `pressRipple`，按下去畫面上什麼都不會發生（AGENTS 第 15 條禁止這種寫法）。
                 //     形狀用 `MochiRoundedRectangle(fabCorner)`，跟底色是同一個物件，
                 //     手指按在圓角上時遮罩不會冒出方角。
+                //
+                // 多選時整組往**右邊移出螢幕**、取消多選再從右邊滑回來（與筆記頁同一套）。
+                // 之前是多選時直接 `if` 條件不畫，等於硬切；現在用 AnimatedVisibility 讓它
+                // 沿著 Mochi 的 spatial spring 推出去，回來的方向也交代得清楚。
+                AnimatedVisibility(
+                    visible = selectedIds.isEmpty(),
+                    // 位移只需要往外推一整條自己的寬度；給 Box 對齊與 padding 留著，
+                    // 不外推時版面完全不動（縮下去的是繪製，不是版面）。
+                    enter = fadeIn(AppMotion.defaultEffects()) +
+                        slideInHorizontally(AppMotion.defaultSpatial()) { it },
+                    exit = fadeOut(AppMotion.fastEffects()) +
+                        slideOutHorizontally(AppMotion.fastSpatial()) { it }
+                ) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(Space.s100),
@@ -786,6 +802,7 @@ name = AppIcons.CreateNewFolder,
                                 .rotate(fabIconRotation)
                         )
                     }
+                }
                 }
             }
         }

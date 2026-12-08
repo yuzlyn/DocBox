@@ -8,6 +8,7 @@
 > | 第二轮：补圆角与面板 | 2026-12-08 | `versionCode 70 / 2.2.0-test.12` | 面板/弹窗避让圆角、剩余按钮换 Mochi、底部小白条、按压语义 |
 > | 第三轮：顶栏两钮缩放 | 2026-12-08 | `versionCode 73 / 2.2.0-test.15` | 顶栏展开钮与头像按同一比例缩小，按住放大回原尺寸 |
 > | 第三轮续：多选顶栏 | 2026-12-08 | `versionCode 74 / 2.2.0-test.16` | 长按进入多选后的关闭/分享/导出/删除同样缩小 |
+> | 第四轮：滚动与转场 | 2026-12-08 | `versionCode 77 / 2.2.0-test.19` | 全页弹簧 overscroll、FAB 右侧移出、笔记从卡片放大与缩回 |
 
 第二轮是本文件新增的第 1、4、5 条坑的来源：这些缺陷**在第一轮迁移后全部存在**，
 但直到使用者装机试用才被发现——它们都编译通过、也都能跑。
@@ -249,6 +250,89 @@ fun TopBarTextButton(onClick: () -> Unit, content: @Composable () -> Unit)
 
 ---
 
+## 2.5 第四轮：滚动回弹、FAB 出场、卡片转场
+
+### 一、全页面的弹簧 overscroll
+
+以前滑到顶／底再继续滑，用的是 Compose 自带的 overscroll：API 31+ 是拉伸、
+更旧的版本是蓝色波纹，两者都没有回弹。现在**全局**换成 Mochi 的实现：
+
+```kotlin
+// ui/theme/Theme.kt，MDEditorTheme 内、MochiTheme 外层
+ProvideMochiOverscroll {
+    MochiTheme(…)
+}
+```
+
+`ProvideMochiOverscroll` 做的事只是把 `LocalOverscrollFactory` 换成
+`MochiOverscrollFactory`。因为 Compose 的滚动容器都从那个 CompositionLocal 取效果，
+**一次覆盖全部**：`LazyColumn`、`LazyVerticalStaggeredGrid`、`verticalScroll`、
+`LazyRow`… 不需要在 30 几个调用点各挂一次，新加的页面也自动继承。
+
+spec 用 Mochi 默认（`rubberBand 0.65 / stiffness 150 / dampingRatio 1`）。
+**damping 1 是临界阻尼**：拉到底松手会滑回原位、不来回震荡——要的是「弹簧」不是「弹跳」。
+手感只在这一个地方调，别在单个页面自己再套一层。
+
+### 二、FAB 多选时从右侧移出
+
+两个主页的加号以前是「多选时 `if` 不画」＝硬切。现在改成横向推出／推回：
+
+```kotlin
+// 笔记页 FabOverlay / 书库页 FAB
+enter = fadeIn(defaultEffects) + slideInHorizontally(defaultSpatial) { it }
+exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
+```
+
+`targetOffsetX = { it }` 就是「往右推出去一整条自己的宽度」；`it` 是**这个组件自己的宽**，
+所以外面那层 `Modifier.fillMaxSize()` 不会让位移变成整屏宽。
+
+`slideInHorizontally` 收 `Int` 位移，要 `IntOffset` 型别的 spec
+（`AppMotion.defaultSpatial<IntOffset>()`），不是 `Float`——这是换库后最常见的类型错误。
+
+### 三、笔记「从卡片放大、缩回卡片」
+
+要求：点某张卡 → 编辑器**从那张卡**放大；返回 → 缩回**同一张卡**。
+不是所有笔记都从左上角（视觉上接近屏幕中心）冒出来。
+
+**为什么没用 Mochi 的 `mochiNavSharedElement`**：它绑定 `LocalMochiNavigator` /
+`MochiNavEntry` 那一套（`MochiNavigatorKt.LocalMochiNavigator`），而本项目的编辑器是
+**Nav3 浮层**、根本不是 Mochi 的导航器。硬接进去要重写整个导航结构，代价远大于收益。
+所以改用几何信息 + Compose 转场，动画曲线仍取 Mochi 的 spatial/effects spring。
+
+实现分三段：
+
+1. **卡片记下自己的位置**（`ui/component/CardOpenBounds.kt`）
+   `Modifier.trackCardBounds { rect -> … }` 走 `onGloballyPositioned` +
+   `boundsInWindow()`。每张卡各记一份（`mutableMapOf<String, Rect>`，key 是笔记 id）——
+   共用一份的话，最后布局的那张会盖掉所有卡，点第一张却从第三张放大。
+   这份 map 是**普通** mutable map，不是 snapshot state：滚动时每格都在写，
+   做成 state 会让整页每次都重组。
+2. **点击时交给转场层**（`MainScreen.onNoteOpen` → `CardOpenState.capture`）。
+   与 `onNoteClick` 分成两个回调：前者回答「开哪一篇」（必选），
+   后者回答「从哪个矩形长出来」（搜索页、统计页没有卡片，传 `null` 即可）。
+3. **编辑器转场用它当起点**（`MainActivity` 的 `immersive` `AnimatedContent`）
+   - 缩放比例 = `卡片高度 / 窗口高度`，钳在 `0.15–1`。用实测比例而不是固定常数，
+     小卡就从小尺寸长出来、大卡几乎不动，视觉上永远是「这一张长大的」。
+   - **支点落在卡片中心**：`TransformOrigin(rect.center.x / 窗口宽, rect.center.y / 窗口高)`。
+     少了这一步，无论点哪一张都从屏幕中心放大——就是这次要修的现象。
+   - 进 `default` / 退 `fast` 两组 spatial spring，与既有「退场比进场快」一致。
+
+**两个坑：**
+
+- `TransformOrigin` 是 value class，`TransformOrigin(x, y)` 是**顶层工厂函数**
+  （不在 `androidx.compose.ui.graphics.TransformOrigin` 底下），而且**只能用位置参数**；
+  写 `x = …` 会解析到 internal 构造器，报 “Cannot access constructor”。
+- 关闭时**不要**在 `onPop` 里 `cardOpen.clear()`。返回的转场正是靠这个矩形「缩回那张卡」，
+  而 `clear()` 会立刻触发重组；转场在同一帧起跑，很容易读到已清空的值，
+  于是退场退回成淡出——表现为「返回时没有缩回卡片」。
+  正确做法是**每次打开都显式覆盖**：卡片入口写矩形，其余入口（搜索页、统计页、
+  书库笔记列、新建笔记、统计页的「最近笔记」）写 `null`。
+
+没有卡片起点时（搜索页、统计页、新建笔记对话框）**保留原来的转场**：
+平板只淡入淡出，手机淡入 + 1/6 屏横向位移。
+
+---
+
 ## 3. 系统栏 / 底部小白条
 
 **契约**：`enableEdgeToEdge()` 保持透明；`AppScaffold` 只回顶部内距，**底部永远是 0**。
@@ -366,7 +450,7 @@ adb shell 'uiautomator dump /sdcard/ui.xml && cat /sdcard/ui.xml'
 .\gradlew.bat lintDebug          # ✅ 0 error / 30 warning
 .\gradlew.bat assembleRelease    # ✅ 44.1 MB
 python tools\bump_version.py
-python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 均实测成功
+python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 → 74 → 77 均实测成功
 ```
 
 `DarkSurfacesTest` 有一处断言在迁移时改过，**不是放宽标准**：
@@ -378,6 +462,21 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 均实测成�
 ---
 
 ## 8. 未验证 / 已知差异（交给使用者验收）
+
+### 需要你确认的（第四轮）
+
+按 AGENTS 第 9 条，手感与主观观感交给使用者，AI 只做可量化的静态测量。以下未验证：
+
+1. **弹簧 overscroll 的手感**：拉到底的阻尼够不够、松手回弹的速度，
+   以及**是否所有页面都生效**（面板里的滚动、阅读器目录、统计横条等）。
+   实现上是一次全局替换，理论上全覆盖，但只有真机能确认。
+2. **FAB 移出／移回的节奏**：多选时往右推出去的方向感、取消多选回来的速度，
+   以及移出过程中会不会短暂盖住顶栏的删除钮。
+3. **卡片放大转场**：点不同位置的卡片，放大起点是否真的跟着那张卡走
+   （这是本轮的核心诉求）；大卡／小卡的比例差异看起来是否自然；
+   返回时是否**缩回原来那张卡**而不是缩到屏幕中心。
+4. **从搜索页／统计页打开笔记**：应维持原来的横向推入，不应从上一张卡片的位置冒出。
+5. 中途打断（打开到一半按返回）时 spring 的反向是否顺滑。
 
 ### 需要你确认的（第三轮）
 
@@ -445,4 +544,9 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 均实测成�
     另外别忘了 `Avatar` 的 `touchSize` 要跟着传小，否则它会被抬回 48dp。
     新增任何顶栏小钮时，先问「这条栏是搜索态还是多选态」，再挑对应的那个元件，
     不要直接写裸 `MochiIconButton`——那会漏掉尺寸与按压力倍率。
-13. 改完跑 `test` + `lintDebug`，**并且装机截图核对每个弹出面板**——两轮问题全都是编译通过但真机不对。
+13. **滚动回弹是全局的，不要在单个页面再套一层**：`ProvideMochiOverscroll` 在
+    `MDEditorTheme` 里已经把 `LocalOverscrollFactory` 换掉，所有滚动容器自动继承。
+14. **打开笔记要带上卡片矩形**：新入口（搜索结果、统计、其他列表）如果是「点某一张卡」，
+    记得调 `onNoteOpen(..., rect)`；没有矩形就传 `null`，转场会自动退回普通推入。
+    **不要**只传 `onNoteClick` 却又期望从卡片放大。
+15. 改完跑 `test` + `lintDebug`，**并且装机截图核对每个弹出面板**——几轮问题全都是编译通过但真机不对。

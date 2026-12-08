@@ -17,6 +17,7 @@ import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.appStrings
+import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiShapes
@@ -136,11 +137,24 @@ fun MDEditorTheme(
     // 走 MochiSystemBarsEffect）。原本這裡那段 WindowInsetsControllerCompat 必須拿掉，
     // 否則兩邊會互相覆蓋，而 Mochi 那份還會把「全螢幕深色浮層」的情況一起算進去。
     CompositionLocalProvider(LocalAppStrings provides strings) {
-        MochiTheme(
-            colors = animateMochiColorScheme(colorScheme),
-            textStyles = AppTypography,
-            shapes = AppShapes,
-            content = content
-        )
+        // 全域換掉 Compose 預設的 overscroll（那個只在 API 31+ 才是拉伸，
+        // 其餘是藍色波紋；而拉伸本身也沒有回彈感）。
+        //
+        // `ProvideMochiOverscroll` 做的事就是把 `LocalOverscrollFactory` 換成
+        // `MochiOverscrollFactory`，所以**所有**滾動容器（`LazyColumn`、
+        // `LazyVerticalStaggeredGrid`、`verticalScroll`…）一次全部覆蓋——
+        // 不必在 30 幾個呼叫點各掛一次，也不會漏掉新加的頁面。
+        //
+        // spec 用 Mochi 的預設（rubberBand 0.65 / stiffness 150 / dampingRatio 1）：
+        // damping 1 是臨界阻尼，拉到底放手會滑回原位而不來回震盪，
+        // 這正是「彈簧」而不是「彈跳」的手感。要調手感只改這裡一處。
+        ProvideMochiOverscroll {
+            MochiTheme(
+                colors = animateMochiColorScheme(colorScheme),
+                textStyles = AppTypography,
+                shapes = AppShapes,
+                content = content
+            )
+        }
     }
 }
