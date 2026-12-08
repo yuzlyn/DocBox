@@ -597,7 +597,7 @@ private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
                 .padding(horizontal = Space.s50),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MochiIconButton(onClick = onBack,) {
+            MochiIconButton( style = MochiButtonStyle.Text,onClick = onBack,) {
                 MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = null
 )
@@ -1390,7 +1390,7 @@ private fun ReaderMessage(title: String, body: String, onBack: () -> Unit) {
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(Space.s300))
-            MochiIconButton(onClick = onBack) {
+            MochiIconButton( style = MochiButtonStyle.Text,onClick = onBack) {
                 MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = null
 )

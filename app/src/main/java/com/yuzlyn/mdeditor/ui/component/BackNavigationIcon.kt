@@ -5,6 +5,7 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import ui.feice.mochi.basic.MochiButtonStyle
 
 /**
  * 常駐側欄在不在。
@@ -28,7 +29,7 @@ val LocalSideBarPresent = staticCompositionLocalOf { false }
 @Composable
 fun BackNavigationIcon(onBack: () -> Unit, description: String? = null) {
     if (LocalSideBarPresent.current) return
-    MochiIconButton(onClick = onBack,) {
+    MochiIconButton( style = MochiButtonStyle.Text,onClick = onBack,) {
         MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = description
 )

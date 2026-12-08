@@ -161,6 +161,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.toggleableItem
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import ui.feice.mochi.shape.MochiSuperellipse
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -746,14 +747,14 @@ fun MainScreen(
                             // 會往右推、關閉鈕跟著跑到中間。
                         ) {
                             // 分享／匯出目前是筆記頁獨有的占位動作；書庫不傳這個插槽。
-                            MochiIconButton(onClick = {
+                            MochiIconButton( style = MochiButtonStyle.Text,onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.share) }
                             },) {
                                 MochiIonicon(
 name = AppIcons.Share, contentDescription = strings.share
 )
                             }
-                            MochiIconButton(onClick = {
+                            MochiIconButton( style = MochiButtonStyle.Text,onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.export) }
                             },) {
                                 MochiIonicon(
@@ -785,7 +786,7 @@ name = AppIcons.SaveAlt, contentDescription = strings.export
                 }
                 }
 
-                // 遮罩比頂欄晚繪製，所以連頂欄一起壓暗；加號與選單在 FAB 槽，仍浮在最上層。
+                // 遮罩比頂欄晚繪製，所以連頂欄一起壓暗；加號與選單再往上疊一層。
                 if (fabScrimAlpha > 0.001f) {
                     Box(
                         modifier = Modifier
@@ -798,6 +799,24 @@ name = AppIcons.SaveAlt, contentDescription = strings.export
                             ) { fabMenuOpen = false }
                     )
                 }
+
+                // 新增入口（加號 + 兩列選單）。
+                //
+                // M3 的 `Scaffold(floatingActionButton = …)` 在換成 `AppScaffold` 時沒有對應槽位，
+                // 所以改成畫在內容層的最上層：位置、大小、間距照原本的 FAB 槽。
+                FabOverlay(
+                    visible = fabVisible,
+                    expanded = fabMenuOpen,
+                    onToggle = { fabMenuOpen = !fabMenuOpen },
+                    onImport = {
+                        fabMenuOpen = false
+                        importLauncher.launch(ImportFormat.pickerMimeTypes)
+                    },
+                    onNewNote = {
+                        fabMenuOpen = false
+                        showNewNoteDialog = true
+                    }
+                )
             }
         }
     }
@@ -1347,7 +1366,13 @@ fun NewNoteDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)
             ) {
-                MochiTextField(value = title,onValueChange = { title = it },modifier = Modifier.fillMaxWidth(),singleLine = true)
+                MochiTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    placeholder = strings.noteTitle,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
                 Text(
                     text = strings.notebookCategory,
                     style = MochiTheme.textStyles.labelLarge,
@@ -1388,4 +1413,120 @@ fun NewNoteDialog(
                 }
             }
         })
+}
+
+/**
+ * 首頁的新增入口：右下的加號，加上往上展開的兩列選單。
+ *
+ * 為什麼自己畫而不是用 M3 的 `Scaffold(floatingActionButton = …)`：
+ * Mochi 的 `AppScaffold` 沒有 FAB 槽位。這裡改畫在內容層的最上層，
+ * 幾何照抄原本的 FAB——右緣 16dp、底部 16dp、`fabSize` 的圓角方塊、
+ * `primaryContainer` / `onPrimaryContainer`，連按壓時的圓角變化（`fabCorner`）
+ * 與加號旋轉 45 度變成叉（`fabIconRotation`）都沿用同一組動畫值，
+ * 所以看起來與換庫前一模一樣。
+ *
+ * 選單與加號包在同一個 `Column`：兩者間距、右緣對齊都只由這一個容器決定，
+ * 不會再出現「選單壓到加號」或各自算一次 inset 的錯位。
+ */
+@Composable
+private fun FabOverlay(
+    visible: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onImport: () -> Unit,
+    onNewNote: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val fabSize = Space.s700 * 1.5f
+    val fabIconRotation by animateFloatAsState(
+        targetValue = if (expanded) 45f else 0f,
+        animationSpec = AppMotion.defaultSpatial<Float>(),
+        label = "fab-icon"
+    )
+    val fabCorner by animateDpAsState(
+        targetValue = if (expanded) fabSize / 2 else 20.dp,
+        // `animateDpAsState` 要的是 `AnimationSpec<Dp>`；AppMotion 的 token 靜態型別是
+        // `FiniteAnimationSpec<Float>`，所以型別參數必須明寫成 `Dp`。
+        animationSpec = AppMotion.defaultSpatial<Dp>(),
+        label = "fab-corner"
+    )
+    // 動效 token 在組合期先取成 val：AnimatedVisibility 的 enter/exit 是一般參數。
+    val fabEffects = AppMotion.defaultEffects<Float>()
+    val fabScale = AppMotion.defaultSpatial<Float>()
+    val fabSlide = AppMotion.defaultSpatial<IntOffset>()
+
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.fillMaxSize(),
+        enter = fadeIn(fabEffects) +
+            scaleIn(animationSpec = fabScale) +
+            slideInVertically(animationSpec = fabSlide, initialOffsetY = { it / 3 }),
+        exit = fadeOut(fabEffects) +
+            scaleOut(animationSpec = fabScale) +
+            slideOutVertically(animationSpec = fabSlide, targetOffsetY = { it / 3 })
+    ) {
+        // 用 `Box` 對齊右下角，不要用 `Column(fillMaxSize, Arrangement.Bottom)`：
+        // 後者會讓裡面那個 `Column` 先吃滿剩餘高度，FAB 就被推到中間去。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.BottomEnd
+        ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(Space.s100),
+                modifier = Modifier.padding(end = Space.s200, bottom = Space.s200)
+            ) {
+                // 每一列自己管展開／收起：離加號最近的先出，收起時也由它先收，
+                // 整疊像被吸回加號裡。
+                Column(horizontalAlignment = Alignment.End) {
+                    val entries = listOf(
+                        FabMenuEntry(AppIcons.FileOpen, strings.importDocument) { onImport() },
+                        FabMenuEntry(AppIcons.Edit, strings.newNote) { onNewNote() }
+                    )
+                    entries.forEachIndexed { index, entry ->
+                        FabMenuRow(
+                            entry = entry,
+                            // 0 是最靠近加號的那一列；延遲以它為基準。
+                            order = entries.lastIndex - index,
+                            total = entries.size,
+                            expanded = expanded
+                        )
+                    }
+                }
+                // 加號本體：`MochiGlassSurface` 會吃主題材質，這裡要的是實心色塊，
+                // 所以照原樣用 `AppSurface` + `clip`（Mochi 的連續曲率圓角）。
+                AppSurface(
+                    modifier = Modifier
+                        .size(fabSize)
+                        .clip(MochiRoundedRectangle(fabCorner))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onToggle
+                        ),
+                    color = MochiTheme.colorScheme.primaryContainer,
+                    contentColor = MochiTheme.colorScheme.onPrimaryContainer
+                ) {
+                    // 一定要 fillMaxSize：`AppSurface` 的 Box 不會自己撐開，
+                    // 不铺满的话 icon 会缩到左上角，而不是居中在圆钮里。
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MochiIonicon(
+                            name = AppIcons.Add,
+                            contentDescription = strings.newNote,
+                            tint = MochiTheme.colorScheme.onPrimaryContainer,
+                            // 轉 45 度就變成叉：同一個圖示交代「再點一次收起」。
+                            modifier = Modifier
+                                .size(Space.s400)
+                                .rotate(fabIconRotation)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

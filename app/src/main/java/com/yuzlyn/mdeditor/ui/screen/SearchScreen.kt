@@ -44,6 +44,7 @@ import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import ui.feice.mochi.basic.MochiButtonStyle
 
 /** 獨立搜尋頁：從主頁搜索欄左側進入，即時過濾所有筆記。 */
 @Composable
@@ -71,7 +72,7 @@ fun SearchScreen(
     }
 
     AppScaffold(title = strings.searchPageTitle,navigationIcon = {
-                    MochiIconButton(onClick = onBack,) {
+                    MochiIconButton( style = MochiButtonStyle.Text,onClick = onBack,) {
                         MochiIonicon(
 name = AppIcons.ArrowBack,
                             contentDescription = strings.back

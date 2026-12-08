@@ -53,6 +53,7 @@ import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.AppText
+import ui.feice.mochi.basic.MochiButtonStyle
 
 /** 一張收款碼的資料：名稱、圖、品牌色點。 */
 internal data class SupportCode(
@@ -196,7 +197,7 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
                         .clip(RoundedCornerShape(Space.s300))
                 )
             }
-            MochiIconButton(onClick = onDismiss,modifier = Modifier
+            MochiIconButton( style = MochiButtonStyle.Text,onClick = onDismiss,modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(Space.s200)
                     .background(Color.White.copy(alpha = 0.14f), CircleShape),) {

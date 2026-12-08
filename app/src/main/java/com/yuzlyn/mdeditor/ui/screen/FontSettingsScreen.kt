@@ -108,7 +108,7 @@ fun FontSettingsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    MochiIconButton(onClick = { pendingDelete = font },) {
+                    MochiIconButton( style = MochiButtonStyle.Text,onClick = { pendingDelete = font },) {
                         MochiIonicon(
 name = AppIcons.DeleteOutline,
                             contentDescription = strings.delete,

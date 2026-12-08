@@ -60,6 +60,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppText
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
+import ui.feice.mochi.basic.MochiButtonStyle
 
 /**
  * PDF 唯讀檢視。
@@ -127,7 +128,7 @@ fun PdfViewerScreen(
     }
 
     AppScaffold(title = title,navigationIcon = {
-                    MochiIconButton(onClick = onBack) {
+                    MochiIconButton( style = MochiButtonStyle.Text,onClick = onBack) {
                         MochiIonicon(
 name = AppIcons.ArrowBack, contentDescription = strings.back
 )
@@ -137,7 +138,7 @@ name = AppIcons.ArrowBack, contentDescription = strings.back
                     // 從筆記進來的檢視沒有這個回呼，按鈕就不出現。
                     val importAction = onImportAsNote
                     if (importAction != null) {
-                        MochiIconButton(enabled = !importing && error == null,onClick = {
+                        MochiIconButton( style = MochiButtonStyle.Text,enabled = !importing && error == null,onClick = {
                                 scope.launch {
                                     importing = true
                                     when (val result = importAction(uri)) {

@@ -180,9 +180,6 @@ fun ProfileScreen(
                 contentDescription = strings.avatar,
                 onClick = { launchPicker() }
             )
-            MochiButton(onClick = { launchPicker() },style = MochiButtonStyle.Text) {
-                Text(strings.uploadAvatar)
-            }
             MochiButton(onClick = { launchPicker() }, style = MochiButtonStyle.Text) {
                 Text(strings.uploadAvatar)
             }

@@ -220,7 +220,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                                             enabled = false,
                                             dimWhenDisabled = false,
                                             trailing = {
-                                                MochiIconButton(onClick = { pendingDelete = info },) {
+                                                MochiIconButton( style = MochiButtonStyle.Text,onClick = { pendingDelete = info },) {
                                                     MochiIonicon(
 name = AppIcons.Delete,
                                                         contentDescription = strings.delete,

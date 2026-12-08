@@ -689,7 +689,7 @@ name = AppIcons.CreateNewFolder,
                             onDelete = { deleteSelectedBooks() }
                         ) {
                             // 分享直接送原檔；放在刪除左邊，位置與筆記頁一致。
-                            MochiIconButton(onClick = { shareSelectedBooks() },) {
+                            MochiIconButton( style = MochiButtonStyle.Text,onClick = { shareSelectedBooks() },) {
                                 MochiIonicon(
 name = AppIcons.Share, contentDescription = strings.share
 )
@@ -962,7 +962,7 @@ name = AppIcons.FolderOpen,
                 maxLines = 2
             )
         }
-        MochiIconButton(onClick = onRemove,modifier = Modifier.size(48.dp),) {
+        MochiIconButton( style = MochiButtonStyle.Text,onClick = onRemove,modifier = Modifier.size(48.dp),) {
             MochiIonicon(
 name = AppIcons.DeleteOutline,
                 contentDescription = strings.delete,
