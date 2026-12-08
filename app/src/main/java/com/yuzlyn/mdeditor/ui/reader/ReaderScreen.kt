@@ -571,21 +571,21 @@ fun ReaderScreen(
         val fontsSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { fontsSheetState.show() }
         MochiSheet(onDismiss = { showFonts = false }, state = fontsSheetState) {
-            // 標題由 ReaderFontSheet 自己畫，AppSheetBody 傳 null 避免重複。
-            AppSheetBody(title = null, scroll = false) {
-                ReaderFontSheet(
-                    title = strings.font,
-                    current = settings.readerFont,
-                    onPick = { fileName ->
-                        showFonts = false
-                        onChange(settings.copy(readerFont = fileName))
-                    },
-                    onOpenFontSettings = {
-                        showFonts = false
-                        onOpenFontSettings()
-                    }
-                )
-            }
+            // 標題與 `AppSheetBody` 都由 ReaderFontSheet 自己包（見該函式）。
+            // 呼叫點**不要**再套一層 AppSheetBody：那是兩份 48dp 頂部內距，
+            // 標題會被推到面板一半的位置。
+            ReaderFontSheet(
+                title = strings.font,
+                current = settings.readerFont,
+                onPick = { fileName ->
+                    showFonts = false
+                    onChange(settings.copy(readerFont = fileName))
+                },
+                onOpenFontSettings = {
+                    showFonts = false
+                    onOpenFontSettings()
+                }
+            )
         }
     }
 
@@ -594,19 +594,17 @@ fun ReaderScreen(
         val layoutSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { layoutSheetState.show() }
         MochiSheet(onDismiss = { showLayout = false }, state = layoutSheetState) {
-            // 標題由 ReaderLayoutSheet 自己畫（titleMedium），AppSheetBody 傳 null 避免重複。
-            AppSheetBody(title = null, titleStyle = MochiTheme.textStyles.titleMedium, scroll = false) {
-                ReaderLayoutSheet(
-                    strings = strings,
-                    settings = settings,
-                    onMode = { picked -> onChange(settings.copy(readerMode = picked.id)) },
-                    onLineHeight = { tenths ->
-                        onChange(settings.copy(readerLineHeightTenths = tenths))
-                    },
-                    onMargin = { dp -> onChange(settings.copy(readerMargin = dp)) },
-                    onCornerQuotes = { on -> onChange(settings.copy(readerCornerQuotes = on)) }
-                )
-            }
+            // 標題與 `AppSheetBody` 都由 ReaderLayoutSheet 自己包（見該函式）。
+            ReaderLayoutSheet(
+                strings = strings,
+                settings = settings,
+                onMode = { picked -> onChange(settings.copy(readerMode = picked.id)) },
+                onLineHeight = { tenths ->
+                    onChange(settings.copy(readerLineHeightTenths = tenths))
+                },
+                onMargin = { dp -> onChange(settings.copy(readerMargin = dp)) },
+                onCornerQuotes = { on -> onChange(settings.copy(readerCornerQuotes = on)) }
+            )
         }
     }
 }
@@ -898,6 +896,10 @@ private fun ReaderBottomBar(
  *
  * 選完直接寫回 `AppSettings.readerFont`，所以下次開任何一本書都還是這個字；
  * 匯入與刪除留在設定頁（見 FontSettingsScreen），面板只負責挑。
+ *
+ * **本函式自己包 `AppSheetBody`（含標題與捲動），呼叫點不要再包一層。**
+ * 這一組面板的兩種寫法（自己包 vs 呼叫點包）混得很容易出錯：
+ * 兩邊都包就是兩份 48dp 頂部內距，標題會被推到面板一半的位置。
  */
 @Composable
 private fun ReaderFontSheet(
@@ -1036,18 +1038,10 @@ private fun ReaderMoreSheet(
     onDismiss: () -> Unit,
     onTextScale: (Int) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(bottom = Space.s200)
-    ) {
-        Text(
-            text = strings.more,
-            style = MochiTheme.textStyles.titleMedium,
-            color = MochiTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
-        )
+    // 同 ReaderFontSheet：本函式自己包 AppSheetBody（含 48dp 頂部內距與捲動），
+    // 呼叫點不要再包。原本這裡是 `Column(navigationBarsPadding().padding(bottom))`，
+    // 第一行落在面板 y = 0，會同時被 48dp 圓角裁掉、又壓在抓握條底下。
+    AppSheetBody(title = strings.more, titleStyle = MochiTheme.textStyles.titleMedium) {
         slots.forEach { slot ->
             when (slot) {
                 is ReaderBarSlot.Action -> MochiListRow(
@@ -1259,6 +1253,8 @@ private fun ThemeSwatch(
  *
  * 這幾項是「同一本書、同一個字級下，看起來還是差很多」的主因，
  * 所以跟主題分開——主題是配色，這裡是版面本身。
+ *
+ * **本函式自己包 `AppSheetBody`，呼叫點不要再包一層。**（同 [ReaderFontSheet]）
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
