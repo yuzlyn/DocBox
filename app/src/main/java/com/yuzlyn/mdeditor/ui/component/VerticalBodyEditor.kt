@@ -1747,7 +1747,7 @@ fun VerticalBodyEditor(
             // 選取工具列。固定貼在頂部：直排的選取常常橫跨好幾欄，
             // 跟著選取位置左右跑反而一直跳，找按鈕比找字還費力。
             if (!value.selection.collapsed) {
-                AppSurface(modifier = Modifier
+                AppSurface(shape = RoundedCornerShape(percent = 50),modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = Space.s100),color = MochiTheme.colorScheme.surfaceContainerHigh) {
                     Row(

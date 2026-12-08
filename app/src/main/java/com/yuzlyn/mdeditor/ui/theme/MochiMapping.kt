@@ -3,28 +3,31 @@ package com.yuzlyn.mdeditor.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import ui.feice.mochi.theme.LocalContentColor
-import ui.feice.mochi.theme.MochiTheme
+import androidx.compose.ui.graphics.Shape
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiCheckbox
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.navigation.MochiLargeTitleScaffold
-import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.navigation.MochiSidebarItem
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.navigation.MochiLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.theme.LocalContentColor
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 換庫時的「一一對應表」。
@@ -71,22 +74,35 @@ name = Icons.X
  * `Surface` 的替代。
  *
  * Mochi 沒有 `Surface`（全庫只有 `MochiGlassSurface`），文件要求「頁面底色直接畫在
- * `Box`/`Column` 上，不要在身體裡套卡片」。但本專案有多處 `AppSurface(color = …) {{}}`
+ * `Box`/`Column` 上，不要在身體裡套卡片」。但本專案有多處 `Surface(color = …)`
  * 只是為了「給這塊一個底色 + 吃掉 contentColor 傳遞」，改成裸 `Box` 會丟掉
  * `LocalContentColor`，裡面沒指定顏色的 `Text`／圖示會變黑——深色模式下直接不可讀。
  *
- * 所以這裡提供一個**語義等價**的最小替身：畫底色 + 提供 `LocalContentColor`。
- * 其餘一律不做（不加 elevation、不加陰影、不改尺寸），確保版面與原本一模一樣。
+ * 所以這裡提供一個**語義等價**的替身：畫底色 + 提供 `LocalContentColor`，
+ * 並且**接受 `shape`**——`shape` 必須實作，不能只是忽略：
+ * 原本 `Surface(shape = …)` 會同時用該形狀裁切**底色**與**內容**，
+ * 少了這一步，圓形頭像會變成方塊、圓角卡片會變成直角、圓形圖章會露出方形底。
+ * 這裡用 `Modifier.clip(shape)` 再 `background(color, shape)`，
+ * 兩者的裁切邊界才與 M3 完全一致。
+ *
+ * elevation 與陰影仍然不做（本專案所有 `Surface` 的 elevation 都是 0）。
  */
 @Composable
 fun AppSurface(
     modifier: Modifier = Modifier,
     color: Color = MochiTheme.colorScheme.surface,
     contentColor: Color = contentColorFor(color),
+    // 預設必須是 RectangleShape（等於不裁切）：M3 的 `Surface` 預設也是矩形，
+    // 這裡若圖方便給個小圓角，會讓 21 處本來就是直角的底紙全部多出圓角。
+    shape: Shape = RectangleShape,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(LocalContentColor provides contentColor) {
-        Box(modifier = modifier.background(color)) {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(color)
+        ) {
             content()
         }
     }

@@ -86,7 +86,7 @@ fun ReaderSelectionMenu(
     val y = if (above >= minY) above else below.coerceAtMost(maxY)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AppSurface(modifier = Modifier
+        AppSurface(shape = RoundedCornerShape(percent = 50),modifier = Modifier
                 .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .onSizeChanged { menuSize = it }
                 .widthIn(max = maxMenuWidth),color = MochiTheme.colorScheme.surfaceContainerHigh) {

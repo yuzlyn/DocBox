@@ -220,7 +220,7 @@ fun SelectionTopBar(
     secondaryActions: @Composable RowScope.() -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(modifier = modifier,color = MochiTheme.colorScheme.surface) {
+    AppSurface(shape = CircleShape,modifier = modifier,color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -422,7 +422,7 @@ fun HomeSideBar(
     }
     // M3 的區域配色：內容區用 `surface`，**導覽區用 `surface container`**。
     // 深色模式下兩者差 12 個 tone（8 對 20），一眼就看得出左邊是一條獨立的欄。
-    AppSurface(
+    AppSurface(shape = CircleShape,
         modifier = Modifier
             .fillMaxHeight()
             .width(SideBarWidth),
@@ -577,7 +577,7 @@ private fun SideBarSearchField(
         focusRequester.requestFocus()
         keyboard?.show()
     }
-    AppSurface(modifier = Modifier
+    AppSurface(shape = CircleShape,modifier = Modifier
             .fillMaxWidth()
             .height(Space.s600),color = MochiTheme.colorScheme.surfaceContainerHigh) {
         Row(

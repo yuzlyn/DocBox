@@ -323,7 +323,7 @@ private fun StatsHeader(
 private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: () -> Unit) {
     val strings = LocalAppStrings.current
     Appear(index = 0) {
-        AppSurface(color = MochiTheme.colorScheme.secondaryContainer,contentColor = MochiTheme.colorScheme.onSecondaryContainer,modifier = Modifier.fillMaxWidth()) {
+        AppSurface(shape = MochiTheme.shapes.extraLarge,color = MochiTheme.colorScheme.secondaryContainer,contentColor = MochiTheme.colorScheme.onSecondaryContainer,modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.padding(Space.s250),
                 verticalAlignment = Alignment.CenterVertically,
@@ -363,7 +363,7 @@ private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: ()
 @Composable
 private fun HeroCard(seconds: Long, summary: String) {
     val strings = LocalAppStrings.current
-    AppSurface(color = MochiTheme.colorScheme.primaryContainer,contentColor = MochiTheme.colorScheme.onPrimaryContainer,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.primaryContainer,contentColor = MochiTheme.colorScheme.onPrimaryContainer,modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Space.s300)) {
             Text(
                 text = strings.statsReadingTime,
@@ -389,7 +389,7 @@ private fun HeroCard(seconds: Long, summary: String) {
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = modifier) {
+    AppSurface(shape = MochiTheme.shapes.medium,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = modifier) {
         Column(modifier = Modifier.padding(Space.s200)) {
             Text(
                 text = value,
@@ -410,7 +410,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -427,7 +427,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun EmptyCard(title: String) {
-    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Space.s300)) {
             Text(title, style = MochiTheme.textStyles.titleMedium)
         }
@@ -584,7 +584,7 @@ private fun HeatmapCard(
         }
     }
 
-    AppSurface(color = colors.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(shape = MochiTheme.shapes.large,color = colors.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -758,7 +758,7 @@ private fun RankingSection(
     }
     val max = items.maxOfOrNull { it.value }?.coerceAtLeast(1L) ?: 1L
 
-    AppSurface(color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Space.s200),
             verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -811,9 +811,8 @@ private fun RankingRow(
     meta: String,
     onClick: () -> Unit
 ) {
-    AppSurface(color = MochiTheme.colorScheme.surface,modifier = Modifier
+    AppSurface(shape = MochiTheme.shapes.medium,color = MochiTheme.colorScheme.surface,modifier = Modifier
             .fillMaxWidth()
-            .clip(MochiTheme.shapes.medium)
             .clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(Space.s150),

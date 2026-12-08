@@ -834,7 +834,7 @@ private fun HomeTopBar(
     onMenu: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(color = MochiTheme.colorScheme.surface) {
+    AppSurface(shape = CircleShape,color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -871,7 +871,6 @@ private fun HomeTopBar(
                         // 三顆圓形遮罩才不會黏成一整條。
                         .padding(horizontal = Space.s50)
                         .height(Space.s700)
-                        .clip(CircleShape)
                         // 膠囊形搜尋欄同樣改用自繪波紋，遮罩才會貼著圓角收邊。
                         .pressRipple(interactionSource = searchInteraction, shape = CircleShape)
                         .clickable(
@@ -1102,7 +1101,6 @@ fun NoteCard(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .clip(shape)
     ) {
         Column(
             modifier = Modifier.padding(Space.s200),
@@ -1295,7 +1293,6 @@ private fun NotebookCard(
                 indication = null,
                 onClick = onClick
             )
-            .clip(shape)
     ) {
         Column(
             modifier = Modifier.padding(Space.s200),

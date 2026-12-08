@@ -966,6 +966,10 @@ fun EditorScreen(
     fun openSheet(sheet: EditorSheet) {
         if (activeSheet != null) return
         keyboardController?.hide()
+        // 必須顯式 show()：`MochiSheet` 是**受控元件**，它只認 `MochiSheetState.isVisible`。
+        // 少了這一步，`activeSheet` 會被設起來、內容也組合了，但面板的 detent 從沒被要求
+        // 顯示，畫面完全不會動——看起來就是「按了按鈕沒反應」。
+        sheetState.show()
         contentScope.launch {
             withFrameNanos { }
             activeSheet = sheet

@@ -806,7 +806,7 @@ private fun LibraryTopBar(
     onOpenProfile: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(modifier = modifier.fillMaxWidth(),color = MochiTheme.colorScheme.surface) {
+    AppSurface(shape = CircleShape,modifier = modifier.fillMaxWidth(),color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
