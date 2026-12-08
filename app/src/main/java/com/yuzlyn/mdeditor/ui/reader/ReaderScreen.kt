@@ -988,6 +988,15 @@ private fun ReaderTextAction(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Space.s50, vertical = Space.s75)
     ) {
+        // 大字那行是「A−」／「A+」本身，小字那行才是它的说明（字号／百分比）。
+        // 两行都要画：只剩小字的话，按钮上根本看不出在干什么。
+        AppText(
+            text = text,
+            style = MochiTheme.textStyles.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (enabled) MochiTheme.colorScheme.onSurface
+            else MochiTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        )
         Text(
             text = label,
             style = MochiTheme.textStyles.labelSmall,
@@ -1061,7 +1070,7 @@ name = AppIcons.TextFields,
                                 onClick = { onTextScale(AppSettingsPreferences.TEXT_SCALE_STEP) }
                             )
                         }
-                    },subtitle = null,title = slot.label)
+                    },subtitle = "$textScale%",title = slot.label)
             }
         }
     }
