@@ -21,6 +21,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
 import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -179,10 +180,23 @@ internal fun SegmentedListGroup(
         )
         Column(verticalArrangement = Arrangement.spacedBy(Space.s25)) {
             rows.forEachIndexed { index, row ->
-                SegmentedListItem(
-                    shape = segmentedShape(index, rows.size, outer, inner),
-                    row = row
-                )
+                // **必須給 key。**
+                //
+                // `SettingsRow` 是 data class，而它的 `onClick` / `trailing` 是 lambda：
+                // 每次父層重組都會產生新的函式實例，於是 `rows` 每次都「不相等」。
+                // 沒有 key 時，Compose 只能按位置復用，一行的按壓狀態（水波紋、
+                // `pressRipple` 的動畫值）會被鄰居的狀態污染 —— 表現就是
+                // 「點設定頁按鈕會卡一下」：按下瞬間整組重新組合，
+                // 波紋剛開始畫就被打斷。
+                //
+                // 用 `icon + title` 當 key：同一組設定裡這兩者不會重複，
+                // 而且與 `onClick` 無關，所以 lambda 換新也不會讓節點重建。
+                key(row.icon, row.title) {
+                    SegmentedListItem(
+                        shape = segmentedShape(index, rows.size, outer, inner),
+                        row = row
+                    )
+                }
             }
         }
     }

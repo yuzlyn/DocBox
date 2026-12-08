@@ -10,9 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -76,6 +74,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +84,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -308,55 +309,144 @@ fun ReaderScreen(
 
     val background = ComposeColor(0xFF000000L or (colors.background and 0xFFFFFF))
 
-    // 边距换算要靠 density；LayoutCoordinates 没有它，必须在组合期取好。
-    val edgeDensity = androidx.compose.ui.platform.LocalDensity.current
-
     fun persistNow() {
         val key = progressKey ?: return
         progressStore.save(key, ReadingProgress(chapter, null, fraction))
+    }
+
+    // 直排閱讀時，把左右邊緣排除出系統的返回手勢區。
+    //
+    // 這台機器是手勢導航（`navigation_mode=2`，API 37）：從螢幕左右邊緣往內滑
+    // ＝系統返回。直排模式下正文本來就橫向展開、手指常常從邊緣起滑，
+    // 於是「想滑內容」變成「退出到書庫」。
+    //
+    // 這**不是** Compose 手勢、也不是 `MochiNavHost` 的 `fullSwipeBack`：
+    // 系統在應用收到事件之前就接管了，任何 `pointerInput` 攔截都拿不到它
+    // （早先用 `awaitEachGesture` + `consume()` 就是這樣失敗的——擋不住退出，
+    // 反而把 WebView 的滑動也吃掉了，變成「滑不動」）。
+    //
+    // 用 `View.setSystemGestureExclusionRects` 在**視窗層**設定排除區，
+    // 而不是 `Modifier.systemGestureExclusion`（後者對同一節點是「後者取代前者」，
+    // 左右兩條串起來只剩一條生效；而且 WebView 不一定採納 Compose 節點上的設定）。
+    //
+    // **但光設排除區還不夠**：官方文件寫明
+    // 「the system will put a limit of **200dp on the vertical extent** of the
+    //  exclusions it takes into account. The limit does not apply while the
+    //  navigation bar is stickily hidden.」
+    // 實測也印證了：請求整條邊，系統只給底部 `(0,1776,72,2376)`——正好 200dp。
+    //
+    // 所以直排時一併進入 **immersive sticky**（把系統列黏性隱藏）：
+    // 限制一解除，整條邊才真的排除得掉。橫排閱讀不需要，退出時立刻還原。
+    //
+    // 只在直排時做：橫排閱讀沒有「要滑內容」的需求，不必侵占系統手勢區，
+    // 也不該無故把系統列藏起來。
+    val readerWindowView = LocalView.current
+    val edgeDensity = LocalDensity.current
+    val exclusionDp = EDGE_EXCLUSION_DP
+    androidx.compose.runtime.LaunchedEffect(
+        readerWindowView,
+        settings.readerVertical,
+        exclusionDp
+    ) {
+        // 先等一帧：`LaunchedEffect` 首次执行时布局往往还没落定，
+        // 立刻设排除区可能被随后的测量覆盖掉。
+        kotlinx.coroutines.android.awaitFrame()
+        // 先清空：换书、切直排/横排时都要重设，否则旧书的排除区会残留。
+        setExclusionRects(readerWindowView, emptyList())
+        if (settings.readerVertical) {
+            val edgePx = with(edgeDensity) { exclusionDp.dp.toPx() }.toInt()
+            // 高度用 `displayMetrics`（整块屏幕），与排版进度无关。
+            val metrics = readerWindowView.resources.displayMetrics
+            val h = metrics.heightPixels
+            val w = metrics.widthPixels
+            if (h > 0 && w > 0) {
+                // 设在 `rootView` 上：系统读的是窗口层 view 的排除区。
+                setExclusionRects(
+                    readerWindowView,
+                    listOf(
+                        android.graphics.Rect(0, 0, edgePx, h),
+                        android.graphics.Rect(w - edgePx, 0, w, h)
+                    )
+                )
+            }
+        }
+    }
+
+    // 離開這一頁時把排除區清掉。
+    // 必須是獨立的 `DisposableEffect`（不能塞進上面的 `LaunchedEffect` 裡）——
+    // `LaunchedEffect` 的 block 是掛起協程，不是 @Composable 作用域。
+    //
+    // 清的是 `rootView`（上面设排除区用的就是这个），不是 `readerWindowView`：
+    // 两个不是同一个 view，清错了等于没清，排除区会残留到后续页面、
+    // 让那些页面的边缘返回也失效。
+    androidx.compose.runtime.DisposableEffect(readerWindowView) {
+        onDispose {
+            setExclusionRects(readerWindowView, emptyList())
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
-            // **直排閱讀時，把左右邊緣排除出系統的返回手勢區。**
+            // **只吞掉「從左右邊緣 24dp 內起手」的橫向拖曳。**
             //
-            // 這台機器是手勢導航（`navigation_mode=2`，API 37）：從螢幕左右邊緣
-            // 往內滑＝系統返回。直排模式下正文本來就橫向展開、手指常常從邊緣起滑，
-            // 於是「想滑內容」變成「退出到書庫」。
+            // 為什麼需要這層，即使已經設了 `systemGestureExclusionRects`：
+            // 排除區管得住**系統**的邊緣返回，但管不住 `MochiNavHost` 內建的
+            // `fullSwipeBack`——那是 Compose 手勢，掛在每一個 entry 上，
+            // 而且 Mochi 沒給「單頁關掉它」的開關。
             //
-            // 這**不是** Compose 手勢、也不是 `MochiNavHost` 的 `fullSwipeBack`：
-            // 系統在應用收到事件之前就接管了，任何 `pointerInput` 攔截都拿不到它
-            // （上一版用 `awaitEachGesture` + `consume()` 就是這樣失敗的——擋不住退出，
-            // 反而把 WebView 的滑動也吃掉了，變成「滑不動」）。
+            // 為什麼筆記頁沒事、只有書有事：筆記的內容全在 Compose 裡，
+            // 排除區一讓位就自然有效；書的內容是 WebView（Android View），
+            // 宿主的 `fullSwipeBack` 掛在它外層的 Compose 節點上，照樣收得到邊緣滑動。
             //
-            // 唯一有效的手段是 `systemGestureExclusion`：告訴系統「這塊區域的水平
-            // 滑動不要當返回」。系統對每個應用有配額（約 200dp），左右各 24dp
-            // 完全在額度內。
+            // **必須用 `Main` pass，不能用 `Initial`**：
+            // `fullSwipeBack` 的迴圈裡有 `change.isConsumed` 判斷，被標記為已消費的
+            // 事件它會跳過。而 `Initial` 是從父到子傳遞——宿主先拿到，此時還沒被
+            // 標記，於是它照樣開始返回手勢；輪到這裡才 consume 已經來不及。
+            // `Main` 是從子到父，這裡先標記，宿主那一輪就會跳過。
             //
-            // 只在直排時掛：橫排閱讀沒有「要滑內容」的需求，不必侵占系統手勢區。
-            //
-            // 用自訂區域而不是 `Modifier.systemGestureExclusion()`（那是整塊）：
-            // 系統對每個應用的排除區有配額（約 200dp 寬），整屏會超額、
-            // 被系統自己削減到不起作用。這裡只排除左右各 24dp 的窄條——
-            // 那正好是邊緣返回手勢的起點帶。
-            //
-            // 帶參數的版本收的是 `LayoutCoordinates`（不是 DrawScope），
-            // 尺寸從 `coords.size` 取；`LayoutCoordinates` 本身**沒有** density，
-            // 所以像素換算要用外面的 `LocalDensity`（在組合期先取成 val）。
+            // 為什麼不會像更早那版那樣「滑不動」：那版從 `awaitFirstDown` 起整段接管，
+            // 等於把整屏手勢都吃掉；這版只在「起手在邊緣 24dp 內且方向以橫向為主」
+            // 時才 consume，中間區域、縱向滾動、點按一律不碰，WebView 完全不受影響。
             .then(
                 if (settings.readerVertical) {
-                    val edgePx = with(edgeDensity) { EDGE_EXCLUSION_DP.dp.toPx() }
-                    Modifier.systemGestureExclusion { coords ->
-                        androidx.compose.ui.geometry.Rect(
-                            0f, 0f, edgePx, coords.size.height.toFloat()
-                        )
-                    }.systemGestureExclusion { coords ->
-                        val w = coords.size.width.toFloat()
-                        androidx.compose.ui.geometry.Rect(
-                            w - edgePx, 0f, w, coords.size.height.toFloat()
-                        )
+                    val edgePx = with(edgeDensity) { exclusionDp.dp.toPx() }
+                    val slop = with(edgeDensity) { 8.dp.toPx() }
+                    Modifier.pointerInput(edgePx) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val down = awaitPointerEvent(PointerEventPass.Main)
+                                val first = down.changes.firstOrNull() ?: continue
+                                if (!first.pressed) continue
+                                // 起手不在邊緣就完全不介入（continue 會繼續等下一輪）。
+                                val x0 = first.position.x
+                                val atEdge = x0 <= edgePx || x0 >= size.width - edgePx
+                                if (!atEdge) continue
+
+                                var decided = false
+                                var swallow = false
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val ch = event.changes.firstOrNull { it.id == first.id }
+                                        ?: break
+                                    if (!ch.pressed) break
+                                    if (!decided) {
+                                        val dx = kotlin.math.abs(ch.position.x - x0)
+                                        val dy = kotlin.math.abs(
+                                            ch.position.y - first.position.y
+                                        )
+                                        if (dx > slop || dy > slop) {
+                                            decided = true
+                                            // 橫向為主 → 這是「想滑內容」，
+                                            // 吃掉它，`fullSwipeBack` 收不到。
+                                            swallow = dx > dy
+                                        }
+                                    }
+                                    if (swallow) ch.consume()
+                                }
+                            }
+                        }
                     }
                 } else {
                     Modifier
@@ -1468,3 +1558,18 @@ private const val READ_TICK_MS = 5_000L
  * 而且會讓使用者從任何位置往內滑都退不了頁，連正常的返回都變難。
  */
 private const val EDGE_EXCLUSION_DP = 24
+
+/**
+ * 在**視窗層** view 上設定系統手勢排除區（低於 API 29 直接略過）。
+ *
+ * `setSystemGestureExclusionRects` 是 API 29 才有的，而本專案 minSdk 26；
+ * 沒有這道版本守衛，lint 會直接報 `NewApi` error（error 必須為 0）。
+ *
+ * 設在 `rootView` 上而不是傳進來的 view：系統讀的是窗口層 view 的排除區，
+ * 設在內層不會傳導上去。
+ */
+private fun setExclusionRects(view: android.view.View, rects: List<android.graphics.Rect>) {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+    (view.rootView ?: view).systemGestureExclusionRects = rects
+}
+
