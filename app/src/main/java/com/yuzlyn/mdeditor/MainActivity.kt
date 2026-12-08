@@ -660,9 +660,6 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenLibrary = { goHomeFromAnywhere(HomeTarget.LIBRARY) },
                         onOpenStats = { goHomeFromAnywhere(HomeTarget.STATS) },
-                        onManageFolders = {
-                            goHomeFromAnywhere(HomeTarget.LIBRARY, openFolderPanel = true)
-                        },
                         onOpenSettings = {
                             drawerOpen.value = false
                             pushPage(Settings)
@@ -966,6 +963,15 @@ class MainActivity : ComponentActivity() {
                                         },
                                         // 「更換資料夾」從側欄／抽屜搬進設定。
                                         onChangeFolder = { notesFolderLauncher.launch(null) },
+                                        // 「書庫資料夾」也從側欄導覽組搬進設定，跟上面那張並排。
+                                        // 它本質上是動作（跳書庫 + 彈面板），所以走同一個
+                                        // `goHomeFromAnywhere`，行為跟原本側欄那一列完全一致。
+                                        onManageLibraryFolders = {
+                                            goHomeFromAnywhere(
+                                                HomeTarget.LIBRARY,
+                                                openFolderPanel = true
+                                            )
+                                        },
                                         onOpenLanguage = { noteNavigator.push(MochiRoutes.encode(LanguageSettings), from = null) },
                                         onOpenLayout = { noteNavigator.push(MochiRoutes.encode(LayoutSettings), from = null) },
                                         onOpenStats = { noteNavigator.push(MochiRoutes.encode(StatsSettings), from = null) },
@@ -1108,13 +1114,18 @@ class MainActivity : ComponentActivity() {
                                     onPush = { noteNavigator.push(MochiRoutes.encode(it), from = null) }
                                 )
 
-                                is Reader -> ImmersiveDestination(
-                                    key = key,
-                                    viewModel = fileViewModel,
-                                    settings = liveSettings.value,
-                                    onPop = { noteNavigator.pop() },
-                                    onPush = { noteNavigator.push(MochiRoutes.encode(it), from = null) }
-                                )
+                                // **Reader 不在宿主里渲染**，见下方 `readerOverlayKey`。
+                                //
+                                // `MochiNavHost` 给每一个 entry 都挂了内建的
+                                // `fullSwipeBack`（无边缘限制、也无法在单页关闭），
+                                // 而阅读器的直排正文本身就是靠横向滑动翻页的——
+                                // 两者抢同一个手势：拦了就不能翻页，不拦就退出到书库。
+                                // 这不是参数能调和的问题，只能把它挪出宿主。
+                                //
+                                // 导航状态仍然由 `MochiNavigator` 管（`push`/`pop` 不变），
+                                // 只是渲染位置换到宿主外层：那一层没有 `fullSwipeBack`，
+                                // 阅读器的手势就完全属于自己，系统手势也照常可用。
+                                is Reader -> Unit
 
                                 is PdfViewer -> ImmersiveDestination(
                                     key = key,
@@ -1144,6 +1155,55 @@ class MainActivity : ComponentActivity() {
                                 lastBackAt = now
                                 noteNavigator.pop()
                             }
+                        }
+                    }
+
+                    // 阅读器浮层：**画在 `AppNavHost` 外层**，不进宿主。
+                    //
+                    // 原因见上面 `is Reader -> Unit` 那段的说明：`MochiNavHost` 给每个
+                    // entry 都挂了内建 `fullSwipeBack`，与阅读器的直排横向翻页抢同一个手势，
+                    // 无法在单页关闭。挪到宿主外层后：
+                    //  - 正文横滑只归 WebView，不再触发返回；
+                    //  - 系统全面屏手势与三大金刚键照常可用（我们不再设排除区、
+                    //    也不再 consume 任何事件）。
+                    //
+                    // 导航状态仍由同一个 `MochiNavigator` 维护：`readerKey` 是从它
+                    // 当前路由解出来的，`pop` 也走同一个栈。
+                    val readerKey = currentKey as? Reader
+                    if (readerKey != null) {
+                        // **必须套一层 `fillMaxSize` 的 Box。**
+                        //
+                        // 阅读器是 `AppNavHost` 之后的兄弟节点，没有这层的话它
+                        // 不会撑满窗口（ReaderScreen 内部的根 Box 虽然也是
+                        // fillMaxSize，但它拿到的约束来自外层、不是窗口）。
+                        // 更要紧的是：没有这层遮挡，下面的书库网格会继续参与
+                        // 每一帧的绘制——瀑布流十几张卡、每张都有 `pressRipple`
+                        // 的绘制回调，正是「打开书很卡」的直接来源。
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MochiTheme.colorScheme.surface)
+                        ) {
+                            ReaderScreen(
+                                uriString = readerKey.uri,
+                                displayName = readerKey.displayName,
+                                settings = liveSettings.value,
+                                onChange = { next -> fileViewModel.updateAppSettings { next } },
+                                onBack = { noteNavigator.pop() },
+                                onOpenFontSettings = {
+                                    noteNavigator.push(MochiRoutes.encode(FontSettings), from = null)
+                                },
+                                onOpenDictionaries = {
+                                    noteNavigator.push(MochiRoutes.encode(Dictionaries), from = null)
+                                },
+                                onReading = { seconds ->
+                                    fileViewModel.recordReading(
+                                        key = readerKey.uri,
+                                        name = readerKey.displayName,
+                                        seconds = seconds
+                                    )
+                                }
+                            )
                         }
                     }
 

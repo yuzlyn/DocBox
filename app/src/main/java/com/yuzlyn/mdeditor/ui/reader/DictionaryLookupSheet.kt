@@ -90,7 +90,7 @@ fun DictionaryLookupSheet(
     // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須顯式 show()。
     val lookupSheetState = rememberMochiSheetState()
     LaunchedEffect(Unit) { lookupSheetState.show() }
-    MochiSheet(onDismiss = onDismiss, state = lookupSheetState) {
+    MochiSheet(onDismiss = onDismiss, state = lookupSheetState, hideNavigationBar = false) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。

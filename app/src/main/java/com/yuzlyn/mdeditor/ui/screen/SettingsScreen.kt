@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.screen
+package com.yuzlyn.mdeditor.ui.screen
 
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -73,6 +73,14 @@ fun SettingsScreen(
     onOpenNoteBackground: () -> Unit,
     /** 「更換資料夾」：筆記的存放位置。原本在側欄／抽屜，搬到設定裡。 */
     onChangeFolder: () -> Unit,
+    /**
+     * 「書庫資料夾」：管理書庫的資料夾（新增／改名／移除）。
+     *
+     * 原本是側欄導覽組裡的一列，但它其實是**動作**不是目的地
+     * （點下去＝跳到書庫並彈出資料夾面板），而且永遠不帶選中狀態。
+     * 搬到設定裡跟筆記的存放位置並排，「筆記放哪裡 / 書庫怎麼分類」放在一起才講得通。
+     */
+    onManageLibraryFolders: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenLayout: () -> Unit,
     onOpenStats: () -> Unit,
@@ -278,10 +286,15 @@ SegmentedListGroup(
                 )
             }
 
-            // 詞庫：內建四部 + 自行匯入。放在排版之後、啟動頁之前——
-            // 它是「閱讀時會用到」的設定，但與 App 的外觀無關。
-            // 筆記存放位置：本地優先的第一個前提，所以排在前三組。
-            // 原本在側欄／抽屜裡單獨一列，但它一年改不到兩次，放在常駐側欄只是佔位。
+            // 存放位置：筆記與書庫放在同一組、上下兩張卡片。
+            //
+            // 這兩件事是同一類（「我的東西放在哪、怎麼分類」），分開放會讓人
+            // 在設定裡找兩次。順序固定「上筆記、下書庫」：筆記是本體，
+            // 書庫是後來加的，閱讀順序也該照這個優先級。
+            //
+            // 「書庫資料夾」原本是側欄導覽組的一列，但它那個位置不對——
+            // 點下去是「跳到書庫 + 彈出面板」的動作，跟上面幾個真正的目的地混在一起，
+            // 而且它永遠不帶選中狀態，在一排有膠囊高光的列之間看起來像壞掉了。
             Appear(index = 2) {
                 SegmentedListGroup(
                     title = strings.folderSection,
@@ -291,6 +304,14 @@ SegmentedListGroup(
                             title = strings.changeFolder,
                             subtitle = strings.folderSectionHint,
                             onClick = onChangeFolder
+                        ),
+                        // 同一組的第二張卡片：書庫的資料夾管理。
+                        // 用 `FolderOpen` 跟筆記那張的 `SdCard` 區分「存放位置」與「分類」。
+                        SettingsRow(
+                            icon = AppIcons.FolderOpen,
+                            title = strings.libraryManageFolders,
+                            subtitle = strings.libraryFolderHint,
+                            onClick = onManageLibraryFolders
                         )
                     )
                 )

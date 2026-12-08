@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.screen
+package com.yuzlyn.mdeditor.ui.screen
 
 import android.app.Activity
 import android.content.Context
@@ -952,18 +952,32 @@ fun EditorScreen(
 
     // 點按鈕時鍵盤還開著，收合鍵盤會讓 ime inset 逐幀變化，編輯區跟著重排；
     // 若和彈窗首幀（建窗、組合內容、初始化錨點）撞在一起，就是「先卡一下才滑出」。
-    // 這裡先把彈窗要用的 inset 切掉、讓編輯區先穩定，隔一幀再讓彈窗進場開始動畫。
+    //
+    // **但「先收鍵盤、隔一幀再設 `activeSheet`」本身是個 bug 來源**：
+    // `MochiSheet` 只在 `activeSheet != null` 時才組合，而 `show()` 又必須在
+    // 那個分支裡（panel 要存在才能升）。先 `show()`、下一幀才給內容，
+    // 中間那一幀就是「面板已升起、裡面是空的」，而且 `activeSheet` 還是 null，
+    // 所以 `if (activeSheet != null) return` 這道守衛也攔不住——
+    // 使用者看到的正是「第一次點只有面板框、要再點一次才有內容」。
+    //
+    // 正確順序：先把狀態設好（內容就位），再 `show()` 讓它升起來。
+    // 鍵盤仍然先收，只是不再多等那一幀——inset 的穩定交給 `editorImeInsets`
+    // 在 `activeSheet != null` 時直接切斷（第 `val editorImeInsets` 那行），
+    // 不需要靠延遲去等。
     fun openSheet(sheet: EditorSheet) {
-        if (activeSheet != null) return
+        // **收合動畫期間也要能開另一個面板。**
+        //
+        // 原本是 `if (activeSheet != null) return`——可是 `closeSheet` 關閉時
+        // 要等 `hide()` 跑完才把 `activeSheet` 設成 null（那段 spring 動畫
+        // 大約 300ms）。使用者「關一個、馬上點另一個」時 `activeSheet` 還是
+        // 舊值，這道守衛就把點擊整個吞掉，看起來就是「按了沒反應」。
+        //
+        // 現在改成：真的在收合途中（`!isVisible` 且 `activeSheet != null`）時
+        // 直接換成新面板並重新 `show()`；只有「同一個面板已經在畫面上」才忽略，
+        // 避免連點同一個按鈕重複觸發。
+        if (activeSheet == sheet && sheetState.isVisible) return
         keyboardController?.hide()
-        // 必須顯式 show()：`MochiSheet` 是**受控元件**，它只認 `MochiSheetState.isVisible`。
-        // 少了這一步，`activeSheet` 會被設起來、內容也組合了，但面板的 detent 從沒被要求
-        // 顯示，畫面完全不會動——看起來就是「按了按鈕沒反應」。
-        sheetState.show()
-        contentScope.launch {
-            withFrameNanos { }
-            activeSheet = sheet
-        }
+        activeSheet = sheet
     }
 
     BackHandler(enabled = activeSheet != null) { closeSheet() }
@@ -1188,7 +1202,17 @@ fun EditorScreen(
     }
 
     if (activeSheet != null) {
-        MochiSheet(onDismiss = { activeSheet = null }, state = sheetState) {
+        // **`MochiSheet` 是受控元件：只傳 `state` 不會顯示，必須顯式 `show()`。**
+        // （AGENTS.md 明列的 Mochi 坑之一。）
+        //
+        // key 用 `activeSheet`：換面板時（例如從「插入」切到「樣式」）面板沒有被
+        // 解構，`Unit` 那個 key 不會重跑，新的內容就會停在 `isVisible = false`
+        // 的狀態下——同樣是「點了沒反應」。用面板本身當 key，換一個就重新 `show()`。
+        //
+        // 順序之所以重要：`openSheet` 先把 `activeSheet` 設好，這裡才組合出
+        // 真正有內容的面板並升起，不會出現「空面板先升起來」的中間幀。
+        LaunchedEffect(activeSheet) { sheetState.show() }
+        MochiSheet(onDismiss = { activeSheet = null }, state = sheetState, hideNavigationBar = false) {
             // 五個面板本體一律走 AppSheetBody：它保證標題與第一行內容退到面板
             // 上方 48dp 的圓角內側，也順帶處理了頂端抓握條與底部安全區。
             when (activeSheet) {

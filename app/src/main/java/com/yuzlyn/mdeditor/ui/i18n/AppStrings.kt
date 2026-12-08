@@ -23,6 +23,10 @@ class AppStrings {
     /** 設定頁的「筆記資料夾」分組標題與說明。 */
     lateinit var folderSection: String
     lateinit var folderSectionHint: String
+
+    /** 書庫資料夾那一列的副標題（設定 → 存放位置，同一組的第二張卡片）。 */
+    lateinit var libraryFolderHint: String
+
     lateinit var settings: String
     lateinit var help: String
     lateinit var searchNotes: String
@@ -289,7 +293,6 @@ class AppStrings {
     /** 資料夾卡片上的本數，例如「12 本」。 */
     lateinit var libraryFolderBooks: (Int) -> String
     /** 資料夾面板的說明：資料夾只是「自動收書」的來源。 */
-    lateinit var libraryFolderHint: String
     /** 還沒有登記任何資料夾。 */
     lateinit var libraryNoFolderYet: String
     /** 一次同步新收進來的本數。 */
@@ -574,8 +577,8 @@ val ZhTwStrings = AppStrings().apply {
     appName = "文書匣子"
     allNotes = "全部筆記"
     notebooks = "筆記本"
-    changeFolder = "更換資料夾"
-    folderSection = "筆記資料夾"
+    changeFolder = "變更筆記資料夾"
+    folderSection = "Folders"
     folderSectionHint = "存放 Markdown 檔案的位置"
     settings = "設定"
     help = "說明"
@@ -825,7 +828,7 @@ val ZhTwStrings = AppStrings().apply {
     startPageHint = "下次開啟 App 時從這裡開始"
     startPageNotes = "全部筆記"
     startPageLibrary = "書庫 · 全部圖書"
-    libraryManageFolders = "資料夾"
+    libraryManageFolders = "變更書籍資料夾"
     sortRecent = "最近閱讀"
     sortByTitle = "書名"
     sortByAdded = "加入時間"
@@ -1045,8 +1048,8 @@ val ZhCnStrings = AppStrings().apply {
     appName = "文书匣子"
     allNotes = "全部笔记"
     notebooks = "笔记本"
-    changeFolder = "更换文件夹"
-    folderSection = "笔记文件夹"
+    changeFolder = "更改笔记文件夹"
+    folderSection = "Folders"
     folderSectionHint = "存放 Markdown 文件的位置"
     settings = "设置"
     help = "说明"
@@ -1296,7 +1299,7 @@ val ZhCnStrings = AppStrings().apply {
     startPageHint = "下次打开 App 时从这里开始"
     startPageNotes = "全部笔记"
     startPageLibrary = "书库 · 全部图书"
-    libraryManageFolders = "文件夹"
+    libraryManageFolders = "更改书籍文件夹"
     sortRecent = "最近阅读"
     sortByTitle = "书名"
     sortByAdded = "添加时间"
@@ -1516,8 +1519,8 @@ val EnUsStrings = AppStrings().apply {
     appName = "DocBox"
     allNotes = "All notes"
     notebooks = "Notebooks"
-    changeFolder = "Change folder"
-    folderSection = "Notes folder"
+    changeFolder = "Change notes folder"
+    folderSection = "Folders"
     folderSectionHint = "Where your Markdown files live"
     settings = "Settings"
     help = "Help"
@@ -1766,7 +1769,7 @@ val EnUsStrings = AppStrings().apply {
     startPageHint = "Where the app opens next time"
     startPageNotes = "All notes"
     startPageLibrary = "Library · All books"
-    libraryManageFolders = "Folders"
+    libraryManageFolders = "Change books folder"
     sortRecent = "Recently read"
     sortByTitle = "Title"
     sortByAdded = "Date added"
@@ -1986,8 +1989,8 @@ val FrFrStrings = AppStrings().apply {
     appName = "BoîteDoc"
     allNotes = "Toutes les notes"
     notebooks = "Carnets"
-    changeFolder = "Changer de dossier"
-    folderSection = "Dossier des notes"
+    changeFolder = "Changer le dossier des notes"
+    folderSection = "Folders"
     folderSectionHint = "Emplacement des fichiers Markdown"
     settings = "Paramètres"
     help = "Aide"
@@ -2237,7 +2240,7 @@ val FrFrStrings = AppStrings().apply {
     startPageHint = "Page affichée au prochain lancement"
     startPageNotes = "Toutes les notes"
     startPageLibrary = "Bibliothèque · Tous les livres"
-    libraryManageFolders = "Dossiers"
+    libraryManageFolders = "Changer le dossier des livres"
     sortRecent = "Lus récemment"
     sortByTitle = "Titre"
     sortByAdded = "Date d'ajout"

@@ -70,10 +70,24 @@ fun Modifier.pressRipple(
 
     // drawWithContent 直接讀 Animatable 不一定會觸發重繪；把動畫值同步到
     // mutableFloatState，繪製階段訂閱的是明確的 snapshot state。
+    //
+    // **三條 `snapshotFlow` 合併成一條。**
+    //
+    // 每個帶 `pressRipple` 的元件原本會開 3 個常駐協程（alpha / radius / scale 各一），
+    // 而這個 modifier 用在設定頁每一行、卡片瀑布流每一張、面板裡每一個按鈕上——
+    // 一屏十幾個元件就是三十幾條常駐協程在監聽快照。
+    // 滑動面板時這些協程隨重組反覆喚醒，正是「彈窗滑動卡頓」的主要來源。
+    //
+    // 合併後每個元件只有一條：在一個 `snapshotFlow` 裡同時讀三個值，
+    // 任一個變動都只推一次快照，寫入也集中在同一幀。
     LaunchedEffect(state) {
-        launch { snapshotFlow { state.alpha.value }.collect { state.alphaDraw.floatValue = it } }
-        launch { snapshotFlow { state.radius.value }.collect { state.radiusDraw.floatValue = it } }
-        launch { snapshotFlow { state.scale.value }.collect { state.scaleDraw.floatValue = it } }
+        snapshotFlow {
+            Triple(state.alpha.value, state.radius.value, state.scale.value)
+        }.collect { (a, r, s) ->
+            state.alphaDraw.floatValue = a
+            state.radiusDraw.floatValue = r
+            state.scaleDraw.floatValue = s
+        }
     }
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect { interaction ->
@@ -143,8 +157,16 @@ fun Modifier.pressRipple(
         val dx = max(origin.x, size.width - origin.x)
         val dy = max(origin.y, size.height - origin.y)
         val reach = sqrt(dx * dx + dy * dy)
-        val outline = shape.createOutline(size, layoutDirection, this)
-        clipPath(Path().apply { addOutline(outline) }) {
+        // **裁切路径要缓存，不能每帧重建。**
+        //
+        // `shape.createOutline()` + `Path().apply { addOutline(...) }` 每帧都跑的话，
+        // 每个带 `pressRipple` 的元件在按壓動畫期間都要重新走一次轮廓计算
+        // （`MochiRoundedRectangle` 是连续曲率，轮廓点比普通圆角多得多）。
+        // 设置页 14 行、卡片瀑布流一屏十几张，叠加起来就是使用者感觉到的「卡顿」。
+        //
+        // 缓存的失效条件只有两个：尺寸变了、形状换了。两者都由 `remember` 的 key 覆盖。
+        val clip = state.clipPath(size, shape, layoutDirection, this)
+        clipPath(clip) {
             drawCircle(
                 color = color.copy(alpha = alpha),
                 radius = reach * state.radiusDraw.floatValue,
@@ -162,4 +184,27 @@ private class PressRippleState {
     val radiusDraw = mutableFloatStateOf(0f)
     val scaleDraw = mutableFloatStateOf(1f)
     val pressPosition = mutableStateOf(Offset.Unspecified)
+
+    // 上一帧算好的裁切路径，以及它对应的「尺寸 + 形状」。
+    // 只在两者之一变化时重算，其余帧直接复用——见 `pressRipple` 里的说明。
+    private var cachedSize: androidx.compose.ui.geometry.Size? = null
+    private var cachedShape: Shape? = null
+    private var cachedPath: Path? = null
+
+    fun clipPath(
+        size: androidx.compose.ui.geometry.Size,
+        shape: Shape,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.graphics.drawscope.DrawScope
+    ): Path {
+        val reusable = cachedPath
+        if (reusable != null && cachedSize == size && cachedShape == shape) return reusable
+        val path = reusable ?: Path()
+        path.reset()
+        path.addOutline(shape.createOutline(size, layoutDirection, density))
+        cachedPath = path
+        cachedSize = size
+        cachedShape = shape
+        return path
+    }
 }

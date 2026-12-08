@@ -23,6 +23,21 @@ object ReaderPaths {
 
     fun chapter(index: Int): String = "${PREFIX}chapter/$index"
 
+    /**
+     * 閱讀器自己的腳本與樣式（與書無關、每一章都一樣）。
+     *
+     * 原本它們是**內聯**在每一章的 HTML 裡的：實測一章的 HTML 15.4 萬字符，
+     * 其中約 9.1 萬是這份 CSS + JS。每次開書都要重新傳輸、重新解析、重新編譯，
+     * 這正是「打開一本書要兩秒多」的主因（頁內腳本 73ms 就跑完，
+     * 但 `onReady` 到 2403ms 才到——差額全在 WebView 處理這 9.1 萬字符）。
+     *
+     * 改成獨立 URI 後，WebView 可以把它當一般子資源快取：
+     * 同一本書換章、重開書都不必再解析同一份腳本。
+     */
+    fun readerScript(): String = "$PREFIX@reader.js"
+
+    fun readerStyle(): String = "$PREFIX@reader.css"
+
     fun absoluteResource(key: String): String = "${PREFIX}raw/${encode(key)}"
 
     /**

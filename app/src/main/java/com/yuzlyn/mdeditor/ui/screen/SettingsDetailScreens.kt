@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.screen
+package com.yuzlyn.mdeditor.ui.screen
 
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import android.graphics.BitmapFactory
@@ -42,6 +42,9 @@ import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -222,17 +225,27 @@ fun ThemeSettingsScreen(
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     SettingsDetailScaffold(title = strings.theme, onBack = onBack) {
+        // 莫奈取色 / 自訂莫奈色是**互斥**的：點 A 時 A 打開、B 同時關掉。
+        //
+        // 若兩顆各自綁 `settings.themeMode`，點下去會變成「等延遲 → 寫設定 →
+        // A 與 B 同時切換」，而那一瞬間主題也正在換色——兩件事撞在一起，
+        // 看起來就是「另一個按鈕在主題改變時才動」。
+        //
+        // 用組級視覺狀態：點下去立刻讓整組翻面（兩顆開關各自開始、同時播完動畫），
+        // 主題在延遲之後才提交。按鈕動畫與主題換色因此完全不重疊。
+        val themeGroup = rememberGroupSelection(settings.themeMode) { picked ->
+            onChange(settings.copy(themeMode = picked))
+        }
         DetailSection(strings.theme) {
             listOf(
                 ThemeMode.MONET to strings.monet,
                 ThemeMode.CUSTOM_SEED to strings.customMonet
             ).forEach { (mode, label) ->
-                val selected = settings.themeMode == mode
+                val selected = themeGroup.selected() == mode
                 SettingsRadioRow(
                     selected = selected,
-                    onClick = {
-                        if (!selected) onChange(settings.copy(themeMode = mode))
-                    }
+                    visualSelected = selected,
+                    onClick = { if (!selected) themeGroup.choose(mode) }
                 ) {
                     RadioLabel(label, selected)
                 }
@@ -247,6 +260,13 @@ fun ThemeSettingsScreen(
                 SeedColor.entries.forEach { seed ->
                     val selected = settings.seedColor == seed
                     val seedInteraction = remember { MutableInteractionSource() }
+                    // 与 `SettingsRadioRow` 同一个理由：按下的圆波纹要先画出来，
+                    // 再换整套配色——换色会让整棵树重组，那一帧的按压动画会被吞掉。
+                    // 与 `SettingsRadioRow` 共用同一个延迟策略：先把按下的圆波纹
+                    // 画到屏幕上，再换整套配色（原因见 `rememberDeferredSwitch`）。
+                    val chooseSeed = rememberDeferredSwitch {
+                        onChange(settings.copy(seedColor = seed))
+                    }
                     Box(
                         modifier = Modifier
                             .size(Space.s600)
@@ -255,8 +275,9 @@ fun ThemeSettingsScreen(
                             .pressRipple(interactionSource = seedInteraction, shape = CircleShape)
                             .clickable(
                                 interactionSource = seedInteraction,
-                                indication = null
-                            ) { onChange(settings.copy(seedColor = seed)) },
+                                indication = null,
+                                onClick = chooseSeed
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         if (selected) {
@@ -322,16 +343,23 @@ fun DarkModeSettingsScreen(
 ) {
     val strings = LocalAppStrings.current
     SettingsDetailScaffold(title = strings.darkMode, onBack = onBack) {
+        // 與主題那一組同一個理由：三選一互斥，必須讓「選中項亮起」與
+        // 「其他項熄滅」的開關動畫**一起**播完，之後才換色。
+        // 綁 `settings.darkMode` 會讓整組在三選一之間跳，且與換色同時發生。
+        val darkGroup = rememberGroupSelection(settings.darkMode) { picked ->
+            onChange(settings.copy(darkMode = picked))
+        }
         DetailSection(strings.darkMode) {
             listOf(
                 DarkModeOption.FOLLOW_SYSTEM to strings.followSystem,
                 DarkModeOption.DARK to strings.dark,
                 DarkModeOption.LIGHT to strings.light
             ).forEach { (mode, label) ->
-                val selected = settings.darkMode == mode
+                val selected = darkGroup.selected() == mode
                 SettingsRadioRow(
                     selected = selected,
-                    onClick = { onChange(settings.copy(darkMode = mode)) }
+                    visualSelected = selected,
+                    onClick = { if (!selected) darkGroup.choose(mode) }
                 ) {
                     RadioLabel(label, selected)
                 }

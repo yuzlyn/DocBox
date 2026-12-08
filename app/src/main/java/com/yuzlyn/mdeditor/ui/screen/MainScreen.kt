@@ -406,7 +406,7 @@ fun MainScreen(
         val sortSheetState = rememberMochiSheetState()
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         LaunchedEffect(Unit) { sortSheetState.show() }
-        MochiSheet(onDismiss = { showSortSheet = false }, state = sortSheetState) {
+        MochiSheet(onDismiss = { showSortSheet = false }, state = sortSheetState, hideNavigationBar = false) {
             // 面板本體走 AppSheetBody：它會避開 48dp 的面板圓角與頂端抓握條。
             // 不要再自己 navigationBarsPadding()（MochiSheet 已補底部安全區）。
             AppSheetBody(title = strings.sortTitle) {

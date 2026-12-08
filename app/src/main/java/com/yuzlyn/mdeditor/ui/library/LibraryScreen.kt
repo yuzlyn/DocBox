@@ -295,6 +295,40 @@ fun LibraryScreen(
 
     LaunchedEffect(Unit) { sync() }
 
+    // **WebView 預熱：改成「進書庫後閒置才做」，而且不再擋畫面。**
+    //
+    // 背景：第一次 `WebView(ctx)` 要在 UI 執行緒上把 Chromium 載起來、
+    // 初始化 V8、建立渲染管線，實測要 400–600ms。這筆錢早晚要付一次，
+    // 預熱能讓「點開書」少付它。
+    //
+    // 但上一版把它放在 `LaunchedEffect(Unit)` 一進來就跑，結果是
+    // **進書庫的那一幀**吃掉這 500ms：實測 `Choreographer: Skipped 34 frames`、
+    // `90th percentile 97ms / 99th 550ms`。使用者說「剛打開會卡、過一會才好」，
+    // 正是這一段。
+    //
+    // 現在改成三個條件都滿足才做：
+    //  1. **等書庫自己畫完**（`withFrameNanos` 等到真的有一帧上屏），
+    //     而不是固定 `delay(120)`——後者在低端機或首次組合時根本不夠；
+    //  2. 再**多等一小段**，避開進場動畫與列表圖片解碼的高峰；
+    //  3. 只在這一頁還活著時做（`LaunchedEffect` 被取消就自然不執行）。
+    //
+    // 也就是把這 500ms 從「使用者正在看的畫面」挪到「畫面已經靜止」之後。
+    // 失敗一律吞掉——預熱只是加速，不能讓它影響書庫本身。
+    LaunchedEffect(Unit) {
+        // 等第一帧真的上屏。
+        androidx.compose.runtime.withFrameNanos { }
+        // 讓進場動畫與縮圖解碼先過去。
+        kotlinx.coroutines.delay(600L)
+        withContext(Dispatchers.Main) {
+            runCatching {
+                val probe = android.webkit.WebView(context)
+                // 不載入任何東西，只要行程內的 Chromium 被拉起來。
+                // `destroy()` 之後它仍然活著，下一次 `WebView()` 就快得多。
+                probe.destroy()
+            }
+        }
+    }
+
     LaunchedEffect(message) {
         message?.let {
             snackbarHostState.showSnackbar(it)
@@ -401,7 +435,7 @@ fun LibraryScreen(
         val sortSheetState = rememberMochiSheetState()
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         LaunchedEffect(Unit) { sortSheetState.show() }
-        MochiSheet(state = sortSheetState, onDismiss = { showSortSheet = false }) {
+        MochiSheet(state = sortSheetState, onDismiss = { showSortSheet = false }, hideNavigationBar = false) {
             // 面板本體走 AppSheetBody：避開面板上方 48dp 圓角與抓握條。
             AppSheetBody(title = strings.sortTitle) {
                 listOf(
@@ -441,7 +475,7 @@ fun LibraryScreen(
         val folderSheetState = rememberMochiSheetState()
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         LaunchedEffect(Unit) { folderSheetState.show() }
-        MochiSheet(state = folderSheetState, onDismiss = onDismissFolderPanel) {
+        MochiSheet(state = folderSheetState, onDismiss = onDismissFolderPanel, hideNavigationBar = false) {
             // 資料夾可能很多；AppSheetBody 內建 verticalScroll，短橫屏或大字級也捲得到
             // 新增與移除操作。
             AppSheetBody(title = strings.libraryManageFolders) {

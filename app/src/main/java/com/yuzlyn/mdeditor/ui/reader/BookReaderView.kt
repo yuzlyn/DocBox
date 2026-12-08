@@ -118,7 +118,7 @@ fun BookReaderView(
         AndroidView(
             modifier = modifier,
             factory = { ctx ->
-                WebView(ctx).apply {
+                val view = WebView(ctx).apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -129,6 +129,7 @@ fun BookReaderView(
                     webViewClient = ReaderClient(ctx, hooks, handler)
                     webViewRef.value = this
                 }
+                view
             },
             onRelease = { view ->
                 webViewRef.value = null
@@ -159,21 +160,31 @@ fun BookReaderView(
         // 否則它會浮在一個已經不存在的選取位置上。
         hooks.value.onSelection(null)
         val target = currentChapter.value
-        val content = withContext(Dispatchers.IO) {
-            runCatching { book.readChapter(target) }.getOrElse {
+        // **`ChapterHtml.build` 必須一起丟到 IO 執行緒。**
+        //
+        // 它要把整章文字包成 HTML、拼上內嵌的 CSS 與幾百行的 JS
+        // （`ChapterHtml.kt` 那份腳本是字串常數，每次 build 都要重新接一遍），
+        // 一次幾十毫秒到上百毫秒。先前只有 `readChapter` 在 IO，
+        // build 留在主執行緒，於是「打開書」的那一下就是卡在這裡：
+        // 主執行緒被佔住，連載入中的轉圈都畫不出來，看起來就是一段白屏。
+        //
+        // `ChapterHtml.build` 是純函式（不碰 Context、不碰 WebView），
+        // 搬到 IO 沒有副作用；`loadDataWithBaseURL` 才回到主執行緒呼叫。
+        val html = withContext(Dispatchers.IO) {
+            val content = runCatching { book.readChapter(target) }.getOrElse {
                 // 單章讀壞不該讓整本書打不開：留一個空章佔位，章號仍然對得上。
                 ChapterContent("<p></p>", "")
             }
+            ChapterHtml.build(
+                book = book,
+                content = content,
+                style = currentStyle.value,
+                chapter = target,
+                chapterCount = chapterCount,
+                initialAnchor = anchor,
+                initialFraction = currentFraction.value
+            )
         }
-        val html = ChapterHtml.build(
-            book = book,
-            content = content,
-            style = currentStyle.value,
-            chapter = target,
-            chapterCount = chapterCount,
-            initialAnchor = anchor,
-            initialFraction = currentFraction.value
-        )
         webView.loadDataWithBaseURL(
             ReaderPaths.ORIGIN + ReaderPaths.chapter(target),
             html,

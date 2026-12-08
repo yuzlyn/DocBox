@@ -477,7 +477,6 @@ class HomeNav(
     val onOpenNotebooks: () -> Unit,
     val onOpenLibrary: () -> Unit,
     val onOpenStats: () -> Unit,
-    val onManageFolders: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onOpenHelp: () -> Unit,
     val onOpenAuthor: () -> Unit
@@ -498,7 +497,12 @@ private fun HomeNav.primaryEntries(strings: AppStrings): List<DrawerEntry> = bui
     if (showStats) {
         add(DrawerEntry(AppIcons.Insights, strings.stats, statsSelected, onOpenStats))
     }
-    add(DrawerEntry(AppIcons.FolderOpen, strings.libraryManageFolders, false, onManageFolders))
+    // 「資料夾」（書庫的資料夾管理）不再放這裡。
+    //
+    // 它是**動作**而不是目的地：點下去只是跳到書庫並彈出資料夾面板。
+    // 放在導覽組裡會有兩個問題——一是它跟上面幾個真正的目的地混在一起，
+    // 二是它永遠不帶選中狀態，在一排有膠囊高光的列之間看起來像壞掉了。
+    // 改放到「設定 → 筆記／書庫存放位置」那一組，跟筆記的資料夾入口並排。
 }
 
 /** 動作與設定組：不帶選中狀態，點完就離開（或開一個面板）。 */

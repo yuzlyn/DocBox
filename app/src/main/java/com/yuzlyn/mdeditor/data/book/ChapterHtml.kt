@@ -439,7 +439,8 @@ object ChapterHtml {
                     chapter = chapter.coerceAtLeast(0),
                     chapterCount = chapterCount.coerceAtLeast(1),
                     initialAnchor = initialAnchor,
-                    initialFraction = initialFraction
+                    initialFraction = initialFraction,
+                    hasCustomFont = style.fontFamilyCss.isNotBlank()
                 )
             )
             append("</body></html>")
@@ -611,7 +612,9 @@ object ChapterHtml {
         chapter: Int,
         chapterCount: Int,
         initialAnchor: String?,
-        initialFraction: Float
+        initialFraction: Float,
+        /** 由 [`ReaderStyle.fontFamilyCss`] 決定：有 `@font-face` 才需要等字型重排。 */
+        hasCustomFont: Boolean
     ): String {
         val anchor = initialAnchor
             ?.let { "'" + it.replace("\\", "\\\\").replace("'", "\\'") + "'" }
@@ -860,11 +863,21 @@ object ChapterHtml {
     view.style.overscrollBehavior = 'none';
 
     stage.style.boxSizing = 'content-box';
-    // 這一條是翻頁動畫的關鍵：整個書頁區塊從頭到尾都維持成一個合成層。
-    // 翻頁時改的只是它的 transform，合成執行緒直接搬，不重繪；
-    // 若改成「動畫開始才 will-change、結束就清掉」，每次促銷／降級
-    // 合成層都要把整片內容重畫一遍——桌機實測光柵化時間因此漲了 8 倍。
-    stage.style.willChange = 'transform';
+    // `will-change: transform` 只在**分頁模式**常駐。
+    //
+    // 它讓整個書頁區塊成為一個合成層，翻頁時只改 transform、不重繪——
+    // 對分頁（一次翻一頁、有滑動動畫）是好處。
+    //
+    // 但滾動模式（直排橫向滾動）下這一條是有害的：`stage` 的寬度是
+    // `max-content`，實測一本書的一章是 **200360px**（626 頁 × 320px）。
+    // 把 20 萬像素寬的內容整天掛成常駐合成層，GPU 必須為它分配並維持
+    // 一塊巨大的紋理，而滾動模式的位移本來就由原生捲動處理、
+    // 不需要合成層來搬 transform。
+    //
+    // 這正是「打開一本書要兩秒多」的主因：頁內腳本 73ms 就跑完排版，
+    // `onReady` 卻到 2400ms 才到——差額全花在首帧把這 20 萬像素光柵化上。
+    // 分頁模式改成常駐，滾動模式留空。
+    stage.style.willChange = PAGED ? 'transform' : '';
     // 左右各多留一頁：這就是幻影頁。留白必須是 padding——塊級的
     // margin 不計入可捲動區域，滾到盡頭時會被吞掉。
     stage.style.padding = M + 'px ' + (M + P) + 'px';
@@ -896,6 +909,18 @@ object ChapterHtml {
     }
     stage.style.boxSizing = 'content-box';
     stage.style.padding = M + 'px';
+    // **離開分頁模式時必須把 `will-change` 清掉。**
+    //
+    // 它在 `layoutPaged` 裡被設成 `transform`，而兩種模式是可以互換的
+    // （換翻頁方式就換一次）。殘留的 `will-change` 會讓 `stage` 繼續被
+    // 當成常駐合成層——滾動模式下 `stage` 寬 `max-content`，
+    // 實測一本書的章是 20 萬像素寬，把這麼寬的內容整天掛成合成層，
+    // 首帧光柵化就是那多出來的一兩秒。
+    stage.style.willChange = '';
+    // 讓瀏覽器知道這塊只影響自己的版面：不因為外部尺寸微變就整棵重算。
+    // 橫向長卷（20 萬像素）尤其需要——沒有它，任何一次 `resize`
+    // 都會把整章重新光柵化一遍。
+    stage.style.contain = AXIS_X ? 'layout style' : 'layout style paint';
 
     if (AXIS_X) {
       stage.style.height = pageH() + 'px';
@@ -2119,18 +2144,11 @@ object ChapterHtml {
   }
 
   function start() {
-    measure();
     if (!COVER) {
       if (PAGED) writePos(posOfPage(pageForFrac(START)));
       else writePos(clamp(START, 0, 1) * posMax());
     }
     goAnchor(ANCHOR);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () {
-        var keep = frac();
-        relayout(keep);
-      }).catch(function () {});
-    }
     report();
     reportGeometry();
     // 版面排完、瀏覽器把捲動位置放穩之後再多報兩次，
@@ -2139,11 +2157,57 @@ object ChapterHtml {
       requestAnimationFrame(function () { report(); });
     });
     setTimeout(function () { report(); }, 80);
-    if (window.Android && window.Android.onReady) window.Android.onReady();
+    // ── 字型就緒後的那次重排 ──────────────────────────────────────────
+    //
+    // **只有載入自訂字型（`@font-face`）時才需要它。**
+    //
+    // 沒有自訂字型時，正文用的是系統字或 WebView 內建字族——這些在第一帧
+    // 就已經可用，`fonts.ready` 幾乎立刻兌現，卻仍會讓整章 `measure()` 再跑一次
+    // （全章方塊重新量測、重新分頁，幾十到上百毫秒）。打開書的那段白屏
+    // 主要就是這一次多餘的重排。
+    //
+    // 有自訂字型時必須重排：字型到得比第一帧晚，字寬一變整章頁數就變了，
+    // 不重排會出現「字型換了但分頁還是舊的」。
+    // 有沒有自訂字型由 Kotlin 直接告知，不在頁內掃 `cssRules`。
+    //
+    // 原本是逐個 styleSheet 逐條規則掃 `CSSFontFaceRule`（type === 5）。
+    // 這本書的每一章都內聯了整份樣式表（實測 HTML 15.4 萬字符），
+    // 而 chapter 的 CSS 又帶幾百條規則——掃一遍要把所有規則物件化，
+    // 在主執行緒上很貴，而且這件事的答案在組 HTML 時就已經知道了。
+    var hasCustomFont = $hasCustomFont;
+    if (hasCustomFont && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        relayout(frac());
+        if (window.Android && Android.onReady) Android.onReady();
+      }).catch(function () {
+        if (window.Android && Android.onReady) Android.onReady();
+      });
+    } else if (window.Android && Android.onReady) {
+      // 沒有自訂字型：第一帧就是最終版面，直接收掉載入中。
+      window.Android.onReady();
+    }
   }
 
-  if (document.readyState === 'complete') start();
-  else window.addEventListener('load', start);
+  // **用 `DOMContentLoaded`，不要用 `load`。**
+  //
+  // `load` 要等「所有子資源」都載完才觸發——書裡的圖片、每一章的
+  // 外部樣式表（`headLinks` 產生的 `<link rel=stylesheet>`）全都在它的
+  // 等待清單上。實測（`adb logcat -s ReaderLayout` 的 `kind:"timing"`）：
+  // 一章 6.2 萬字，`loadMs` 要 1000ms，而我們自己真正的排版
+  // `measureMs` 只有 44ms —— 那 1 秒不是在排版，是在等資源。
+  //
+  // 排版只需要 DOM 就緒（`DOMContentLoaded`），不需要圖片；
+  // 圖片晚到會由瀏覽器自己觸發重排，畫面自然補上，使用者感覺是
+  // 「字先出來、圖隨後填上」，比「整章等到全部資源就緒才顯示」快得多。
+  //
+  // 樣式表例外：CSS 會影響行高與斷行，必須先到位再排。
+  // `document.styleSheets` 的 `cssRules` 在第一帧前已可讀，
+  // 這裡等 `readyState` 至少 interactive 即可。
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
 })();
 </script>
         """.trimIndent()

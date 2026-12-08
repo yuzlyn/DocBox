@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -74,8 +76,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -84,7 +84,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -150,6 +149,9 @@ import com.yuzlyn.mdeditor.ui.theme.AppText
  * 版面是「一整頁書 + 兩層浮動控制列」，而且**控制列預設是收起來的**：
  * 打開就是書頁，點一下中間才叫出上下的控制列。
  */
+// `*IgnoringVisibility` 系列仍在 `ExperimentalLayoutApi` 下；正文高度必须用它
+// 才不会跟着系统栏动画逐帧重排（原因见正文 `windowInsetsPadding` 那段注释）。
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReaderScreen(
     uriString: String,
@@ -182,6 +184,15 @@ fun ReaderScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var opening by remember { mutableStateOf(true) }
     var progressKey by remember { mutableStateOf<String?>(null) }
+
+    // 載入中的兜底：`onLoaded` 由頁內腳本回呼，若某章腳本出錯就永遠收不到，
+    // 使用者會卡在「正在開啟…」轉圈上。給一個上限，到點直接放行
+    // （正文可能還沒排好，但至少不是無盡等待）。
+    LaunchedEffect(opening) {
+        if (!opening) return@LaunchedEffect
+        delay(OPENING_WATCHDOG_MS)
+        opening = false
+    }
 
     LaunchedEffect(book == null) {
         if (book == null) return@LaunchedEffect
@@ -280,8 +291,16 @@ fun ReaderScreen(
         }.onFailure {
             // 資料層給的是錯誤碼，句子在這裡按語言組；不認得的例外用籠統那句。
             error = it.bookMessage(strings, strings.readerOpenFailed)
+            // 只有失敗時才在這裡收掉載入中——成功時要等 WebView 首帧（见 `onLoaded`）。
+            opening = false
         }
-        opening = false
+        // **成功時不在這裡把 `opening` 關掉。**
+        //
+        // 這裡只是「書檔解析完」，離「正文畫出來」還差：組 HTML、WebView 初始化、
+        // 載入幾百 KB 的內嵌腳本、第一次分頁排版。這段時間若把載入中收掉，
+        // 使用者看到的就是一片白——正是「打開書有一段白屏」。
+        // 交給 `onLoaded`（頁內腳本跑完第一帧後回呼）才收，
+        // 整段等待都有轉圈與「正在開啟…」頂著。
     }
 
     // 離開這一頁就存進度、關掉書（ZipFile / RandomAccessFile 都要放掉，
@@ -314,144 +333,10 @@ fun ReaderScreen(
         progressStore.save(key, ReadingProgress(chapter, null, fraction))
     }
 
-    // 直排閱讀時，把左右邊緣排除出系統的返回手勢區。
-    //
-    // 這台機器是手勢導航（`navigation_mode=2`，API 37）：從螢幕左右邊緣往內滑
-    // ＝系統返回。直排模式下正文本來就橫向展開、手指常常從邊緣起滑，
-    // 於是「想滑內容」變成「退出到書庫」。
-    //
-    // 這**不是** Compose 手勢、也不是 `MochiNavHost` 的 `fullSwipeBack`：
-    // 系統在應用收到事件之前就接管了，任何 `pointerInput` 攔截都拿不到它
-    // （早先用 `awaitEachGesture` + `consume()` 就是這樣失敗的——擋不住退出，
-    // 反而把 WebView 的滑動也吃掉了，變成「滑不動」）。
-    //
-    // 用 `View.setSystemGestureExclusionRects` 在**視窗層**設定排除區，
-    // 而不是 `Modifier.systemGestureExclusion`（後者對同一節點是「後者取代前者」，
-    // 左右兩條串起來只剩一條生效；而且 WebView 不一定採納 Compose 節點上的設定）。
-    //
-    // **但光設排除區還不夠**：官方文件寫明
-    // 「the system will put a limit of **200dp on the vertical extent** of the
-    //  exclusions it takes into account. The limit does not apply while the
-    //  navigation bar is stickily hidden.」
-    // 實測也印證了：請求整條邊，系統只給底部 `(0,1776,72,2376)`——正好 200dp。
-    //
-    // 所以直排時一併進入 **immersive sticky**（把系統列黏性隱藏）：
-    // 限制一解除，整條邊才真的排除得掉。橫排閱讀不需要，退出時立刻還原。
-    //
-    // 只在直排時做：橫排閱讀沒有「要滑內容」的需求，不必侵占系統手勢區，
-    // 也不該無故把系統列藏起來。
-    val readerWindowView = LocalView.current
-    val edgeDensity = LocalDensity.current
-    val exclusionDp = EDGE_EXCLUSION_DP
-    androidx.compose.runtime.LaunchedEffect(
-        readerWindowView,
-        settings.readerVertical,
-        exclusionDp
-    ) {
-        // 先等一帧：`LaunchedEffect` 首次执行时布局往往还没落定，
-        // 立刻设排除区可能被随后的测量覆盖掉。
-        kotlinx.coroutines.android.awaitFrame()
-        // 先清空：换书、切直排/横排时都要重设，否则旧书的排除区会残留。
-        setExclusionRects(readerWindowView, emptyList())
-        if (settings.readerVertical) {
-            val edgePx = with(edgeDensity) { exclusionDp.dp.toPx() }.toInt()
-            // 高度用 `displayMetrics`（整块屏幕），与排版进度无关。
-            val metrics = readerWindowView.resources.displayMetrics
-            val h = metrics.heightPixels
-            val w = metrics.widthPixels
-            if (h > 0 && w > 0) {
-                // 设在 `rootView` 上：系统读的是窗口层 view 的排除区。
-                setExclusionRects(
-                    readerWindowView,
-                    listOf(
-                        android.graphics.Rect(0, 0, edgePx, h),
-                        android.graphics.Rect(w - edgePx, 0, w, h)
-                    )
-                )
-            }
-        }
-    }
-
-    // 離開這一頁時把排除區清掉。
-    // 必須是獨立的 `DisposableEffect`（不能塞進上面的 `LaunchedEffect` 裡）——
-    // `LaunchedEffect` 的 block 是掛起協程，不是 @Composable 作用域。
-    //
-    // 清的是 `rootView`（上面设排除区用的就是这个），不是 `readerWindowView`：
-    // 两个不是同一个 view，清错了等于没清，排除区会残留到后续页面、
-    // 让那些页面的边缘返回也失效。
-    androidx.compose.runtime.DisposableEffect(readerWindowView) {
-        onDispose {
-            setExclusionRects(readerWindowView, emptyList())
-        }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
-            // **只吞掉「從左右邊緣 24dp 內起手」的橫向拖曳。**
-            //
-            // 為什麼需要這層，即使已經設了 `systemGestureExclusionRects`：
-            // 排除區管得住**系統**的邊緣返回，但管不住 `MochiNavHost` 內建的
-            // `fullSwipeBack`——那是 Compose 手勢，掛在每一個 entry 上，
-            // 而且 Mochi 沒給「單頁關掉它」的開關。
-            //
-            // 為什麼筆記頁沒事、只有書有事：筆記的內容全在 Compose 裡，
-            // 排除區一讓位就自然有效；書的內容是 WebView（Android View），
-            // 宿主的 `fullSwipeBack` 掛在它外層的 Compose 節點上，照樣收得到邊緣滑動。
-            //
-            // **必須用 `Main` pass，不能用 `Initial`**：
-            // `fullSwipeBack` 的迴圈裡有 `change.isConsumed` 判斷，被標記為已消費的
-            // 事件它會跳過。而 `Initial` 是從父到子傳遞——宿主先拿到，此時還沒被
-            // 標記，於是它照樣開始返回手勢；輪到這裡才 consume 已經來不及。
-            // `Main` 是從子到父，這裡先標記，宿主那一輪就會跳過。
-            //
-            // 為什麼不會像更早那版那樣「滑不動」：那版從 `awaitFirstDown` 起整段接管，
-            // 等於把整屏手勢都吃掉；這版只在「起手在邊緣 24dp 內且方向以橫向為主」
-            // 時才 consume，中間區域、縱向滾動、點按一律不碰，WebView 完全不受影響。
-            .then(
-                if (settings.readerVertical) {
-                    val edgePx = with(edgeDensity) { exclusionDp.dp.toPx() }
-                    val slop = with(edgeDensity) { 8.dp.toPx() }
-                    Modifier.pointerInput(edgePx) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val down = awaitPointerEvent(PointerEventPass.Main)
-                                val first = down.changes.firstOrNull() ?: continue
-                                if (!first.pressed) continue
-                                // 起手不在邊緣就完全不介入（continue 會繼續等下一輪）。
-                                val x0 = first.position.x
-                                val atEdge = x0 <= edgePx || x0 >= size.width - edgePx
-                                if (!atEdge) continue
-
-                                var decided = false
-                                var swallow = false
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Main)
-                                    val ch = event.changes.firstOrNull { it.id == first.id }
-                                        ?: break
-                                    if (!ch.pressed) break
-                                    if (!decided) {
-                                        val dx = kotlin.math.abs(ch.position.x - x0)
-                                        val dy = kotlin.math.abs(
-                                            ch.position.y - first.position.y
-                                        )
-                                        if (dx > slop || dy > slop) {
-                                            decided = true
-                                            // 橫向為主 → 這是「想滑內容」，
-                                            // 吃掉它，`fullSwipeBack` 收不到。
-                                            swallow = dx > dy
-                                        }
-                                    }
-                                    if (swallow) ch.consume()
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Modifier
-                }
-            )
     ) {
         when {
             error != null -> ReaderMessage(
@@ -474,7 +359,6 @@ fun ReaderScreen(
                     )
                 }
             }
-
             else -> BookReaderView(
                 book = current,
                 chapter = chapter,
@@ -527,13 +411,65 @@ fun ReaderScreen(
                     .align(Alignment.TopCenter)
                     .widthIn(max = 840.dp)
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    // **必须用 `*IgnoringVisibility` 的 inset，不能用普通的。**
+                    //
+                    // 实测（`adb logcat -s ReaderLayout`）：打开任意面板时正文高度
+                    // 会从 736 一格格涨到 752、关掉再一格格缩回去——正好 16px，
+                    // 也就是导航栏那一截。原因是 Mochi 面板出现时会把导航栏隐藏，
+                    // `WindowInsets.navigationBars` 随可见性从 16dp 变 0，
+                    // 系统的栏位动画把这 16dp 摊成几百毫秒的渐变。
+                    //
+                    // 正文是 WebView，它内部挂了 `window.addEventListener('resize',
+                    // relayout)`——高度哪怕只变 1px 也会整章重新分页。于是那 16dp
+                    // 的渐变被放大成「每帧重排一次」：面板一开就卡，而且正文
+                    // 页数在 627↔639 之间跳，使用者看到的就是「排版变了」。
+                    //
+                    // `*IgnoringVisibility` 返回的是**不考虑可见性**的固定尺寸：
+                    // 导航栏藏起来它也照样占 16dp，正文高度因此恒定，
+                    // 面板开关不会触发任何一次重排。Mochi 自己的面板内部就是这么取的
+                    // （反编译里能看到 `getNavigationBarsIgnoringVisibility`），
+                    // 这里跟它保持一致。
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                     .onGloballyPositioned { coordinates ->
                         webOrigin = coordinates.positionInRoot()
                         webSize = coordinates.size
                     }
             )
+        }
+
+        // **書已解析、但正文還沒畫出來的這段，用指示層蓋住。**
+        //
+        // 沒有這層就是「打開書有一段白屏」：`current` 一到就切到 `BookReaderView`，
+        // 可是那邊還要組 HTML、初始化 WebView、載入內嵌腳本、跑第一次分頁，
+        // 中間那幾百毫秒 WebView 是一片空白，而上面那個轉圈已隨
+        // `current == null` 分支一起消失。
+        androidx.compose.animation.AnimatedVisibility(
+            visible = opening && current != null,
+            // 進場不要動畫（本來就在轉），退場走 fast 淡出，
+            // 讓書頁是「透出來」而不是硬切。
+            enter = androidx.compose.animation.fadeIn(
+                androidx.compose.animation.core.tween(0)
+            ),
+            exit = androidx.compose.animation.fadeOut(AppMotion.fastSpatial<Float>()),
+            modifier = Modifier.align(Alignment.TopCenter)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(background),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    MochiProgressRing(progress = null, )
+                    Spacer(Modifier.height(Space.s200))
+                    Text(
+                        text = strings.readerOpening,
+                        color = ComposeColor(colors.foreground),
+                        style = MochiTheme.textStyles.bodyMedium
+                    )
+                }
+            }
         }
 
         AnimatedVisibility(
@@ -655,7 +591,7 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val tocSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { tocSheetState.show() }
-        MochiSheet(onDismiss = { showToc = false }, state = tocSheetState) {
+        MochiSheet(onDismiss = { showToc = false }, state = tocSheetState, hideNavigationBar = false) {
             // 面板本體走 AppSheetBody：它保證第一列退到面板上方 48dp 圓角內側。
             // 目錄本身是 LazyColumn，所以 scroll = false，避免與 verticalScroll 疊加。
             // 標題由 ReaderToc 自己畫（它會把「目錄」與「沒有目錄」用同一行交代），
@@ -686,7 +622,7 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val themesSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { themesSheetState.show() }
-        MochiSheet(onDismiss = { showThemes = false }, state = themesSheetState) {
+        MochiSheet(onDismiss = { showThemes = false }, state = themesSheetState, hideNavigationBar = false) {
             // 標題由 ReaderThemePicker 自己畫，AppSheetBody 傳 null 避免重複。
             AppSheetBody(title = null, scroll = false) {
                 ReaderThemePicker(
@@ -707,7 +643,7 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val fontsSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { fontsSheetState.show() }
-        MochiSheet(onDismiss = { showFonts = false }, state = fontsSheetState) {
+        MochiSheet(onDismiss = { showFonts = false }, state = fontsSheetState, hideNavigationBar = false) {
             // 標題與 `AppSheetBody` 都由 ReaderFontSheet 自己包（見該函式）。
             // 呼叫點**不要**再套一層 AppSheetBody：那是兩份 48dp 頂部內距，
             // 標題會被推到面板一半的位置。
@@ -730,7 +666,7 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val layoutSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { layoutSheetState.show() }
-        MochiSheet(onDismiss = { showLayout = false }, state = layoutSheetState) {
+        MochiSheet(onDismiss = { showLayout = false }, state = layoutSheetState, hideNavigationBar = false) {
             // 標題與 `AppSheetBody` 都由 ReaderLayoutSheet 自己包（見該函式）。
             ReaderLayoutSheet(
                 strings = strings,
@@ -1016,7 +952,7 @@ private fun ReaderBottomBar(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val moreSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { moreSheetState.show() }
-        MochiSheet(onDismiss = { moreSheet = null },state = moreSheetState) {
+        MochiSheet(onDismiss = { moreSheet = null },state = moreSheetState, hideNavigationBar = false) {
             ReaderMoreSheet(
                 strings = strings,
                 slots = moreSheet.orEmpty(),
@@ -1548,28 +1484,12 @@ name = AppIcons.ArrowBack, contentDescription = null
 private const val READ_TICK_MS = 5_000L
 
 /**
- * 直排閱讀時，左右各排除多少 dp 給「內容橫滑」而不是系統返回。
+ * 「正在開啟…」最多顯示多久（毫秒）。
  *
- * 24dp 是**邊緣返回手勢的起點帶**：系統只認邊緣往內的那一小段，
- * 再往外就不會被當成返回。左右合計 48dp，遠低於系統每應用約 200dp 的配額，
- * 不會被削減到失效。
- *
- * 為什麼不整屏排除：超額的部分系統會**靜默丟棄**，看起來就像「完全沒生效」；
- * 而且會讓使用者從任何位置往內滑都退不了頁，連正常的返回都變難。
+ * [ReaderScreen] 等到頁內腳本回呼 onReady 才收掉載入中（見 onLoaded）——
+ * 這樣白屏那段也有轉圈頂著。但腳本一旦出錯（書檔壞章、內嵌 JS 例外），
+ * 那個回呼永遠不會來，畫面就會停在轉圈。這個上限是兜底：
+ * 到點無條件放行，寧可看到半成品也不要無限等待。
  */
-private const val EDGE_EXCLUSION_DP = 24
-
-/**
- * 在**視窗層** view 上設定系統手勢排除區（低於 API 29 直接略過）。
- *
- * `setSystemGestureExclusionRects` 是 API 29 才有的，而本專案 minSdk 26；
- * 沒有這道版本守衛，lint 會直接報 `NewApi` error（error 必須為 0）。
- *
- * 設在 `rootView` 上而不是傳進來的 view：系統讀的是窗口層 view 的排除區，
- * 設在內層不會傳導上去。
- */
-private fun setExclusionRects(view: android.view.View, rects: List<android.graphics.Rect>) {
-    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
-    (view.rootView ?: view).systemGestureExclusionRects = rects
-}
+private const val OPENING_WATCHDOG_MS = 8_000L
 
