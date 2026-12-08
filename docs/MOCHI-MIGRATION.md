@@ -383,8 +383,8 @@ exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
 
 > ⚠️ **不要在没有解决 `MochiNavHost` 尺寸约束问题之前再尝试全量替换。**
 >
-> 2026-12-08 做过一次：19 个目的地全搬进 `MochiNavigator`，编译过、300 个单测全绿、
-> `lint` 0 error，**但装到真机后 App 启动即空白**，最后整块回退。
+> 2026-12-08 做过**两次**：19 个目的地全搬进 `MochiNavigator`，编译过、300 个单测全绿、
+> `lint` 0 error，**但两次装到真机后 App 都是启动即空白**，最后都回退。
 >
 > **症状**：进 App 只有一片 `surface` 色，没有任何内容。
 >
@@ -397,19 +397,29 @@ exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
 > 4. 不是外层容器——给 `Box(Modifier.weight(1f))` 补 `fillMaxHeight()` 无效。
 > 5. 不是宿主没撑满——给 `MochiNavHost` 显式 `fillMaxSize()` 无效。
 > 6. 不是内容本身——在 content 里直接画纯色 `Box` 与字面 `Text`，两者都看不见。
+> 7. **不是「内容被后面画的层盖住」**——第二次特意把红块画在 `NavDisplay`
+>    **之后**（上层），它**能**显示（实测 `(255,0,0)`）。这说明绘制顺序没问题，
+>    问题在 `MochiNavHost` 自己的图层。
+> 8. **不是缺 `Box(fillMaxSize)`**——第二次在 `AppNavHost` 的 content 里给每页都包了
+>    `Box(fillMaxSize)`，节点尺寸确实变成满宽 1080px 了，**内容照样不显示**。
 >
-> **最接近事实的观察**：`uiautomator dump` 里所有节点都挤在 `x<100` 的窄条
-> （约 24dp，恰好等于 `Space.s300`），`ComposeView` 有节点却没有任何 `text`。
-> 内容**被组合了，但宽度几乎为 0 且被裁掉**。
+> **两次都一样的硬观察**：
+> - `uiautomator dump` 里节点有、`bounds` 甚至有满宽 1080×2376，**但一个 `text` 都没有**。
+> - 屏幕取样恒为 `(16,20,17)`（surface 色）。
 >
-> **技术推测**：`MochiNavHost` 内部用 `onPlaced` 量出自己的 `NavGeometry.size`，
-> 再用 `graphicsLayer` + `NavPageClip`（`Path` 裁剪）决定每页可见性。这个尺寸在
-> 「宿主塞在 `Row` 的 `weight` 子节点里」的结构下没能正确建立，于是裁剪路径近乎为空，
-> 内容全被裁光。
+> **技术推测**：`MochiNavHost` 内部用 `onPlaced` 量出 `NavGeometry.size`，
+> 再用 `graphicsLayer` + `NavPageClip`（`Path` 裁剪）决定每页可见性。在我这种
+> 「宿主位于 `Row` 的 `weight` 子节点里」的结构下，裁剪路径似乎始终为空，
+> 内容被整块裁掉——节点因此存在、尺寸正确，却画不出任何像素。
 >
-> **重做的前置条件**：先写一个**最小可运行样本**——单个 `MochiNavHost` + 纯色 `Box`，
-> 放在 `setContent` 根层（不套 `Row`、不套 `Box(weight)`），确认它能画出东西。
-> **这一步通过之前不要碰真实导航。**
+> **重做的前置条件（必须按顺序）**：
+>
+> 1. 先写**最小可运行样本**：单个 `MochiNavHost` + 纯色 `Box`，放在 `setContent`
+>    根层（**不套 `Row`、不套 `Box(weight)`、不套任何 `CompositionLocalProvider`**），
+>    确认能画出东西。
+> 2. 通过后再逐步加回：`Row` → `weight` → 侧栏槽位 → `CompositionLocalProvider`，
+>    **每加一层就装一次机**，找到开始变空白的那一层。
+> 3. 找到之前**不要碰真实导航**。这类问题编译期与单测都发现不了。
 
 ---
 
