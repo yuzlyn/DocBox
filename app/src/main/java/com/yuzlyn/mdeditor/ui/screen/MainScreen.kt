@@ -144,10 +144,12 @@ import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
+import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonMaxGrow
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonSize
 import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
 import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
+import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
 import com.yuzlyn.mdeditor.ui.component.pressScale
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
@@ -745,19 +747,25 @@ fun MainScreen(
                             // 會往右推、關閉鈕跟著跑到中間。
                         ) {
                             // 分享／匯出目前是筆記頁獨有的占位動作；書庫不傳這個插槽。
-                            MochiIconButton( style = MochiButtonStyle.Text,onClick = {
+                            // 兩顆都走 TopBarTextButton：多選頂欄的小鈕與平常態那兩顆同尺寸、
+                            // 同按壓倍率，切換時不會一邊大一邊小。
+                            TopBarTextButton(onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.share) }
-                            },) {
+                            }) {
                                 MochiIonicon(
-name = AppIcons.Share, contentDescription = strings.share
-)
+                                    name = AppIcons.Share,
+                                    contentDescription = strings.share,
+                                    modifier = Modifier.size(TopBarButtonIconSize)
+                                )
                             }
-                            MochiIconButton( style = MochiButtonStyle.Text,onClick = {
+                            TopBarTextButton(onClick = {
                                 scope.launch { snackbarHostState.showSnackbar(strings.export) }
-                            },) {
+                            }) {
                                 MochiIonicon(
-name = AppIcons.SaveAlt, contentDescription = strings.export
-)
+                                    name = AppIcons.SaveAlt,
+                                    contentDescription = strings.export,
+                                    modifier = Modifier.size(TopBarButtonIconSize)
+                                )
                             }
                         }
                     } else {

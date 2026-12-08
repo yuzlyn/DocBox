@@ -134,8 +134,8 @@ val TopBarButtonMaxGrow = 4.dp
 /**
  * 側欄裡的一顆圓形按鈕：統一的 48dp 容器 + 24dp 圖示。
  *
- * 預設值就是側欄與統計頁用的尺寸；頂欄改用 [TopBarCircleButton]，
- * 由它把尺寸與按壓倍率換成「靜止 40dp、按住 48dp」。
+ * 預設值就是側欄與統計頁用的尺寸；頂欄（搜尋態與多選態）改用 [TopBarCircleButton]，
+ * 由它把尺寸與按壓倍率換成「靜止 42.24dp、按住放大回 48dp」。
  */
 @Composable
 fun RailButton(
@@ -213,9 +213,9 @@ fun RailButton(
 }
 
 /**
- * 頂欄兩側的小圓鈕：**靜止 40dp，按住放大回 48dp，鬆手縮回**。
+ * 頂欄兩側的小圓鈕：**靜止 42.24dp，按住放大回 48dp，鬆手縮回**。
  *
- * 兩顆（展開側欄、頭像）共用這個函式，尺寸與手感就不會各寫一份而走形。
+ * 展開側欄與頭像共用這個函式，尺寸與手感就不會各寫一份而走形。
  * 只有「按住回到原本大小」這一種行為：`MochiIconButton` 的 `pressScale`
  * 由 Mochi 自己的 spatial spring 帶，App 不另外寫縮放曲線。
  */
@@ -233,6 +233,36 @@ fun TopBarCircleButton(
         iconSize = TopBarButtonIconSize,
         pressScale = TopBarPressScale,
         maxGrow = TopBarButtonMaxGrow
+    )
+}
+
+/**
+ * 多選頂欄用的小圓鈕：關閉、刪除、分享、匯出**全部走同一組尺寸與手感**。
+ *
+ * 為什麼多選態不能直接沿用 [TopBarCircleButton]：
+ *  - 那顆是 `MochiButtonStyle.Tonal`，底色是 `onSurface` 的 8% 疊加。多選頂欄原本的
+ *    動作鈕是 **Text 樣式（無底色）**，直接換過去會多出四個圓底，整條頂欄變得很吵。
+ *  - 刪除鈕的圖示是 `error` 色。顏色必須留在呼叫端（那是語義、不是尺寸），
+ *    所以這裡只收一個已經畫好的 [content]，不自作主張決定 tint。
+ *
+ * 尺寸、按壓倍率與 `maxGrow` 仍讀同一組 `TopBar*` 常數：多選態與平常態的頂欄
+ * 是同一條欄的兩種面貌，兩邊的小鈕大小不一致，切換時會像換了一個 App。
+ */
+@Composable
+fun TopBarTextButton(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    MochiIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(TopBarButtonSize),
+        style = MochiButtonStyle.Text,
+        size = TopBarButtonSize,
+        behavior = MochiButtonDefaults.behavior(
+            pressScale = TopBarPressScale,
+            maxGrow = TopBarButtonMaxGrow
+        ),
+        content = { content() }
     )
 }
 
@@ -332,10 +362,14 @@ fun SelectionTopBar(
                     .padding(horizontal = Space.s100),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MochiIconButton(onClick = onClose,) {
+                // 關閉與刪除改用 [TopBarTextButton]：多選態是頂欄的另一種面貌，
+                // 小鈕尺寸要與平常態那兩顆（展開側欄、頭像）一致，切換時才不會像換了 App。
+                TopBarTextButton(onClick = onClose) {
                     MochiIonicon(
-name = AppIcons.Close, contentDescription = strings.cancel
-)
+                        name = AppIcons.Close,
+                        contentDescription = strings.cancel,
+                        modifier = Modifier.size(TopBarButtonIconSize)
+                    )
                 }
                 Text(
                     text = strings.selectedCount(count),
@@ -344,12 +378,14 @@ name = AppIcons.Close, contentDescription = strings.cancel
                     modifier = Modifier.weight(1f)
                 )
                 secondaryActions()
-                MochiIconButton(onClick = onDelete,) {
+                // 刪除保留 error 色：顏色是語義，尺寸與手感才由 [TopBarTextButton] 統一。
+                TopBarTextButton(onClick = onDelete) {
                     MochiIonicon(
-name = AppIcons.Delete,
+                        name = AppIcons.Delete,
                         contentDescription = strings.delete,
+                        modifier = Modifier.size(TopBarButtonIconSize),
                         tint = MochiTheme.colorScheme.error
-)
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(Space.s150))

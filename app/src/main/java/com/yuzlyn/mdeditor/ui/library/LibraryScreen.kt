@@ -107,10 +107,12 @@ import com.yuzlyn.mdeditor.ui.component.CircleIconButton
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
+import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonMaxGrow
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonSize
 import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
 import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
+import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
@@ -672,10 +674,13 @@ name = AppIcons.CreateNewFolder,
                             onDelete = { deleteSelectedBooks() }
                         ) {
                             // 分享直接送原檔；放在刪除左邊，位置與筆記頁一致。
-                            MochiIconButton( style = MochiButtonStyle.Text,onClick = { shareSelectedBooks() },) {
+                            // 走 TopBarTextButton：多選頂欄的小鈕與平常態那兩顆同尺寸、同按壓倍率。
+                            TopBarTextButton(onClick = { shareSelectedBooks() }) {
                                 MochiIonicon(
-name = AppIcons.Share, contentDescription = strings.share
-)
+                                    name = AppIcons.Share,
+                                    contentDescription = strings.share,
+                                    modifier = Modifier.size(TopBarButtonIconSize)
+                                )
                             }
                         }
                     } else if (!expanded) {

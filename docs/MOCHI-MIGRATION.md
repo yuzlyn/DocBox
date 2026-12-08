@@ -7,6 +7,7 @@
 > | 第一轮：换库 | 2026-12-08 | `versionCode 68 / 2.2.0-test.10` | Material 3 → Mochi，2.2 万行调用点 |
 > | 第二轮：补圆角与面板 | 2026-12-08 | `versionCode 70 / 2.2.0-test.12` | 面板/弹窗避让圆角、剩余按钮换 Mochi、底部小白条、按压语义 |
 > | 第三轮：顶栏两钮缩放 | 2026-12-08 | `versionCode 73 / 2.2.0-test.15` | 顶栏展开钮与头像按同一比例缩小，按住放大回原尺寸 |
+> | 第三轮续：多选顶栏 | 2026-12-08 | `versionCode 74 / 2.2.0-test.16` | 长按进入多选后的关闭/分享/导出/删除同样缩小 |
 
 第二轮是本文件新增的第 1、4、5 条坑的来源：这些缺陷**在第一轮迁移后全部存在**，
 但直到使用者装机试用才被发现——它们都编译通过、也都能跑。
@@ -183,6 +184,7 @@ App 里 10 个 chip 全部零反馈。
 |---|---|---|
 | 头像（`ProfileScreen.Avatar`） | `PRESSED_SCALE = 0.88`（**缩小**） | 「我这个人」按下去缩进来 |
 | **顶栏两钮**（`TopBarCircleButton`、顶栏 `Avatar`） | `1 / PRESSED_SCALE ≈ 1.136`（**放大**） | 静止就小，按住回到原本的 48dp |
+| **多选顶栏动作钮**（`TopBarTextButton`） | 同上 `1 / PRESSED_SCALE` | 同上；与搜索态那两颗同尺寸、同手感 |
 | 侧栏/统计页圆钮（`RailButton`） | Mochi 预设 `1.08`（**放大**） | 「打开 / 推出去」 |
 | 卡片 | `CARD_PRESSED_SCALE = 0.94` + `minPressHoldMs = 140` | 面积大，回缩要克制但必须留够时间 |
 
@@ -219,6 +221,31 @@ val TopBarButtonMaxGrow  = 4.dp
    仍有 48dp 热区），顶栏把它一并降成 `TopBarButtonSize` 才能真的缩小。
    `uiautomator dump` 报的 `bounds` 是 **Compose 语义树抬到 48dp 的值**，不是实际绘制尺寸；
    量真实大小要读 `screencap` 的像素。
+
+#### 同一轮：长按卡片进入多选后，顶栏动作钮也要跟着缩小
+
+长按笔记卡片（或书库里的书）会切到 `SelectionTopBar`——「关闭 / 已选 N 项 / 分享 / 导出 /
+删除」。这条栏是**同一根顶栏的另一种面貌**，所以小钮必须同尺寸，否则切进多选时
+那颗 48dp 会突然比旁边的 42.24dp 大一圈。
+
+新增 `TopBarTextButton`（同样在 `HomeChrome.kt`）：
+
+```kotlin
+@Composable
+fun TopBarTextButton(onClick: () -> Unit, content: @Composable () -> Unit)
+```
+
+- **尺寸、`pressScale`、`maxGrow` 全部读同一组 `TopBar*` 常量**，没有第二份数字。
+- **样式是 `MochiButtonStyle.Text`（无底色），不是 Tonal。** 多选顶栏原本的四个动作
+  就是 Text 样式；直接换成 `TopBarCircleButton` 会多出四颗圆底，整条栏变得很吵。
+- **颜色留在呼叫端。** 删除钮是 `MochiTheme.colorScheme.error`、其余是默认色——
+  颜色是语义，尺寸与手感才由这个共用元件统一。所以它收的是画好的 `content`，
+  不自作主张决定 `tint`。
+- 图标统一 `Modifier.size(TopBarButtonIconSize)`（21.12dp）。`MochiIonicon` 默认是 22dp，
+  不改的话静止时图标几乎顶满 42.24dp 的圆，看起来比平常态那两颗更粗。
+
+改动点：`SelectionTopBar` 内的关闭／删除，以及两个页面的 `secondaryActions` 插槽
+（笔记页：分享＋导出；书库：分享）。
 
 ---
 
@@ -361,7 +388,10 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 均实测成�
 2. **顶栏两端是否真的读成「一对」**：左边展开钮与右边头像现在同尺寸、同倍率，
    但头像里是照片、展开钮是线条图标，静止时视觉重量可能仍不一样。
 3. 大字号 + 短横屏时，42.24dp 会不会让胶囊两端的留白看起来比改前松。
-4. 长按（`long press`）不是本轮的触发方式——按 GESTURE 语义，Mochi 的 `pressScale`
+4. **长按卡片进入多选后**：关闭/分享/导出/删除四颗是不是真的与搜索态那两颗读成同一套。
+   这里只做了代码层统一（同一个 `TopBarTextButton` + 同一组常量），**没有截图核对**
+   ——多选态需要长按触发，按 AGENTS 第 9 条不在 AI 的自测范围内。
+5. 长按（`long press`）不是缩放的触发方式——按 GESTURE 语义，Mochi 的 `pressScale`
    跟的是 `PressInteraction`，**按住即放大、松手即回弹**，不需要也不会有额外的长按计时。
 
 ### 需要你确认的（第二轮）
@@ -408,8 +438,11 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 均实测成�
 10. **贴底的东西自己吃 `navigationBarsPadding()`**：`AppScaffold` 的 `innerPadding` 只有顶部；
     `MochiSheet` 的库自己补了底部，所以面板体内不要再写（写了也是 0）。
 11. **条状容器不传 `shape`**：`CircleShape` 只给真正的胶囊与圆形。
-12. **顶栏两钮只改常量、不要各写一份**：`TopBarCircleButton` 与顶栏的 `Avatar` 共用
-    `TopBarButtonSize` / `TopBarPressScale` / `TopBarButtonMaxGrow`。
+12. **顶栏两钮只改常量、不要各写一份**：`TopBarCircleButton`（搜索态）、顶栏的 `Avatar`、
+    以及 `TopBarTextButton`（多选态）共用
+    `TopBarButtonSize` / `TopBarPressScale` / `TopBarButtonMaxGrow` / `TopBarButtonIconSize`。
     **改尺寸必须同时重算 `maxGrow`**（Mochi 会钳住倍率，见第 2 节第三轮说明）。
     另外别忘了 `Avatar` 的 `touchSize` 要跟着传小，否则它会被抬回 48dp。
+    新增任何顶栏小钮时，先问「这条栏是搜索态还是多选态」，再挑对应的那个元件，
+    不要直接写裸 `MochiIconButton`——那会漏掉尺寸与按压力倍率。
 13. 改完跑 `test` + `lintDebug`，**并且装机截图核对每个弹出面板**——两轮问题全都是编译通过但真机不对。
