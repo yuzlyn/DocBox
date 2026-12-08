@@ -26,6 +26,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +66,9 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import com.yuzlyn.mdeditor.ui.component.AppNavHost
+import com.yuzlyn.mdeditor.ui.component.MochiRoutes
+import com.yuzlyn.mdeditor.ui.component.rememberAppNavigator
 import com.yuzlyn.mdeditor.ui.navigation.Author
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
 import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
@@ -340,17 +344,22 @@ class MainActivity : ComponentActivity() {
                     // 根頁一開始就在返回棧裡。畫面的渲染不能等 DataStore 那一次讀取：
                     // 它只要拋一次例外（檔案損壞、被別的實例佔用、磁碟忙），
                     // 就再也沒有人把根頁推進返回棧，介面就永遠停在空白——看起來就是卡死。
-                    val backStack = remember { mutableStateListOf<NavKey>(Home) }
-                    // ── 最小驗證：Mochi 的源元素導航 ──────────────────────────
+                    // ── 全量：Mochi 導航器是唯一的導航狀態源 ───────────────────
                     //
-                    // 只承載「主頁 ⇄ 編輯器」這一跳。卡片上掛的 `noteSource(key)`
-                    // 必須在 `MochiNavHost` **內部**才會生效——它讀的是
-                    // `LocalMochiNavigator`，宿主不在就只是個空殼（有 null 保護，不會崩）。
+                    // 以前是 `backStack: MutableList<NavKey>` + Nav3 的 `NavDisplay`。
+                    // 現在 19 個目的地全部走 Mochi：`MochiNavHost` 會把所有 entry
+                    // 疊在同一次組合裡，下面那頁不會卸載（側欄、捲動位置原樣保留），
+                    // 上層頁面天然蓋住整窗——沉浸頁也不再需要手工浮層。
                     //
-                    // 這一步是為了先確認手感：Mochi 拿的是卡片**活的** LayoutCoordinates
-                    // 與 GraphicsLayer，不是「量一次的快照」，所以理論上不會再出現
-                    // 「只有第一次跟隨」。確認達標後再決定是否把 19 個目的地全搬過來。
-                    val noteNavigator = com.yuzlyn.mdeditor.ui.component.rememberNoteNavigator()
+                    // 根頁一開始就在棧裡：渲染不能等 DataStore 那次讀取，
+                    // 它只要拋一次例外（檔案損壞、被別的實例佔用、磁碟忙），
+                    // 就再也沒有人把根頁推進去，介面會永遠停在空白。
+                    val noteNavigator = rememberAppNavigator()
+                    // `NavKey` 視圖：20 幾個入口仍按類型判斷（`is Home`、`is Reader`…），
+                    // 比 route 字串清楚得多，所以在這裡做一層派生。
+                    // `current` 讀的是 Mochi 內部的 `SnapshotStateList`，可被觀察。
+                    val currentKey: NavKey? =
+                        MochiRoutes.decode(noteNavigator.current)
                     // 返回去抖的时间戳：见 onBack 的说明。
                     var lastBackAt by remember { mutableLongStateOf(0L) }
                     // 兩個主頁各自保留自己的狀態：切去書庫再回來，筆記列表的捲動位置還在。
@@ -392,18 +401,19 @@ class MainActivity : ComponentActivity() {
                     ) {
                         // 一次清掉而不是逐個 pop：連續變更會在同一帧裡推給 Nav3 好幾次，
                         // 它的場景表跟不上，回到首頁時會留下一個「有 key、沒內容」的空場景。
-                        if (backStack.size > 1) {
-                            backStack.subList(1, backStack.size).clear()
-                        }
+                        // 回到根頁：`popTo(0)` 一次清到索引 0（根頁永遠在那裡）。
+                        // 不要逐個 pop：連續 pop 會在同一帧裡推給 Mochi 好幾次轉場，
+                        // 表面上就是「側欄按了，畫面抖一下才回來」。
+                        noteNavigator.popTo(0)
                         goHome(target, section, openFolderPanel)
                     }
 
                     /** 疊一頁上去（設定／說明／作者／名片）：同樣先回到首頁，避免頁面疊在同一頁上。 */
                     fun pushPage(key: NavKey) {
-                        if (backStack.size > 1) {
-                            backStack.subList(1, backStack.size).clear()
-                        }
-                        backStack.add(key)
+                        // 與以前一致：先清到根頁，再推。`from = null` 表示「不是從某張卡打開」，
+                        // Mochi 會走一般的推入轉場，不會去找源元素。
+                        if (noteNavigator.canPop) noteNavigator.popTo(0)
+                        noteNavigator.push(MochiRoutes.encode(key), from = null)
                     }
 
                     // 刪掉一個筆記本的全部筆記後，notesTag 會留在一個已經不存在分類上：
@@ -441,18 +451,21 @@ class MainActivity : ComponentActivity() {
                                     val entry = runCatching {
                                         bookLibrary.import(bookUri.toUri(), name)
                                     }.getOrNull()
-                                    backStack.add(
-                                        Reader(
-                                            uri = entry?.let {
-                                                bookLibrary.uriOf(it).toString()
-                                            } ?: bookUri,
-                                            displayName = entry?.displayName ?: name
-                                        )
+                                    noteNavigator.push(
+                                        MochiRoutes.encode(
+                                            Reader(
+                                                uri = entry?.let {
+                                                    bookLibrary.uriOf(it).toString()
+                                                } ?: bookUri,
+                                                displayName = entry?.displayName ?: name
+                                            )
+                                        ),
+                                        from = null
                                     )
                                 }
                             },
                             onNote = { noteId ->
-                                backStack.add(NoteEditor(noteId))
+                                noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
                             }
                         )
                     }
@@ -617,7 +630,6 @@ class MainActivity : ComponentActivity() {
                     // 選中狀態跟著**當前目的地**走：在首頁是筆記/筆記本/書庫/統計，
                     // 壓棧到設定或說明時，亮的是那一列而不是還亮著「全部筆記」。
                     // 設定底下那幾頁（主題、字體、字典…）都算「設定」。
-                    val currentKey = backStack.lastOrNull()
                     val onHome = currentKey is Home
                     val onSettingsPage = currentKey is Settings || currentKey is ThemeSettings ||
                             currentKey is FontSettings || currentKey is Dictionaries ||
@@ -665,118 +677,40 @@ class MainActivity : ComponentActivity() {
                         }
                     )
 
-                    if (backStack.isNotEmpty()) {
-                    // 沉浸页（编辑器／阅读器／PDF）不交给 NavDisplay：
-                    // 它们必须盖住**整个窗口**（含侧栏区域），而在 NavDisplay 里，
-                    // 侧栏就只能卸载，右窗格宽度 945→1205dp 的跳变会让首页的网格整块重测，
-                    // 和新场景的首次布局挤在同一帧——实测那一帧 30–50ms，就是「打开笔记卡一下」。
-                    // 现在首页与侧栏原封不动地留在下面，沉浸页作为根层浮层淡入淡出。
-                    val displayStack by remember {
-                        derivedStateOf { backStack.filter { it.keepsSideBar() } }
-                    }
-                    // 最小驗證期間，`NoteEditor` 已改由 Mochi 導航器承載（見下方
-                    // `NoteNavHost` 的 editor 參數）。所以這裡把它排除掉，
-                    // 否則同一篇筆記會被畫兩次：一次在 Mochi 宿主裡、一次在沉浸層浮層裡。
+                    // 全量之後這裡不再需要 `displayStack` / `immersiveKey`：
+                    // Mochi 的導航器就是唯一的棧，`AppNavHost` 會把每一頁疊起來，
+                    // 上層天然蓋住整窗（含側欄），下層不卸載。
                     //
-                    // 讀者與 PDF 仍然走浮層：它們沒有「從卡片放大」的需求，
-                    // 也還沒換過去，行為與改版前一模一樣。
-                    val immersiveKey = currentKey?.takeIf {
-                        !it.keepsSideBar() && it !is NoteEditor
-                    }
-                    // 侧栏不再因为进了沉浸页而卸载：它只是被浮层盖住，
+                    // 側欄只在**根頁**（`Home`）成立：不在根頁時它必須收起來，
+                    // 否則會從上層頁面的左邊露出來，而那一頁本來要的是整塊畫布。
+                    // 舊版用 `keepsSideBar()` 逐一列「編輯器／閱讀器／PDF」三個例外；
+                    // 現在 19 個目的地都在同一個棧上，反向寫成「只有根頁保留」才不會漏。
+                    // 侧栏不再因为进了 immerse 页而卸载：它只是被上层盖住，
                     // 退出时原样露出来（位置、选中项、滚动都在）。
                     val sidebarVisible = wideSidebar && currentKey != null
+                    // ── 全量：`MochiNavHost` 直接接管整个窗口 ─────────────────
+                    //
+                    // **宿主必须在根层，不能塞进 `Row` 的 `weight` 子节点里。**
+                    //
+                    // 前三次失败都栽在这：宿主被套在 `Box > Row > Box(weight) > CLP`
+                    // 四层里面，实测它的 content 只拿到约 24dp 宽（dump 里所有节点都是
+                    // 72px 宽的窄条），于是整页被裁成空白。
+                    //
+                    // `MochiNavHost` 内部靠 `onPlaced` 量出自己的 `NavGeometry.size`，
+                    // 再用 `graphicsLayer` + `NavPageClip` 裁剪每一页；这个尺寸只有在
+                    // 它直接面向窗口、拿到 parent 的确定约束时才建立得起来。
+                    //
+                    // 代价：侧栏不能再是 `Row` 的兄弟节点，必须挪进 `home` 那一页内部
+                    // （见下面的 `is Home` 分支）。这也正是「由 MochiNavHost 接管侧栏层级」
+                    // 的做法——上层页面本来就盖住整窗，侧栏是根页自己的家具。
                     Box(modifier = Modifier.fillMaxSize()) {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        // 側欄的開關**收在一個固定 key 的槽位裡**。
-                        //
-                        // 這是「退出全屏後內容一片空白」的根因：之前 `if (側欄) {…}` 直接
-                        // 排在 Row 的第一個子節點，條件翻轉時整排子節點的槽位順序跟著變，
-                        // 後面的內容區（NavDisplay）會被當成新的節點重建——返回那一幀正好
-                        // 是「退出全屏」與「側欄回來」同時發生，重建就把畫面洗成空白。
-                        // 給槽位一個固定 key，槽位永遠存在（只是裡面畫不畫側欄），
-                        // 後面的子節點位置就不會動。
-                        key("home-sidebar-slot") {
-                        if (sidebarVisible && currentKey != null) {
-                            HomeSideBar(
-                                avatarPath = profile.avatarPath,
-                                nickname = profile.nickname,
-                                nav = homeNav,
-                                layout = appSettings.noteLayout,
-                                onToggleLayout = toggleNoteLayout,
-                                onOpenSort = {
-                                    // 只在前兩頁送出請求；否則旗標會留在那裡，
-                                    // 下次回到筆記頁時突然跳出一個沒人按過的排序面板。
-                                    if (currentKey is Home && !rootTarget.isStats) {
-                                        sortSheetRequest = true
-                                    }
-                                },
-                                onOpenProfile = { pushPage(Profile) },
-                                // 排版／排序只屬於「筆記／筆記本／書庫」；統計雖然也畫在
-                                // Home 這個目的地裡，但那兩個動作在那裡沒有作用（排序面板
-                                // 就長在筆記頁上），所以一起關掉，只留搜尋。
-                                pageTools = currentKey is Home && !rootTarget.isStats,
-                                search = if (currentKey is Home && rootTarget.isLibrary) {
-                                    // 書庫：就地過濾，關鍵字直接寫回這一層的狀態。
-                                    SideBarSearch.Field(
-                                        query = libraryQuery,
-                                        placeholder = strings.bookSearch,
-                                        onQueryChange = { libraryQuery = it }
-                                    )
-                                } else {
-                                    // 其餘頁面（含筆記頁）：跳去搜尋頁。
-                                    SideBarSearch.Entry(
-                                        label = strings.searchNotes,
-                                        onClick = { backStack.add(Search) }
-                                    )
-                                }
-                            )
-                        }
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                    // 侧栏在位时，页面顶栏的返回箭头由 BackNavigationIcon 自己收起。
-                    CompositionLocalProvider(LocalSideBarPresent provides sidebarVisible) {
-                    // ── 最小驗證：Mochi 源元素導航 ────────────────────────────
-                    //
-                    // `MochiNavHost` 包住「主頁 + 編輯器」這一跳。它必須包在卡片
-                    // **外層**，因為卡片上的 `noteSource(key)` 讀的是
-                    // `LocalMochiNavigator`——宿主不在就只是個空殼。
-                    //
-                    // 為什麼值得換：Mochi 拿的是卡片**活的** LayoutCoordinates 與
-                    // GraphicsLayer 去插值，不是「量一次的快照」。上一版「只有第一次
-                    // 跟隨、之後亂開亂關」正是快照方案的天花板。
-                    com.yuzlyn.mdeditor.ui.component.NoteNavHost(
+                    AppNavHost(
                         navigator = noteNavigator,
-                        home = {
-                    NavDisplay(
-                        backStack = displayStack,
-                        // 全域預設轉場。實測：只把規格掛在 NavEntry 的 metadata 上，
-                        // 這個版本不吃——頁面直接硬切。NavDisplay 自己也要有一份。
-                        transitionSpec = pushSpec,
-                        popTransitionSpec = popSpec,
-                        predictivePopTransitionSpec = predictiveSpec,
-                        onBack = {
-                            // 去抖：一次「退出全屏」連點兩下返回，第二下會在同一段轉場裡再 pop 一次，
-                            // Nav3 的場景表來不及跟上——回到首頁只看見一片空白，
-                            // 要再切一次頁才恢復（實機已復現）。
-                            // 350ms 內的重複返回一律忽略；真人不會在半秒內故意連退兩頁。
-                            val now = SystemClock.uptimeMillis()
-                            if (now - lastBackAt >= BACK_DEBOUNCE_MS) {
-                                lastBackAt = now
-                                if (backStack.size > 1) {
-                                    backStack.removeLastOrNull()
-                                } else {
-                                    // 根頁按返回就是離開 App，不要留一個空的返回棧。
-                                    finish()
-                                }
-                            }
-                        },
-                        entryProvider = { key ->
-                            when (key) {
-                                is Home -> NavEntry(
-                                    key,
-                                    metadata = homeMetadata
-                                ) {
+                        content = { route ->
+                    // `when (val key = …)` 把解出來的 `NavKey` 綁成 `key`，
+                    // 下游分支才能照舊寫 `key = key`（`ImmersiveDestination` 要吃它）。
+                    when (val key = MochiRoutes.decode(route)) {
+                                is Home -> {
                                     val appSettings = liveSettings.value
                                     val notes = liveNotes.value
                                     val stats = liveStats.value
@@ -788,12 +722,63 @@ class MainActivity : ComponentActivity() {
                                     // 讀到之前先按預設渲染：DataStore 正常是幾十毫秒，
                                     // 但就算它慢或卡住，畫面也已經在，不會是一片空白。
                                     val target = homeTarget ?: HomeTarget.NOTES
+                                    // 側欄現在是**根頁自己的家具**，不再是 `Row` 的兄弟節點。
+                                    //
+                                    // 為什麼要搬進來：`MochiNavHost` 必須待在根層才能量到
+                                    // 正確尺寸（見上方註解），所以它佔走了整個窗口；
+                                    // 側欄只能畫在 `home` 這一頁裡面。
+                                    //
+                                    // `LocalSideBarPresent` 仍要在這裡提供——頁面頂欄的返回箭頭
+                                    // 靠它決定要不要自己收起。
+                                    Row(modifier = Modifier.fillMaxSize()) {
+                                        if (sidebarVisible && currentKey is Home) {
+                                            HomeSideBar(
+                                                avatarPath = profile.avatarPath,
+                                                nickname = profile.nickname,
+                                                nav = homeNav,
+                                                layout = appSettings.noteLayout,
+                                                onToggleLayout = toggleNoteLayout,
+                                                onOpenSort = {
+                                                    if (!rootTarget.isStats) {
+                                                        sortSheetRequest = true
+                                                    }
+                                                },
+                                                onOpenProfile = { pushPage(Profile) },
+                                                pageTools = !rootTarget.isStats,
+                                                search = if (target.isLibrary) {
+                                                    SideBarSearch.Field(
+                                                        query = libraryQuery,
+                                                        placeholder = strings.bookSearch,
+                                                        onQueryChange = { libraryQuery = it }
+                                                    )
+                                                } else {
+                                                    SideBarSearch.Entry(
+                                                        label = strings.searchNotes,
+                                                        onClick = {
+                                                            noteNavigator.push(
+                                                                MochiRoutes.encode(Search),
+                                                                from = null
+                                                            )
+                                                        }
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    // `weight` 必须挂在 **Row 的直接子节点**上。
+                                    //
+                                    // 之前是 `CompositionLocalProvider { Box(weight(1f)) }`——
+                                    // `CompositionLocalProvider` 不是 `RowScope`，`weight` 在它
+                                    // 里面拿不到 Row 的约束，于是退化成「内容尺寸」，
+                                    // 书库页的 FAB 就直接塌到左上角去了（实测 @[78,102]）。
+                                    // 现在把 CLP 收进 Box 内部，weight 挂在外层 Box 上。
+                                    Box(modifier = Modifier.weight(1f)) {
+                                    // 侧栏在位时，页面顶栏的返回箭头由 BackNavigationIcon 自己收起。
+                                    CompositionLocalProvider(LocalSideBarPresent provides sidebarVisible) {
                                     // 兩個主頁 + **一份**抽屜。
                                     //
                                     // 抽屜畫在主頁之上、只畫一次：內容不會隨頁面變形，
                                     // 切頁時也不會被銷毀重建（重建就等於動畫從頭播一次，
                                     // 看起來就是「切過去沒有動畫」）。
-                                    Box(modifier = Modifier.fillMaxSize()) {
                                         homeStateHolder.SaveableStateProvider(target.id) {
                                             if (target.isStats) {
                                                 StatsScreen(
@@ -807,10 +792,10 @@ class MainActivity : ComponentActivity() {
                                                     // `wideSidebar` 只是被捕获的普通值——转屏后不会重算，
                                                     // 竖屏就会既没有侧栏、也没有汉堡钮（等于没有导航入口）。
                                                     showMenu = !useExpandedSideBar(),
-                                                    onOpenProfile = { backStack.add(Profile) },
+                                                    onOpenProfile = { noteNavigator.push(MochiRoutes.encode(Profile), from = null) },
                                                     onOpenDrawer = { drawerOpen.value = true },
                                                     onOpenStatsSettings = {
-                                                        backStack.add(StatsSettings)
+                                                        noteNavigator.push(MochiRoutes.encode(StatsSettings), from = null)
                                                     },
                                                     onEnableStats = {
                                                         fileViewModel.updateAppSettings {
@@ -818,10 +803,10 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     },
                                                     onOpenBook = { uri, name ->
-                                                        backStack.add(Reader(uri, name))
+                                                        noteNavigator.push(MochiRoutes.encode(Reader(uri, name)), from = null)
                                                     },
                                                     onOpenNote = { noteId ->
-                                                        backStack.add(NoteEditor(noteId))
+                                                        noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
                                                     }
                                                 )
                                             } else if (target.isLibrary) {
@@ -845,9 +830,9 @@ class MainActivity : ComponentActivity() {
                                                     },
                                                     onOpenDrawer = { drawerOpen.value = true },
                                                     onToggleLayout = toggleNoteLayout,
-                                                    onOpenProfile = { backStack.add(Profile) },
+                                                    onOpenProfile = { noteNavigator.push(MochiRoutes.encode(Profile), from = null) },
                                                     onOpenBook = { uri, name ->
-                                                        backStack.add(Reader(uri, name))
+                                                        noteNavigator.push(MochiRoutes.encode(Reader(uri, name)), from = null)
                                                     }
                                                 )
                                             } else {
@@ -876,8 +861,9 @@ class MainActivity : ComponentActivity() {
                                                         // `noteSource(key)` 掛的那個 id，Mochi 靠它把
                                                         // 「哪張卡」和「打開哪一頁」配對。
                                                         noteNavigator.push(
-                                                            route = com.yuzlyn.mdeditor.ui.component
-                                                                .mochiEditorRoute(note.id),
+                                                            route = MochiRoutes.encode(
+                                                                NoteEditor(note.id)
+                                                            ),
                                                             from = note.id
                                                         )
                                                     },
@@ -894,7 +880,7 @@ class MainActivity : ComponentActivity() {
                                                                     notesTag = null
                                                                 }
                                                                 homeSection = HomeSection.NOTES
-                                                                backStack.add(NoteEditor(id))
+                                                                noteNavigator.push(MochiRoutes.encode(NoteEditor(id)), from = null)
                                                             }
                                                         }
                                                     },
@@ -906,8 +892,8 @@ class MainActivity : ComponentActivity() {
                                                             fileViewModel.deleteNote(id)
                                                         }
                                                     },
-                                                    onOpenSearch = { backStack.add(Search) },
-                                                    onOpenProfile = { backStack.add(Profile) },
+                                                    onOpenSearch = { noteNavigator.push(MochiRoutes.encode(Search), from = null) },
+                                                    onOpenProfile = { noteNavigator.push(MochiRoutes.encode(Profile), from = null) },
                                                     onOpenDrawer = { drawerOpen.value = true },
                                                     importError = importError,
                                                     onImportErrorShown = {
@@ -928,177 +914,148 @@ class MainActivity : ComponentActivity() {
                                                                             name
                                                                         )
                                                                     }.getOrNull()
-                                                                    backStack.add(
-                                                                        Reader(
-                                                                            uri = entry?.let {
-                                                                                bookLibrary.uriOf(it)
-                                                                                    .toString()
-                                                                            } ?: bookUri,
-                                                                            displayName = entry?.displayName
-                                                                                ?: name
-                                                                        )
+                                                                    noteNavigator.push(
+                                                                        MochiRoutes.encode(
+                                                                            Reader(
+                                                                                uri = entry?.let {
+                                                                                    bookLibrary.uriOf(it)
+                                                                                        .toString()
+                                                                                } ?: bookUri,
+                                                                                displayName = entry?.displayName
+                                                                                    ?: name
+                                                                            )
+                                                                        ),
+                                                                        from = null
                                                                     )
                                                                 }
                                                             },
                                                             onNote = { noteId ->
-                                                                backStack.add(NoteEditor(noteId))
+                                                                noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
                                                             }
                                                         )
                                                     }
                                                 )
                                             }
                                         }
-
+                                    }
+                                    }
                                     }
                                 }
 
-                                is Settings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is Settings -> {
                                     val appSettings = liveSettings.value
                                     SettingsScreen(
                                         settings = appSettings,
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
-                                        onOpenTheme = { backStack.add(ThemeSettings) },
-                                        onOpenDarkMode = { backStack.add(DarkModeSettings) },
-                                        onOpenFont = { backStack.add(FontSettings) },
-                                        onOpenDictionaries = { backStack.add(Dictionaries) },
+                                        onOpenTheme = { noteNavigator.push(MochiRoutes.encode(ThemeSettings), from = null) },
+                                        onOpenDarkMode = { noteNavigator.push(MochiRoutes.encode(DarkModeSettings), from = null) },
+                                        onOpenFont = { noteNavigator.push(MochiRoutes.encode(FontSettings), from = null) },
+                                        onOpenDictionaries = { noteNavigator.push(MochiRoutes.encode(Dictionaries), from = null) },
                                         onOpenNoteBackground = {
-                                            backStack.add(NoteBackgroundSettings)
+                                            noteNavigator.push(MochiRoutes.encode(NoteBackgroundSettings), from = null)
                                         },
                                         // 「更換資料夾」從側欄／抽屜搬進設定。
                                         onChangeFolder = { notesFolderLauncher.launch(null) },
-                                        onOpenLanguage = { backStack.add(LanguageSettings) },
-                                        onOpenLayout = { backStack.add(LayoutSettings) },
-                                        onOpenStats = { backStack.add(StatsSettings) },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onOpenLanguage = { noteNavigator.push(MochiRoutes.encode(LanguageSettings), from = null) },
+                                        onOpenLayout = { noteNavigator.push(MochiRoutes.encode(LayoutSettings), from = null) },
+                                        onOpenStats = { noteNavigator.push(MochiRoutes.encode(StatsSettings), from = null) },
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is FontSettings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is FontSettings -> {
                                     val appSettings = liveSettings.value
                                     FontSettingsScreen(
                                         settings = appSettings,
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is Dictionaries -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is Dictionaries -> {
                                     DictionarySettingsScreen(
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is NoteBackgroundSettings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is NoteBackgroundSettings -> {
                                     val appSettings = liveSettings.value
                                     NoteBackgroundSettingsScreen(
                                         settings = appSettings,
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is ThemeSettings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is ThemeSettings -> {
                                     val appSettings = liveSettings.value
                                     ThemeSettingsScreen(
                                         settings = appSettings,
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is DarkModeSettings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is DarkModeSettings -> {
                                     val appSettings = liveSettings.value
                                     DarkModeSettingsScreen(
                                         settings = appSettings,
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is LanguageSettings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is LanguageSettings -> {
                                     val appSettings = liveSettings.value
                                     LanguageSettingsScreen(
                                         settings = appSettings,
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is LayoutSettings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is LayoutSettings -> {
                                     val appSettings = liveSettings.value
                                     LayoutSettingsScreen(
                                         settings = appSettings,
                                         onChange = { next ->
                                             fileViewModel.updateAppSettings { next }
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is Help -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is Help -> {
                                     HelpScreen(
                                         language = liveSettings.value.language.resolved(),
-                                        onBack = { backStack.removeLastOrNull() },
-                                        onOpenAuthor = { backStack.add(Author) }
+                                        onBack = { noteNavigator.pop() },
+                                        onOpenAuthor = { noteNavigator.push(MochiRoutes.encode(Author), from = null) }
                                     )
                                 }
 
-                                is Search -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is Search -> {
                                     SearchScreen(
                                         notes = liveNotes.value,
                                         onOpenNote = { noteId ->
-                                            backStack.add(NoteEditor(noteId))
+                                            noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is StatsSettings -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is StatsSettings -> {
                                     val appSettings = liveSettings.value
                                     StatsSettingsScreen(
                                         settings = appSettings,
@@ -1106,135 +1063,79 @@ class MainActivity : ComponentActivity() {
                                             fileViewModel.updateAppSettings { next }
                                         },
                                         onClear = { fileViewModel.clearStats() },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                is Author -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is Author -> {
                                     AuthorScreen(
-                                        onBack = { backStack.removeLastOrNull() },
-                                        onOpenSupport = { backStack.add(Support) }
+                                        onBack = { noteNavigator.pop() },
+                                        onOpenSupport = { noteNavigator.push(MochiRoutes.encode(Support), from = null) }
                                     )
                                 }
 
-                                is Support -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
-                                    SupportScreen(onBack = { backStack.removeLastOrNull() })
+                                is Support -> {
+                                    SupportScreen(onBack = { noteNavigator.pop() })
                                 }
 
-                                is Profile -> NavEntry(
-                                    key,
-                                    metadata = pageMetadata
-                                ) {
+                                is Profile -> {
                                     ProfileScreen(
                                         profile = liveProfile.value,
                                         onProfileChange = { transform ->
                                             fileViewModel.updateProfile(transform)
                                         },
-                                        onBack = { backStack.removeLastOrNull() }
+                                        onBack = { noteNavigator.pop() }
                                     )
                                 }
 
-                                else -> NavEntry(key) { }
-                            }
-                        }
-                    )
-                    },
-                        // 編輯器：只在「從卡片打開」時經由 Mochi 進來。
-                        // 這條分支目前刻意**不**接 Nav3 的 NoteEditor 路由——
-                        // 最小驗證只驗一條路徑的手感，其餘入口（搜尋、統計、
-                        // 新建筆記）仍走原本的沉浸層浮層，行為完全沒變。
-                        editor = { noteId ->
-                            ImmersiveDestination(
-                                key = NoteEditor(noteId),
-                                viewModel = fileViewModel,
-                                settings = liveSettings.value,
-                                onPop = { noteNavigator.pop() },
-                                onPush = { backStack.add(it) }
-                            )
-                        }
-                    )
-                    }
-                    }
-                    }
-                    // Mochi 導航器自己也是一層返回目標：編輯器開著時按返回要先收它。
-                    //
-                    // 為什麼不能只靠上面那個 `immersiveKey` 的 BackHandler：
-                    // 進入編輯器不再寫進 Nav3 的 `backStack`（`currentKey` 仍是 `Home`），
-                    // 所以 `immersiveKey` 在這裡是 null，那條 BackHandler 不會註冊——
-                    // 少了這一段，按返回會直接退出 App。
-                    if (noteNavigator.canPop) {
-                        BackHandler { noteNavigator.pop() }
-                    }
-                    // 沉浸页浮层：盖住整窗（含侧栏）。只做透明度，不动几何——
-                    // 下面那一层根本没变，也没有需要重绘的网格。
-                    //
-                    // 返回键放在浮层外面：`AnimatedContent` 在退场动画期间仍持有旧内容，
-                    // 把 BackHandler 写在内容里，那 200ms 内再按一次会**又**pop 一次。
-                    if (immersiveKey != null) {
-                        BackHandler { backStack.removeLastOrNull() }
-                    }
-                    // `AnimatedContent` 的 `transitionSpec` 是**普通 lambda**（轉場當下才呼叫），
-                    // 不在組合範圍內；Mochi 的動效 token 是 @Composable getter，
-                    // 所以位移用的兩條 `IntOffset` spec 必須先在這裡讀成 val 再讓 lambda 捕獲。
-                    // 曲線與數值完全相同，只是把「每幀讀一次」換成「組合時讀一次」。
-                    val immersiveSpatialIn = AppMotion.defaultSpatial<IntOffset>()
-                    val immersiveSpatialOut = AppMotion.fastSpatial<IntOffset>()
-                    AnimatedContent(
-                        targetState = immersiveKey,
-                        transitionSpec = {
-                            // 這裡只剩「讀者 / PDF」——編輯器已經交給上面的
-                            // `NoteNavHost`（Mochi 源元素導航），不再經過這個浮層。
-                            //
-                            // 两种形态，成本都不高：
-                            // - 平板横屏：**只淡入淡出**。浮层盖住 1205×753dp，任何位移/缩放
-                            //   都要逐帧重绘整块画布；纯 alpha 是合成层混合，最便宜。
-                            // - 手机/竖屏：淡入 + 1/6 屏的横向位移。
-                            if (wideSidebar) {
-                                fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
-                            } else {
-                                (
-                                    slideInHorizontally(
-                                        animationSpec = immersiveSpatialIn,
-                                        initialOffsetX = { it / 6 }
-                                    ) + fadeIn(defaultEffects)
-                                    ).togetherWith(
-                                    slideOutHorizontally(
-                                        animationSpec = immersiveSpatialOut,
-                                        targetOffsetX = { it / 6 }
-                                    ) + fadeOut(fastEffects)
+                                // 沉浸頁（編輯器／閱讀器／PDF）同樣只是一條 route。
+                                // 以前它們要走另一層 `AnimatedContent` 浮層，因為 Nav3 裡
+                                // 「蓋住整個窗口含側欄」沒法表達；`MochiNavHost` 的上層 entry
+                                // 本來就蓋住整窗，所以這裡跟其他頁面一樣平鋪即可。
+                                is NoteEditor -> ImmersiveDestination(
+                                    key = key,
+                                    viewModel = fileViewModel,
+                                    settings = liveSettings.value,
+                                    onPop = { noteNavigator.pop() },
+                                    onPush = { noteNavigator.push(MochiRoutes.encode(it), from = null) }
                                 )
+
+                                is Reader -> ImmersiveDestination(
+                                    key = key,
+                                    viewModel = fileViewModel,
+                                    settings = liveSettings.value,
+                                    onPop = { noteNavigator.pop() },
+                                    onPush = { noteNavigator.push(MochiRoutes.encode(it), from = null) }
+                                )
+
+                                is PdfViewer -> ImmersiveDestination(
+                                    key = key,
+                                    viewModel = fileViewModel,
+                                    settings = liveSettings.value,
+                                    onPop = { noteNavigator.pop() },
+                                    onPush = { noteNavigator.push(MochiRoutes.encode(it), from = null) }
+                                )
+
+                                // `MochiRoutes.decode` 只回它認得的目的地，走不到這裡。
+                                else -> Unit
                             }
-                        },
-                        label = "immersive"
-                    ) { destination ->
-                        if (destination == null) {
-                            Spacer(modifier = Modifier)
-                        } else {
-                            ImmersiveDestination(
-                                key = destination,
-                                viewModel = fileViewModel,
-                                settings = liveSettings.value,
-                                onPop = {
-                                    backStack.removeLastOrNull()
-                                    // **不要**在这里 cardOpen.clear()。
-                                    //
-                                    // 返回的转场正是靠这个矩形「缩回那张卡」，而 clear() 会
-                                    // 立刻触发重组；转场是同一帧里起跑的，很容易读到已经
-                                    // 清空的值，于是退场就退回成淡出——看起来就是「返回时
-                                    // 没有缩回卡片」。
-                                    //
-                                    // 改成「每次打开都显式覆盖」：卡片入口写矩形，
-                                    // 其余入口（搜索页、统计页、新建笔记）写 null。
-                                    // 这样既不会读到上一次的旧位置，也不影响正在播的退场。
-                                },
-                                onPush = { backStack.add(it) }
-                            )
+                        }
+                    )
+                    // 返回键：全量之后所有目的地都在同一个 `MochiNavigator` 上，
+                    // 所以返回只有一条规则——能 pop 就 pop，到根页才退出 App。
+                    //
+                    // 以前分两套（Nav3 的去抖 + 沉浸层浮层的一条），是因为编辑器
+                    // 不在 Nav3 的栈里；现在栈只有一份，两套合并成一套。
+                    //
+                    // 去抖仍然保留：一次「退出全屏」连点两下返回，第二下会在同一段
+                    // 转场里再 pop 一次——真人不会在半秒内故意连退两页。
+                    if (noteNavigator.canPop) {
+                        BackHandler {
+                            val now = SystemClock.uptimeMillis()
+                            if (now - lastBackAt >= BACK_DEBOUNCE_MS) {
+                                lastBackAt = now
+                                noteNavigator.pop()
+                            }
                         }
                     }
 
@@ -1244,7 +1145,6 @@ class MainActivity : ComponentActivity() {
                         nav = homeNav,
                         onDismiss = { drawerOpen.value = false }
                     )
-                    }
                     }
 
                     // 開屏疊在最上層：底色取當前主題（莫奈或種子色都成立），

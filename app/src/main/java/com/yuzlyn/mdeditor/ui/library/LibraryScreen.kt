@@ -738,13 +738,20 @@ name = AppIcons.CreateNewFolder,
                 // 沿著 Mochi 的 spatial spring 推出去，回來的方向也交代得清楚。
                 AnimatedVisibility(
                     visible = selectedIds.isEmpty(),
-                    // 位移只需要往外推一整條自己的寬度；給 Box 對齊與 padding 留著，
-                    // 不外推時版面完全不動（縮下去的是繪製，不是版面）。
+                    // 位移只需要往外推一整条自己的宽度；给 Box 对齐与 padding 留着，
+                    // 不外推时版面完全不动（缩下去的是绘制，不是版面）。
                     enter = fadeIn(AppMotion.defaultEffects()) +
                         slideInHorizontally(AppMotion.defaultSpatial()) { it },
                     exit = fadeOut(AppMotion.fastEffects()) +
                         slideOutHorizontally(AppMotion.fastSpatial()) { it }
                 ) {
+                // **这层 Box(fillMaxSize) 不能省。**
+                //
+                // `AnimatedVisibility` 不是 `BoxScope`，它的内容里调 `.align(Alignment.BottomEnd)`
+                // 拿不到父容器的对齐约束——FAB 会直接塌到左上角（实测 @[78,102]，
+                // 本该在右下角）。所以要在里面自己再造一个满框的 Box 当对齐基准，
+                // 并把 navigationBars / padding 一起挂在这一层。
+                Box(modifier = Modifier.fillMaxSize()) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(Space.s100),
@@ -802,6 +809,7 @@ name = AppIcons.CreateNewFolder,
                                 .rotate(fabIconRotation)
                         )
                     }
+                }
                 }
                 }
             }
