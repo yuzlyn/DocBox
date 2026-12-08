@@ -10,6 +10,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -315,6 +320,45 @@ fun ReaderScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
+            // **直排阅读时截住水平拖曳，别让它触发 `MochiNavHost` 的侧滑返回。**
+            //
+            // `MochiNavHost` 给每一层 entry 都挂了 `fullSwipeBack`，而且**没有边缘限制**
+            // ——屏幕任何位置的水平拖动都会开始一次返回手势。直排模式下正文是横向
+            // 展开的，左右滑动本来就是阅读动作，却会直接退出到书库。
+            //
+            // 只在 `readerVertical` 为真时挂这层：横排阅读不需要，挂上去只会多包
+            // 一层手势节点、增加点按被误判的机会。
+            //
+            // 用 `Final` pass 消费而不是 `Initial`：要让滚动/点击先有机会处理，
+            // 只有在没有别的节点接手时，才由这里把「横向为主」的拖动吃掉。
+            .then(
+                if (settings.readerVertical) {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+                            val start = down.position
+                            var horizontal: Boolean? = null
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Final)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                if (horizontal == null) {
+                                    val dx = kotlin.math.abs(change.position.x - start.x)
+                                    val dy = kotlin.math.abs(change.position.y - start.y)
+                                    if (dx > viewConfiguration.touchSlop || dy > viewConfiguration.touchSlop) {
+                                        horizontal = dx > dy
+                                    }
+                                }
+                                if (horizontal == true && !change.isConsumed) {
+                                    change.consume()
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            )
     ) {
         when {
             error != null -> ReaderMessage(

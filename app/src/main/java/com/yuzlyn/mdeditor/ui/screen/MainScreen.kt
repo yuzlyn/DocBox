@@ -1483,16 +1483,17 @@ private fun FabOverlay(
     )
     // 動效 token 在組合期先取成 val：AnimatedVisibility 的 enter/exit 是一般參數。
     val fabEffects = AppMotion.defaultEffects<Float>()
-    val fabScale = AppMotion.defaultSpatial<Float>()
-    val fabSlide = AppMotion.defaultSpatial<IntOffset>()
+    val fabEffectsFast = AppMotion.fastEffects<Float>()
 
-    // 消失／回來走**橫向移出螢幕**（使用者的原話：「消失時往右邊移出螢幕，
-    // 回復時再從右邊回來」），而不是原地淡出或往上縮。
+    // 消失／回來走**橫向移出螢幕**，與書庫頁**逐項相同**：
     //
-    // `slideOutHorizontally` 的 `targetOffsetX = { it }` 就是「推出去一整條自己的寬度」，
-    // 位移軸要 `Int`，所以改用 `IntOffset` 版 token；透明度仍走 effects spring。
-    // 進場時從右邊滑回來：位移用 default spatial（回得穩），透明度用 default effects，
-    // 兩者都是彈簧、可以中途打斷——Mochi 的動效語義要求如此，不新增 tween。
+    //   enter = fadeIn(defaultEffects) + slideInHorizontally(defaultSpatial) { it }
+    //   exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
+    //
+    // 這裡刻意**不再疊 `scaleIn` / `scaleOut`**。之前筆記頁多了縮放，書庫頁沒有，
+    // 兩頁切換時同一顆加號的入場手感不一樣；而且縮放要為整層建離屏圖層，
+    // 這顆按鈕又正好在瀑布流最上層，每次出現都多一次光柵化。
+    // 位移軸要 `IntOffset`，透明度要 `Float`——型別寫錯是換庫後最常見的編譯錯誤。
     val fabSlideX = AppMotion.defaultSpatial<IntOffset>()
     val fabSlideXFast = AppMotion.fastSpatial<IntOffset>()
 
@@ -1500,10 +1501,8 @@ private fun FabOverlay(
         visible = visible,
         modifier = Modifier.fillMaxSize(),
         enter = fadeIn(fabEffects) +
-            scaleIn(animationSpec = fabScale) +
             slideInHorizontally(animationSpec = fabSlideX) { it },
-        exit = fadeOut(fabEffects) +
-            scaleOut(animationSpec = fabScale) +
+        exit = fadeOut(fabEffectsFast) +
             slideOutHorizontally(animationSpec = fabSlideXFast) { it }
     ) {
         // 用 `Box` 對齊右下角，不要用 `Column(fillMaxSize, Arrangement.Bottom)`：
