@@ -91,13 +91,66 @@ import com.yuzlyn.mdeditor.ui.theme.AppMotion
  * 左側抽屜、加號展開的膠囊選單。放在一起才不會兩頁各寫一套、久了走形。
  */
 
-/** 側欄裡的一顆圓形按鈕：統一的 48dp 容器 + 24dp 圖示。 */
+// ── 頂欄兩側的小圓鈕（展開側欄、頭像）────────────────────────────────────
+//
+// 使用者要的是「平常同比例縮小、按住放大回原本大小」：頂欄那條搜尋膠囊兩端
+// 各站一顆 48dp 的圓鈕，平常太搶眼。改成靜止時**與頭像原本的回縮同一個比例**
+// （48dp × 0.88 = 42.24dp），按住時用同一個倍率的倒數放大回 48dp，鬆手再縮回。
+//
+// 為什麼不把縮小做成「版面變小、按下去版面再變大」：
+//   1. 頂欄是 `Row` + `weight(1f)` 的搜尋膠囊，兩側版面一變，膠囊寬度就跟著跳，
+//      按一下整條搜尋欄都會抖一下。
+//   2. Mochi 的按壓回饋本來就是 `graphicsLayer` 縮放（`MochiButtonBehavior.pressScale`），
+//      只動繪製不動版面。沿用同一個機制，App 裡仍然只有**一套**按壓語義。
+
+/**
+ * 頂欄小圓鈕的靜止直徑：和頭像原本按下去的回縮比例相同（48dp × [PRESSED_SCALE]）。
+ *
+ * 取同一個數字，兩顆按鈕的「小」才是同一種小——不是各自挑一個順眼的尺寸。
+ */
+val TopBarButtonSize = Space.s600 * PRESSED_SCALE
+
+/** 靜止時的圖示直徑：24dp 跟著同比例縮小，按下去放大時也不會撐出圓形。 */
+val TopBarButtonIconSize = Space.s300 * PRESSED_SCALE
+
+/**
+ * 頂欄小圓鈕的按壓縮放：靜止尺寸 × 1/0.88 = 原本的 48dp。
+ *
+ * 這裡刻意的不是「Mochi 預設 1.08」而是 `1 / PRESSED_SCALE`：使用者要的是
+ * 「按住回到**未修改**的大小」。用倒數才能讓放大後的直徑精準落在 48dp，
+ * 換一個好看的常數（例如 1.2）就會多放大到 50.7dp。
+ */
+val TopBarPressScale = 1f / PRESSED_SCALE
+
+/**
+ * 頂欄小圓鈕允許的每邊放大上限。
+ *
+ * Mochi 的 `ButtonVisual` 會把按壓縮放鉗在 `1 + 2 × maxGrow / 按鈕寬度`：
+ * 42.24dp 的鈕要放大到 1.136 倍，每邊至少得留 `0.136 × 42.24 / 2 ≈ 2.9dp`。
+ * 取 4dp（Mochi `behavior()` 自己的預設值）兩顆都一定過得了這道鉗位。
+ */
+val TopBarButtonMaxGrow = 4.dp
+
+/**
+ * 側欄裡的一顆圓形按鈕：統一的 48dp 容器 + 24dp 圖示。
+ *
+ * 預設值就是側欄與統計頁用的尺寸；頂欄改用 [TopBarCircleButton]，
+ * 由它把尺寸與按壓倍率換成「靜止 40dp、按住 48dp」。
+ */
 @Composable
 fun RailButton(
     icon: String,
     description: String,
     onClick: () -> Unit,
-    emphasized: Boolean = false
+    emphasized: Boolean = false,
+    /** 容器直徑（同時是觸控區；Mochi 的按壓只有縮放、不會加大命中範圍）。 */
+    size: Dp = Space.s600,
+    /** 圖示直徑。 */
+    iconSize: Dp = Space.s300,
+    /** 按壓縮放；`null` 表示用 Mochi 預設的 1.08（按住放大）。 */
+    pressScale: Float? = null,
+    /** 每邊最多長出多少：Mochi 用它把 [pressScale] 鉗在合理範圍。 */
+    maxGrow: Dp = 2.dp
 ) {
     // 選中／取消選中走 effects spring：顏色不能彈，換頁的那一下才不會「啪」地跳色。
     //
@@ -133,22 +186,54 @@ fun RailButton(
     //     就會變成兩套按壓回饋（本專案禁止嵌套雙回饋）。
     //  2. 沒有共用的 `InteractionSource`，`pressScale` 收不到事件，等於失效；
     //     留著只會讓下一個讀到這裡的人以為它有效。
-    // 尺寸仍是 48dp / 32dp，與原本的 `FilledTonalIconButton` 一致。
     //
-    // **按下去是放大（Mochi 預設 pressScale = 1.08），這正是側欄展開鈕要的語義**：
+    // 側欄與統計頁維持 48dp / 24dp，按下去放大（Mochi 預設 pressScale = 1.08）：
     // 它代表「把東西打開／推出去」，和頭像「按下去縮小」（見 ProfileScreen.Avatar）
     // 刻意相反。不要為了「統一」把這裡改成縮小——那會讓展開鈕看起來像在收起來。
+    //
+    // 頂欄那兩顆走 [TopBarCircleButton]：靜止更小、按壓倍率大於 1（按住回到原本大小）。
+    // 那是「尺寸」和「手感」兩個獨立參數，不是第二套按壓語義——機制仍是同一個
+    // `MochiButtonBehavior.pressScale`，只是倍率不同。
     MochiIconButton(
         onClick = onClick,
-        modifier = Modifier.size(Space.s600),
+        modifier = Modifier.size(size),
         style = MochiButtonStyle.Tonal,
         colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
             .copy(container = container, content = content),
-        // 圓鈕放大不該長出邊角：每邊最多 2dp。
-        behavior = MochiButtonDefaults.behavior(maxGrow = 2.dp),
+        // 圓鈕放大不該長出邊角：每邊最多 maxGrow（預設 2dp）。
+        // pressScale 傳 null 時走 Mochi 預設（1.08，按住放大）——側欄與統計頁就是這個。
+        behavior = if (pressScale == null) {
+            MochiButtonDefaults.behavior(maxGrow = maxGrow)
+        } else {
+            MochiButtonDefaults.behavior(pressScale = pressScale, maxGrow = maxGrow)
+        },
     ) {
-        AnimatedIcon(icon = icon, description = description, iconSize = Space.s300)
+        AnimatedIcon(icon = icon, description = description, iconSize = iconSize)
     }
+}
+
+/**
+ * 頂欄兩側的小圓鈕：**靜止 40dp，按住放大回 48dp，鬆手縮回**。
+ *
+ * 兩顆（展開側欄、頭像）共用這個函式，尺寸與手感就不會各寫一份而走形。
+ * 只有「按住回到原本大小」這一種行為：`MochiIconButton` 的 `pressScale`
+ * 由 Mochi 自己的 spatial spring 帶，App 不另外寫縮放曲線。
+ */
+@Composable
+fun TopBarCircleButton(
+    icon: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    RailButton(
+        icon = icon,
+        description = description,
+        onClick = onClick,
+        size = TopBarButtonSize,
+        iconSize = TopBarButtonIconSize,
+        pressScale = TopBarPressScale,
+        maxGrow = TopBarButtonMaxGrow
+    )
 }
 
 /** 搜尋膠囊裡的小圓形按鈕：32dp 容器，和側欄用同一種遮罩語言。 */

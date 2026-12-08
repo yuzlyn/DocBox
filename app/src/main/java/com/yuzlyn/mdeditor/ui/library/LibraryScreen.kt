@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.library
+package com.yuzlyn.mdeditor.ui.library
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -106,8 +106,11 @@ import com.yuzlyn.mdeditor.ui.component.MIN_PRESS_HOLD_MS
 import com.yuzlyn.mdeditor.ui.component.CircleIconButton
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
-import com.yuzlyn.mdeditor.ui.component.RailButton
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
+import com.yuzlyn.mdeditor.ui.component.TopBarButtonMaxGrow
+import com.yuzlyn.mdeditor.ui.component.TopBarButtonSize
+import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
+import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
@@ -822,7 +825,8 @@ private fun LibraryTopBar(
                     modifier = Modifier.size(Space.s700),
                     contentAlignment = Alignment.Center
                 ) {
-                    RailButton(
+                    // 平常 40dp、按住放大回 48dp；外框仍是 56dp，膠囊寬度不隨手勢變動。
+                    TopBarCircleButton(
                         icon = AppIcons.Menu,
                         description = strings.menu,
                         onClick = onMenu
@@ -905,8 +909,11 @@ private fun LibraryTopBar(
                 ) {
                     Avatar(
                         avatarPath = avatarPath,
-                        // 與左側 48dp 圓鈕同尺寸，頂欄兩端才對稱。
-                        size = Space.s600,
+                        // 與左側圓鈕同一組尺寸：靜止 40dp、按住放大回 48dp。
+                        size = TopBarButtonSize,
+                        touchSize = TopBarButtonSize,
+                        pressScale = TopBarPressScale,
+                        maxGrow = TopBarButtonMaxGrow,
                         contentDescription = strings.profileTitle,
                         onClick = onOpenProfile
                     )

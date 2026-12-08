@@ -6,6 +6,7 @@
 > |---|---|---|---|
 > | 第一轮：换库 | 2026-12-08 | `versionCode 68 / 2.2.0-test.10` | Material 3 → Mochi，2.2 万行调用点 |
 > | 第二轮：补圆角与面板 | 2026-12-08 | `versionCode 70 / 2.2.0-test.12` | 面板/弹窗避让圆角、剩余按钮换 Mochi、底部小白条、按压语义 |
+> | 第三轮：顶栏两钮缩放 | 2026-12-08 | `versionCode 73 / 2.2.0-test.15` | 顶栏展开钮与头像按同一比例缩小，按住放大回原尺寸 |
 
 第二轮是本文件新增的第 1、4、5 条坑的来源：这些缺陷**在第一轮迁移后全部存在**，
 但直到使用者装机试用才被发现——它们都编译通过、也都能跑。
@@ -181,12 +182,43 @@ App 里 10 个 chip 全部零反馈。
 | 控件 | `pressScale` | 语义 |
 |---|---|---|
 | 头像（`ProfileScreen.Avatar`） | `PRESSED_SCALE = 0.88`（**缩小**） | 「我这个人」按下去缩进来 |
-| 侧栏/顶栏圆钮（`RailButton`、`CircleIconButton`） | Mochi 预设 `1.08`（**放大**） | 「打开 / 推出去」 |
+| **顶栏两钮**（`TopBarCircleButton`、顶栏 `Avatar`） | `1 / PRESSED_SCALE ≈ 1.136`（**放大**） | 静止就小，按住回到原本的 48dp |
+| 侧栏/统计页圆钮（`RailButton`） | Mochi 预设 `1.08`（**放大**） | 「打开 / 推出去」 |
 | 卡片 | `CARD_PRESSED_SCALE = 0.94` + `minPressHoldMs = 140` | 面积大，回缩要克制但必须留够时间 |
 
 头像改走 `MochiIconButton(behavior = MochiButtonDefaults.behavior(pressScale = PRESSED_SCALE, maxGrow = 2.dp))`
 + `MochiAvatar`，不再自绘 `AppSurface` + `pressRipple`（那是第二套按壓语义）。
 圆钮的 `maxGrow = 2.dp` 是为了让放大时长不出硬边。
+
+### 第三轮：顶栏两钮「静止缩小、按住还原」
+
+顶栏搜索胶囊左右两端原本各是一颗 48dp 圆钮（展开侧栏 / 头像），静止状态太抢眼。
+现在**两颗共用同一组常量**（`ui/component/HomeChrome.kt`）：
+
+```kotlin
+val TopBarButtonSize     = Space.s600 * PRESSED_SCALE   // 48dp × 0.88 = 42.24dp
+val TopBarButtonIconSize = Space.s300 * PRESSED_SCALE   // 24dp × 0.88 = 21.12dp
+val TopBarPressScale     = 1f / PRESSED_SCALE           // ≈ 1.136，按住放大回 48dp
+val TopBarButtonMaxGrow  = 4.dp
+```
+
+真机静态测量（PHY110 / 1080×2376 / 480dpi，即 3px = 1dp）：两颗圆形都在
+**127px = 42.33dp**，按 `1/0.88` 换算为 **144.3px = 48.11dp**——与「未修改时的 48dp」一致。
+
+**三个必须知道的点：**
+
+1. **缩放只动绘制、不动版面。** 顶栏是 `Row` + `weight(1f)` 的搜索胶囊；若把缩小
+   做成「版面变小」、按下去再改版面，胶囊宽度会跟着跳，按一下整条搜索栏都抖一下。
+   Mochi 的按壓反馈本来就是 `graphicsLayer` 缩放，沿用同一机制。
+2. **`maxGrow` 会被 Mochi 钳住。** `ButtonVisual.getTargetScale()` 把倍率钳在
+   `1 + 2 × maxGrow / 按钮宽度`。42.24dp 的钮要放到 1.136 倍，每边至少需 2.9dp；
+   这里取 4dp（Mochi `behavior()` 的默认值）。**改 `TopBarButtonSize` 时必须重算这一项**，
+   否则按下去会静静停在 `1 + 2×2/42 ≈ 1.09`，看起来像没放大。
+3. **Mochi 的按钮尺寸 = 热区**，没有 M3 的 `minimumInteractiveComponentSize` 外扩。
+   所以 `Avatar` 多了一个 `touchSize` 参数：它预设抬到 48dp（侧栏那颗 40dp 头像因此
+   仍有 48dp 热区），顶栏把它一并降成 `TopBarButtonSize` 才能真的缩小。
+   `uiautomator dump` 报的 `bounds` 是 **Compose 语义树抬到 48dp 的值**，不是实际绘制尺寸；
+   量真实大小要读 `screencap` 的像素。
 
 ---
 
@@ -307,7 +339,7 @@ adb shell 'uiautomator dump /sdcard/ui.xml && cat /sdcard/ui.xml'
 .\gradlew.bat lintDebug          # ✅ 0 error / 30 warning
 .\gradlew.bat assembleRelease    # ✅ 44.1 MB
 python tools\bump_version.py
-python tools\install_apk.py      # 68 → 69 → 70 均实测成功
+python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 均实测成功
 ```
 
 `DarkSurfacesTest` 有一处断言在迁移时改过，**不是放宽标准**：
@@ -319,6 +351,18 @@ python tools\install_apk.py      # 68 → 69 → 70 均实测成功
 ---
 
 ## 8. 未验证 / 已知差异（交给使用者验收）
+
+### 需要你确认的（第三轮）
+
+按 AGENTS 第 9 条，**手感与主观观感一律交给使用者**，AI 只做可量化的静态测量。以下未验证：
+
+1. **按住还原的手感**：静止 42.24dp → 按住 48dp 这一下够不够明显、松手回弹的节奏
+   是否跟其他 Mochi 按钮一致（两者走同一个 spatial spring，差的是倍率）。
+2. **顶栏两端是否真的读成「一对」**：左边展开钮与右边头像现在同尺寸、同倍率，
+   但头像里是照片、展开钮是线条图标，静止时视觉重量可能仍不一样。
+3. 大字号 + 短横屏时，42.24dp 会不会让胶囊两端的留白看起来比改前松。
+4. 长按（`long press`）不是本轮的触发方式——按 GESTURE 语义，Mochi 的 `pressScale`
+   跟的是 `PressInteraction`，**按住即放大、松手即回弹**，不需要也不会有额外的长按计时。
 
 ### 需要你确认的（第二轮）
 
@@ -364,4 +408,8 @@ python tools\install_apk.py      # 68 → 69 → 70 均实测成功
 10. **贴底的东西自己吃 `navigationBarsPadding()`**：`AppScaffold` 的 `innerPadding` 只有顶部；
     `MochiSheet` 的库自己补了底部，所以面板体内不要再写（写了也是 0）。
 11. **条状容器不传 `shape`**：`CircleShape` 只给真正的胶囊与圆形。
-12. 改完跑 `test` + `lintDebug`，**并且装机截图核对每个弹出面板**——两轮问题全都是编译通过但真机不对。
+12. **顶栏两钮只改常量、不要各写一份**：`TopBarCircleButton` 与顶栏的 `Avatar` 共用
+    `TopBarButtonSize` / `TopBarPressScale` / `TopBarButtonMaxGrow`。
+    **改尺寸必须同时重算 `maxGrow`**（Mochi 会钳住倍率，见第 2 节第三轮说明）。
+    另外别忘了 `Avatar` 的 `touchSize` 要跟着传小，否则它会被抬回 48dp。
+13. 改完跑 `test` + `lintDebug`，**并且装机截图核对每个弹出面板**——两轮问题全都是编译通过但真机不对。

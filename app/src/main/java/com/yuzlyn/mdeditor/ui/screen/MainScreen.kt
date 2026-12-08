@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.screen
+package com.yuzlyn.mdeditor.ui.screen
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -140,11 +140,14 @@ import com.yuzlyn.mdeditor.ui.component.MIN_PRESS_HOLD_MS
 import com.yuzlyn.mdeditor.ui.component.CircleIconButton
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
-import com.yuzlyn.mdeditor.ui.component.RailButton
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
+import com.yuzlyn.mdeditor.ui.component.TopBarButtonMaxGrow
+import com.yuzlyn.mdeditor.ui.component.TopBarButtonSize
+import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
+import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
 import com.yuzlyn.mdeditor.ui.component.pressScale
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
@@ -841,13 +844,15 @@ private fun HomeTopBar(
                     .height(Space.s700),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 左右按鈕為 56dp 正方形熱區，位於搜尋欄外側；搜尋欄吃滿其餘寬度。
+                // 左右按鈕：平常 40dp、按住放大回 48dp（見 TopBarCircleButton）。
+                // 外框仍是 56dp 的正方形熱區，搜尋膠囊寬度不會隨手勢變動。
                 Box(
                     modifier = Modifier.size(Space.s700),
                     contentAlignment = Alignment.Center
                 ) {
-                    // 和側欄按鈕同一種圓形遮罩，切到平板時不會覺得換了一套控制項。
-                    RailButton(
+                    // 和側欄按鈕同一種圓形遮罩，切到平板時不會覺得換了一套控制項；
+                    // 差別只在這裡的兩顆是「靜止小、按住回到原本大小」。
+                    TopBarCircleButton(
                         icon = AppIcons.Menu,
                         description = strings.menu,
                         onClick = onMenu
@@ -916,9 +921,13 @@ private fun HomeTopBar(
                 ) {
                     Avatar(
                         avatarPath = avatarPath,
-                        // 和左側那顆 48dp 圓鈕同一個尺寸：頂欄兩端才是一對，
-                        // 不會一邊大一邊小。
-                        size = Space.s600,
+                        // 與左側那顆圓鈕同一個尺寸：頂欄兩端才是一對，
+                        // 不會一邊大一邊小（見 TopBarCircleButton：兩顆都是
+                        // 48dp × 0.88，按住放大回 48dp）。
+                        size = TopBarButtonSize,
+                        touchSize = TopBarButtonSize,
+                        pressScale = TopBarPressScale,
+                        maxGrow = TopBarButtonMaxGrow,
                         contentDescription = strings.profileTitle,
                         onClick = onOpenProfile
                     )
