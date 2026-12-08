@@ -10,6 +10,7 @@
 > | 第三轮续：多选顶栏 | 2026-12-08 | `versionCode 74 / 2.2.0-test.16` | 长按进入多选后的关闭/分享/导出/删除同样缩小 |
 > | 第四轮：滚动与转场 | 2026-12-08 | `versionCode 77 / 2.2.0-test.19` | 全页弹簧 overscroll、FAB 右侧移出、笔记从卡片放大与缩回 |
 > | 第五轮：换 Mochi 导航 | 2026-12-08 | `versionCode 78 / 2.2.0-test.20` | 卡片打开改用 `MochiNavHost` + `mochiNavSource`（最小验证：只接主页⇄编辑器） |
+> | 全量尝试：**已回退** | 2026-12-08 | `versionCode 87 / 2.2.0-test.29` | 19 个目的地全搬 MochiNavigator → 真机启动空白，整块回退 |
 
 第二轮是本文件新增的第 1、4、5 条坑的来源：这些缺陷**在第一轮迁移后全部存在**，
 但直到使用者装机试用才被发现——它们都编译通过、也都能跑。
@@ -378,12 +379,37 @@ exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
 4. `MochiScreenCorners` 传 0：本项目是 edge-to-edge 透明系统栏，页面自己吃 inset；
    给窗口加圆角会在刘海机与手势条上露底色。
 
-#### 下一步（尚未做）
+#### 下一步（**已尝试过，失败并回退**）
 
-若这次最小验证的手感达标，把剩下 18 个目的地搬进 `MochiNavHost`：
-`NavKey` → route 字符串、`entryProvider` 的 `when` 重写成 `content(route)`、
-沉浸层浮层与侧栏的层级关系按 `MochiNavHost` 的 `under/above` 重新表达。
-那一步是换地基，改动面比这一轮大得多。
+> ⚠️ **不要在没有解决 `MochiNavHost` 尺寸约束问题之前再尝试全量替换。**
+>
+> 2026-12-08 做过一次：19 个目的地全搬进 `MochiNavigator`，编译过、300 个单测全绿、
+> `lint` 0 error，**但装到真机后 App 启动即空白**，最后整块回退。
+>
+> **症状**：进 App 只有一片 `surface` 色，没有任何内容。
+>
+> **已排除的原因（别再重复排查）**：
+>
+> 1. 不是崩溃——`crash` 缓冲干净、进程存活、`ResumedActivity` 正常。
+> 2. 不是 route 解不出来——日志确认 `host route=[home] decoded=[Home]`，
+>    content lambda 被正常调用（每秒十几次）。
+> 3. 不是 `decode` 逻辑错——`NavKey ⇄ route` 的往返在单测里对 19 个目的地全绿。
+> 4. 不是外层容器——给 `Box(Modifier.weight(1f))` 补 `fillMaxHeight()` 无效。
+> 5. 不是宿主没撑满——给 `MochiNavHost` 显式 `fillMaxSize()` 无效。
+> 6. 不是内容本身——在 content 里直接画纯色 `Box` 与字面 `Text`，两者都看不见。
+>
+> **最接近事实的观察**：`uiautomator dump` 里所有节点都挤在 `x<100` 的窄条
+> （约 24dp，恰好等于 `Space.s300`），`ComposeView` 有节点却没有任何 `text`。
+> 内容**被组合了，但宽度几乎为 0 且被裁掉**。
+>
+> **技术推测**：`MochiNavHost` 内部用 `onPlaced` 量出自己的 `NavGeometry.size`，
+> 再用 `graphicsLayer` + `NavPageClip`（`Path` 裁剪）决定每页可见性。这个尺寸在
+> 「宿主塞在 `Row` 的 `weight` 子节点里」的结构下没能正确建立，于是裁剪路径近乎为空，
+> 内容全被裁光。
+>
+> **重做的前置条件**：先写一个**最小可运行样本**——单个 `MochiNavHost` + 纯色 `Box`，
+> 放在 `setContent` 根层（不套 `Row`、不套 `Box(weight)`），确认它能画出东西。
+> **这一步通过之前不要碰真实导航。**
 
 ---
 
