@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
@@ -204,6 +205,9 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    // 系統手勢列：AppScaffold 的 innerPadding 只有頂欄 + 狀態列，
+                    // 底部永遠是 0。少了這一條，捲到底時最後一組設定會壓在小白條下面。
+                    .navigationBarsPadding()
                     .padding(horizontal = Space.s200, vertical = Space.s200),
                 verticalArrangement = Arrangement.spacedBy(Space.s400)
             ) {

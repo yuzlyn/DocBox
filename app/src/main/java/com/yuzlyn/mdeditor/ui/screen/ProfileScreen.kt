@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -24,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.basic.MochiAvatar
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiTextField
@@ -43,14 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.profile.ProfileData
 import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.data.profile.githubHandle
-import com.yuzlyn.mdeditor.ui.component.pressRipple
-import com.yuzlyn.mdeditor.ui.component.pressScale
+import com.yuzlyn.mdeditor.ui.component.PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
@@ -63,7 +67,19 @@ fun rememberAvatarBitmap(avatarPath: String): ImageBitmap? = remember(avatarPath
     }
 }
 
-/** 圓形頭像：有頭像顯示圖片，否則顯示 Person 佔位圖示。 */
+/**
+ * 頭像按下去是**縮小**，和其他按鈕相反。
+ *
+ * 這是刻意的區分，不是漏改：
+ *  - 側欄／頂欄那些「展開、前往」的圓鈕走 Mochi 的預設手感（`pressScale = 1.08`，按住放大）；
+ *  - 頭像是「我這個人」的形象，按下去是**縮進來**（`pressScale = 0.88`），
+ *    和「點開一份內容」的語義一致，也跟本專案的 `PRESSED_SCALE` 同一個數字。
+ *
+ * 實作一律走 Mochi 原件：`MochiIconButton` 提供 48dp 的圓形熱區、指尖發光、
+ * 跟手形變與回彈（`MochiButtonDefaults.behavior(pressScale = …)` 只換縮放方向），
+ * `MochiAvatar` 負責「圓形 + 裁切 + 內容置中」。不要再用 `AppSurface` + 自繪波紋，
+ * 那會變成 App 裡第二套按壓語義。
+ */
 @Composable
 fun Avatar(
     avatarPath: String,
@@ -72,42 +88,42 @@ fun Avatar(
     onClick: () -> Unit
 ) {
     val bitmap = rememberAvatarBitmap(avatarPath)
-    val interactionSource = remember { MutableInteractionSource() }
-    AppSurface(shape = CircleShape,color = MochiTheme.colorScheme.primaryContainer,modifier = Modifier
-            .size(size)
-            // 原生 ripple 不受外層 clip 影響，改用自繪且裁成圓形的波紋。
-            // 縮放交給 pressScale：和頂欄／側欄圓鈕共用「最短保持 140ms」的節奏，
-            // 快速點一下也看得到；pressRipple 只負責波紋，避免兩套縮放各跑各的。
-            .pressScale(interactionSource = interactionSource)
-            .pressRipple(
-                interactionSource = interactionSource,
-                shape = CircleShape,
-                animateScale = false
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
+    MochiIconButton(
+        onClick = onClick,
+        // 觸控區至少 48dp：頭像在側欄只有 40dp，熱區仍要夠大。
+        // 無障礙說明掛在按鈕上，圓形本身不重複報讀（讀屏只念一次）。
+        modifier = Modifier
+            .size(size.coerceAtLeast(Space.s600))
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                }
+            ),
+        colors = MochiButtonDefaults.barColors(),
+        size = size.coerceAtLeast(Space.s600),
+        behavior = MochiButtonDefaults.behavior(
+            pressScale = PRESSED_SCALE,
+            // 圓形按鈕按下放大時不該長出邊角，限制每邊最多 2dp。
+            maxGrow = 2.dp,
+        ),
+    ) {
+        MochiAvatar(size = size) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
                 MochiIonicon(
-name = AppIcons.Person,
-                    contentDescription = contentDescription,
+                    name = AppIcons.Person,
+                    contentDescription = null,
                     modifier = Modifier.size(size / 2),
                     tint = MochiTheme.colorScheme.onPrimaryContainer
-)
+                )
             }
         }
     }
@@ -163,7 +179,11 @@ fun ProfileScreen(
                 },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 560.dp,
-            modifier = Modifier.padding(innerPadding).imePadding()
+            // `imePadding()` 只在鍵盤開著時抬高內容；鍵盤收起時它什麼都不做，
+            // 所以還需要 navigationBarsPadding 才能讓最後一個欄位離開系統手勢列。
+            // 兩者串接不會疊加：鍵盤開著時 IME inset 已包含導覽列高度，
+            // Compose 的 inset 消費機制會把重複的部分扣掉。
+            modifier = Modifier.padding(innerPadding).navigationBarsPadding().imePadding()
         ) {
             Column(
                 modifier = Modifier

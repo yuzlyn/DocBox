@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -59,7 +59,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 // `MaterialShapes` 只用來取一個 `Shape`（歡迎頁九瓣底座的輪廓），
 // 不是 Material 主題或元件——Mochi 沒有對應形狀集，換掉就會改變輪廓。
 import androidx.compose.ui.draw.clip
@@ -70,7 +69,7 @@ import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiButtonGroup
+import com.yuzlyn.mdeditor.ui.theme.AppSegmented
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.icons.MochiIonicon
@@ -146,6 +145,7 @@ import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
+import com.yuzlyn.mdeditor.ui.component.pressScale
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.delay
@@ -157,8 +157,10 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
+import com.yuzlyn.mdeditor.ui.theme.AppShapes
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
-import com.yuzlyn.mdeditor.ui.theme.toggleableItem
+
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import ui.feice.mochi.shape.MochiSuperellipse
 import ui.feice.mochi.shape.MochiRoundedRectangle
@@ -397,17 +399,9 @@ fun MainScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         LaunchedEffect(Unit) { sortSheetState.show() }
         MochiSheet(onDismiss = { showSortSheet = false }, state = sortSheetState) {
-            Column(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = Space.s300)
-            ) {
-                Text(
-                    text = strings.sortTitle,
-                    style = MochiTheme.textStyles.titleLarge,
-                    color = MochiTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(Space.s150))
+            // 面板本體走 AppSheetBody：它會避開 48dp 的面板圓角與頂端抓握條。
+            // 不要再自己 navigationBarsPadding()（MochiSheet 已補底部安全區）。
+            AppSheetBody(title = strings.sortTitle) {
                 listOf(
                     NoteSort.CUSTOM to strings.sortCustom,
                     NoteSort.CREATED to strings.sortCreated,
@@ -419,7 +413,7 @@ fun MainScreen(
                             .fillMaxWidth()
                             .pressRipple(
                                 interactionSource = rowInteraction,
-                                shape = RoundedCornerShape(Space.s150)
+                                shape = AppShapes.large
                             )
                             .clickable(
                                 interactionSource = rowInteraction,
@@ -446,7 +440,6 @@ fun MainScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(Space.s300))
             }
         }
     }
@@ -1075,23 +1068,31 @@ fun NoteCard(
         label = "card-container"
     )
 
-    // M3 的 `Card(color = …, shape = …)` 換成 `AppSurface` + `clip(shape)`。
+    // M3 的 `Card(color = …, shape = …)` 換成 `AppSurface(shape = …, color = …)`。
     //
     // 為什麼不用 `MochiListCard`：那個是「分組列卡片」（自帶列高、分隔線、最小高度），
     // 用在本頁的瀑布流磁貼上會把每張卡撐高、內距也變，等於改版面。
     // 而 M3 `Card` 的預設 `tonalElevation` / `shadowElevation` 都是 0，
-    // 它實際只做「填底色 + 依 shape 裁切 + 傳 contentColor」——正是 `AppSurface` 的語義，
-    // 差別只有 shape，補一個 `clip` 就完全等價。
-    val shape = RoundedCornerShape(cardShape.radiusDp.dp)
+    // 它實際只做「填底色 + 依 shape 裁切 + 傳 contentColor」——正是 `AppSurface` 的語義。
+    //
+    // **這裡只留一個形狀來源。** 舊寫法是 `AppSurface(color = …)` + 呼叫端的
+    // `.clip(shape)`：`AppSurface` 自己的 `clip(shape)` 再加上外面那一層，
+    // 同一個形狀被裁了兩次、又多出一張離屏圖層，按壓時遮罩的邊和卡片圓角差一層
+    // ——就是回報的「長按遮罩與卡片形狀不一致」。現在 shape 只交給 `AppSurface`，
+    // `pressRipple` 讀的是**同一個物件**，兩者的輪廓因此必然相同。
+    //
+    // 圓角走 `MochiRoundedRectangle`（G2 連續曲率），與 `AppShapes`、面板、對話框一致；
+    // 四檔半徑仍來自使用者的 `CardShape` 設定，預設值沒有變。
+    val shape = MochiRoundedRectangle(cardShape.radiusDp.dp)
     AppSurface(
+        shape = shape,
         color = containerColor,
         modifier = modifier
             .fillMaxWidth()
-            // AppSurface 的 shape 參數只裁底色；內容（文字、縮圖）要靠這裡的 clip
-            // 同一個形狀裁切，卡片才會是圓角而不是直角。
-            .clip(shape)
             // 官方 ripple 由原生 RippleDrawable 繪製，外層 clip 裁不到它，
             // 按住時四角會冒出方形遮罩；改用自繪且依 shape 裁切的波紋。
+            // `animateScale` 交給 pressRipple：卡片的面積大，0.94 的回縮本身就看得出來，
+            // 不需要 `pressScale` 再補一層（那就是兩套彈簧）。
             .pressRipple(
                 interactionSource = interactionSource,
                 shape = shape,
@@ -1276,8 +1277,9 @@ private fun NotebookCard(
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
     val interactionSource = remember { MutableInteractionSource() }
 
-    val shape = RoundedCornerShape(cardShape.radiusDp.dp)
-    // 同 NoteCard：M3 `Card` 只做「填底色 + 依 shape 裁切」，換成 AppSurface + clip。
+    val shape = MochiRoundedRectangle(cardShape.radiusDp.dp)
+    // 同 NoteCard：shape 只交給 AppSurface，波紋與底色讀同一個形狀物件，
+    // 不再於呼叫端補 `.clip()`（雙重裁切會讓遮罩邊與圓角差一層）。
     AppSurface(
         // 與「全部筆記」的 NoteCard 用同一個容器色（surfaceContainerLow）：
         // 兩頁是同一個層級的內容，卡片底色不一樣會像是不同元件。
@@ -1380,23 +1382,24 @@ fun NewNoteDialog(
                     style = MochiTheme.textStyles.labelLarge,
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
-                // 沒有任何既有筆記本時（例如剛把筆記刪光）不要放一個空群組：
-                // 空 ButtonGroup 量出來是 0 高，對話框會只剩標題與輸入框。
+                // 沒有任何既有筆記本時（例如剛把筆記刪光）不要放一個空的選項列：
+                // 空分段控制器量出來是 0 高，對話框會只剩標題與輸入框。
                 if (tags.isNotEmpty()) {
-                    MochiButtonGroup() {
-                        tags.take(3).forEach { tag ->
-                            toggleableItem(
-                                checked = selectedTag == tag && !showTagInput,
-                                label = tag,
-                                onCheckedChange = { checked ->
-                                    if (checked) {
-                                        selectedTag = tag
-                                        showTagInput = false
-                                    }
-                                }
-                            )
-                        }
-                    }
+                    // 最多三個既有筆記本，走 Mochi 的分段控制器（一條軌道 + 滑動選中塊）。
+                    val shownTags = tags.take(3)
+                    // 「新增筆記本」展開時沒有任何一格是選中的。分段控制器的索引
+                    // 必須落在 0..n-1（它內部用這個索引算選中塊的位置），
+                    // 所以這時夾回 0，但視覺上不要再回寫 selectedTag。
+                    AppSegmented(
+                        options = shownTags,
+                        selectedIndex = shownTags.indexOf(selectedTag)
+                            .takeIf { it >= 0 && !showTagInput } ?: 0,
+                        onSelect = { index ->
+                            selectedTag = shownTags[index]
+                            showTagInput = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 if (showTagInput) {
                     // MochiTextField 沒有 label 槽位，用 placeholder 承接原本的 label：
@@ -1498,35 +1501,44 @@ private fun FabOverlay(
                     }
                 }
                 // 加號本體：`MochiGlassSurface` 會吃主題材質，這裡要的是實心色塊，
-                // 所以照原樣用 `AppSurface` + `clip`（Mochi 的連續曲率圓角）。
-                AppSurface(
+                // 所以底色仍自己畫（`primaryContainer`），但**形狀與按壓回饋走 Mochi**：
+                //
+                // 外框是自繪的，`clickable(indication = null)` 本身不會產生任何視覺回饋——
+                // 少了 `pressRipple`，「新增」這顆整個 App 最主要的按鈕按下去畫面一片死。
+                // 形狀交給 `MochiRoundedRectangle(fabCorner)`，與底色、波紋裁切共用同一個物件，
+                // 展開／收合時圓角從 20dp 變成膠囊，遮罩也跟著同一個形狀走，不會冒出方角。
+                val fabInteraction = remember { MutableInteractionSource() }
+                val fabShape = MochiRoundedRectangle(fabCorner)
+                Box(
                     modifier = Modifier
                         .size(fabSize)
-                        .clip(MochiRoundedRectangle(fabCorner))
+                        .pressScale(interactionSource = fabInteraction, pressedScale = 0.94f)
+                        .pressRipple(
+                            interactionSource = fabInteraction,
+                            shape = fabShape,
+                            pressedAlpha = 0.12f,
+                            animateScale = false,
+                        )
+                        .background(
+                            color = MochiTheme.colorScheme.primaryContainer,
+                            shape = fabShape
+                        )
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = fabInteraction,
                             indication = null,
                             onClick = onToggle
                         ),
-                    color = MochiTheme.colorScheme.primaryContainer,
-                    contentColor = MochiTheme.colorScheme.onPrimaryContainer
+                    contentAlignment = Alignment.Center
                 ) {
-                    // 一定要 fillMaxSize：`AppSurface` 的 Box 不會自己撐開，
-                    // 不铺满的话 icon 会缩到左上角，而不是居中在圆钮里。
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MochiIonicon(
-                            name = AppIcons.Add,
-                            contentDescription = strings.newNote,
-                            tint = MochiTheme.colorScheme.onPrimaryContainer,
-                            // 轉 45 度就變成叉：同一個圖示交代「再點一次收起」。
-                            modifier = Modifier
-                                .size(Space.s400)
-                                .rotate(fabIconRotation)
-                        )
-                    }
+                    MochiIonicon(
+                        name = AppIcons.Add,
+                        contentDescription = strings.newNote,
+                        tint = MochiTheme.colorScheme.onPrimaryContainer,
+                        // 轉 45 度就變成叉：同一個圖示交代「再點一次收起」。
+                        modifier = Modifier
+                            .size(Space.s400)
+                            .rotate(fabIconRotation)
+                    )
                 }
             }
         }

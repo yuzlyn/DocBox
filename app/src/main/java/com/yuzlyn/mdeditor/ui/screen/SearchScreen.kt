@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
@@ -122,10 +123,17 @@ name = AppIcons.ArrowBack,
                 else -> {
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(Space.s150),
+                        // 系統手勢列：innerPadding 不含底部，最後一張結果卡原本貼在螢幕底緣、
+                        // 一半在手勢區裡。`navigationBarsPadding()` 不能直接掛在 LazyColumn 上
+                        // （那會連視窗一起縮、清單滾不到底），要併進 contentPadding。
+                        modifier = Modifier.navigationBarsPadding(),
                         contentPadding = PaddingValues(bottom = Space.s200)
                     ) {
                         items(results, key = { it.id }) { note ->
-                            val resultShape = RoundedCornerShape(Space.s200)
+                            // 形狀只交給 AppSurface 的 shape，波紋讀同一個物件：
+                            // 若改用 `RoundedCornerShape` 或另外再 `clip()` 一次，
+                            // 長按時遮罩邊緣會和卡片圓角差一層。
+                            val resultShape = MochiRoundedRectangle(Space.s200)
                             val resultInteraction = remember { MutableInteractionSource() }
                             AppSurface(shape = resultShape,color = MochiTheme.colorScheme.surfaceContainerLow,modifier = Modifier
                                     .fillMaxWidth()

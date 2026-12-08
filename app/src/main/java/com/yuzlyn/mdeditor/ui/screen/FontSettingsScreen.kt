@@ -13,6 +13,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.Text
@@ -117,43 +118,31 @@ name = AppIcons.DeleteOutline,
                     }
                 }
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        importLauncher.launch(
-                            arrayOf(
-                                "font/ttf",
-                                "font/otf",
-                                "application/x-font-ttf",
-                                "application/x-font-opentype",
-                                "application/octet-stream"
-                            )
+            // 「匯入字型」是一列按鈕：走 MochiListRow，不要自繪 Row + 裸 clickable
+            // （預設 indication 是不跟圓角的平黑矩形，跟同頁其他列完全不同語義）。
+            MochiListRow(
+                title = strings.fontImport,
+                subtitle = strings.fontImportHint,
+                onClick = {
+                    importLauncher.launch(
+                        arrayOf(
+                            "font/ttf",
+                            "font/otf",
+                            "application/x-font-ttf",
+                            "application/x-font-opentype",
+                            "application/octet-stream"
                         )
-                    }
-                    .padding(vertical = Space.s200),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.s200)
-            ) {
-                MochiIonicon(
-name = AppIcons.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(Space.s250),
-                    tint = MochiTheme.colorScheme.primary
-)
-                Column {
-                    Text(
-                        text = strings.fontImport,
-                        style = MochiTheme.textStyles.bodyLarge,
-                        color = MochiTheme.colorScheme.primary
                     )
-                    Text(
-                        text = strings.fontImportHint,
-                        style = MochiTheme.textStyles.bodySmall,
-                        color = MochiTheme.colorScheme.onSurfaceVariant
+                },
+                leading = {
+                    MochiIonicon(
+                        name = AppIcons.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(Space.s250),
+                        tint = MochiTheme.colorScheme.primary,
                     )
-                }
-            }
+                },
+            )
         }
 
         DetailSection(strings.fontDefaultEdit) {

@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.stats
+﻿package com.yuzlyn.mdeditor.ui.stats
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlinx.collections.immutable.toPersistentList
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.stats.StatsDates
@@ -60,6 +61,7 @@ import com.yuzlyn.mdeditor.data.stats.StatsItem
 import com.yuzlyn.mdeditor.data.stats.StatsSnapshot
 import com.yuzlyn.mdeditor.data.stats.StatKind
 import com.yuzlyn.mdeditor.data.profile.ProfileData
+import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.RailButton
 import com.yuzlyn.mdeditor.ui.screen.Avatar
@@ -769,8 +771,8 @@ private fun RankingSection(
                 color = MochiTheme.colorScheme.onSurface
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
-                AppChip(selected = showBooks,onClick = { showBooks = true }, label = { Text(strings.statsRankingBooks) })
-                AppChip(selected = !showBooks,onClick = { showBooks = false }, label = { Text(strings.statsRankingDocs) })
+                AppChip(selected = showBooks, onClick = { showBooks = true }, label = strings.statsRankingBooks)
+                AppChip(selected = !showBooks, onClick = { showBooks = false }, label = strings.statsRankingDocs)
             }
 
             // 空榜不寫提示：沒有資料時整段留白，比一句「這裡會有數字」乾淨。
@@ -811,9 +813,20 @@ private fun RankingRow(
     meta: String,
     onClick: () -> Unit
 ) {
-    AppSurface(shape = MochiTheme.shapes.medium,color = MochiTheme.colorScheme.surface,modifier = Modifier
+    // 形狀取一次、交給 AppSurface 與 pressRipple 共用。
+    // 裸 `clickable` 的預設 indication 是依節點邊界畫的一整塊平黑矩形，
+    // 而且 `AppSurface` 是在呼叫端的 modifier **之後**才 `clip(shape)`，
+    // 所以那塊黑色會從圓角外溢出去——按一下排名列就看到方角閃一下。
+    val shape = MochiTheme.shapes.medium
+    val interaction = remember { MutableInteractionSource() }
+    AppSurface(shape = shape,color = MochiTheme.colorScheme.surface,modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)) {
+            .pressRipple(interactionSource = interaction, shape = shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )) {
         Row(
             modifier = Modifier.padding(Space.s150),
             verticalAlignment = Alignment.CenterVertically,

@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.icons.MochiIonicon
@@ -28,6 +28,9 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiIconButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.yuzlyn.mdeditor.ui.component.pressRipple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,12 +140,12 @@ fun NoteBackgroundSettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(Space.s300)
-                                    .clip(RoundedCornerShape(Space.s100))
+                                    .clip(MochiRoundedRectangle(Space.s100))
                                     .background(Color(preset.surface ?: 0xFF000000))
                                     .border(
                                         width = 1.dp,
                                         color = MochiTheme.colorScheme.outlineVariant,
-                                        shape = RoundedCornerShape(Space.s100)
+                                        shape = MochiRoundedRectangle(Space.s100)
                                     )
                             )
                             RadioLabel(preset.label(strings), selected)
@@ -179,16 +182,27 @@ fun NoteBackgroundSettingsScreen(
                         onDelete = { pendingDelete = file }
                     )
                 }
+                val addTileShape = MochiRoundedRectangle(Space.s200)
+                val addTileInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(96.dp)
-                        .clip(RoundedCornerShape(Space.s200))
+                        // 這是一顆「加號按鈕」：裸 clickable 的預設 indication 是不跟圓角的
+                        // 平黑矩形，按下去會看到方塊壓在圓角上。改用與外框同形狀的自繪波紋。
+                        .pressRipple(
+                            interactionSource = addTileInteraction,
+                            shape = addTileShape
+                        )
+                        .clip(addTileShape)
                         .border(
                             width = 1.dp,
                             color = MochiTheme.colorScheme.outlineVariant,
-                            shape = RoundedCornerShape(Space.s200)
+                            shape = addTileShape
                         )
-                        .clickable {
+                        .clickable(
+                            interactionSource = addTileInteraction,
+                            indication = null
+                        ) {
                             pickImage.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
@@ -283,12 +297,12 @@ private fun InkSwatch(option: NoteBackgroundInk) {
     Box(
         modifier = Modifier
             .size(Space.s300)
-            .clip(RoundedCornerShape(Space.s100))
+            .clip(MochiRoundedRectangle(Space.s100))
             .background(box)
             .border(
                 width = 1.dp,
                 color = MochiTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(Space.s100)
+                shape = MochiRoundedRectangle(Space.s100)
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -308,11 +322,15 @@ private fun ImageThumb(
     onDelete: () -> Unit
 ) {
     val bitmap = rememberAvatarBitmap(file.absolutePath)
-    val shape = RoundedCornerShape(Space.s200)
+    val shape = MochiRoundedRectangle(Space.s200)
+    val thumbInteraction = remember { MutableInteractionSource() }
     Box(modifier = Modifier.size(96.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // 縮圖是一顆按鈕（選取這張背景）：波紋與外框同一個圓角，
+                // 而不是預設 indication 那塊不跟圓角的平黑矩形。
+                .pressRipple(interactionSource = thumbInteraction, shape = shape)
                 .clip(shape)
                 .border(
                     width = if (selected) 2.dp else 1.dp,
@@ -323,7 +341,11 @@ private fun ImageThumb(
                     },
                     shape = shape
                 )
-                .clickable(onClick = onClick)
+                .clickable(
+                    interactionSource = thumbInteraction,
+                    indication = null,
+                    onClick = onClick
+                )
         ) {
             if (bitmap != null) {
                 Image(
@@ -352,26 +374,37 @@ name = AppIcons.Check,
                 }
             }
         }
+        // 刪除角標：視覺 24dp，但按鈕本體要是 48dp 才點得到。
+        // 用 `MochiIconButton` 直接拿到 48dp 的圓形按壓區（自帶 Mochi 的按壓回饋），
+        // 再自己疊一個 24dp 的半透明圓底——先前的 `.size(24.dp)` + `appMinimumTouchTarget()`
+        // 順序寫反了，固定尺寸贏過最小尺寸約束，實際只有 24dp 可點。
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(Space.s50)
-                .size(Space.s300)
-                // 維持 24dp 圓形視覺，但實際觸控區至少 48dp。
-                // M3 的 `minimumInteractiveComponentSize()` 在 Mochi 沒有對應，
-                // 改用 MochiShims 的 `appMinimumTouchTarget()`（同一個 sizeIn 語義）。
-                .appMinimumTouchTarget()
-                .clip(CircleShape)
-                .background(MochiTheme.colorScheme.surface.copy(alpha = 0.82f))
-                .clickable(onClick = onDelete),
+                .padding(Space.s50),
             contentAlignment = Alignment.Center
         ) {
-            MochiIonicon(
-name = AppIcons.Close,
-                contentDescription = LocalAppStrings.current.delete,
-                tint = MochiTheme.colorScheme.onSurface,
-                modifier = Modifier.size(Space.s200)
-)
+            Box(
+                modifier = Modifier
+                    .size(Space.s300)
+                    .clip(CircleShape)
+                    .background(MochiTheme.colorScheme.surface.copy(alpha = 0.82f)),
+                contentAlignment = Alignment.Center
+            ) {
+                MochiIonicon(
+                    name = AppIcons.Close,
+                    contentDescription = null,
+                    tint = MochiTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(Space.s200)
+                )
+            }
+            MochiIconButton(
+                onClick = onDelete,
+                style = MochiButtonStyle.Text,
+                modifier = Modifier.size(Space.s600),
+            ) {
+                // 圖示畫在下面的圓底上，這裡只留空的內容佔位以維持 48dp 熱區。
+            }
         }
     }
 }

@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -108,6 +111,12 @@ fun TaskCheckboxOverlay(
             val right = layout.getBoundingBox((task.boxEnd - 1).coerceIn(0, textLength - 1))
             val centerX = (left.left + right.right) / 2f
             val centerY = (left.top + left.bottom) / 2f
+            // 觸控熱區是 40dp，但畫出來的方框只有 18dp。若用預設 indication，
+            // 按住時會出現一整塊 40dp 的黑色方塊——形狀與大小都跟看得見的方框無關，
+            // 而且它不跟方框的圓角。這裡改用自繪波紋並裁成同一個圓角方框，
+            // 波紋只畫在 18dp 的框上（波紋跟手勢共用同一個 InteractionSource）。
+            val interactionSource = remember { MutableInteractionSource() }
+            val boxShape = RoundedCornerShape(TASK_PRESS_CORNER)
             Box(
                 modifier = Modifier
                     .offset {
@@ -119,10 +128,17 @@ fun TaskCheckboxOverlay(
                     .size(TOUCH_SIZE)
                     .toggleable(
                         value = task.checked,
+                        interactionSource = interactionSource,
+                        indication = null,
                         role = Role.Checkbox,
                         onValueChange = { onToggle(task) }
                     )
-                    .padding((TOUCH_SIZE - BOX_SIZE) / 2),
+                    .padding((TOUCH_SIZE - BOX_SIZE) / 2)
+                    .pressRipple(
+                        interactionSource = interactionSource,
+                        shape = boxShape,
+                        pressedAlpha = 0.12f
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 TaskCheckMark(
@@ -135,6 +151,15 @@ fun TaskCheckboxOverlay(
         }
     }
 }
+
+/**
+ * 任務方框按壓波紋的圓角。
+ *
+ * `pressRipple` 排在 `.padding((TOUCH_SIZE - BOX_SIZE) / 2)` **之後**，所以它拿到的
+ * 繪製區域就是 18dp 的方框本身（不是外層 40dp 的熱區）。圓角因此直接取方框
+ * `CornerRadius(min * 0.22f)` 同一個比例，遮罩邊緣才會跟畫出來的框貼在同一個位置。
+ */
+private val TASK_PRESS_CORNER = (BOX_SIZE.value * 0.22f).dp
 
 /**
  * 一個小方框：未勾選是 2dp 描邊，勾選後填主色並畫出勾。

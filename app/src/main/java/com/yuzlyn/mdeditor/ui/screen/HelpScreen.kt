@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
@@ -67,6 +68,8 @@ fun HelpScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    // 系統手勢列：innerPadding 不含底部，補上才不會讓最後一段壓在小白條下。
+                    .navigationBarsPadding()
                     .padding(horizontal = Space.s200, vertical = Space.s200),
                 verticalArrangement = Arrangement.spacedBy(Space.s400)
             ) {

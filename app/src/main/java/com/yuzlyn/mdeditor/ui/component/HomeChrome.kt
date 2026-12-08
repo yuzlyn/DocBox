@@ -40,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -133,12 +134,18 @@ fun RailButton(
     //  2. 沒有共用的 `InteractionSource`，`pressScale` 收不到事件，等於失效；
     //     留著只會讓下一個讀到這裡的人以為它有效。
     // 尺寸仍是 48dp / 32dp，與原本的 `FilledTonalIconButton` 一致。
+    //
+    // **按下去是放大（Mochi 預設 pressScale = 1.08），這正是側欄展開鈕要的語義**：
+    // 它代表「把東西打開／推出去」，和頭像「按下去縮小」（見 ProfileScreen.Avatar）
+    // 刻意相反。不要為了「統一」把這裡改成縮小——那會讓展開鈕看起來像在收起來。
     MochiIconButton(
         onClick = onClick,
         modifier = Modifier.size(Space.s600),
         style = MochiButtonStyle.Tonal,
         colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
             .copy(container = container, content = content),
+        // 圓鈕放大不該長出邊角：每邊最多 2dp。
+        behavior = MochiButtonDefaults.behavior(maxGrow = 2.dp),
     ) {
         AnimatedIcon(icon = icon, description = description, iconSize = Space.s300)
     }
@@ -162,6 +169,7 @@ fun CircleIconButton(
         style = MochiButtonStyle.Tonal,
         colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
             .copy(container = container, content = content),
+        behavior = MochiButtonDefaults.behavior(maxGrow = 2.dp),
     ) {
         AnimatedIcon(icon = icon, description = description, iconSize = Space.s200)
     }
@@ -210,6 +218,12 @@ private fun AnimatedIcon(icon: String, description: String, iconSize: Dp) {
  * 筆記頁與書庫頁共用同一個元件：左邊關閉、中間「已選 N 項」、右邊動作。
  * 兩頁都可用的動作只有刪除，所以 delete 是固定參數；分享／匯出屬於筆記頁的
  * 額外能力，放進 [secondaryActions] 插槽——書庫不傳，就不會出現按了沒用的圖示。
+ *
+ * **形狀必須是矩形（`RectangleShape`），不能是 `CircleShape`。**
+ * `CircleShape` 把四角裁成「短邊的一半」，一條 64dp 高、滿版寬的橫條會被裁成
+ * 兩端各 32dp 的膠囊；而這條頂欄同時是 `pressRipple` 的裁切形狀來源之一，
+ * 一旦它跟著內容上移、被父層解讀成「另一種形狀」，長按時遮罩就會變成
+ * 使用者回報的那個「很奇怪的膠囊」。頂欄本來就是貼邊的實心橫條，直角才對。
  */
 @Composable
 fun SelectionTopBar(
@@ -220,7 +234,7 @@ fun SelectionTopBar(
     secondaryActions: @Composable RowScope.() -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(shape = CircleShape,modifier = modifier,color = MochiTheme.colorScheme.surface) {
+    AppSurface(modifier = modifier, color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -422,7 +436,10 @@ fun HomeSideBar(
     }
     // M3 的區域配色：內容區用 `surface`，**導覽區用 `surface container`**。
     // 深色模式下兩者差 12 個 tone（8 對 20），一眼就看得出左邊是一條獨立的欄。
-    AppSurface(shape = CircleShape,
+    //
+    // 形狀是矩形：這是一條滿高的欄，`CircleShape` 會把 256dp 寬的短邊當半徑、
+    // 裁出 128dp 的四角——整條欄會變成一片奇怪的圓角，長按時遮罩更是完全對不上。
+    AppSurface(
         modifier = Modifier
             .fillMaxHeight()
             .width(SideBarWidth),
@@ -765,7 +782,20 @@ fun FabMenuRow(
     }
 }
 
-/** 加號選單的一列：圓角膠囊 + 圖示 + 文字，整列貼右。 */
+/**
+ * 加號選單的一列：圖示 + 文字，整列貼右。
+ *
+ * 走 **Mochi 的 `MochiButton`（Tonal 樣式、膠囊圓角）**，不是自繪底 + 自繪波紋：
+ *
+ *  - 這兩列是「加號展開之後真正被按下去的按鈕」。原本這裡只畫了底色與文字，
+ *    **沒有任何 `clickable`**——`onClick` 傳進來就被丟掉，兩個主頁的加號選單
+ *    （匯入文件／新增筆記、新增資料夾／匯入書籍）因此在真機上完全按不動。
+ *  - 自繪一個「看起來像按鈕」的 `AppSurface` 再加 `pressRipple`，會變成 App 裡
+ *    第二套按壓語義（`MochiButton` 是「放大 + 指尖發光 + 跟手」，`pressRipple`
+ *    是「縮小 + 圓形波紋」）。這兩列是這個 App 最常按的動作之一，應該跟其他按鈕一致。
+ *  - 最小寬度 144dp 是**排版**需求（整列右緣要切齊，不能像階梯），
+ *    由 `defaultMinSize` 的等效寫法 `widthIn` 保留，不影響 Mochi 的形狀。
+ */
 @Composable
 private fun FabMenuItem(
     icon: String,
@@ -773,25 +803,19 @@ private fun FabMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // 統一最小寬度，整列右緣才會切齊，不會像階梯一樣參差。
-    AppSurface(
+    MochiButton(
+        onClick = onClick,
         modifier = modifier.widthIn(min = 144.dp),
-        color = MochiTheme.colorScheme.secondaryContainer,
-        contentColor = MochiTheme.colorScheme.onSecondaryContainer
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Space.s250, vertical = Space.s125),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.s150)
-        ) {
+        style = MochiButtonStyle.Tonal,
+        content = {
             MochiIonicon(
                 name = icon,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250)
             )
             Text(text = label, style = MochiTheme.textStyles.bodyLarge)
-        }
-    }
+        },
+    )
 }
 
 // ── 抽屜 ──────────────────────────────────────────────────────────────────
@@ -964,6 +988,10 @@ fun HomeDrawer(
                     // 寧可整份抽屜可以捲，也不要最後兩列被切掉。
                     .verticalScroll(rememberScrollState())
                     .statusBarsPadding()
+                    // 系統手勢列（小白條）：抽屜整條貼到螢幕底，最後幾列若不吃這個 inset，
+                    // 設定／說明／作者那組就會壓在手勢區上——上滑手勢會先被系統接走。
+                    // `statusBarsPadding` 只處理頂部，底部要在這裡自己補。
+                    .navigationBarsPadding()
                     .padding(bottom = Space.s200)
             ) {
                 Text(

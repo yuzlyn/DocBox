@@ -193,6 +193,12 @@ internal fun SegmentedListGroup(
  *
  * 已選項不能再被關成「零個選項」，所以整列與 Switch 都只在未選時回應開啟。
  * Switch 只顯示狀態，實際切換與動畫統一走整列，避免雙重反饋。
+ *
+ * **按壓回饋必須是自繪的 `pressRipple`，不能只寫裸 `clickable`。**
+ * 裸 `clickable` 用的是 Compose 的預設 indication——一整塊平的黑色矩形，而且它是
+ * 依節點邊界畫的、不跟圓角；這一行在分段列表裡是 `AppSurface(shape = …)` 的圓角列，
+ * 按下去就會看到一個方塊壓在圓角上。形狀用與列一致的 12dp 圓角，
+ * 並且與 `clickable` 共用同一個 `InteractionSource`、`indication = null`。
  */
 @Composable
 internal fun SettingsRadioRow(
@@ -200,10 +206,25 @@ internal fun SettingsRadioRow(
     onClick: () -> Unit,
     label: @Composable () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = MochiTheme.shapes.large
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !selected) { onClick() }
+            .then(
+                if (selected) {
+                    // 已選項不接受操作，也不播放空反饋（AGENTS 第 15 條）。
+                    Modifier
+                } else {
+                    Modifier.pressRipple(interactionSource = interactionSource, shape = shape)
+                }
+            )
+            .clickable(
+                enabled = !selected,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(vertical = Space.s150),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s200)

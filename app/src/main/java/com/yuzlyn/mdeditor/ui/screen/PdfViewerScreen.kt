@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
@@ -190,8 +191,10 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
             else -> LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    
-                    .background(MochiTheme.colorScheme.surfaceContainerLow),
+                    .background(MochiTheme.colorScheme.surfaceContainerLow)
+                    // 系統手勢列：最後一頁原本貼在螢幕底緣。掛在 LazyColumn 上而不是塞進
+                    // contentPadding，是因為縮的是視窗本身，滑到最後一頁才不會留一條死白。
+                    .navigationBarsPadding(),
                 contentPadding = PaddingValues(Space.s150),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)
             ) {

@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import android.graphics.BitmapFactory
@@ -25,11 +25,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
@@ -94,6 +95,10 @@ internal fun SettingsDetailScaffold(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
+                        // 系統手勢列：`AppScaffold` 只回報頂部內距（頂欄高度 + 狀態列），
+                        // 底部永遠是 0，所以每一頁捲到底時最後一組設定會壓在小白條上。
+                        // 這裡補 navigationBarsPadding，內容結尾才不會被手勢區蓋住。
+                        .navigationBarsPadding()
                         .padding(horizontal = Space.s200, vertical = Space.s200),
                     verticalArrangement = Arrangement.spacedBy(Space.s300)
                 ) {
@@ -156,7 +161,7 @@ private fun GlyphChoice(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pill = RoundedCornerShape(Space.s150)
+    val pill = MochiRoundedRectangle(Space.s150)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s75),

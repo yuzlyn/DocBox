@@ -5,9 +5,9 @@
 
 ---
 
-## 1. 先看这里：三条最容易踩的坑
+## 1. 先看这里：五条最容易踩的坑
 
-这三条都是**编译期发现不了**、装上真机才暴露的，后续任何人改 UI 都必须知道。
+这五条都是**编译期发现不了**、装上真机才暴露的，后续任何人改 UI 都必须知道。
 
 ### 坑一：`AppSurface` 不传 `shape` 就没有圆角
 
@@ -58,6 +58,45 @@ MochiSheet(state = rememberMochiSheetState()) { ... }
 ```
 
 迁移时 10 处 `ModalBottomSheet` 全部漏了 `show()`，表现为「编辑时按钮点击没有对应弹窗」。
+
+### 坑四：`MochiSheet` 的内容槽**不吃**顶部圆角，必须走 `AppSheetBody`
+
+面板本体（`MochiSheet.kt`）：内容 `ColumnScope` 只有
+`windowInsetsPadding(navigationBarsIgnoringVisibility.only(Bottom))`——
+**底部安全区由库补，顶部一个像素都不让**。而面板顶部的圆角上限是 48dp
+（`SheetTopCornerMaximum`），抓握条画在 y = 6…11dp 且**不占排版**。
+
+所以 `Column(Modifier.padding(horizontal = 24.dp))` 的第一行落在 (24, 0)：
+到圆心 (48,48) 的距离 53.7dp > 48dp，**标题左半边直接被圆形裁掉**，
+同时还压在抓握条底下。实测的 6 处（两个排序面板、文件夹面板、查词面板、
+阅读器排版面板、编辑器的 5 个面板）都是这个症状。
+
+```kotlin
+// ✅ 统一走 AppSheetBody（ui/theme/AppDialogs.kt）
+MochiSheet(state = state, onDismiss = …) {
+    AppSheetBody(title = strings.sortTitle) { … }   // 顶/左/右各让出 48dp / 26dp
+}
+
+// ❌ 自己写 padding(horizontal = Space.s300)：标题会被圆角切掉
+MochiSheet(state = state) { Column(Modifier.padding(horizontal = 24.dp)) { … } }
+```
+
+`AppSheetBody` 的左右内缩 26dp 取自库自己的同心公式（面板圆角 48 − 44dp 顶栏按钮的一半）。
+`scroll = false` 用于内容本身是 `LazyColumn` 的面板（目录、查词结果）——
+`LazyColumn` 外面再包 `verticalScroll` 会直接崩溃。
+
+### 坑五：不要把「满宽/满高的条」交给 `CircleShape`
+
+`CircleShape` 裁的是**短边的一半**。一条 64dp 高的满宽顶栏会被裁成两端各 32dp 的胶囊；
+一条 256dp 宽、满高的侧栏会被裁出 128dp 的四角。
+
+`AppSurface(shape = CircleShape)` 出现在三处这样的容器上（`SelectionTopBar`、
+`HomeSideBar`、`LibraryTopBar`），三个都是**直接贴边**的实心条。
+它们同时是 `pressRipple` 的裁切形状来源，所以长按时的遮罩轮廓也跟着变成
+那个「很奇怪的胶囊」——这是使用者回报的原始现象。
+
+**规则**：只有真的是胶囊的东西（搜索栏、chip、圆形头像/按钮）才用 `CircleShape`；
+条状容器一律不传 `shape`（`AppSurface` 默认 `RectangleShape`）。
 
 ---
 
@@ -179,9 +218,17 @@ python <脚本位置>\audit11.py
 ## 7. 下一次改 UI 的检查清单
 
 1. 先看 `ui/theme/MochiMapping.kt` 顶部的对照表。
-2. 原件是 `Surface` / `Card` → 用 `AppSurface` 并**记得传 `shape`**。
-3. 原件是 `ModalBottomSheet` → 用 `MochiSheet` 并**记得 `show()`**。
+2. 原件是 `Surface` / `Card` → 用 `AppSurface` 并**记得传 `shape`**；但**不要**在调用点再 `.clip(同一个shape)`（双裁切）。
+3. 原件是 `ModalBottomSheet` → 用 `MochiSheet` 并**记得 `show()`**；面板内容一律放进 `AppSheetBody`（避让顶部圆角）。
 4. 图标 → 在 `AppIcons` 里加常量（先确认 Ionicons 有这个名），不要写裸字符串。
 5. 需要字形粗细/居中 → `AppText`，不是 `Text`。
 6. `AppMotion` 在非组合上下文 → 先取 `val`。
-7. 改完跑 `test` + `lintDebug`，**并且装机截图核对**——本次迁移四轮问题全都是编译通过但真机不对。
+7. **按钮一律用 Mochi 原件**：`MochiButton` / `MochiIconButton` / `MochiBarIconButton` / `MochiChip` /
+   `MochiListRow` / `MochiSidebarItem` / `MochiSwitch` / `MochiCheckbox` / `MochiAvatar`。
+   自绘 `Row` + `clickable(indication = null)` 只在**真的画不出** Mochi 的控件时才允许，
+   而且必须配同一个 `InteractionSource` 的 `pressRipple` 且形状与外框相同。
+8. **裸 `clickable` 不许留默认 indication**：那是 Compose 的平黑矩形，不跟圆角，
+   在 `AppSurface(shape = …)` 上会从圆角外溢。
+9. **贴底的东西自己吃 `navigationBarsPadding()`**：`AppScaffold` 的 `innerPadding` 只有顶部；
+   `MochiSheet` 的库自己补了底部，所以面板体内不要再写（写了也是 0）。
+10. 改完跑 `test` + `lintDebug`，**并且装机截图核对**——本次迁移五轮问题全都是编译通过但真机不对。

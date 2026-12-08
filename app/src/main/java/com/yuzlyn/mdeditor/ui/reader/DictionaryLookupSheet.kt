@@ -90,13 +90,21 @@ fun DictionaryLookupSheet(
     // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須顯式 show()。
     val lookupSheetState = rememberMochiSheetState()
     LaunchedEffect(Unit) { lookupSheetState.show() }
-    MochiSheet(onDismiss = onDismiss,state = lookupSheetState) {
+    MochiSheet(onDismiss = onDismiss, state = lookupSheetState) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。
             val listMaxHeight = (maxHeight - 260.dp).coerceIn(160.dp, 460.dp)
             Column(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(horizontal = Space.s200)) {
+                // 面板本體不吃任何內縮，第一行若貼在 y = 0，會被面板上方 48dp 的圓角裁掉、
+                // 也會壓在頂端抓握條下面。左右邊距沿用原本的 16dp，頂部改成 48dp（圓角上限）。
+                Column(
+                    modifier = Modifier.padding(
+                        start = Space.s200,
+                        end = Space.s200,
+                        top = Space.s600,
+                    )
+                ) {
                     Text(
                         text = activeQuery.ifBlank { query },
                         style = MochiTheme.textStyles.headlineSmall,
@@ -117,7 +125,7 @@ fun DictionaryLookupSheet(
                         verticalArrangement = Arrangement.spacedBy(Space.s100)
                     ) {
                         DictionaryKind.entries.forEach { entry ->
-                            AppChip(selected = entry == kind,onClick = { kind = entry }, label = { Text(entry.label(strings)) })
+                            AppChip(selected = entry == kind, onClick = { kind = entry }, label = entry.label(strings))
                         }
                     }
                     Spacer(Modifier.height(Space.s150))
@@ -162,7 +170,7 @@ fun DictionaryLookupSheet(
                                     verticalArrangement = Arrangement.spacedBy(Space.s100)
                                 ) {
                                     suggestions.forEach { word ->
-                                        AppChip(selected = false,onClick = { activeQuery = word }, label = { Text(word) })
+                                        AppChip(selected = false, onClick = { activeQuery = word }, label = word)
                                     }
                                 }
                             }

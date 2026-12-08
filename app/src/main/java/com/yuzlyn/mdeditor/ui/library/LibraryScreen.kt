@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.library
+﻿package com.yuzlyn.mdeditor.ui.library
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -50,7 +50,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiDialog
@@ -112,6 +111,8 @@ import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.pressRipple
+import com.yuzlyn.mdeditor.ui.component.pressScale
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.bookMessage
 import com.yuzlyn.mdeditor.ui.screen.Avatar
@@ -122,6 +123,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
+import com.yuzlyn.mdeditor.ui.theme.AppShapes
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
@@ -381,18 +384,9 @@ fun LibraryScreen(
         val sortSheetState = rememberMochiSheetState()
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         LaunchedEffect(Unit) { sortSheetState.show() }
-        MochiSheet(state = sortSheetState,onDismiss = { showSortSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = Space.s300)
-            ) {
-                Text(
-                    text = strings.sortTitle,
-                    style = MochiTheme.textStyles.titleLarge,
-                    color = MochiTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(Space.s150))
+        MochiSheet(state = sortSheetState, onDismiss = { showSortSheet = false }) {
+            // 面板本體走 AppSheetBody：避開面板上方 48dp 圓角與抓握條。
+            AppSheetBody(title = strings.sortTitle) {
                 listOf(
                     BookSort.RECENT to strings.sortRecent,
                     BookSort.TITLE to strings.sortByTitle,
@@ -402,10 +396,7 @@ fun LibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .pressRipple(
-                                interactionSource = interaction,
-                                shape = RoundedCornerShape(Space.s150)
-                            )
+                            .pressRipple(interactionSource = interaction, shape = AppShapes.large)
                             .clickable(interactionSource = interaction, indication = null) {
                                 sort = option
                                 showSortSheet = false
@@ -415,7 +406,7 @@ fun LibraryScreen(
                     ) {
                         // MochiCheckbox 的參數是 checked/onCheckedChange（不是 M3 的
                         // selected/onClick）；整列才是唯一操作入口，所以傳 null 表示唯讀。
-                        MochiCheckbox(checked = sort == option,onCheckedChange = null)
+                        MochiCheckbox(checked = sort == option, onCheckedChange = null)
                         Spacer(modifier = Modifier.size(Space.s150))
                         Text(
                             text = label,
@@ -424,7 +415,6 @@ fun LibraryScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(Space.s300))
             }
         }
     }
@@ -434,26 +424,16 @@ fun LibraryScreen(
         val folderSheetState = rememberMochiSheetState()
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         LaunchedEffect(Unit) { folderSheetState.show() }
-        MochiSheet(state = folderSheetState,onDismiss = onDismissFolderPanel) {
-            Column(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    // 資料夾可能很多；短橫屏或大字級也必須能捲到新增與移除操作。
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Space.s300)
-            ) {
-                Text(
-                    text = strings.libraryManageFolders,
-                    style = MochiTheme.textStyles.titleLarge,
-                    color = MochiTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(Space.s100))
+        MochiSheet(state = folderSheetState, onDismiss = onDismissFolderPanel) {
+            // 資料夾可能很多；AppSheetBody 內建 verticalScroll，短橫屏或大字級也捲得到
+            // 新增與移除操作。
+            AppSheetBody(title = strings.libraryManageFolders) {
                 Text(
                     text = strings.libraryFolderHint,
                     style = MochiTheme.textStyles.bodyMedium,
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(Space.s150))
+                Spacer(modifier = Modifier.height(Space.s50))
 
                 folders.forEach { folder ->
                     FolderRow(
@@ -478,10 +458,7 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pressRipple(
-                            interactionSource = interaction,
-                            shape = RoundedCornerShape(Space.s150)
-                        )
+                        .pressRipple(interactionSource = interaction, shape = AppShapes.large)
                         .clickable(interactionSource = interaction, indication = null) {
                             onDismissFolderPanel()
                             pickFolder.launch(null)
@@ -502,7 +479,6 @@ name = AppIcons.CreateNewFolder,
                         color = MochiTheme.colorScheme.primary
                     )
                 }
-                Spacer(modifier = Modifier.height(Space.s300))
             }
         }
     }
@@ -734,14 +710,23 @@ name = AppIcons.Share, contentDescription = strings.share
                 // 新增／匯入書的 FAB。
                 //
                 // M3 的 `Scaffold(floatingActionButton = …)` 槽位在 AppScaffold 沒有，
-                // Mochi 也沒有 FAB 元件，所以在內容區右下角自繪一顆同尺寸、同位置的圓鈕：
-                // 位置（end/bottom 各 16dp）與大小（fabSize = 56dp×1.5 的原本值）照舊，
-                // 只有外框與按壓回饋改用 Mochi 的 primaryContainer 圓角底。
+                // Mochi 0.3.0 也沒有 FAB 元件，所以在內容區右下角自繪一顆同尺寸、同位置的圓鈕：
+                // 位置（end 16dp）與大小（`fabSize` = 56dp × 1.5）照舊，形狀與按壓回饋改用 Mochi 的語言。
+                //
+                // 兩個「只有真機才看得出來」的細節：
+                //  1. **底部要自己吃 `navigationBarsPadding()`**：這一頁的 FAB 直接 `align` 在
+                //     `Box` 底緣，沒有 Scaffold 幫忙；少了這個 inset，加號與展開後的
+                //     「新增資料夾」會壓在系統手勢列上，點最下面那一列等於在系統手勢區滑動。
+                //  2. **按壓要有回饋**：外框是自繪的，`clickable(indication = null)` 若不再配
+                //     `pressRipple`，按下去畫面上什麼都不會發生（AGENTS 第 15 條禁止這種寫法）。
+                //     形狀用 `MochiRoundedRectangle(fabCorner)`，跟底色是同一個物件，
+                //     手指按在圓角上時遮罩不會冒出方角。
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(Space.s100),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
                         .padding(end = Space.s200, bottom = Space.s200)
                 ) {
                     Column(horizontalAlignment = Alignment.End) {
@@ -765,13 +750,21 @@ name = AppIcons.Share, contentDescription = strings.share
                             )
                         }
                     }
+                    val fabInteraction = remember { MutableInteractionSource() }
+                    val fabShape = MochiRoundedRectangle(fabCorner)
                     Box(
                         modifier = Modifier
                             .size(fabSize)
-                            .clip(RoundedCornerShape(fabCorner))
-                            .background(MochiTheme.colorScheme.primaryContainer)
+                            .pressScale(interactionSource = fabInteraction, pressedScale = 0.94f)
+                            .pressRipple(
+                                interactionSource = fabInteraction,
+                                shape = fabShape,
+                                pressedAlpha = 0.12f,
+                                animateScale = false,
+                            )
+                            .background(MochiTheme.colorScheme.primaryContainer, fabShape)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = fabInteraction,
                                 indication = null
                             ) { fabMenuOpen = !fabMenuOpen },
                         contentAlignment = Alignment.Center
@@ -796,6 +789,9 @@ name = AppIcons.Share, contentDescription = strings.share
  *
  * 差別只有搜尋欄是真的可以打字（筆記那邊是跳去搜尋頁）——書庫的書全在記憶體裡，
  * 就地過濾比再開一頁快。
+ *
+ * 形狀是矩形：這是一條滿寬的頂欄，`CircleShape` 會把四角裁成短邊的一半，
+ * 整條欄因此變成兩端圓、中間方的怪形狀。
  */
 @Composable
 private fun LibraryTopBar(
@@ -810,7 +806,7 @@ private fun LibraryTopBar(
     onOpenProfile: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(shape = CircleShape,modifier = modifier.fillMaxWidth(),color = MochiTheme.colorScheme.surface) {
+    AppSurface(modifier = modifier.fillMaxWidth(), color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -988,9 +984,12 @@ private fun BookCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    // 和筆記卡片同一套：自繪、依卡片圓角裁切的波紋 + 同一個按壓比例。
-    // 原生 Surface ripple 雖然也會被圓角裁到，但兩頁的縮放比例與波紋時序會不一致。
-    val shape = RoundedCornerShape(cardShape.radiusDp.dp)
+    // 和筆記卡片同一套：**一個形狀來源**、自繪且依該形狀裁切的波紋 + 同一個按壓比例。
+    //
+    // 形狀只交給 `AppSurface(shape = …)`，呼叫端不再補 `.clip()`：兩者同值時會變成
+    // 雙重裁切（多一張離屏圖層，遮罩邊與卡片圓角差一層），長按看起來就是
+    // 「遮罩形狀和卡片不一樣」。圓角走 `MochiRoundedRectangle`，與筆記頁同一個曲率。
+    val shape = MochiRoundedRectangle(cardShape.radiusDp.dp)
     val interaction = remember { MutableInteractionSource() }
     // 選中只換容器色，與 NoteCard 完全一致；走 effects spring，取消選取不會跳色。
     val container by animateColorAsState(

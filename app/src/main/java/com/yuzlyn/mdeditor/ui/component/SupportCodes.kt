@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.component
+﻿package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
@@ -79,7 +79,11 @@ internal fun supportCodes(strings: AppStrings): List<SupportCode> = listOf(
 
 /**
  * 單張碼：圖片圓角 = 外卡 28dp − 內距 16dp（M3 嵌套圓角規則）。
- * 按下由圖片容器執行回縮與波紋；整卡點擊交給呼叫端決定（放大）。
+ *
+ * **點擊熱區與按壓回饋必須是同一個區域。** 這裡整張卡（圖 + 名稱 + 提示）都是熱區，
+ * 但之前 `pressRipple` 只掛在圖片容器上：點下方文字雖然會放大，畫面上卻沒有任何
+ * 按下去的反應——使用者只會覺得「這張卡有時候沒反應」。現在波紋掛在外層 `Column`，
+ * 與 `clickable` 共用同一個 `InteractionSource`，形狀用外卡的圓角。
  */
 @Composable
 internal fun QrCard(
@@ -88,20 +92,19 @@ internal fun QrCard(
     zoomHint: String,
     onClick: () -> Unit
 ) {
-    // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter）。
-    val motionSpecDefaultSpatial = AppMotion.defaultSpatial<Float>()
-    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
-
     val interaction = remember { MutableInteractionSource() }
     val painter = painterResource(code.drawableId)
     val ratio = painter.intrinsicSize.let {
         if (it.width > 0f && it.height > 0f) it.width / it.height else 0.7f
     }
-    val corner = RoundedCornerShape(Space.s150)
+    val corner = MochiRoundedRectangle(Space.s150)
 
     Column(
         modifier = Modifier
             .width(width)
+            // 波紋放在 clickable 之前、與它共用同一個 InteractionSource：
+            // 遮罩跟著整張卡的圓角收邊，點圖或點文字都會有同一個反應。
+            .pressRipple(interactionSource = interaction, shape = corner)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -111,9 +114,7 @@ internal fun QrCard(
     ) {
         AppSurface(shape = corner,color = MochiTheme.colorScheme.surfaceContainerHighest,modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(ratio)
-                // 回縮與波紋只作用在圖片容器；文字仍由外層整卡熱區接收點擊。
-                .pressRipple(interactionSource = interaction, shape = corner)) {
+                .aspectRatio(ratio)) {
             Image(
                 painter = painter,
                 contentDescription = code.label,
@@ -192,9 +193,9 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
                         .border(
                             width = 2.dp,
                             color = Color.White.copy(alpha = 0.18f),
-                            shape = RoundedCornerShape(Space.s300)
+                            shape = MochiRoundedRectangle(Space.s300)
                         )
-                        .clip(RoundedCornerShape(Space.s300))
+                        .clip(MochiRoundedRectangle(Space.s300))
                 )
             }
             MochiIconButton( style = MochiButtonStyle.Text,onClick = onDismiss,modifier = Modifier

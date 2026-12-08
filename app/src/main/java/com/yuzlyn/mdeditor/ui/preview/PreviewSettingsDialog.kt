@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.preview
+﻿package com.yuzlyn.mdeditor.ui.preview
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.basic.MochiButtonGroup
+import com.yuzlyn.mdeditor.ui.theme.AppSegmented
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
@@ -24,7 +24,7 @@ import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
-import com.yuzlyn.mdeditor.ui.theme.toggleableItem
+
 
 /** 字級檔位的名字。資料層只存倍率，叫什麼由介面語言決定。 */
 private fun AppStrings.fontScaleLabel(scale: Float): String = when {
@@ -51,39 +51,37 @@ fun PreviewSettingsDialog(
                     style = MochiTheme.textStyles.labelLarge,
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
-                MochiButtonGroup() {
-                    FontScaleOptions.forEach { (scale, _) ->
-                        toggleableItem(
-                            checked = config.fontScale == scale,
-                            label = strings.fontScaleLabel(scale),
-                            onCheckedChange = { checked ->
-                                if (checked) onChange(config.copy(fontScale = scale))
-                            }
-                        )
-                    }
-                }
+                AppSegmented(
+                    options = FontScaleOptions.map { (scale, _) -> strings.fontScaleLabel(scale) },
+                    selectedIndex = FontScaleOptions.indexOfFirst { (scale, _) ->
+                        config.fontScale == scale
+                    }.coerceAtLeast(0),
+                    onSelect = { index ->
+                        FontScaleOptions.getOrNull(index)?.let { (scale, _) ->
+                            onChange(config.copy(fontScale = scale))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 Text(
                     text = strings.previewSyntax,
                     style = MochiTheme.textStyles.labelLarge,
                     color = MochiTheme.colorScheme.onSurfaceVariant
                 )
-                MochiButtonGroup() {
-                    toggleableItem(
-                        checked = config.flavor == PreviewFlavor.COMMONMARK,
-                        label = "CommonMark",
-                        onCheckedChange = { checked ->
-                            if (checked) onChange(config.copy(flavor = PreviewFlavor.COMMONMARK))
-                        }
-                    )
-                    toggleableItem(
-                        checked = config.flavor == PreviewFlavor.GITHUB,
-                        label = "GitHub",
-                        onCheckedChange = { checked ->
-                            if (checked) onChange(config.copy(flavor = PreviewFlavor.GITHUB))
-                        }
-                    )
-                }
+                AppSegmented(
+                    options = listOf("CommonMark", "GitHub"),
+                    selectedIndex = if (config.flavor == PreviewFlavor.GITHUB) 1 else 0,
+                    onSelect = { index ->
+                        onChange(
+                            config.copy(
+                                flavor = if (index == 1) PreviewFlavor.GITHUB
+                                else PreviewFlavor.COMMONMARK
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 SettingToggle(strings.previewToc, config.showToc) { onChange(config.copy(showToc = it)) }
                 SettingToggle(strings.previewCodeHighlight, config.syntaxHighlight) {

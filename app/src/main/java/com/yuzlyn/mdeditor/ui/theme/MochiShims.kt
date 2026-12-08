@@ -1,6 +1,7 @@
 package com.yuzlyn.mdeditor.ui.theme
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -13,7 +14,11 @@ import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonGroup
 import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipDefaults
 import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiSegmentedControl
+import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.MochiSwitch
@@ -150,59 +155,100 @@ fun AppButtonGroup(
 }
 
 /**
- * `RowScope.toggleableItem(...)` 的替代。
+ * 一組互斥選項的 **Mochi 原生分段控制器**（`MochiSegmentedControl`）。
  *
- * M3 Expressive 的 `ButtonGroup` 提供這個 scope 擴充：把一個可切換的選項排成組內的一格，
- * 選中時填色、未選中時只有描邊。Mochi 的 `MochiButtonGroup` 沒有 scope 擴充，
- * 所以這裡用 Mochi 的 `MochiButton` 兩種風格（選中 = Filled、未選中 = Outlined）還原同一個語義。
+ * 為什麼不再用「兩顆 `MochiButton` 拼一組」：
+ * 那不是 Mochi 的元件，是換庫時為了「呼叫點不必改」而臨時接的一層——兩顆獨立按鈕，
+ * 各自有自己的膠囊底、自己的按壓回饋，中間還隔著縫。它在真機上表現在兩個地方不對：
  *
- * 名字刻意保留 `toggleableItem` 而不是改成 `ToggleableItem`：
- * 原本 M3 的 scope 擴充就叫這個名字，改掉就得動 8 處呼叫點，
- * 而這支函數的目的正是**讓呼叫點不必改**。lint 的 `ComposableNaming` 因此需要抑制，
- * 理由就寫在這裡，不是為了消警告而消警告。
+ *  1. **不是分段控制器**：`MochiSegmentedControl` 是一條軌道 + 一塊會滑過去的選中塊
+ *     （換項時果凍拉伸、跟手拖選、輕震），外觀與行為都跟「兩顆按鈕」完全不同；
+ *  2. **寬度算不出來**：`MochiButton` 的左右內距是 24dp，兩個選項一佔就把同一行的
+ *     標籤壓成「Layo / ut」（實測發生在編輯器「更多 → 排版」）。
+ *
+ * @param options 選項文字；索引即回傳值
+ * @param selectedIndex 目前選中的索引；越界時由元件自己夾住
  */
-@Suppress("ComposableNaming")
 @Composable
-fun toggleableItem(
-    checked: Boolean,
-    label: String,
-    onCheckedChange: (Boolean) -> Unit,
+fun AppSegmented(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    MochiButton(
-        onClick = { onCheckedChange(!checked) },
+    if (options.isEmpty()) return
+    MochiSegmentedControl(
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        items = options.toImmutableList(),
         modifier = modifier,
         enabled = enabled,
-        style = if (checked) MochiButtonStyle.Filled else MochiButtonStyle.Outlined,
-        content = { Text(text = label) },
     )
 }
 
-/** `FilterChip` / `AssistChip` 的替代。 */
+/**
+ * `FilterChip` / `AssistChip` 的替代，實作是 **Mochi 原生的 `MochiChip`**。
+ *
+ * 為什麼 label 從「可組合內容」改成 `String`：
+ * `MochiChip` 的 label 只吃字串，而它換來的是整套 Mochi 的按壓語義——從手指處發光、
+ * 跟手偏移、輕微放大，選中／取消是顏色漸變而不是瞬切，讀屏也拿得到 `selected`。
+ * 本專案 12 個呼叫點裡有 10 個的 label 本來就只是一句 i18n 字串，改成傳字串是零成本的。
+ *
+ * 剩下 2 個是編輯器「字體」面板的預覽 chip，它們要**用該字體本身**畫出名字
+ * （選字體時看得見字形），`MochiChip` 的固定字級做不到。那兩處改用
+ * `MochiButton`：它同樣是 Mochi 原件（同一套按壓回饋與膠囊形狀），
+ * 只是內容槽可以放自訂 `Text`。不要再另外自繪 chip 外框。
+ */
 @Composable
 fun AppChip(
     selected: Boolean,
     onClick: () -> Unit,
-    label: @Composable () -> Unit,
+    label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    // Mochi 的 MochiChip 只吃 `label: String`，但呼叫端的 label 是任意 composable
-    // （多半是 i18n 字串，偶爾帶一個前置圖示）。硬改成 String 就得在每個呼叫點拆解，
-    // 這裡改用 MochiChip 的**選中語義**搭配可組合內容：外框、圓角、按壓回饋沿用 Mochi，
-    // 內容由呼叫端決定，行為與原本的 FilterChip 一致。
-    AppChipSurface(
+    MochiChip(
+        label = label,
         selected = selected,
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        label = label,
+    )
+}
+
+/**
+ * 內容槽可以自訂的 chip，形狀與按壓回饋都來自 **Mochi 的 `MochiButton`**。
+ *
+ * 為什麼需要它：`MochiChip` 的 label 是固定字級的 `String`，但編輯器「字體」面板的
+ * 預覽 chip 必須**用該字體本身**把名字畫出來（選字體時要看得見字形）。這種情況
+ * 只剩下兩條路：自繪 chip 外框（本專案禁止——按壓回饋會變成第二套），或沿用 Mochi
+ * 按鈕的內容槽。這裡選後者：選中 = `Filled`、未選中 = `Outlined`，
+ * 恰好就是 `MochiSegmentedControl` 選中／未選中的那組對比。
+ *
+ * 呼叫點只有一處（字體預覽）。若哪天 `MochiChip` 支援自訂 label 內容，這個函式就該刪掉。
+ */
+@Composable
+fun AppContentChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    MochiButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        style = if (selected) MochiButtonStyle.Filled else MochiButtonStyle.Outlined,
+        cornerRadius = MochiChipDefaults.Height / 2,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        minHeight = MochiChipDefaults.Height,
+        content = content,
     )
 }
 
 // ── 進度 ────────────────────────────────────────────────────────────────
-/** `CircularProgressIndicator` 的替代；`progress = null` 表示不確定進度（轉圈）。 */
 @Composable
 fun AppCircularProgress(
     modifier: Modifier = Modifier,

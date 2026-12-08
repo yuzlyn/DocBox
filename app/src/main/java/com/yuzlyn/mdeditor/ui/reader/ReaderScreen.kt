@@ -58,6 +58,8 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.Composable
@@ -94,6 +96,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,6 +134,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
+import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
@@ -513,24 +518,30 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val tocSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { tocSheetState.show() }
-        MochiSheet(onDismiss = { showToc = false },state = tocSheetState) {
-            ReaderToc(
-                toc = current.toc,
-                chapter = chapter,
-                emptyHint = strings.readerContents,
-                fallback = strings.readerChapter,
-                onPick = { entry ->
-                    showToc = false
-                    if (entry.chapter in 0 until current.chapterCount) {
-                        // 一律走 locate：目標章不在 DOM 裡時腳本會就地換內容，
-                        // 就在當前章時只是重新定位，都不會重載文件。
-                        locateChapter = entry.chapter
-                        locateFraction = 0f
-                        locateAnchor = entry.anchor
-                        locateToken++
+        MochiSheet(onDismiss = { showToc = false }, state = tocSheetState) {
+            // 面板本體走 AppSheetBody：它保證第一列退到面板上方 48dp 圓角內側。
+            // 目錄本身是 LazyColumn，所以 scroll = false，避免與 verticalScroll 疊加。
+            // 標題由 ReaderToc 自己畫（它會把「目錄」與「沒有目錄」用同一行交代），
+            // 這裡傳 null，否則面板上會出現兩次同樣的標題。
+            AppSheetBody(title = null, scroll = false) {
+                ReaderToc(
+                    toc = current.toc,
+                    chapter = chapter,
+                    emptyHint = strings.readerContents,
+                    fallback = strings.readerChapter,
+                    onPick = { entry ->
+                        showToc = false
+                        if (entry.chapter in 0 until current.chapterCount) {
+                            // 一律走 locate：目標章不在 DOM 裡時腳本會就地換內容，
+                            // 就在當前章時只是重新定位，都不會重載文件。
+                            locateChapter = entry.chapter
+                            locateFraction = 0f
+                            locateAnchor = entry.anchor
+                            locateToken++
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
 
@@ -538,17 +549,20 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val themesSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { themesSheetState.show() }
-        MochiSheet(onDismiss = { showThemes = false },state = themesSheetState) {
-            ReaderThemePicker(
-                current = theme,
-                palettes = palettes,
-                chinese = chinese,
-                title = strings.theme,
-                onPick = { picked ->
-                    showThemes = false
-                    onChange(settings.copy(readerTheme = picked.id))
-                }
-            )
+        MochiSheet(onDismiss = { showThemes = false }, state = themesSheetState) {
+            // 標題由 ReaderThemePicker 自己畫，AppSheetBody 傳 null 避免重複。
+            AppSheetBody(title = null, scroll = false) {
+                ReaderThemePicker(
+                    current = theme,
+                    palettes = palettes,
+                    chinese = chinese,
+                    title = strings.theme,
+                    onPick = { picked ->
+                        showThemes = false
+                        onChange(settings.copy(readerTheme = picked.id))
+                    }
+                )
+            }
         }
     }
 
@@ -556,19 +570,22 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val fontsSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { fontsSheetState.show() }
-        MochiSheet(onDismiss = { showFonts = false },state = fontsSheetState) {
-            ReaderFontSheet(
-                title = strings.font,
-                current = settings.readerFont,
-                onPick = { fileName ->
-                    showFonts = false
-                    onChange(settings.copy(readerFont = fileName))
-                },
-                onOpenFontSettings = {
-                    showFonts = false
-                    onOpenFontSettings()
-                }
-            )
+        MochiSheet(onDismiss = { showFonts = false }, state = fontsSheetState) {
+            // 標題由 ReaderFontSheet 自己畫，AppSheetBody 傳 null 避免重複。
+            AppSheetBody(title = null, scroll = false) {
+                ReaderFontSheet(
+                    title = strings.font,
+                    current = settings.readerFont,
+                    onPick = { fileName ->
+                        showFonts = false
+                        onChange(settings.copy(readerFont = fileName))
+                    },
+                    onOpenFontSettings = {
+                        showFonts = false
+                        onOpenFontSettings()
+                    }
+                )
+            }
         }
     }
 
@@ -576,17 +593,20 @@ fun ReaderScreen(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val layoutSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { layoutSheetState.show() }
-        MochiSheet(onDismiss = { showLayout = false },state = layoutSheetState) {
-            ReaderLayoutSheet(
-                strings = strings,
-                settings = settings,
-                onMode = { picked -> onChange(settings.copy(readerMode = picked.id)) },
-                onLineHeight = { tenths ->
-                    onChange(settings.copy(readerLineHeightTenths = tenths))
-                },
-                onMargin = { dp -> onChange(settings.copy(readerMargin = dp)) },
-                onCornerQuotes = { on -> onChange(settings.copy(readerCornerQuotes = on)) }
-            )
+        MochiSheet(onDismiss = { showLayout = false }, state = layoutSheetState) {
+            // 標題由 ReaderLayoutSheet 自己畫（titleMedium），AppSheetBody 傳 null 避免重複。
+            AppSheetBody(title = null, titleStyle = MochiTheme.textStyles.titleMedium, scroll = false) {
+                ReaderLayoutSheet(
+                    strings = strings,
+                    settings = settings,
+                    onMode = { picked -> onChange(settings.copy(readerMode = picked.id)) },
+                    onLineHeight = { tenths ->
+                        onChange(settings.copy(readerLineHeightTenths = tenths))
+                    },
+                    onMargin = { dp -> onChange(settings.copy(readerMargin = dp)) },
+                    onCornerQuotes = { on -> onChange(settings.copy(readerCornerQuotes = on)) }
+                )
+            }
         }
     }
 }
@@ -889,23 +909,8 @@ private fun ReaderFontSheet(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val fonts = remember { FontStore.list(context) }
-    // 字型較多或可用高度較小時，讓整份清單都能捲到。
-    Column(
-        modifier = Modifier
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-    ) {
-        Text(
-            text = title,
-            style = MochiTheme.textStyles.titleLarge,
-            color = MochiTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(
-                start = Space.s300,
-                end = Space.s300,
-                top = Space.s100,
-                bottom = Space.s150
-            )
-        )
+    // 字型較多或可用高度較小時，讓整份清單都能捲到（AppSheetBody 內建 verticalScroll）。
+    AppSheetBody(title = title) {
         ReaderFontRow(
             label = strings.systemFont,
             selected = current == FontStore.SYSTEM || current.isBlank(),
@@ -925,17 +930,15 @@ private fun ReaderFontSheet(
                 text = strings.fontEmpty,
                 style = MochiTheme.textStyles.bodySmall,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Space.s300, vertical = Space.s100)
             )
         }
-        MochiButton(onClick = onOpenFontSettings,modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100),style = MochiButtonStyle.Text) {
+        MochiButton(onClick = onOpenFontSettings, style = MochiButtonStyle.Text) {
             MochiIonicon(
 name = AppIcons.Settings, contentDescription = null, modifier = Modifier.size(Space.s250)
 )
             Spacer(Modifier.size(Space.s100))
             Text(strings.fontImport)
         }
-        Spacer(Modifier.size(Space.s200))
     }
 }
 
@@ -946,39 +949,33 @@ private fun ReaderFontRow(
     family: FontFamily?,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = Space.s300, vertical = Space.s150),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s200)
-    ) {
-        MochiCheckbox(checked = selected, onCheckedChange = null)
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.bodyLarge.copy(fontFamily = family),
-            color = MochiTheme.colorScheme.onSurface
-        )
-    }
+    // 裸 `clickable` 用的是 Compose 預設 indication（一整塊平的黑色矩形），
+    // 跟 App 其他地方一律 Mochi 的按壓語義衝突。走 `MochiListRow`：列高、左側
+    // checkbox 的位置、按壓回饋全部由 Mochi 決定，整列仍是同一個可點區域。
+    MochiListRow(
+        title = label,
+        onClick = onClick,
+        leading = { MochiCheckbox(checked = selected, onCheckedChange = null) },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
 private fun ReaderAction(icon: String, label: String, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            // HIG 的可點區域下限是 44pt，M3 取 48dp。只靠圖示 + 內距，寬度會跟著
-            // 一兩個字的標籤縮到 34dp 左右（「目錄」「主題」都是），所以明確給
-            // 下限，而不是讓文字長度決定能不能點到。
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(RoundedCornerShape(Space.s150))
-            .clickable(onClick = onClick)
-            .padding(horizontal = Space.s50, vertical = Space.s75)
-    ) {
-        MochiIonicon(
-name = icon, contentDescription = label, tint = MochiTheme.colorScheme.onSurface
-)
+    // 底欄的每一格都是按鈕：用 Mochi 的頂欄圖示鈕（44dp 圓鈕），
+    // 而不是自繪 Column + 預設 indication。圖示與說明文字疊在同一個內容槽裡，
+    // 語義（contentDescription）仍由 `MochiBarIconButton` 的參數帶進去。
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        MochiIconButton(
+            onClick = onClick,
+            // Mochi 的頂欄圖示鈕是 44dp 圓鈕；它的 `navId` 是給共享頂欄轉場用的，
+            // 不是無障礙文字，所以說明改用 `semantics` 掛在 modifier 上。
+            modifier = Modifier.semantics { contentDescription = label },
+            colors = MochiButtonDefaults.barColors(),
+            size = MochiButtonDefaults.BarItemSize,
+        ) {
+            MochiIonicon(name = icon, contentDescription = null, tint = MochiTheme.colorScheme.onSurface)
+        }
         Text(
             text = label,
             style = MochiTheme.textStyles.labelSmall,
@@ -995,30 +992,33 @@ private fun ReaderTextAction(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(RoundedCornerShape(Space.s150))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = Space.s50, vertical = Space.s75)
-    ) {
-        // 大字那行是「A−」／「A+」本身，小字那行才是它的说明（字号／百分比）。
-        // 两行都要画：只剩小字的话，按钮上根本看不出在干什么。
-        AppText(
-            text = text,
-            style = MochiTheme.textStyles.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = if (enabled) MochiTheme.colorScheme.onSurface
-            else MochiTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        )
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.labelSmall,
-            color = MochiTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
-    }
+    // A−／A+ 也是按鈕：`MochiButton` 的 Text 樣式，禁用時由元件自己降透明度
+    // 並停止播放按壓動畫（自繪的 `clickable(enabled = false)` 做不到這件事）。
+    MochiButton(
+        onClick = onClick,
+        enabled = enabled,
+        style = MochiButtonStyle.Text,
+        contentPadding = PaddingValues(horizontal = Space.s100, vertical = Space.s50),
+        minHeight = Space.s600,
+        content = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // 大字那行是「A−」／「A+」本身，小字那行才是它的说明（字号／百分比）。
+                // 两行都要画：只剩小字的话，按钮上根本看不出在干什么。
+                AppText(
+                    text = text,
+                    style = MochiTheme.textStyles.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MochiTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = label,
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        },
+    )
 }
 
 /**
@@ -1050,13 +1050,14 @@ private fun ReaderMoreSheet(
         )
         slots.forEach { slot ->
             when (slot) {
-                is ReaderBarSlot.Action -> MochiListRow(modifier = Modifier
-                        .clip(RoundedCornerShape(Space.s150))
-                        .clickable {
-                            // 先關面板再開下一個：兩個 sheet 疊在一起會互相搶返回鍵。
-                            onDismiss()
-                            slot.onClick()
-                        },leading = {
+                is ReaderBarSlot.Action -> MochiListRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        // 先關面板再開下一個：兩個 sheet 疊在一起會互相搶返回鍵。
+                        onDismiss()
+                        slot.onClick()
+                    },
+                    leading = {
                         MochiIonicon(
 name = slot.icon,
                             contentDescription = null,
@@ -1117,37 +1118,21 @@ private fun ReaderToc(
             LazyColumn(contentPadding = PaddingValues(bottom = Space.s400)) {
                 itemsIndexed(toc) { _, entry ->
                     val selected = entry.chapter == chapter && entry.anchor == null
-                    Row(
+                    // 目錄的每一列都是按鈕：走 MochiListRow，不要自繪 Row + 裸 clickable
+                    // （預設 indication 會是一整塊平的黑色矩形，跟其他列完全不同語義）。
+                    MochiListRow(
+                        title = entry.title.takeIf { it.isNotBlank() }
+                            ?: fallback(entry.chapter + 1),
+                        onClick = { onPick(entry) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onPick(entry) }
-                            .padding(
-                                start = Space.s200 + (entry.depth.coerceIn(0, 4) * 16).dp,
-                                end = Space.s200,
-                                top = Space.s125,
-                                bottom = Space.s125
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AppText(
-                            text = entry.title.takeIf { it.isNotBlank() }
-                                ?: fallback(entry.chapter + 1),
-                            style = MochiTheme.textStyles.bodyLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) MochiTheme.colorScheme.primary
-                            else MochiTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (selected) {
-                            MochiIonicon(
-name = AppIcons.Check,
-                                contentDescription = null,
-                                tint = MochiTheme.colorScheme.primary
-)
-                        }
-                    }
+                            .padding(start = (entry.depth.coerceIn(0, 4) * 16).dp),
+                        leading = if (selected) {
+                            { MochiIonicon(name = AppIcons.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
         }
@@ -1216,6 +1201,11 @@ private fun ThemeSwatch(
         MochiTheme.colorScheme.outlineVariant
     }
     val rowInteraction = remember { MutableInteractionSource() }
+    // 波紋的圓角要跟著**看得見的形狀**：這一格是 52dp 的圓點 + 下面一行名字，
+    // 不是長條。整格用 12dp 圓角時，按住會在圓點四角冒出一圈方形遮罩；
+    // 改成膠囊（`percent = 50`）後，遮罩在圓點處收成圓、在名字那一行收成膠囊，
+    // 與格子的輪廓一致（docs/CONVENTIONS.md 第 12.4 節「形狀一致」）。
+    val cellShape = RoundedCornerShape(percent = 50)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
@@ -1223,7 +1213,7 @@ private fun ThemeSwatch(
             // 點文字也有反饋，且不會在圓點內再疊第二套動畫。
             .pressRipple(
                 interactionSource = rowInteraction,
-                shape = RoundedCornerShape(Space.s150)
+                shape = cellShape
             )
             // 用 selectable 而不是 clickable：這是單選，TalkBack 要能唸出「已選中」。
             .selectable(
@@ -1280,31 +1270,24 @@ private fun ReaderLayoutSheet(
     onMargin: (Int) -> Unit,
     onCornerQuotes: (Boolean) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 橫向或大字級下高度不足時，所有排版選項仍可捲動取得。
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.s200)
-            .padding(bottom = Space.s400),
-        verticalArrangement = Arrangement.spacedBy(Space.s200)
+    AppSheetBody(
+        title = strings.readerLayout,
+        // 排版面板的標題本來就是 titleMedium，間距也比其他面板鬆一級。
+        titleStyle = MochiTheme.textStyles.titleMedium,
+        spacing = Space.s200,
     ) {
-        Text(
-            text = strings.readerLayout,
-            style = MochiTheme.textStyles.titleMedium
-        )
         // 模式名稱會隨語言與字級變長，放不下時換行，避免選項被裁掉。
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.s100),
             verticalArrangement = Arrangement.spacedBy(Space.s100)
         ) {
-            AppChip(selected = settings.readingMode == ReaderMode.PAGED,onClick = { onMode(ReaderMode.PAGED) }, label = { Text(strings.readerModePaged) })
+            AppChip(selected = settings.readingMode == ReaderMode.PAGED, onClick = { onMode(ReaderMode.PAGED) }, label = strings.readerModePaged)
             // 直排的內容在橫向上展開，豎著滾沒有可滾的餘量，所以不提供這一檔。
             if (!settings.readerVertical) {
-                AppChip(selected = settings.readingMode == ReaderMode.SCROLL_VERTICAL,onClick = { onMode(ReaderMode.SCROLL_VERTICAL) }, label = { Text(strings.readerModeScrollVertical) })
+                AppChip(selected = settings.readingMode == ReaderMode.SCROLL_VERTICAL, onClick = { onMode(ReaderMode.SCROLL_VERTICAL) }, label = strings.readerModeScrollVertical)
             }
-            AppChip(selected = settings.readingMode == ReaderMode.SCROLL_HORIZONTAL,onClick = { onMode(ReaderMode.SCROLL_HORIZONTAL) }, label = { Text(strings.readerModeScrollHorizontal) })
+            AppChip(selected = settings.readingMode == ReaderMode.SCROLL_HORIZONTAL, onClick = { onMode(ReaderMode.SCROLL_HORIZONTAL) }, label = strings.readerModeScrollHorizontal)
         }
         ReaderStepper(
             label = strings.readerLineHeight,

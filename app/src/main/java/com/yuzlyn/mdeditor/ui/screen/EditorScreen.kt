@@ -1,4 +1,4 @@
-package com.yuzlyn.mdeditor.ui.screen
+﻿package com.yuzlyn.mdeditor.ui.screen
 
 import android.app.Activity
 import android.content.Context
@@ -51,11 +51,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiButtonGroup
+import com.yuzlyn.mdeditor.ui.theme.AppSegmented
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiChip
@@ -70,6 +69,7 @@ import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.list.MochiListRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -185,10 +185,12 @@ import com.yuzlyn.mdeditor.ui.component.ROW_PITCH_EM
 import com.yuzlyn.mdeditor.ui.component.buildHCellLayout
 import com.yuzlyn.mdeditor.data.note.TaskLines
 import com.yuzlyn.mdeditor.ui.theme.AppChip
+import com.yuzlyn.mdeditor.ui.theme.AppContentChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
-import com.yuzlyn.mdeditor.ui.theme.toggleableItem
+import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
+
 import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import com.yuzlyn.mdeditor.ui.theme.AppText
 import ui.feice.mochi.basic.MochiButtonDefaults
@@ -332,33 +334,28 @@ private fun SheetAction(
     onClick: () -> Unit,
     tint: Color? = null
 ) {
-    val resolved = tint ?: MochiTheme.colorScheme.onSurface
-    val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 原生 ripple 不受外層 clip 影響，改用自繪且依 shape 裁切的波紋。
-            .pressRipple(
-                interactionSource = interactionSource,
-                shape = RoundedCornerShape(Space.s150)
+    // 面板裡的一列動作：圖示 + 文字，整列可點。
+    //
+    // **不能再自繪 Row + pressRipple。** 這 11 處都在 `MochiSheet` 裡，自繪只換來
+    // 「App 裡第二套按壓語義」：`MochiListRow`／`MochiButton` 是放大 + 指尖發光，
+    // `pressRipple` 是縮小 + 圓形波紋；同一個面板裡一半用一種，看起來像兩個元件庫。
+    // 改用 `MochiListRow` 之後，列高、左側圖示格的位置都由 Mochi 決定，
+    // 面板內每一列自然對齊（手寫 `padding(horizontal = 24.dp)` 在左右內縮 26dp 的
+    // 面板本體裡會多縮一次，反而對不上上面的標題）。
+    //
+    // tint 只有「刪除」會用到（染成 error 色），其餘沿用 Mochi 的列文字色。
+    MochiListRow(
+        title = label,
+        onClick = onClick,
+        leading = {
+            MochiIonicon(
+                name = icon,
+                contentDescription = null,
+                modifier = Modifier.size(Space.s250),
+                tint = tint ?: MochiTheme.colorScheme.onSurface,
             )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = Space.s300, vertical = Space.s150),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s200)
-    ) {
-        MochiIonicon(
-            name = icon,
-            contentDescription = null,
-            tint = resolved,
-            modifier = Modifier.size(Space.s300)
-        )
-        Text(text = label, style = MochiTheme.textStyles.bodyLarge, color = resolved)
-    }
+        },
+    )
 }
 
 /**
@@ -468,22 +465,15 @@ private fun ExportCardSection(
                             color = MochiTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                        MochiButtonGroup() {
-                            toggleableItem(
-                                checked = settings.cardPlacement == CardPosition.BEFORE,
-                                label = strings.cardPositionBefore,
-                                onCheckedChange = { checked ->
-                                    if (checked) onPositionChange(CardPosition.BEFORE)
-                                }
-                            )
-                            toggleableItem(
-                                checked = settings.cardPlacement == CardPosition.AFTER,
-                                label = strings.cardPositionAfter,
-                                onCheckedChange = { checked ->
-                                    if (checked) onPositionChange(CardPosition.AFTER)
-                                }
-                            )
-                        }
+                        AppSegmented(
+                            options = listOf(strings.cardPositionBefore, strings.cardPositionAfter),
+                            selectedIndex = if (settings.cardPlacement == CardPosition.AFTER) 1 else 0,
+                            onSelect = { index ->
+                                onPositionChange(
+                                    if (index == 1) CardPosition.AFTER else CardPosition.BEFORE
+                                )
+                            },
+                        )
                     }
                 }
                 CardOptionRow(
@@ -1198,25 +1188,12 @@ fun EditorScreen(
     }
 
     if (activeSheet != null) {
-        MochiSheet(onDismiss = { activeSheet = null },state = sheetState) {
+        MochiSheet(onDismiss = { activeSheet = null }, state = sheetState) {
+            // 五個面板本體一律走 AppSheetBody：它保證標題與第一行內容退到面板
+            // 上方 48dp 的圓角內側，也順帶處理了頂端抓握條與底部安全區。
             when (activeSheet) {
                 EditorSheet.INSERT -> {
-                    Column(
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = strings.insert,
-                            style = MochiTheme.textStyles.titleLarge,
-                            color = MochiTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
-                                top = Space.s100,
-                                bottom = Space.s150
-                            )
-                        )
+                    AppSheetBody(title = strings.insert) {
                         InsertAction.entries.forEach { action ->
                             SheetAction(
                                 icon = action.icon,
@@ -1247,46 +1224,32 @@ fun EditorScreen(
                                 }
                             )
                         }
-                        Spacer(modifier = Modifier.size(Space.s200))
                     }
                 }
 
                 EditorSheet.STYLE -> {
                     // 樣式面板原本全是寫死的中文；新加的兩組選項用字串表，四種語言都跟得上。
                     val strings = LocalAppStrings.current
-                    Column(
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = strings.style,
-                            style = MochiTheme.textStyles.titleLarge,
-                            color = MochiTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
-                                top = Space.s100,
-                                bottom = Space.s150
-                            )
-                        )
+                    AppSheetBody(title = strings.style) {
                         Text(
                             text = strings.backgroundColor,
                             style = MochiTheme.textStyles.labelLarge,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = Space.s300)
+                            color = MochiTheme.colorScheme.onSurfaceVariant
                         )
                         // 固定色系：選了哪一個，整個編輯頁（文字／頂欄／底欄）就跟著那一套，
                         // 系統切亮暗都不會翻色；「默認」才交還給主題（Monet／深色模式）。
+                        //
+                        // 左右內距由 AppSheetBody 統一給（26dp，避開面板圓角）；
+                        // 這裡只留上下，否則 chip 會被推進去 50dp，跟面板標題對不齊。
                         FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = Space.s300, vertical = Space.s150),
+                                .padding(vertical = Space.s50),
                             horizontalArrangement = Arrangement.spacedBy(Space.s100),
                             verticalArrangement = Arrangement.spacedBy(Space.s100)
                         ) {
                             NoteBackground.entries.forEach { preset ->
-                                AppChip(selected = preset.id == backgroundPreset.id,onClick = {
+                                AppChip(selected = preset.id == backgroundPreset.id, onClick = {
                                         // 先在本地套用，背景色這一幀就變；寫入只改這一篇。
                                         pendingBackgroundPreset = preset.id
                                         viewModel.setNoteBackground(noteId, preset)
@@ -1297,7 +1260,7 @@ fun EditorScreen(
                                             withFrameNanos { }
                                             closeSheet()
                                         }
-                                    }, label = { Text(preset.label) })
+                                    }, label = preset.label)
                             }
                         }
                         // 背景是圖片時，字色要當場能調：照片偏亮就得換深字，
@@ -1307,18 +1270,11 @@ fun EditorScreen(
                                 text = strings.noteBackgroundInk,
                                 style = MochiTheme.textStyles.labelLarge,
                                 color = MochiTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(
-                                    start = Space.s300,
-                                    top = Space.s200
-                                )
                             )
                             FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(
-                                        horizontal = Space.s300,
-                                        vertical = Space.s150
-                                    ),
+                                    .padding(vertical = Space.s50),
                                 horizontalArrangement = Arrangement.spacedBy(Space.s100),
                                 verticalArrangement = Arrangement.spacedBy(Space.s100)
                             ) {
@@ -1327,7 +1283,7 @@ fun EditorScreen(
                                     NoteBackgroundInk.DARK to strings.noteBackgroundInkDark,
                                     NoteBackgroundInk.LIGHT to strings.noteBackgroundInkLight
                                 ).forEach { (option, label) ->
-                                    AppChip(selected = ink == option,onClick = {
+                                    AppChip(selected = ink == option, onClick = {
                                             // 字色也是單篇的：同一張背景圖，深色照片與淺色照片
                                             // 需要的字色不同，共用一份等於每次都互相覆蓋。
                                             viewModel.setNoteBackgroundInk(noteId, option)
@@ -1336,7 +1292,7 @@ fun EditorScreen(
                                                 withFrameNanos { }
                                                 closeSheet()
                                             }
-                                        }, label = { Text(label) })
+                                        }, label = label)
                                 }
                             }
                         }
@@ -1344,10 +1300,6 @@ fun EditorScreen(
                             text = strings.font,
                             style = MochiTheme.textStyles.labelLarge,
                             color = MochiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                top = Space.s200
-                            )
                         )
                         // 字體清單來自「設定 → 字體」的字型庫；這裡只改**這一篇**的字，
                         // 其他筆記仍是它們自己的（沒設過就跟隨「設定 → 字體」的預設）。
@@ -1356,18 +1308,18 @@ fun EditorScreen(
                         FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = Space.s300, vertical = Space.s150),
+                                .padding(vertical = Space.s50),
                             horizontalArrangement = Arrangement.spacedBy(Space.s100),
                             verticalArrangement = Arrangement.spacedBy(Space.s100)
                         ) {
                             AppChip(selected = noteFontKey == FontStore.SYSTEM ||
-                                    noteFontKey.isBlank(),onClick = {
+                                    noteFontKey.isBlank(), onClick = {
                                     viewModel.setNoteFont(noteId, FontStore.SYSTEM)
-                                }, label = { Text(strings.systemFont) })
+                                }, label = strings.systemFont)
                             fontList.forEach { font ->
-                                AppChip(selected = noteFontKey == font.fileName,onClick = {
+                                AppContentChip(selected = noteFontKey == font.fileName, onClick = {
                                         viewModel.setNoteFont(noteId, font.fileName)
-                                    }, label = {
+                                    }) {
                                         // Mochi 的 `Text` 沒有 `fontFamily` 參數，
                                         // 字型要併進 `TextStyle`（`style.copy(fontFamily = …)`）——
                                         // 這樣字級、行高、字距仍全部取自 Mochi 的 token。
@@ -1375,9 +1327,10 @@ fun EditorScreen(
                                             font.displayName,
                                             style = MochiTheme.textStyles.bodyMedium.copy(
                                                 fontFamily = noteFontFamily(font.fileName)
-                                            )
+                                            ),
+                                            maxLines = 1
                                         )
-                                    })
+                                    }
                             }
                         }
                         SheetAction(
@@ -1388,31 +1341,13 @@ fun EditorScreen(
                                 onOpenNoteBackground()
                             }
                         )
-                        Spacer(modifier = Modifier.size(Space.s200))
                     }
                 }
 
                 EditorSheet.FORMAT -> {
-                    Column(
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = strings.format,
-                            style = MochiTheme.textStyles.titleLarge,
-                            color = MochiTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
-                                top = Space.s100,
-                                bottom = Space.s150
-                            )
-                        )
+                    AppSheetBody(title = strings.format) {
                         FlowRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = Space.s200),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(Space.s50),
                             verticalArrangement = Arrangement.spacedBy(Space.s50)
                         ) {
@@ -1427,16 +1362,10 @@ fun EditorScreen(
                             text = strings.editorMathSymbols,
                             style = MochiTheme.textStyles.labelLarge,
                             color = MochiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                top = Space.s250,
-                                bottom = Space.s100
-                            )
+                            modifier = Modifier.padding(top = Space.s150)
                         )
                         FlowRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = Space.s200),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(Space.s50),
                             verticalArrangement = Arrangement.spacedBy(Space.s50)
                         ) {
@@ -1452,71 +1381,42 @@ fun EditorScreen(
                 }
 
                 EditorSheet.MORE -> {
-                    Column(
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState())
-                    ) {
+                    AppSheetBody(title = strings.more) {
                         Text(
                             text = strings.lastEdited(lastEdited),
                             style = MochiTheme.textStyles.labelLarge,
                             color = MochiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
-                                top = Space.s100,
-                                bottom = Space.s150
-                            )
                         )
-                        Row(
+                        // 標題獨佔一行、選項放下面（和下面的「書寫輔助線」同一個結構）：
+                        // 把標題和兩個按鈕擠在同一行時，Mochi 按鈕的左右內距是 24dp，
+                        // 兩個按鈕一佔就沒剩多少，「Layout」會被壓成「Layo / ut」。
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(
-                                    start = Space.s300,
-                                    end = Space.s300,
-                                    top = Space.s100,
-                                    bottom = Space.s150
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(vertical = Space.s50)
                         ) {
                             Text(
                                 text = strings.layout,
                                 style = MochiTheme.textStyles.bodyLarge,
-                                color = MochiTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
+                                color = MochiTheme.colorScheme.onSurface
                             )
-                            MochiButtonGroup() {
-                                toggleableItem(
-                                    checked = !verticalLayout,
-                                    label = strings.horizontalLayout,
-                                    onCheckedChange = { checked ->
-                                        if (checked) {
-                                            viewModel.setNoteVertical(noteId, false)
-                                        }
-                                    }
-                                )
-                                toggleableItem(
-                                    checked = verticalLayout,
-                                    label = strings.verticalLayoutLabel,
-                                    onCheckedChange = { checked ->
-                                        if (checked) {
-                                            viewModel.setNoteVertical(noteId, true)
-                                        }
-                                    }
-                                )
-                            }
+                            Spacer(modifier = Modifier.height(Space.s100))
+                            // Mochi 原生的分段控制器：一條軌道 + 會滑過去的選中塊，
+                            // 換項時果凍拉伸、可拖選、帶輕震。不要再用兩顆 MochiButton
+                            // 拼（那不是分段控制器，寬度也會把同一行的標題壓斷）。
+                            AppSegmented(
+                                options = listOf(strings.horizontalLayout, strings.verticalLayoutLabel),
+                                selectedIndex = if (verticalLayout) 1 else 0,
+                                onSelect = { index -> viewModel.setNoteVertical(noteId, index == 1) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                         // 標題獨佔一行、選項放下面：四個選項跟標題擠同一行時，
                         // 標題會被壓成一個字寬，看起來就是「排版壞了」。
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(
-                                    start = Space.s300,
-                                    end = Space.s300,
-                                    top = Space.s100,
-                                    bottom = Space.s150
-                                )
+                                .padding(vertical = Space.s50)
                         ) {
                             Text(
                                 text = strings.writingGuide,
@@ -1524,51 +1424,35 @@ fun EditorScreen(
                                 color = MochiTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(Space.s100))
-                            Row(
+                            // 四個選項同樣走 Mochi 的分段控制器。`note?.writingGuide` 為 null
+                            // ＝跟隨預設，所以「跟隨默認」是第四格。
+                            val ownGuide = note?.writingGuide
+                            AppSegmented(
+                                options = listOf(
+                                    strings.guideNone,
+                                    strings.guideRuled,
+                                    strings.guideGrid,
+                                    strings.guideFollowDefault,
+                                ),
+                                selectedIndex = when (ownGuide) {
+                                    WritingGuide.NONE.id -> 0
+                                    WritingGuide.RULED.id -> 1
+                                    WritingGuide.GRID.id -> 2
+                                    else -> 3
+                                },
+                                onSelect = { index ->
+                                    viewModel.setNoteWritingGuide(
+                                        noteId,
+                                        when (index) {
+                                            0 -> WritingGuide.NONE
+                                            1 -> WritingGuide.RULED
+                                            2 -> WritingGuide.GRID
+                                            else -> null
+                                        }
+                                    )
+                                },
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                MochiButtonGroup() {
-                                    // note?.writingGuide 為 null＝跟隨預設，所以「跟隨默認」是第四個選項。
-                                    val own = note?.writingGuide
-                                    toggleableItem(
-                                        checked = own == WritingGuide.NONE.id,
-                                        label = strings.guideNone,
-                                        onCheckedChange = { checked ->
-                                            if (checked) {
-                                                viewModel.setNoteWritingGuide(noteId, WritingGuide.NONE)
-                                            }
-                                    }
-                                )
-                                toggleableItem(
-                                    checked = own == WritingGuide.RULED.id,
-                                    label = strings.guideRuled,
-                                    onCheckedChange = { checked ->
-                                        if (checked) {
-                                            viewModel.setNoteWritingGuide(noteId, WritingGuide.RULED)
-                                        }
-                                    }
-                                )
-                                toggleableItem(
-                                    checked = own == WritingGuide.GRID.id,
-                                    label = strings.guideGrid,
-                                    onCheckedChange = { checked ->
-                                        if (checked) {
-                                            viewModel.setNoteWritingGuide(noteId, WritingGuide.GRID)
-                                        }
-                                    }
-                                )
-                                toggleableItem(
-                                    checked = own == null,
-                                    label = strings.guideFollowDefault,
-                                    onCheckedChange = { checked ->
-                                        if (checked) {
-                                            viewModel.setNoteWritingGuide(noteId, null)
-                                        }
-                                    }
-                                )
-                            }
-                            }
+                            )
                         }
                         // 早期匯入的筆記沒有記下來源檔位置（那時還沒存），
                         // 型別也是空的；這裡讓使用者補一次，不必重新匯入產出重複筆記。
@@ -1611,28 +1495,14 @@ fun EditorScreen(
                             label = strings.find,
                             onClick = { closeSheet() }
                         )
-                        Spacer(modifier = Modifier.size(Space.s200))
                     }
                 }
 
                 EditorSheet.EXPORT -> {
-                    Column(
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            // 名片選項展開後會超出半屏高度，整塊要能捲。
-                            .verticalScroll(rememberScrollState())
+                    // 名片選項展開後會超出半屏高度，AppSheetBody 內建 verticalScroll，整塊能捲。
+                    AppSheetBody(
+                        title = if (exportMode == ExportMode.SHARE) strings.share else strings.editorSaveCopy,
                     ) {
-                        Text(
-                            text = if (exportMode == ExportMode.SHARE) strings.share else strings.editorSaveCopy,
-                            style = MochiTheme.textStyles.titleLarge,
-                            color = MochiTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
-                                top = Space.s100,
-                                bottom = Space.s150
-                            )
-                        )
                         Text(
                             text = if (exportMode == ExportMode.SHARE) {
                                 strings.exportChooseFormat
@@ -1641,11 +1511,6 @@ fun EditorScreen(
                             },
                             style = MochiTheme.textStyles.bodySmall,
                             color = MochiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
-                                bottom = Space.s150
-                            )
                         )
                         // 圖片與 PDF 會照這篇筆記的排版方向輸出；先講清楚，省得匯出後才發現方向不對。
                         Text(
@@ -1656,11 +1521,6 @@ fun EditorScreen(
                             },
                             style = MochiTheme.textStyles.labelSmall,
                             color = MochiTheme.colorScheme.primary,
-                            modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
-                                bottom = Space.s150
-                            )
                         )
                         NoteExportFormat.entries.forEach { format ->
                             SheetAction(
@@ -1670,8 +1530,6 @@ fun EditorScreen(
                             )
                         }
                         AppDivider(modifier = Modifier.padding(
-                                start = Space.s300,
-                                end = Space.s300,
                                 top = Space.s100
                             ),color = MochiTheme.colorScheme.outlineVariant)
                         // ── 個人名片 ──
@@ -1702,7 +1560,6 @@ fun EditorScreen(
                                 viewModel.updateAppSettings { it.copy(cardShowGithub = on) }
                             }
                         )
-                        Spacer(modifier = Modifier.size(Space.s200))
                     }
                 }
 
@@ -2261,6 +2118,15 @@ fun EditorScreen(
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .background(editorColors.bottomBar)
+                                // 系統手勢列（小白條）：這條底欄是**貼著螢幕底緣**畫的，
+                                // 少了這個 inset，插入／樣式／格式／復原／全螢幕／更多
+                                // 整排 40dp 圓鈕會落在手勢區裡——三鍵導覽時幾乎被完全蓋住，
+                                // 手勢導覽時上滑會先觸發系統手勢而不是按到按鈕。
+                                // 外殼 `AppScaffold` 只吃狀態列 inset，底部一向由頁面自己補。
+                                //
+                                // 注意：`editorBottomReserve`（正文底部的預留高度）是給「捲動內容」
+                                // 用的，它只保證正文最後一行不會被底欄蓋住，**不會**把底欄本身抬起來。
+                                .navigationBarsPadding()
                                 .padding(horizontal = Space.s200, vertical = Space.s150),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -2488,31 +2354,20 @@ private val INK_DARK = Color(0xFF1C1B1F)
 private val INK_LIGHT = Color(0xFFF7F5F2)
 
 /**
- * 格式面板的一顆膠囊。
+ * 格式面板的一顆 chip。
  *
  * 原本是固定 48dp 的圓，中文標籤（「一級標題」「螢光筆」）放不進 48dp 就被折成兩行、
- * 衝出圓形。改成 **寬度跟著字走、最小 48dp** 的膠囊：高度維持 48dp 好點，
- * 寬度由內容決定，標籤永遠單行——這也正是 M3 chip 的作法（label 單行、左右 16dp）。
+ * 衝出圓形。改成 **寬度跟著字走** 的膠囊——這正是 `MochiChip` 的作法
+ * （label 單行、左右 14dp、`MochiChipDefaults.Height`）。
+ *
+ * 這裡改用 `MochiChip` 而不是自繪：換庫那一輪把 `label` 參數留在簽名裡，
+ * 但 `Box { }` 的內容是空的，整個 FORMAT 面板（14 個格式動作 + 11 個數學符號）
+ * 因此畫成一排**空白圓**。改走 Mochi 原件後，內容與按壓回饋都由元件負責，
+ * 不會再出現「有外框、沒有字」這種只有裝機才看得出來的缺口。
  */
 @Composable
 private fun FormatChip(label: String, onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .heightIn(min = Space.s600)
-            .widthIn(min = Space.s600)
-            .background(MochiTheme.colorScheme.surfaceContainerHigh, CircleShape)
-            // 波紋自繪並裁成圓角，按住時才不會出現方形遮罩。
-            .pressRipple(interactionSource = interactionSource, shape = CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = Space.s200),
-        contentAlignment = Alignment.Center
-    ) {
-    }
+    MochiChip(label = label, selected = false, onClick = onClick)
 }
 
 /**
