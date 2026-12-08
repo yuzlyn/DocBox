@@ -10,6 +10,7 @@
 > | 第三轮续：多选顶栏 | 2026-12-08 | `versionCode 74 / 2.2.0-test.16` | 长按进入多选后的关闭/分享/导出/删除同样缩小 |
 > | 第四轮：滚动与转场 | 2026-12-08 | `versionCode 77 / 2.2.0-test.19` | 全页弹簧 overscroll、FAB 右侧移出、笔记从卡片放大与缩回 |
 > | 第五轮：换 Mochi 导航 | 2026-12-08 | `versionCode 78 / 2.2.0-test.20` | 卡片打开改用 `MochiNavHost` + `mochiNavSource`（最小验证：只接主页⇄编辑器） |
+> | 第六轮：全量换导航 | 2026-12-08 | `versionCode 79 / 2.2.0-test.21` | 19 个目的地全部进 `MochiNavigator`，删掉 Nav3 的 `NavDisplay` 与沉浸层浮层 |
 
 第二轮是本文件新增的第 1、4、5 条坑的来源：这些缺陷**在第一轮迁移后全部存在**，
 但直到使用者装机试用才被发现——它们都编译通过、也都能跑。
@@ -385,6 +386,51 @@ exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
 沉浸层浮层与侧栏的层级关系按 `MochiNavHost` 的 `under/above` 重新表达。
 那一步是换地基，改动面比这一轮大得多。
 
+#### 第六轮：已完成全量替换
+
+上面那段「下一步」已经做完了。**Nav3 的 `NavDisplay` 已完全移除**，
+19 个目的地全部由 `MochiNavigator` 承载。
+
+**结构变化：**
+
+| 之前 | 现在 |
+|---|---|
+| `backStack: MutableList<NavKey>(Home)` | `MochiNavigator`（`rememberAppNavigator()`） |
+| `NavDisplay(backStack, entryProvider = { when(key) … })` | `AppNavHost(navigator) { route -> when(decoded) … }` |
+| 沉浸页另起一层 `AnimatedContent` 浮层 | 与普通页一样平铺；`MochiNavHost` 的上层 entry 天然盖住整窗 |
+| `NavEntry(key, metadata = pageMetadata)` × 14 | 直接 `is Xxx -> { … }` |
+| `pushSpec` / `popSpec` / `tablet*` / `homeMetadata` | 全删；转场由 `MochiNavDefaults.spec()` 决定 |
+| `keepsSideBar()` 列三个例外 | `sidebarVisible = wideSidebar && currentKey is Home` |
+
+**`NavKey` ⇄ route 的转换集中在 `MochiRoutes`（`ui/component/MochiNavBridge.kt`）：**
+
+```kotlin
+object MochiRoutes {
+    fun encode(key: NavKey): String   // note/<id>、reader/<uri>?name=<书名>、pdf/<uri>
+    fun decode(route: String): NavKey?  // 认不出回 null，不猜
+}
+```
+
+三个必须记住的点：
+
+1. **`decode` 只回 `null`、不回退成首页。** 漏接一条 route 时，宁可让那一跳
+   什么都不显示（一眼看得出来），也不要默默渲染成首页——后者在真机上表现为
+   「点了没反应」，是最难查的一种。`encode` 的 `else` 则直接 `error(...)`，
+   让它在下一次点到时立刻炸出来。
+2. **参数必须 URL-encode。** Uri 里一定有 `:` `/` `?`，书名里可能有 `+` `#` `%`；
+   不编码会在分割 route 时被误当成结构字符。`MochiRoutesTest` 用真实样例锁住了这一点。
+3. **`push` 的第二个参数叫 `from`，可空。** 从卡片打开传那张卡的 `noteSource` 键；
+   其余入口传 `null`，Mochi 会走普通的推入转场。
+
+**行为上的三处等价替换（不是 bug）：**
+
+- 原来的 `pushPage` / `goHomeFromAnywhere` 语义是「先清到根页再推」，
+  现在用 `navigator.popTo(0)` + `push(...)`。结果一样，但不要逐次 `pop()`——
+  连续 pop 会在同一帧里推好几段转场。
+- 返回键从两套（Nav3 去抖 + 沉浸层）合并成一套：`if (navigator.canPop)` + 去抖。
+- 侧栏只在根页成立。旧版靠 `keepsSideBar()` 逐一列例外，现在反向写成
+  「只有 `Home` 保留」——新增页面时不会漏。
+
 ---
 
 ## 3. 系统栏 / 底部小白条
@@ -500,11 +546,11 @@ adb shell 'uiautomator dump /sdcard/ui.xml && cat /sdcard/ui.xml'
 
 ```powershell
 .\gradlew.bat assembleDebug      # ✅ 通过
-.\gradlew.bat test               # ✅ 292 用例 / 0 失败（基线 292）
+.\gradlew.bat test               # ✅ 300 用例 / 0 失败（基线 300）
 .\gradlew.bat lintDebug          # ✅ 0 error / 30 warning
 .\gradlew.bat assembleRelease    # ✅ 44.1 MB
 python tools\bump_version.py
-python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 → 74 → 77 均实测成功
+python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 → 74 → 77 → 78 → 79 均实测成功
 ```
 
 `DarkSurfacesTest` 有一处断言在迁移时改过，**不是放宽标准**：
@@ -516,6 +562,20 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 → 74 → 77 
 ---
 
 ## 8. 未验证 / 已知差异（交给使用者验收）
+
+### 需要你确认的（第六轮 · 全量）
+
+这一轮换的是导航骨架，**回归面比前五轮加起来都大**。请重点走这几条：
+
+1. **19 个目的地逐个进一遍**：抽屉的每一列、设置里每个子页、说明、作者、支持、
+   名片、搜索、统计、统计设置、字典、主题、字体（含编辑器的「更多」入口）。
+   任何一处「点了没反应」都说明那条 route 没接上。
+2. **从卡片打开笔记**（第三～五轮的核心）：仍然要跟手、要缩回原卡。
+3. **侧栏行为**：平板横屏时侧栏只在首页出现；进设置/说明/作者时**应该**收起
+   （这一条我改了判断方式，是最需要你确认的语义变化）。
+4. **返回键**：每一层都能退，退到首页再退才离开 App；连点两下不应抖。
+5. **沉浸页**：编辑器/阅读器/PDF 仍要盖住整窗、不许露出侧栏。
+6. 阅读器 → 字体/字典、编辑器 → 笔记背景这些**跨层 push** 回来时能正确回到原页。
 
 ### 需要你确认的（第五轮）
 
@@ -612,10 +672,10 @@ python tools\install_apk.py      # 68 → 69 → 70 → 72 → 73 → 74 → 77 
     不要直接写裸 `MochiIconButton`——那会漏掉尺寸与按压力倍率。
 13. **滚动回弹是全局的，不要在单个页面再套一层**：`ProvideMochiOverscroll` 在
     `MDEditorTheme` 里已经把 `LocalOverscrollFactory` 换掉，所有滚动容器自动继承。
-14. **打开笔记要带上卡片矩形**：新入口（搜索结果、统计、其他列表）如果是「点某一张卡」，
-    记得调 `onNoteOpen(..., rect)`；没有矩形就传 `null`，转场会自动退回普通推入。
-    **不要**只传 `onNoteClick` 却又期望从卡片放大。
-    **→ 第五轮已作废这一条**：卡片的几何现在由 `noteSource(key)` + `MochiNavHost` 自己算，
-    不再需要传矩形。新入口若是「点卡片」，给那张卡挂 `noteSource`、并
-    `noteNavigator.push(route, from = key)` 即可。**两套不要并存。**
+14. **导航只有一套，不要并存**：全量之后所有目的地都走 `MochiNavigator`。
+    新增目的地必须同时补 `MochiRoutes.encode` 与 `decode`（`MochiNavBridge.kt`），
+    否则点了会抛 `MochiRoutes.encode 未覆盖的 NavKey`。`MochiRoutesTest`
+    会守住往返一致性与 route 唯一性。
+    **不要再引入 Nav3 的 `NavDisplay` / `NavEntry`**——两套栈并存正是
+    「乱开乱关」「点了没反应」的来源。
 15. 改完跑 `test` + `lintDebug`，**并且装机截图核对每个弹出面板**——几轮问题全都是编译通过但真机不对。

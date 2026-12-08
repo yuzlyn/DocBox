@@ -1,75 +1,158 @@
 package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.navigation3.runtime.NavKey
+import java.net.URLDecoder
+import java.net.URLEncoder
 import ui.feice.mochi.navigation.MochiNavDefaults
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.navigation.MochiScreenCorners
 import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.navigation.rememberMochiNavigator
+import com.yuzlyn.mdeditor.ui.navigation.Author
+import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
+import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
+import com.yuzlyn.mdeditor.ui.navigation.FontSettings
+import com.yuzlyn.mdeditor.ui.navigation.Help
+import com.yuzlyn.mdeditor.ui.navigation.Home
+import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
+import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
+import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
+import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
+import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
+import com.yuzlyn.mdeditor.ui.navigation.Profile
+import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.Search
+import com.yuzlyn.mdeditor.ui.navigation.Settings
+import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
+import com.yuzlyn.mdeditor.ui.navigation.Support
+import com.yuzlyn.mdeditor.ui.navigation.ThemeSettings
 
 /**
- * 「主頁 → 編輯器」這一跳的 Mochi 源元素導航。
+ * `NavKey` ⇄ Mochi route 字串的唯一转换点。
  *
- * ## 為什麼需要這一層
+ * ## 为什么要这一层
  *
- * 使用者回報了兩個症狀，兩者是同一個根因：
+ * Mochi 的导航器只认 `String` route（`push(route, from)` / `pop()`），而本专案
+ * 19 个目的地都是带类型的 `NavKey`。如果没有这层，route 字符串会散落在
+ * 20 几个入口上，改一个目的地就要全仓搜一次——漂了也没人发现。
  *
- * 1. **只有第一次打開會跟隨卡片，之後都不跟隨**；
- * 2. **跟隨也不緊密，感覺亂開亂關**。
+ * 这里坚持**双向**（encode 与 decode 成对），并且 decode 对未知 route 返回 `null`
+ * 而不是猜：宁可让那一跳什么都不显示（一眼就看得出来），也不要默默渲染错页面。
  *
- * 上一版的做法是「用 `boundsInWindow()` 量一張矩形的快照、再按高度比例縮放」。
- * 快照是死的：卡片一滾動、多選一變、列表一重組，它就和實際位置脫節；
- * 而「按比例縮放 + 一個支點」也不是形變，只是把整屏當成一個矩形去縮放，
- * 所以看起來永遠像從某個固定角落冒出來，而不是「這張卡長大了」。
+ * ## route 的形式
  *
- * Mochi 的 `mochiNavSource(key)` 把卡片登記成**活的**源元素：它持續提供
- * `LayoutCoordinates` 與 `GraphicsLayer`，`MochiNavHost` 拿兩邊真實的矩形去插值。
- * 所以位置天然跟隨、開合天然對稱——這正是官方設計這套元件要解決的問題。
+ * - 无参数：`"home"`、`"settings"`、`"help"`…
+ * - 带参数：`"note/<id>"`、`"reader/<encoded uri>?name=<encoded name>"`
  *
- * ## 為什麼只接這一跳
- *
- * `MochiNavHost` 的路由是 `push(route: String, source: String?)`，而本專案有
- * 19 個 `NavKey` 目的地。全量替換是換地基，風險與回歸面都遠大於「補一個動畫」。
- * 所以先只把最關鍵的一條接上去，真機確認手感達標再決定是否鋪開。
+ * 参数一律 URL-encode：笔记 id 是文件名派生的，Uri 里则一定有 `:`、`/`、`?`，
+ * 直接拼接会在第一个 `?` 处被误解析成查询串。
  */
+object MochiRoutes {
+    const val HOME = "home"
+    const val SETTINGS = "settings"
+    const val SEARCH = "search"
+    const val PROFILE = "profile"
+    const val THEME = "theme"
+    const val FONT = "font"
+    const val DICTIONARIES = "dictionaries"
+    const val NOTE_BACKGROUND = "note-background"
+    const val DARK_MODE = "dark-mode"
+    const val LANGUAGE = "language"
+    const val LAYOUT = "layout"
+    const val HELP = "help"
+    const val STATS_SETTINGS = "stats-settings"
+    const val AUTHOR = "author"
+    const val SUPPORT = "support"
 
-/** 主頁在 Mochi 導航器裡的路由。 */
-const val MochiRouteHome = "home"
+    private const val NOTE_PREFIX = "note/"
+    private const val READER_PREFIX = "reader/"
+    private const val PDF_PREFIX = "pdf/"
 
-/** 編輯器在 Mochi 導航器裡的路由前綴；後面接筆記 id。 */
-const val MochiRouteEditorPrefix = "editor/"
+    /** `NavKey` → route 字符串。 */
+    fun encode(key: NavKey): String = when (key) {
+        is Home -> HOME
+        is Settings -> SETTINGS
+        is Search -> SEARCH
+        is Profile -> PROFILE
+        is ThemeSettings -> THEME
+        is FontSettings -> FONT
+        is Dictionaries -> DICTIONARIES
+        is NoteBackgroundSettings -> NOTE_BACKGROUND
+        is DarkModeSettings -> DARK_MODE
+        is LanguageSettings -> LANGUAGE
+        is LayoutSettings -> LAYOUT
+        is Help -> HELP
+        is StatsSettings -> STATS_SETTINGS
+        is Author -> AUTHOR
+        is Support -> SUPPORT
+        is NoteEditor -> NOTE_PREFIX + enc(key.noteId)
+        is Reader -> READER_PREFIX + enc(key.uri) +
+                (key.displayName?.let { "?name=" + enc(it) } ?: "")
+        is PdfViewer -> PDF_PREFIX + enc(key.uri)
+        // `NavKey` 是开放接口，编译器要求兜底。**刻意让它抛**而不是回退成某个默认页：
+        // 新增目的地却没接 route 时，应该在第一次点它的时候就炸出来，
+        // 而不是默默渲染成首页——后者在真机上表现为「点了没反应」，最难查。
+        else -> error("MochiRoutes.encode 未覆盖的 NavKey: ${key::class.simpleName}")
+    }
 
-/** 把筆記 id 包成 Mochi 的路由字串。 */
-fun mochiEditorRoute(noteId: String): String = MochiRouteEditorPrefix + noteId
+    /** route 字符串 → `NavKey`；认不出来就 `null`（不猜）。 */
+    fun decode(route: String): NavKey? = when {
+        route == HOME -> Home
+        route == SETTINGS -> Settings
+        route == SEARCH -> Search
+        route == PROFILE -> Profile
+        route == THEME -> ThemeSettings
+        route == FONT -> FontSettings
+        route == DICTIONARIES -> Dictionaries
+        route == NOTE_BACKGROUND -> NoteBackgroundSettings
+        route == DARK_MODE -> DarkModeSettings
+        route == LANGUAGE -> LanguageSettings
+        route == LAYOUT -> LayoutSettings
+        route == HELP -> Help
+        route == STATS_SETTINGS -> StatsSettings
+        route == AUTHOR -> Author
+        route == SUPPORT -> Support
 
-/** 從 Mochi 路由字串還原筆記 id；不是編輯器路由就回 `null`。 */
-fun mochiEditorNoteId(route: String): String? =
-    route.takeIf { it.startsWith(MochiRouteEditorPrefix) }
-        ?.removePrefix(MochiRouteEditorPrefix)
+        route.startsWith(NOTE_PREFIX) ->
+            route.removePrefix(NOTE_PREFIX).let { NoteEditor(dec(it)) }
 
-/**
- * 建立並持有 Mochi 導航器。
- *
- * `rememberMochiNavigator(root)` 的 `root` 是最底層那頁的路由；主頁永遠在棧底，
- * 所以從編輯器返回時底下不會是一片空白。
- */
+        route.startsWith(READER_PREFIX) ->
+            route.removePrefix(READER_PREFIX).let { rest ->
+                // `?name=` 是可选的那一段；`split` 限一次，book 名里的 `?` 不会被吃掉。
+                val uriPart = rest.substringBefore('?')
+                val namePart = rest.substringAfter('?', "").takeIf { it.isNotEmpty() }
+                    ?.substringAfter("name=", "")
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { dec(it) }
+                Reader(dec(uriPart), namePart)
+            }
+
+        route.startsWith(PDF_PREFIX) ->
+            route.removePrefix(PDF_PREFIX).let { PdfViewer(dec(it)) }
+
+        else -> null
+    }
+
+    private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+    // URLDecoder 会把 `+` 还原成空白；encode 出来的是 `%2B`，所以这里对称还原，
+    // 不会把书名里真正的 `+` 弄丢。
+    private fun dec(value: String): String = URLDecoder.decode(value, "UTF-8")
+}
+
+/** 建立并持有 Mochi 导航器；根页永远是主頁。 */
 @Composable
-fun rememberNoteNavigator(): MochiNavigator = rememberMochiNavigator(MochiRouteHome)
+fun rememberAppNavigator(): MochiNavigator = rememberMochiNavigator(MochiRoutes.HOME)
 
 /**
- * 把一顆可點區域標記成 Mochi 的「源元素」。
+ * 把一颗可点区域标记成 Mochi 的「源元素」。
  *
- * @param key 必須與 `push(route, source = key)` 傳的來源一致；
- *   Mochi 靠它把「哪張卡」和「打開的是哪一頁」配對，配錯就會出現
- *   「點 A 卡、從 B 卡的位置放大」。
- * @param cornerRadius 卡片的圆角。形变时圆角要從卡片过渡到全屏，
+ * @param key 必须与 `push(route, from = key)` 传的来源一致；Mochi 靠它把
+ *   「哪张卡」和「打开哪一页」配对，配错就会「点 A 卡、从 B 卡的位置放大」。
+ * @param cornerRadius 卡片的圆角。形变时圆角要从卡片过渡到全屏，
  *   不给的话边角会在使用者眼前跳一下。
  */
 fun Modifier.noteSource(
@@ -79,50 +162,39 @@ fun Modifier.noteSource(
 ): Modifier = this.mochiNavSource(key = key, cornerRadius = cornerRadius, color = color)
 
 /**
- * 监听导航器当前路由的变化，把「现在该显示哪一页」回报给调用端。
+ * 全量宿主：19 个目的地全部由 Mochi 的导航器承载。
  *
- * 为什么需要这支：`MochiNavHost` 只在转场当下把 route 交给 content lambda，
- * 但本专案的外层（侧栏、沉浸层是否可见）也要知道「现在是不是在编辑器」。
- * 用 `LaunchedEffect` 盯着 `current`，比在每个入口手动同步状态可靠——
- * 少了任何一条入口（抽屉、快速返回、系统返回）都会漏。
+ * ## 侧栏为什么也交给它
+ *
+ * 使用者选了「由 `MochiNavHost` 接管侧栏层级」。`MochiNavHost` 会遍历
+ * `navigator.entries` 并在**同一次组合**里把所有 entry 叠起来（内部靠
+ * `under` / `above` / `coverOf` 算层级与让位），所以：
+ *
+ * - `home` 那一层永远在（它是 root），侧栏挂在它上面；
+ * - 上层页面盖过来时，`home` 不会卸载，侧栏的滚动位置、选中项都还在；
+ * - 「沉浸页盖住含侧栏的整个窗口」不再需要额外的浮层——上层 entry 本来就
+ *   盖住整窗，这是 `MochiNavHost` 的默认模型。
+ *
+ * 这正好替掉了原先「沉浸层浮层 + 右窗格固定宽度」那套手工拼的东西。
+ *
+ * @param content 收到 route 字符串，由呼叫端渲染对应页面。
  */
 @Composable
-fun NoteNavWatcher(
+fun AppNavHost(
     navigator: MochiNavigator,
-    onRouteChange: (String) -> Unit
-) {
-    val current = navigator.current
-    LaunchedEffect(current) { onRouteChange(current) }
-}
-
-/**
- * 最小验证的宿主：只承载「主页」与「编辑器」两条路由。
- *
- * @param navigator 由 [rememberNoteNavigator] 建立。
- * @param home 主页内容（笔记列表 + 侧栏等照旧由呼叫端组装）。
- * @param editor 编辑器内容，参数是被打开的笔记 id。
- */
-@Composable
-fun NoteNavHost(
-    navigator: MochiNavigator,
-    home: @Composable () -> Unit,
-    editor: @Composable (noteId: String) -> Unit
+    modifier: Modifier = Modifier,
+    content: @Composable (route: String) -> Unit
 ) {
     MochiNavHost(
         navigator = navigator,
+        modifier = modifier,
         // `MochiNavDefaults.spec()` 是全套弹簧参数（open/close/cancel/underScale/
-        // backScale/sourceScrim…），取官方默认而不是自己拼一组：
+        // backScale/sourceScrim/openMove…），取官方默认而不是自己拼一组：
         // 这套数字是配合源元素形变调过的，手调只会让「源放大」跟兄弟页不一致。
         spec = MochiNavDefaults.spec(),
         // 圆角取 0：本项目是 edge-to-edge 透明系统栏，页面自己吃 inset；
         // 给窗口加圆角会在刘海机与手势条上露出背景色。
-        corners = MochiScreenCorners(0f, 0f, 0f, 0f)
-    ) { route ->
-        val noteId = mochiEditorNoteId(route)
-        if (noteId != null) {
-            editor(noteId)
-        } else {
-            home()
-        }
-    }
+        corners = MochiScreenCorners(0f, 0f, 0f, 0f),
+        content = { route -> content(route) }
+    )
 }
