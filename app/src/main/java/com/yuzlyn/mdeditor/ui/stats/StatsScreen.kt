@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.stats
+package com.yuzlyn.mdeditor.ui.stats
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,7 +63,7 @@ import com.yuzlyn.mdeditor.data.stats.StatKind
 import com.yuzlyn.mdeditor.data.profile.ProfileData
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.Appear
-import com.yuzlyn.mdeditor.ui.component.RailButton
+import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
 import com.yuzlyn.mdeditor.ui.screen.Avatar
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.locale
@@ -99,7 +99,7 @@ fun StatsScreen(
      * 傳 false 就不畫那一顆，標題跟著往左靠。
      */
     showMenu: Boolean = true,
-    onOpenBook: (String, String) -> Unit = { _, _ -> },
+    onOpenBook: (String, String, String?) -> Unit = { _, _, _ -> },
     onOpenNote: (String) -> Unit = {},
     /** 點頭像可以回到名片頁補資料；預設不做任何事，讓呼叫端自己決定。 */
     onOpenProfile: () -> Unit = {}
@@ -290,7 +290,10 @@ private fun StatsHeader(
         horizontalArrangement = Arrangement.spacedBy(Space.s150)
     ) {
         if (showMenu) {
-            RailButton(icon = AppIcons.Menu, description = strings.menu, onClick = onOpenDrawer)
+            // 與筆記／書庫頂欄同一種小圓鈕：靜止 42.24dp、按住放大回 48dp。
+            // 這一頁原本用 48dp 的 `RailButton`（側欄那一套），三頁並排看過去
+            // 會覺得統計頁的按鈕大一圈，切頁時像換了一套控制項。
+            TopBarCircleButton(icon = AppIcons.Menu, description = strings.menu, onClick = onOpenDrawer)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -304,7 +307,7 @@ private fun StatsHeader(
                 color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
-        RailButton(
+        TopBarCircleButton(
             icon = AppIcons.Tune,
             description = strings.statsSettingsTitle,
             onClick = onOpenStatsSettings
@@ -745,7 +748,7 @@ private fun RankingSection(
     snapshot: StatsSnapshot,
     from: String,
     to: String,
-    onOpenBook: (String, String) -> Unit,
+    onOpenBook: (String, String, String?) -> Unit,
     onOpenNote: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -793,7 +796,7 @@ private fun RankingSection(
                             strings.statsStartFrom(StatsDates.shortLabel(item.lastDay))
                         },
                         onClick = if (showBooks) {
-                            { onOpenBook(item.key, item.name) }
+                            { onOpenBook(item.key, item.name, null) }
                         } else {
                             { onOpenNote(item.key) }
                         }

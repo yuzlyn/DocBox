@@ -118,6 +118,7 @@ import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
+import com.yuzlyn.mdeditor.ui.component.noteSource
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.pressScale
 import ui.feice.mochi.shape.MochiRoundedRectangle
@@ -179,7 +180,14 @@ fun LibraryScreen(
     onOpenDrawer: () -> Unit,
     onToggleLayout: () -> Unit,
     onOpenProfile: () -> Unit,
-    onOpenBook: (uri: String, displayName: String) -> Unit
+    /**
+     * 打开一本书。
+     *
+     * @param sourceKey 被点的那张卡的 `noteSource` 键。有了它，`MochiNavHost`
+     *   才能把「这张卡」与「打开的这一页」配对，做出从卡片放大／缩回的形变。
+     *   `null` 表示没有卡片起点（例如从别处直接打开），退回普通推入。
+     */
+    onOpenBook: (uri: String, displayName: String, sourceKey: String?) -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -312,7 +320,8 @@ fun LibraryScreen(
             }
             reload()
             busy = false
-            if (entry != null) onOpenBook(library.uriOf(entry).toString(), entry.displayName)
+            // 刚导入的书没有卡片可点，所以没有源元素起点，明写 null。
+            if (entry != null) onOpenBook(library.uriOf(entry).toString(), entry.displayName, null)
         }
     }
 
@@ -624,7 +633,10 @@ name = AppIcons.CreateNewFolder,
                                             reload()
                                             onOpenBook(
                                                 library.uriOf(book).toString(),
-                                                book.displayName
+                                                book.displayName,
+                                                // 帶上這張卡的源 key：與筆記頁
+                                                // `push(route, from = note.id)` 同一個機制。
+                                                book.id
                                             )
                                         }
                                     },
@@ -1040,6 +1052,14 @@ private fun BookCard(
     )
     AppSurface(shape = shape,color = container,modifier = modifier
             .fillMaxWidth()
+            // 登記成 Mochi 的源元素，和筆記卡片**完全相同**的機制：
+            // `MochiNavHost` 拿這張卡活的 `LayoutCoordinates` 與 `GraphicsLayer`
+            // 去做形變，所以打開書本時是「這張卡長大了」，而不是從右邊推進來。
+            //
+            // 這一點對直排閱讀特別重要：從右推入的轉場用的是水平位移，
+            // 而使用者會把那個位移跟「側滑返回」混在一起——打開書的動作看起來
+            // 就像頁面正在被推走。走源元素形變就沒有這個歧義。
+            .noteSource(key = book.id, cornerRadius = cardShape.radiusDp.dp)
             .pressRipple(
                 interactionSource = interaction,
                 shape = shape,

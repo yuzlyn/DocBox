@@ -10,12 +10,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -311,6 +308,9 @@ fun ReaderScreen(
 
     val background = ComposeColor(0xFF000000L or (colors.background and 0xFFFFFF))
 
+    // 边距换算要靠 density；LayoutCoordinates 没有它，必须在组合期取好。
+    val edgeDensity = androidx.compose.ui.platform.LocalDensity.current
+
     fun persistNow() {
         val key = progressKey ?: return
         progressStore.save(key, ReadingProgress(chapter, null, fraction))
@@ -320,40 +320,43 @@ fun ReaderScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
-            // **直排阅读时截住水平拖曳，别让它触发 `MochiNavHost` 的侧滑返回。**
+            // **直排閱讀時，把左右邊緣排除出系統的返回手勢區。**
             //
-            // `MochiNavHost` 给每一层 entry 都挂了 `fullSwipeBack`，而且**没有边缘限制**
-            // ——屏幕任何位置的水平拖动都会开始一次返回手势。直排模式下正文是横向
-            // 展开的，左右滑动本来就是阅读动作，却会直接退出到书库。
+            // 這台機器是手勢導航（`navigation_mode=2`，API 37）：從螢幕左右邊緣
+            // 往內滑＝系統返回。直排模式下正文本來就橫向展開、手指常常從邊緣起滑，
+            // 於是「想滑內容」變成「退出到書庫」。
             //
-            // 只在 `readerVertical` 为真时挂这层：横排阅读不需要，挂上去只会多包
-            // 一层手势节点、增加点按被误判的机会。
+            // 這**不是** Compose 手勢、也不是 `MochiNavHost` 的 `fullSwipeBack`：
+            // 系統在應用收到事件之前就接管了，任何 `pointerInput` 攔截都拿不到它
+            // （上一版用 `awaitEachGesture` + `consume()` 就是這樣失敗的——擋不住退出，
+            // 反而把 WebView 的滑動也吃掉了，變成「滑不動」）。
             //
-            // 用 `Final` pass 消费而不是 `Initial`：要让滚动/点击先有机会处理，
-            // 只有在没有别的节点接手时，才由这里把「横向为主」的拖动吃掉。
+            // 唯一有效的手段是 `systemGestureExclusion`：告訴系統「這塊區域的水平
+            // 滑動不要當返回」。系統對每個應用有配額（約 200dp），左右各 24dp
+            // 完全在額度內。
+            //
+            // 只在直排時掛：橫排閱讀沒有「要滑內容」的需求，不必侵占系統手勢區。
+            //
+            // 用自訂區域而不是 `Modifier.systemGestureExclusion()`（那是整塊）：
+            // 系統對每個應用的排除區有配額（約 200dp 寬），整屏會超額、
+            // 被系統自己削減到不起作用。這裡只排除左右各 24dp 的窄條——
+            // 那正好是邊緣返回手勢的起點帶。
+            //
+            // 帶參數的版本收的是 `LayoutCoordinates`（不是 DrawScope），
+            // 尺寸從 `coords.size` 取；`LayoutCoordinates` 本身**沒有** density，
+            // 所以像素換算要用外面的 `LocalDensity`（在組合期先取成 val）。
             .then(
                 if (settings.readerVertical) {
-                    Modifier.pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
-                            val start = down.position
-                            var horizontal: Boolean? = null
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Final)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) break
-                                if (horizontal == null) {
-                                    val dx = kotlin.math.abs(change.position.x - start.x)
-                                    val dy = kotlin.math.abs(change.position.y - start.y)
-                                    if (dx > viewConfiguration.touchSlop || dy > viewConfiguration.touchSlop) {
-                                        horizontal = dx > dy
-                                    }
-                                }
-                                if (horizontal == true && !change.isConsumed) {
-                                    change.consume()
-                                }
-                            }
-                        }
+                    val edgePx = with(edgeDensity) { EDGE_EXCLUSION_DP.dp.toPx() }
+                    Modifier.systemGestureExclusion { coords ->
+                        androidx.compose.ui.geometry.Rect(
+                            0f, 0f, edgePx, coords.size.height.toFloat()
+                        )
+                    }.systemGestureExclusion { coords ->
+                        val w = coords.size.width.toFloat()
+                        androidx.compose.ui.geometry.Rect(
+                            w - edgePx, 0f, w, coords.size.height.toFloat()
+                        )
                     }
                 } else {
                     Modifier
@@ -1453,3 +1456,15 @@ name = AppIcons.ArrowBack, contentDescription = null
  * （同一天同一本書本來就會累加成一行，這裡只是控制寫入頻率）。
  */
 private const val READ_TICK_MS = 5_000L
+
+/**
+ * 直排閱讀時，左右各排除多少 dp 給「內容橫滑」而不是系統返回。
+ *
+ * 24dp 是**邊緣返回手勢的起點帶**：系統只認邊緣往內的那一小段，
+ * 再往外就不會被當成返回。左右合計 48dp，遠低於系統每應用約 200dp 的配額，
+ * 不會被削減到失效。
+ *
+ * 為什麼不整屏排除：超額的部分系統會**靜默丟棄**，看起來就像「完全沒生效」；
+ * 而且會讓使用者從任何位置往內滑都退不了頁，連正常的返回都變難。
+ */
+private const val EDGE_EXCLUSION_DP = 24

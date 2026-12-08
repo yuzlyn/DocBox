@@ -802,8 +802,13 @@ class MainActivity : ComponentActivity() {
                                                             it.copy(statsEnabled = true)
                                                         }
                                                     },
-                                                    onOpenBook = { uri, name ->
-                                                        noteNavigator.push(MochiRoutes.encode(Reader(uri, name)), from = null)
+                                                    onOpenBook = { uri, name, sourceKey ->
+                                                        // 與筆記卡片同一個機制：有源 key 就從那張卡
+                                                        // 放大，沒有就走普通推入。
+                                                        noteNavigator.push(
+                                                            route = MochiRoutes.encode(Reader(uri, name)),
+                                                            from = sourceKey
+                                                        )
                                                     },
                                                     onOpenNote = { noteId ->
                                                         noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
@@ -831,8 +836,11 @@ class MainActivity : ComponentActivity() {
                                                     onOpenDrawer = { drawerOpen.value = true },
                                                     onToggleLayout = toggleNoteLayout,
                                                     onOpenProfile = { noteNavigator.push(MochiRoutes.encode(Profile), from = null) },
-                                                    onOpenBook = { uri, name ->
-                                                        noteNavigator.push(MochiRoutes.encode(Reader(uri, name)), from = null)
+                                                    onOpenBook = { uri, name, sourceKey ->
+                                                        noteNavigator.push(
+                                                            route = MochiRoutes.encode(Reader(uri, name)),
+                                                            from = sourceKey
+                                                        )
                                                     }
                                                 )
                                             } else {
