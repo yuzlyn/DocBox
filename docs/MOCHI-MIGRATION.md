@@ -421,6 +421,35 @@ exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
 >    **每加一层就装一次机**，找到开始变空白的那一层。
 > 3. 找到之前**不要碰真实导航**。这类问题编译期与单测都发现不了。
 
+### 第六轮：宿主回到 `Row` 的右窗格——上面那条「裁剪路径为空」的推测是错的
+
+上一轮为了绕开空白，把 `MochiNavHost` 顶到了根层、侧栏塞进 `home` 那一页里面。
+**这就是平板模式坏掉的根源**，而且症状不在导航本身：
+
+| 量到的事实（2560×1600 / 340dpi / 横屏） | 修前 | 修后 |
+|---|---|---|
+| 侧栏在「設定」頁上 | 不在（整頁接管整窗，還多一顆返回箭頭） | 在，且「設定」高亮 |
+| 點側欄「設定」的轉場 | 整個窗口連側欄一起左移 0.3×W 再變暗 | 側欄一格不動，只有右窗格側推 |
+| 開筆記前 / 關筆記後第一張卡 `bounds` | 不同（網格在轉場開頭被重排） | 完全相同 `[604,128][638,153]` |
+
+機制很單純：側欄的顯示條件含 `currentKey is Home`，`push` 的**同一幀** `currentKey`
+就變了，側欄從 `home` 那一頁被拿掉，右窗格 948dp → 1204dp，首頁網格連卡片全部重排。
+這一下重排正好落在 note→editor 源元素形變的開頭，卡片來源矩形跟著跑，於是
+「形變不像手機」「退出時卡片形狀變一下」。
+
+**結論（推翻上一輪的推測）**：`MochiNavHost` 可以待在 `Row` 的 `weight` 子節點裡。
+上一輪的空白是兩個因素疊起來的：
+
+1. `weight` 沒有掛在 Row 的**直接子節點**上（中間隔了 `CompositionLocalProvider`，
+   它不是 `RowScope`，`weight` 因此退化成「內容尺寸」）。
+2. 0.3.0 的 `MochiNavHost` 自己就會 `Box(modifier.fillMaxSize()…)`（`javap` 確認），
+   **不需要**再從外面補 `fillMaxSize`；當初在外層反覆包 `Box(fillMaxSize)` 反而把
+   約束撐成「內容尺寸」。`AppNavHost` 現在一個 modifier 都不傳、content 直接回傳頁面。
+
+現在是：`Box { Row { if (wideSidebar) HomeSideBar(…); Box(weight(1f)) { AppNavHost(…) } } }`，
+沉浸頁（編輯器／閱讀器／PDF）的畫布就是右窗格。側欄不再因導航而卸載，首頁網格
+也就不再重排——手機（`wideSidebar == false`）走的是同一條 `Row`，只是少了側欄那一個子節點。
+
 ---
 
 ## 3. 系统栏 / 底部小白条

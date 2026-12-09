@@ -15,33 +15,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.net.toUri
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import ui.feice.mochi.theme.MochiTheme
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,17 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.IntOffset
-import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.scene.Scene
-import androidx.navigation3.ui.NavDisplay
 import com.yuzlyn.mdeditor.ui.component.AppNavHost
 import com.yuzlyn.mdeditor.ui.component.MochiRoutes
 import com.yuzlyn.mdeditor.ui.component.rememberAppNavigator
@@ -104,7 +83,6 @@ import com.yuzlyn.mdeditor.data.book.BookLibrary
 import com.yuzlyn.mdeditor.ui.component.HomeDrawer
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import com.yuzlyn.mdeditor.ui.component.HomeNav
 import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
 import com.yuzlyn.mdeditor.ui.component.HomeSideBar
@@ -134,7 +112,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 class MainActivity : ComponentActivity() {
 
@@ -485,137 +462,13 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // 動效 token 一律在這裡先讀成 `val`。
+                    // 動效 token 由 `AppNavHost` 裡的 `MochiNavDefaults.spec()` 統一提供。
                     //
-                    // 為什麼不能像以前那樣在 `transitionSpec { }` 裡面讀：那些 lambda 是
-                    // NavDisplay 在**轉場當下**才呼叫的，不在組合範圍內；而 Mochi 的
-                    // `MochiTheme.motionScheme` 是 @Composable getter，只能在組合範圍內讀。
-                    // 在這裡讀完再讓 lambda 捕獲，曲線與數值完全相同，只是換成一次讀取。
-                    //
-                    // 型別也要當場指定：Mochi 的 token 靜態型別固定是 `FiniteAnimationSpec<Float>`，
-                    // 位移要 `IntOffset`、透明度要 `Float`，所以透過 `AppMotion` 轉成目標型別
-                    // （同一組阻尼比／勁度重建的 spring，不是另一套參數）。
+                    // 這裡以前替 Nav3 的 `NavDisplay` 拼過一整套 transitionSpec（平板 fade
+                    // through、手機滑移＋縮放），但換成 `MochiNavHost` 之後那幾組 `val`
+                    // **一個呼叫端都沒有**：轉場其實全走 Mochi 官方那一套（源元素形變＋側推），
+                    // 留著只會讓人誤以為平板真的走過 fade。整段刪掉，轉場只有一份。
                     val wideSidebar = useExpandedSideBar()
-                    val defaultEffects = AppMotion.defaultEffects<Float>()
-                    val slowSpatial = AppMotion.slowSpatial<IntOffset>()
-                    val slowEffects = AppMotion.slowEffects<Float>()
-                    val fastEffects = AppMotion.fastEffects<Float>()
-                    // 返回只讓「被關掉的那一頁」動，下層完全不動；同一條 slow spring
-                    // 在進頁時有兩層一起走、還有新內容的入場分散注意力，在返回時卻只剩
-                    // 一張紙慢慢滑出去——看起來就是「等它走完」。所以返回改用 fast：
-                    // M3 的退出本來就比進場短，這裡把差距做足，兩種方向才不會一快一慢。
-                    val popSpatial = AppMotion.fastSpatial<IntOffset>()
-
-                    // 轉場只寫一份，每個 NavEntry 掛同一組，行為才會一致。
-                    // 進頁：位移走 spatial、透明度走 effects，再疊一個 0.96→1 的放大。
-                    // 只位移會像「換頁」，加上縮放才有「一層紙被推上來」的實體感——
-                    // 這就是作者頁那種入場感的來源。
-                    val pushTransition = NavDisplay.transitionSpec {
-                        // 只做「位移 + 淡入」，**不再對整屏縮放**。
-                        //
-                        // 縮放整屏（0.96）會讓 Compose 為這一層建一個離屏圖層，
-                        // 動畫期間每一幀都要把 2560×1600 的內容重新光柵化一次再取樣：
-                        // 文字會發糊，中低階機的 UI 執行緒直接吃掉 8–12ms。
-                        // M3 的 shared axis X 本來就只有位移與透明度，縮放是我們自己多加的。
-                        val enter = slideIntoContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Left,
-                            slowSpatial
-                        ) + fadeIn(slowEffects)
-                        val exit = slideOutOfContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Left,
-                            slowSpatial
-                        ) + fadeOut(fastEffects)
-                        enter togetherWith exit
-                    }
-                    // 返回：**下層頁面完全不動**。
-                    // 首頁是滿版容器（左側欄、頂欄都貼著螢幕邊緣），只要它跟著轉場位移，
-                    // 左緣就會離開螢幕、露出一條背景——預測性返回（手指往左滑）時這條縫
-                    // 會持續一整個手勢，看起來就是「左邊往右挪了一下」。
-                    // 所以只讓被關掉的那一頁向右滑走，下層永遠滿版、貼齊邊緣。
-                    val popTransition = NavDisplay.popTransitionSpec {
-                        // 返回同理：只有「被關掉那一頁」往右滑走 + 淡出，不再縮小。
-                        EnterTransition.None togetherWith (
-                            slideOutOfContainer(
-                                AnimatedContentTransitionScope.SlideDirection.Right,
-                                popSpatial
-                            ) + fadeOut(fastEffects)
-                            )
-                    }
-                    val predictivePopTransition = NavDisplay.predictivePopTransitionSpec {
-                        EnterTransition.None togetherWith (
-                            slideOutOfContainer(
-                                AnimatedContentTransitionScope.SlideDirection.Right,
-                                popSpatial
-                            ) + fadeOut(fastEffects)
-                            )
-                    }
-                    // 這個版本只把規格掛在 NavEntry 的 metadata 上不會生效（實測：直接硬切）。
-                    // 同樣的動作再寫一份成真正的 lambda，交給 NavDisplay 當全域預設。
-                    // 這個版本只把規格掛在 NavEntry 的 metadata 上不會生效（實測：直接硬切）。
-                    // 所以全域預設必須自己給；而且給「淡入淡出」——
-                    // 這是所有頁面的保底轉場，有自己 metadata 的頁面照自己的規格走。
-                    val pushSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
-                        fadeIn(slowEffects) togetherWith fadeOut(fastEffects)
-                    }
-                    val popSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
-                        fadeIn(slowEffects) togetherWith fadeOut(fastEffects)
-                    }
-                    val predictiveSpec:
-                        AnimatedContentTransitionScope<Scene<NavKey>>.(Int) -> ContentTransform =
-                        { _ -> fadeIn(slowEffects) togetherWith fadeOut(fastEffects) }
-                    val pageTransition =
-                        pushTransition + popTransition + predictivePopTransition
-
-                    // ── 平板（側欄在位）的轉場 ────────────────────────────────
-                    //
-                    // M3 把「同層級、非父子」的換頁交給 fade through：舊內容淡出、
-                    // 新內容淡入並從 0.98 回到 1，**不做水平位移**。
-                    //
-                    // 為什麼平板要換一套：右窗格有 900dp 宽，水平滑移等於整塊畫面橫向
-                    // 搬一次家；而且側欄一直站在左邊，「我還在同一個 App、同一個位置」
-                    // 已經由它交代完了，再滑一次只會讓眼睛重新對焦。
-                    // 手機沒有側欄、畫面窄，滑移＋放大是「一層紙被推上來」的實體感，保留原樣。
-                    //
-                    // 三條規則與手機那套一致：位置/大小走 spatial、透明度走 effects、
-                    // 出場比入場快；沒有任何 tween，全部是彈簧，手勢中途可以打斷。
-                    // 平板：**只改透明度**，一个几何变换都不做。
-                    //
-                    // 右窗格 1205×753dp，任何缩放/位移都要每帧重绘整块画布；
-                    // 只做 alpha 混合时，两个场景的光栅结果都是现成的，
-                    // GPU 合成层直接混（实测 GPU 2–5ms），低效能装置也稳。
-                    val tabletEnter = fadeIn(defaultEffects)
-                    val tabletExit = fadeOut(fastEffects)
-                    val tabletPush = NavDisplay.transitionSpec {
-                        tabletEnter togetherWith tabletExit
-                    }
-                    val tabletPop = NavDisplay.popTransitionSpec {
-                        // 返回時下層同樣「淡回來」，不退場、不位移：
-                        // 側欄與右窗格的邊界因此不會在動畫期間露出縫。
-                        fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
-                    }
-                    val tabletPredictivePop = NavDisplay.predictivePopTransitionSpec {
-                        fadeIn(defaultEffects) togetherWith fadeOut(fastEffects)
-                    }
-                    // 入口與 NavEntry 都讀這一組：平板一套、手機一套，互不影響。
-                    val pageMetadata = if (wideSidebar) {
-                        tabletPush + tabletPop + tabletPredictivePop
-                    } else {
-                        pageTransition
-                    }
-                    // 首頁自己作為「進場方」時只淡入淡出，不位移、不縮放。
-                    val homeTransition = NavDisplay.transitionSpec {
-                        fadeIn(slowEffects) togetherWith fadeOut(fastEffects)
-                    } + NavDisplay.popTransitionSpec {
-                        fadeIn(slowEffects) togetherWith fadeOut(fastEffects)
-                    } + NavDisplay.predictivePopTransitionSpec {
-                        fadeIn(slowEffects) togetherWith fadeOut(fastEffects)
-                    }
-                    // 首頁自己作為進出場方時，平板同樣走 fade through（與右窗格其他頁一致）。
-                    val homeMetadata = if (wideSidebar) {
-                        tabletPush + tabletPop + tabletPredictivePop
-                    } else {
-                        homeTransition
-                    }
 
                     // 平板橫屏：側欄站在**導覽之上**，不再由主頁各自持有。
                     // 這樣進「統計」「設定」「說明」時左邊那條不會收起來，
@@ -674,33 +527,66 @@ class MainActivity : ComponentActivity() {
                         }
                     )
 
-                    // 全量之後這裡不再需要 `displayStack` / `immersiveKey`：
-                    // Mochi 的導航器就是唯一的棧，`AppNavHost` 會把每一頁疊起來，
-                    // 上層天然蓋住整窗（含側欄），下層不卸載。
+                    // ── 側欄是「這一層的家具」，不是某一頁的一部分 ─────────────
                     //
-                    // 側欄只在**根頁**（`Home`）成立：不在根頁時它必須收起來，
-                    // 否則會從上層頁面的左邊露出來，而那一頁本來要的是整塊畫布。
-                    // 舊版用 `keepsSideBar()` 逐一列「編輯器／閱讀器／PDF」三個例外；
-                    // 現在 19 個目的地都在同一個棧上，反向寫成「只有根頁保留」才不會漏。
-                    // 侧栏不再因为进了 immerse 页而卸载：它只是被上层盖住，
-                    // 退出时原样露出来（位置、选中项、滚动都在）。
-                    val sidebarVisible = wideSidebar && currentKey != null
-                    // ── 全量：`MochiNavHost` 直接接管整个窗口 ─────────────────
+                    // 側欄必須留在 `MochiNavHost` **外面**（Row 的兄弟節點，host 放右邊
+                    // 的 `weight` Box），不能像前一版那樣畫在 `home` 這一頁裡面。
                     //
-                    // **宿主必须在根层，不能塞进 `Row` 的 `weight` 子节点里。**
+                    // 為什麼（實測，2560×1600、340dpi、橫屏：側欄 256dp、右窗格 948dp）：
+                    // 側欄原本的顯示條件含 `currentKey is Home`。push 任何一頁的**同一幀**
+                    // `currentKey` 就變了，側欄於是从 home 那一頁被拿掉，右窗格由 948dp
+                    // 撐成 1204dp——首頁網格連同每一張卡全部重排。畫面上就是
+                    // 「點側欄按鈕先閃一下再跳」；而這一下重排正好落在 note→editor
+                    // 的源元素形變開頭，卡片來源矩形跟著移動，形變就不像手機、
+                    // 退出時卡片還會被重新排到別的位置（「卡片形狀變一下」）。
                     //
-                    // 前三次失败都栽在这：宿主被套在 `Box > Row > Box(weight) > CLP`
-                    // 四层里面，实测它的 content 只拿到约 24dp 宽（dump 里所有节点都是
-                    // 72px 宽的窄条），于是整页被裁成空白。
+                    // 放到 host 外面之後，導航只發生在右窗格：側欄永遠不動、首頁網格
+                    // 也永遠不重排，設定／說明／作者這些頁面也跟首頁一樣「左邊那條
+                    // 一直都在」。這才是 AGENTS.md #14 要的 Row 兄弟節點。
                     //
-                    // `MochiNavHost` 内部靠 `onPlaced` 量出自己的 `NavGeometry.size`，
-                    // 再用 `graphicsLayer` + `NavPageClip` 裁剪每一页；这个尺寸只有在
-                    // 它直接面向窗口、拿到 parent 的确定约束时才建立得起来。
-                    //
-                    // 代价：侧栏不能再是 `Row` 的兄弟节点，必须挪进 `home` 那一页内部
-                    // （见下面的 `is Home` 分支）。这也正是「由 MochiNavHost 接管侧栏层级」
-                    // 的做法——上层页面本来就盖住整窗，侧栏是根页自己的家具。
+                    // `weight` 必須掛在 Row 的**直接子節點**（Box）上：
+                    // `CompositionLocalProvider` 不是 `RowScope`，包在外面會讓 weight
+                    // 失效（歷史上那次「內容只剩 24dp」就是這樣來的）。
+                    val sidebarShown = wideSidebar
                     Box(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (sidebarShown) {
+                            HomeSideBar(
+                                avatarPath = liveProfile.value.avatarPath,
+                                nickname = liveProfile.value.nickname,
+                                nav = homeNav,
+                                layout = liveSettings.value.noteLayout,
+                                onToggleLayout = toggleNoteLayout,
+                                onOpenSort = {
+                                    // 排版與排序是首頁的動作：設定／說明／統計上按了沒意義。
+                                    if (onHome && !rootTarget.isStats) {
+                                        sortSheetRequest = true
+                                    }
+                                },
+                                onOpenProfile = { pushPage(Profile) },
+                                pageTools = onHome && !rootTarget.isStats,
+                                search = if (onHome && rootTarget.isLibrary) {
+                                    SideBarSearch.Field(
+                                        query = libraryQuery,
+                                        placeholder = strings.bookSearch,
+                                        onQueryChange = { libraryQuery = it }
+                                    )
+                                } else {
+                                    SideBarSearch.Entry(
+                                        label = strings.searchNotes,
+                                        onClick = {
+                                            noteNavigator.push(
+                                                MochiRoutes.encode(Search),
+                                                from = null
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        // 側欄在位時，頁面頂欄的返回箭頭由 BackNavigationIcon 自己收起。
+                        CompositionLocalProvider(LocalSideBarPresent provides sidebarShown) {
                     AppNavHost(
                         navigator = noteNavigator,
                         content = { route ->
@@ -719,64 +605,9 @@ class MainActivity : ComponentActivity() {
                                     // 讀到之前先按預設渲染：DataStore 正常是幾十毫秒，
                                     // 但就算它慢或卡住，畫面也已經在，不會是一片空白。
                                     val target = homeTarget ?: HomeTarget.NOTES
-                                    // 側欄現在是**根頁自己的家具**，不再是 `Row` 的兄弟節點。
-                                    //
-                                    // 為什麼要搬進來：`MochiNavHost` 必須待在根層才能量到
-                                    // 正確尺寸（見上方註解），所以它佔走了整個窗口；
-                                    // 側欄只能畫在 `home` 這一頁裡面。
-                                    //
-                                    // `LocalSideBarPresent` 仍要在這裡提供——頁面頂欄的返回箭頭
-                                    // 靠它決定要不要自己收起。
-                                    Row(modifier = Modifier.fillMaxSize()) {
-                                        if (sidebarVisible && currentKey is Home) {
-                                            HomeSideBar(
-                                                avatarPath = profile.avatarPath,
-                                                nickname = profile.nickname,
-                                                nav = homeNav,
-                                                layout = appSettings.noteLayout,
-                                                onToggleLayout = toggleNoteLayout,
-                                                onOpenSort = {
-                                                    if (!rootTarget.isStats) {
-                                                        sortSheetRequest = true
-                                                    }
-                                                },
-                                                onOpenProfile = { pushPage(Profile) },
-                                                pageTools = !rootTarget.isStats,
-                                                search = if (target.isLibrary) {
-                                                    SideBarSearch.Field(
-                                                        query = libraryQuery,
-                                                        placeholder = strings.bookSearch,
-                                                        onQueryChange = { libraryQuery = it }
-                                                    )
-                                                } else {
-                                                    SideBarSearch.Entry(
-                                                        label = strings.searchNotes,
-                                                        onClick = {
-                                                            noteNavigator.push(
-                                                                MochiRoutes.encode(Search),
-                                                                from = null
-                                                            )
-                                                        }
-                                                    )
-                                                }
-                                            )
-                                        }
-                                    // `weight` 必须挂在 **Row 的直接子节点**上。
-                                    //
-                                    // 之前是 `CompositionLocalProvider { Box(weight(1f)) }`——
-                                    // `CompositionLocalProvider` 不是 `RowScope`，`weight` 在它
-                                    // 里面拿不到 Row 的约束，于是退化成「内容尺寸」，
-                                    // 书库页的 FAB 就直接塌到左上角去了（实测 @[78,102]）。
-                                    // 现在把 CLP 收进 Box 内部，weight 挂在外层 Box 上。
-                                    Box(modifier = Modifier.weight(1f)) {
-                                    // 侧栏在位时，页面顶栏的返回箭头由 BackNavigationIcon 自己收起。
-                                    CompositionLocalProvider(LocalSideBarPresent provides sidebarVisible) {
-                                    // 兩個主頁 + **一份**抽屜。
-                                    //
-                                    // 抽屜畫在主頁之上、只畫一次：內容不會隨頁面變形，
-                                    // 切頁時也不會被銷毀重建（重建就等於動畫從頭播一次，
-                                    // 看起來就是「切過去沒有動畫」）。
-                                        homeStateHolder.SaveableStateProvider(target.id) {
+                                    // 這一頁只負責右窗格的內容：側欄由上面那一層的 Row 持有，
+                                    // 導航時它不會被卸載、也不會跟著轉場移動（見上方說明）。
+                                    homeStateHolder.SaveableStateProvider(target.id) {
                                             if (target.isStats) {
                                                 StatsScreen(
                                                     snapshot = stats,
@@ -942,9 +773,6 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
                                         }
-                                    }
-                                    }
-                                    }
                                 }
 
                                 is Settings -> {
@@ -1206,8 +1034,12 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                        }   // CompositionLocalProvider(LocalSideBarPresent)
+                        }   // Box(weight(1f))：右窗格
+                    }       // Row：側欄 + 右窗格
 
                     // 抽屜在側欄之上：它是模態的，開著時整片都要變暗。
+                    // 放在 Row 外面（根層），才會連側欄一起壓暗。
                     HomeDrawer(
                         open = drawerOpen,
                         nav = homeNav,
@@ -1278,33 +1110,21 @@ private data class LauncherSync(
 )
 
 /**
- * 側欄在哪些目的地保留。
- *
- * **只收在「沉浸式內容頁」**：編輯器、閱讀器、PDF。這三頁要的是整塊畫布，
- * 左邊再站一條 256dp 的導覽就是干擾；其餘頁面（首頁、統計、設定、說明、作者、名片、搜尋）
- * 都屬於「在 App 裡逛」，側欄一直都在，右邊換內容。
- */
-private fun NavKey.keepsSideBar(): Boolean = when (this) {
-    is NoteEditor, is Reader, is PdfViewer -> false
-    else -> true
-}
-
-/**
  * 返回去抖窗口。
  *
- * 一次「退出全屏」連點兩下返回時，第二下會落在同一段轉場裡，Nav3 的場景表來不及跟上：
+ * 一次「退出全屏」連點兩下返回時，第二下會落在同一段轉場裡，棧的場景表來不及跟上：
  * 首頁會留下一個「有 key、沒有內容」的空場景，要再切一次頁才畫得出來（實機已復現）。
  * 350ms 覆蓋得了連點的間隔，又短到不影響正常的「退一頁、再退一頁」。
  */
 private const val BACK_DEBOUNCE_MS = 350L
 
 /**
- * 沉浸式目的地（编辑器／阅读器／PDF）的唯一出口。
+ * 沉浸式目的地（編輯器／閱讀器／PDF）的唯一出口。
  *
- * 这三页不能放在 `NavDisplay` 里：它们要盖住整个窗口（含 256dp 侧栏），
- * 一旦交给 NavDisplay，侧栏就必须卸载，右窗格宽度随之 945→1205dp，
- * 首页网格整块重测、新页面首次布局——两件事挤在同一帧，实测 30–50ms。
- * 现在它们画在根层浮层里，下面的首页与侧栏一个像素都没动。
+ * 這三頁和一般頁面一樣走 `MochiNavHost`：它們要的是整塊畫布，而現在畫布就是
+ * **右窗格**（側欄是 Row 的兄弟節點，見上方說明）。側欄不會因為進出這三頁而
+ * 卸載或改變寬度，首頁網格也就不會重排——note→editor 的源元素形變從頭到尾
+ * 都對著同一張卡。
  */
 @Composable
 private fun ImmersiveDestination(
