@@ -129,6 +129,14 @@ class AppStrings {
     lateinit var toggleLayout: String
     lateinit var sort: String
     lateinit var sortTitle: String
+    /**
+     * 排序選項的第一項。
+     *
+     * 文案必須寫出「按什麼排」：這個選項在資料層是「原樣」，而查詢本身就是
+     * `ORDER BY lastModified DESC`，若只寫「自訂」，使用者會以為可以手動拖曳，
+     * 也分不出它與「修改日期」有何不同。實際規則是 [com.yuzlyn.mdeditor.ui.component.sortNotes]
+     * 的 `NoteSort.CUSTOM`：按標題。改了那邊就要一起改這四個字串。
+     */
     lateinit var sortCustom: String
     lateinit var sortCreated: String
     lateinit var sortModified: String
@@ -669,7 +677,7 @@ val ZhTwStrings = AppStrings().apply {
     toggleLayout = "切換排版"
     sort = "排序"
     sortTitle = "排序依據"
-    sortCustom = "自訂（預設）"
+    sortCustom = "標題（預設）"
     sortCreated = "建立日期"
     sortModified = "修改日期"
     profileTitle = "個人名片"
@@ -1140,7 +1148,7 @@ val ZhCnStrings = AppStrings().apply {
     toggleLayout = "切换排版"
     sort = "排序"
     sortTitle = "排序依据"
-    sortCustom = "自定义（默认）"
+    sortCustom = "标题（默认）"
     sortCreated = "创建日期"
     sortModified = "修改日期"
     profileTitle = "个人名片"
@@ -1611,7 +1619,7 @@ val EnUsStrings = AppStrings().apply {
     toggleLayout = "Toggle layout"
     sort = "Sort"
     sortTitle = "Sort by"
-    sortCustom = "Custom (default)"
+    sortCustom = "Title (default)"
     sortCreated = "Created date"
     sortModified = "Modified date"
     profileTitle = "Profile"
@@ -2081,7 +2089,7 @@ val FrFrStrings = AppStrings().apply {
     toggleLayout = "Changer la disposition"
     sort = "Trier"
     sortTitle = "Trier par"
-    sortCustom = "Personnalisé (par défaut)"
+    sortCustom = "Titre (par défaut)"
     sortCreated = "Date de création"
     sortModified = "Date de modification"
     profileTitle = "Profil"

@@ -67,6 +67,9 @@ class SafNoteDataSource(context: Context) {
         }
         if (!traversed) return@withContext NoteScan(emptyList(), accessible = false)
 
+        // 整批共用同一個「首次看到」時間：逐篇各取一次 `System.currentTimeMillis()`
+        // 會讓同一批檔案相差幾毫秒，排序看起來像是隨機決定的。
+        val firstSeenAt = System.currentTimeMillis()
         val notes = mdFiles.map { (document, parentTag) ->
             // 任何一個欄位讀不到都只影響那一篇的中繼資料，不能讓整次掃描失敗
             // （掃描失敗會被當成「檔案都消失了」，反而害資料庫被清掉）。
@@ -87,7 +90,31 @@ class SafNoteDataSource(context: Context) {
                 content = text ?: "",
                 notebookTag = parentTag,
                 lastModified = modified,
-                createdAt = modified,
+                // **`createdAt` 不能直接抄 `lastModified`。**
+                //
+                // 這裡原本寫 `createdAt = modified`，於是「建立日期」與「修改日期」
+                // 兩個排序選項排出來一模一樣——使用者連點幾次排序，畫面完全不變，
+                // 看起來就是「排序壞了」。
+                //
+                // SAF 的 `DocumentFile` **只給 `lastModified()`，沒有建立時間**，
+                // 檔案系統這邊拿不到真話。改用「首次看到這個檔案的時間」：
+                // 它代表「這篇筆記進入 DocBox 的時間」，語意明確，也不會在每次
+                // 存檔後跟著 `lastModified` 一起變——那正是它與「修改日期」的差別。
+                //
+                // 這段只在**第一次**掃到檔案時生效：`NoteMerge` 已經用
+                // `previous?.createdAt ?: note.createdAt` 把舊值接回去，
+                // 之後每次啟動掃描都不會覆蓋它。
+                //
+                // 邊界（別期待它做到超出的部分）：
+                // - **既有筆記不受影響。** 舊版寫進資料庫的 `createdAt` 就是當時的
+                //   `lastModified`（`DatabaseMigrations` 還有一條把 `createdAt = 0`
+                //   補成 `lastModified` 的 SQL），這些列仍然是舊值。不去改寫它們：
+                //   真實建立時間本來就查不到，補一個新數字只是假造歷史。
+                //   所以「從未編輯過的舊筆記」兩個時間選項仍會排出相同順序。
+                // - 同一批掃到的新檔案共用上面那個 `firstSeenAt`，彼此同分，
+                //   排序會落到 `sortNotes()` 的第二鍵（id）。那也誠實：它們確實是
+                //   同時被看到的。
+                createdAt = firstSeenAt,
                 contentUnavailable = text == null
             )
         }

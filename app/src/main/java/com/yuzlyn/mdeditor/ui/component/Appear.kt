@@ -82,7 +82,24 @@ internal fun Appear(
             animationSpec = appearSpec
         )
     }
-    val p = progress.value
+    // **這個元件只負責「進場」，排序重播是靠呼叫端把整塊內容重建。**
+    //
+    // 換排序時呼叫端用 `key(世代) { … }` 換掉整塊內容（連同 `enabled` 的來源
+    // `notesEntrance` 一起），於是這裡的 `remember` 與那個 900ms 觀察窗全部重來
+    // ——與「重新進這一頁」走的是完全同一條路徑。這樣排序的觀感必然等於進頁，
+    // 不需要任何 `replayKey` 之類的第二套機制。
+    //
+    // **進場的位移與縮放只能是「最終位置的下方、比 1 小」，方向不可反。**
+    // 由上往下掉（起點在最終位置之上）會衝出卡片自己的格子，在瀑布流裡
+    // 直接蓋到隔壁那張，也會穿過頂欄——這兩點都是實機回報過的。
+    // 現在這個方向（+offset → 0、0.94 → 1）讓動畫過程永遠不會超過最終狀態，
+    // 所以重播期間任何一張卡都不可能壓到鄰居。
+    //
+    // **`enabled == false` 時必須完全沒有動畫殘留。**
+    // `remember { Animatable(if (enabled) 0f else 1f) }` 只在**第一次組合**時讀
+    // `enabled`；之後捲進來的項目若也從 0 開始播，`translationY` 會大於 0，
+    // 在 8dp 行距的瀑布流裡每一張都壓住下鄰。這道保險讓進度直接算成 1。
+    val p = if (enabled) progress.value else 1f
     Box(
         modifier = modifier
             .fillMaxWidth()

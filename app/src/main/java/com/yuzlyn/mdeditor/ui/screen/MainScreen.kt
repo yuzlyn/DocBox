@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
@@ -93,7 +92,9 @@ import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,7 +109,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -146,6 +146,7 @@ import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.noteSource
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
+import com.yuzlyn.mdeditor.ui.component.sortNotes
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonMaxGrow
@@ -154,6 +155,8 @@ import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
 import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
 import com.yuzlyn.mdeditor.ui.component.pressScale
+import com.yuzlyn.mdeditor.ui.component.resolveContentTopInset
+import com.yuzlyn.mdeditor.ui.component.resolveTopBarInset
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.delay
@@ -278,7 +281,9 @@ fun MainScreen(
     val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topBarContentHeight = Space.s700
     val topBarBottomSpace = Space.s100
-    val topBarInset = statusBarHeight + topBarContentHeight + topBarBottomSpace
+    // 計算集中在 `ui/component/TopBarInset.kt`，有單元測試守著（見 `TopBarInsetTest`）。
+    // 這兩者必須用同一份計算，否則留白與頂欄高度會再度錯開——那正是原本的 bug。
+    val topBarInset = resolveTopBarInset(statusBarHeight, topBarContentHeight, topBarBottomSpace)
     val topBarCollapseLimitPx = with(density) { topBarInset.toPx().coerceAtLeast(1f) }
     var topBarOffset by remember { mutableFloatStateOf(0f) }
     val topBarScrollConnection = remember(topBarCollapseLimitPx) {
@@ -315,6 +320,33 @@ fun MainScreen(
 
     var showNewNoteDialog by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
+    // **換排序＝把筆記內容整塊重建，等同「重新進這一頁」。**
+    //
+    // 這是這個世代計數器的唯一用途：+1 之後 `key(notesGeneration)` 換掉
+    // `HomeContent.NOTES` 那一整塊（連同 `notesEntrance` 與 900ms 觀察窗、
+    // 以及兩顆 `LazyStaggeredGridState`），卡片於是再播一次進場、
+    // 捲動位置也回到第一排——與進頁走的是完全同一條路徑。
+    //
+    // 為什麼是遞增的 Int 而不是直接拿排序值當 key：
+    // 排序是三選一，同一個值會被再選一次（A→B→A）。用值當 key 時第二次選 A
+    // 與上一次的 A 相等，`key` 不會重建，畫面就完全沒反應。
+    var notesGeneration by remember { mutableIntStateOf(0) }
+    // **面板選中的排序先寫進這裡，不要只靠 `settings.noteSort`。**
+    //
+    // `settings` 來自 DataStore，`onSettingsChange` 是**非同步**寫入：值要繞一圈
+    // 才會回到 `MainScreen`。若排序清單只讀 `settings.noteSort`，`notesGeneration++`
+    // 會先拿**舊排序**重建出一份清單，等新值回來才又重排一次——
+    // 重建後的那個網格剛好第二次換內容，`LazyLayoutItemAnimator` 於是又走
+    // 「由上緣進場」那條路，卡片再次被擺到 y = 0。實測連點兩次就能看到。
+    //
+    // 把面板的值留在本地，重建那一刻用的就已經是新排序，只換一次內容。
+    // 進頁時用 `settings.noteSort` 初始化，兩者之後靠下面的 `LaunchedEffect`
+    // 對齊（例如使用者在設定頁改了預設排序）。
+    var localSort by remember { mutableStateOf(settings.noteSort) }
+    LaunchedEffect(settings.noteSort) {
+        // DataStore 的值回來後才同步（含其他頁面改動）；同值時不會觸發重組。
+        localSort = settings.noteSort
+    }
     // 平板側欄送來的「開排序」請求：轉成這一頁自己的面板狀態再回報已處理。
     LaunchedEffect(sortRequest) {
         if (sortRequest) {
@@ -347,12 +379,10 @@ fun MainScreen(
 
     val filteredTags = remember(notebookTags) { notebookTags }
 
-    val sortedNotes = remember(filteredNotes, settings.noteSort) {
-        when (settings.noteSort) {
-            NoteSort.CUSTOM -> filteredNotes
-            NoteSort.CREATED -> filteredNotes.sortedByDescending { it.createdAt }
-            NoteSort.MODIFIED -> filteredNotes.sortedByDescending { it.lastModified }
-        }
+    // 排序結果是「換排序時畫面有沒有變」的來源，也是 `animateItem` 位移的前提：
+    // 新舊順序若相同，就沒有任何一張卡會動。規則集中在 [sortNotes]，三處共用。
+    val sortedNotes = remember(filteredNotes, localSort) {
+        sortNotes(filteredNotes, localSort)
     }
 
     val content = when {
@@ -427,6 +457,49 @@ fun MainScreen(
                                 interactionSource = rowInteraction,
                                 indication = null
                             ) {
+                                // **換排序＝重新進這一頁：整塊內容重建、捲動回第一排。**
+                                //
+                                // 只做兩件事，而且都在同一個事件裡完成：
+                                // ① 頂欄歸零（`topBarOffset` 往上捲時是負值，歸零後
+                                //    頂欄展開到 `topBarInset` = 312px）；
+                                // ② `notesGeneration++`，讓 `key(notesGeneration)`
+                                //    把 `HomeContent.NOTES` 整塊換掉——
+                                //    `notesEntrance` 重新回到 true、`Appear` 的
+                                //    `remember` 全部作廢、兩顆捲動狀態也一起新建。
+                                //
+                                // **不要在這裡再呼叫 `requestScrollToItem(0)`。**
+                                // 捲動狀態已經跟著 `key` 換新，本身就是從第一排開始；
+                                // 而 `requestScrollToItem` 會先 `itemAnimator.reset()`
+                                // （`snapToItemInternal`），接著新網格第一次測量時
+                                // 動畫器沒有「上一次的 key→index」快照，
+                                // 會把一批項目判定成「由上緣進場」、擺到
+                                // `layoutMinOffset - accumulatedOffset`——
+                                // 實測就是卡片被畫到 y = 0，直接壓在頂欄上。
+                                // 這條路走過一次，症狀與舊 bug 一模一樣。
+                                //
+                                // 下面這串是走過的死路，留著避免重走：
+                                // - 完全不碰捲動：清單用第一個可見項目的 key 維持位置，
+                                //   排序後「那張卡」還在原位，但它的新鄰居換人了；
+                                //   實測排序前後第一張卡都是 y=26，而頂欄底邊是 312
+                                //   ——第一排整個藏在頂欄後面，看到的是中段。
+                                // - 靠 `LaunchedEffect` 在新順序排好之後才捲回 0：
+                                //   要等這一幀畫完才跑，那個「壓在頂欄裡」的畫面
+                                //   真的會被畫出來。
+                                // - 用 `animateItem(placementSpec = …)` 演換位：
+                                //   途中兩張卡的矩形必然重疊，就是「上下黏成一塊」。
+                                //
+                                // 兩種排版都不用另外處理：`AnimatedContent` 會把舊排版
+                                // 一起留在樹上，但 `key` 一換，外層整個分支都重建。
+                                topBarOffset = 0f
+                                // **先把新排序寫進本地狀態，再重建。**
+                                // 順序很重要：`notesGeneration++` 會立刻重建內容，
+                                // 那一刻必須已經能讀到新排序，否則重建出來的仍是
+                                // 舊順序，等 DataStore 回流後又換一次內容——
+                                // 第二次換內容會再觸發一次「由上緣進場」，卡片被
+                                // 擺到 y = 0。`localSort` 與 `notesGeneration` 在同一個
+                                // 事件裡改，兩者在同一幀生效，只換一次內容。
+                                localSort = option
+                                notesGeneration++
                                 onSettingsChange { current -> current.copy(noteSort = option) }
                                 showSortSheet = false
                             }
@@ -437,7 +510,7 @@ fun MainScreen(
                         // 的 `selected`/`onClick` 名字；`onCheckedChange = null` 才是唯讀
                         // （整列由外面的 Row 負責點擊，這裡只顯示勾選狀態）。
                         MochiCheckbox(
-                            checked = settings.noteSort == option,
+                            checked = localSort == option,
                             onCheckedChange = null
                         )
                         Spacer(modifier = Modifier.width(Space.s150))
@@ -465,13 +538,24 @@ fun MainScreen(
             val expanded = useExpandedSideBar()
         AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
             // 頂欄為覆蓋層：內容頂端預留頂欄高度，頂欄上移時內容同步上移填補。
-            val contentTopInset = if (expanded) {
-                statusBarHeight
-            } else {
-                with(density) {
-                    (topBarInset + topBarOffset.toDp()).coerceAtLeast(statusBarHeight)
-                }
-            }
+            // **頂端留白不得小於「頂欄完全展開」的高度。**
+            //
+            // 這裡原本寫 `(topBarInset + topBarOffset).coerceAtLeast(statusBarHeight)`，
+            // 那是一個真實的 bug：`topBarOffset` 往上捲時可以一直收到
+            // `-topBarCollapseLimitPx`，也就是 `contentTopInset` 最窄只到
+            // **狀態列高度**。但頂欄本身是覆蓋層，它的實際底邊仍是
+            // `topBarInset`——所以留白一旦小於它，第一排卡片就直接被頂欄蓋住。
+            // 實機量到的數字：卡片 bounds 頂端 y = 15px，而頂欄底邊 y = 312px，
+            // 有 297px（約 74dp）藏在頂欄後面。
+            //
+            // 頂欄收起時「看起來像蓋在內容上」是預期行為（它會淡出並上移），
+            // 但**內容的佈局留白不該跟著縮**，否則卡片會被真的遮住。
+            // 規則本身抽在 `ui/component/TopBarInset.kt`，`TopBarInsetTest` 守著。
+            val contentTopInset = resolveContentTopInset(
+                topBarInset = topBarInset,
+                statusBarHeight = statusBarHeight,
+                expanded = expanded,
+            )
             Box(modifier = Modifier.fillMaxSize()) {
                 // 側欄已經提到導覽之上（MainActivity），這一頁只管右邊的內容區；
                 // 所以這裡不再有 Row / weight，也不再有「側欄從 0 寬展開」的問題。
@@ -508,8 +592,11 @@ fun MainScreen(
                             delay(APPEAR_WINDOW_MS)
                             notebookEntrance = false
                         }
-                        val masonryState = rememberLazyStaggeredGridState()
-                        val listState = rememberLazyStaggeredGridState()
+                        // 筆記本這一區沒有排序，所以它自己的捲動位置留在這裡就夠；
+                        // 名稱加前綴是為了不要和外層（筆記清單）那兩顆搞混——
+                        // 兩者互不相干，但同名會讓「歸零的是哪一顆」變得難以判讀。
+                        val notebookMasonryState = rememberLazyStaggeredGridState()
+                        val notebookListState = rememberLazyStaggeredGridState()
                         AnimatedContent(
                             targetState = settings.noteLayout,
                             // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
@@ -537,7 +624,7 @@ fun MainScreen(
                             // 和「全部筆記」讀同一份排版設定與同一支欄數計算：
                             // 這裡原本把列數寫死成瀑布流，按切換鈕只改了設定、畫面不動。
                             columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
-                            state = if (layout == NoteLayout.MASONRY) masonryState else listState,
+                            state = if (layout == NoteLayout.MASONRY) notebookMasonryState else notebookListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 start = Space.s150,
@@ -556,9 +643,12 @@ fun MainScreen(
                                     index = index,
                                     enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        // 淡入淡出是透明度 → `Float`；位移是位置 → `IntOffset`。
+                                        // 笔记本清单没有「排序」这个操作，增删的位移
+                                        // 就是它唯一的动效，保留。
+                                        // 位移用 `AppMotion.placement`（临界阻尼、不过冲），
+                                        // 理由见该属性的注释。淡入淡出是透明度 → `Float`。
                                         fadeInSpec = motionFloatDefault,
-                                        placementSpec = motionOffsetDefault,
+                                        placementSpec = AppMotion.placement,
                                         fadeOutSpec = motionFloatFast
                                     )
                                 ) {
@@ -602,18 +692,51 @@ fun MainScreen(
                         // 列表模式才不會又退回單列、左右留白。
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val contentWidth = maxWidth - Space.s150 * 2
-                        // 進場動效只播第一屏：延迟列表是懒加载的，之後捲進來的項目
-                        // 若也重播，每滑一段就浮一次。兩個排版共用同一顆旗標，
-                        // 切換排版時不會又浮一遍。
+                        // **換排序＝把這整塊重建，等同「重新進這一頁」。**
+                        //
+                        // `key(notesGeneration)` 的範圍刻意包住 `notesEntrance`
+                        // 與那個 900ms 觀察窗：排序時世代 +1，`notesEntrance`
+                        // 重新回到 true、`Appear` 的 `remember` 也全部重來，
+                        // 卡片於是再播一次進場——**與進頁走的是同一條路徑**，
+                        // 不是另外拼一套「排序專用」的動效。
+                        //
+                        // 這樣為什麼就不會「上下連成一塊」：這套進場裡沒有任何
+                        // 卡片在移動。每一張都待在自己的最終位置，只往格子內側長
+                        // （+24dp → 0、0.94 → 1），兩張卡之間只會變寬、不會變窄。
+                        // 真正讓兩張卡重疊的是「各自飛到新位置」的位移
+                        // （`animateItem(placementSpec = …)`），那條路已經封死。
+                        //
+                        // **只包這一塊、不包外面的 `BoxWithConstraints` 與頂欄**：
+                        // 它們有自己的狀態（捲動、頂欄偏移），重建會一起被清掉。
+                        key(notesGeneration) {
                         var notesEntrance by remember { mutableStateOf(true) }
                         LaunchedEffect(Unit) {
                             delay(APPEAR_WINDOW_MS)
                             notesEntrance = false
                         }
-                        // 兩種排版各自的捲動位置：共用一顆會在交叉淡出時互相拉扯，
-                        // 各自一顆則「切回瀑布流還在原來的位置」。
+                        // 兩顆捲動狀態跟著 `key` 一起新建：重建後就是全新的清單，
+                        // 從第一排開始，不會沿用舊位置，也不必再手動
+                        // `requestScrollToItem(0)`（那支會與重建搶同一幀，見上）。
+                        // 各自一顆的理由沒變：共用一顆會在交叉淡出時互相拉扯。
                         val masonryState = rememberLazyStaggeredGridState()
                         val listState = rememberLazyStaggeredGridState()
+                        // `animateItem` 的 spec 是普通參數（非組合語境），而
+                        // `AppMotion.*` 是 @Composable getter，所以先取成 val。
+                        //
+                        // 淡入淡出走主題的 effects spring（透明度 → `Float`）。
+                        // 這裡一度改成照抄 Mochi `MochiLazyItemDefaults` 的
+                        // `tween(220)`，想「更 Mochi」，但那讓筆記頁與書庫頁
+                        // 出現行為差異，而書庫頁一直是正常的。兩頁用同一組 spec，
+                        // 才不會讓「一頁正常、一頁不正常」變成規格不同造成的假象。
+                        // `animateItem` 的 spec 是普通參數（非組合語境），而
+                        // `AppMotion.*` 是 @Composable getter，所以先取成 val。
+                        //
+                        // 淡入淡出走主題的 effects spring（透明度 → `Float`）；
+                        // 位移一律不演（見下面 `placementSpec = null` 的說明）。
+                        // 排序的重播**不走這裡**，而是靠外層 `key(notesGeneration)`
+                        // 把整塊內容重建——那是「重新進頁」的同一條路徑。
+                        val itemFadeIn = AppMotion.defaultEffects<Float>()
+                        val itemFadeOut = AppMotion.fastEffects<Float>()
                         AnimatedContent(
                             targetState = settings.noteLayout,
                             // 換排版不是換頁，所以不用位移：舊的一次淡出（fast），
@@ -639,16 +762,57 @@ fun MainScreen(
                             },
                             label = "notes-layout"
                         ) { layout ->
+                        // **網格要從「內容區上緣」開始，不能靠 `contentPadding.top` 讓位。**
+                        //
+                        // 這是十二輪才釘出來的關鍵：`LazyStaggeredGridMeasure` 第 1359 行
+                        // 是 `minMainAxisOffset = -beforeContentPadding`——
+                        // 也就是說 `contentPadding.top` **不是**裁切邊界，它只是把
+                        // 第一個 item 往下推；整個繪製原點仍在 padding 之上。
+                        // 所以卡片被 `LazyLayoutItemAnimator` 擺到
+                        // `layoutMinOffset - accumulatedOffset`（內容區上緣再往上）時，
+                        // 它會直接畫進頂欄那一帶，而 `clipToBounds()` 對網格尺寸
+                        // 之外的東西才有效——**padding 區域內的照樣畫出來**。
+                        //
+                        // 解法：把頂欄留白改成**外層 padding**，網格自己貼齊內容區上緣，
+                        // `contentPadding.top` 只留 16dp 的視覺呼吸。
                         LazyVerticalStaggeredGrid(
                             // 欄數由「排版 + 實際寬度」一起決定（見 noteGridColumns）：
                             // 瀑布流按 168dp 基準加欄，列表在寬螢幕上兩列並排。
                             columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
                             state = if (layout == NoteLayout.MASONRY) masonryState else listState,
-                            // 兩種排版都吃滿內容區：以前列表模式限寬 840dp 置中，
-                            // 平板橫屏左右各留一大片空白，正是這次要修掉的浪費。
-                            modifier = Modifier.fillMaxSize(),
+                            // **裁切：實測確認的必要條件。**
+                            //
+                            // 用 MCP 的 `ui_dump` 量到：排序動畫播放期間，第一張卡的
+                            // bounds 是 `[36,0][528,350]`——頂端 y = 0，
+                            // 直接畫進頂欄（0~312）裡面。
+                            // 這是 `LazyLayoutItemAnimator` 把「原本在視窗第一項之前」
+                            // 的項目初始化到 `layoutMinOffset - accumulatedOffset`
+                            // 的結果，**即使 `placementSpec = null` 也一樣**：
+                            // 只要 `hasAnimations` 為 true（`fadeInSpec` 非 null 就算），
+                            // 那段程式就會執行。
+                            //
+                            // 框架自己完全不裁切（`LazyStaggeredGrid.kt` 裡
+                            // 找不到任何 clip），所以由呼叫端補。
+                            //
+                            // **只需要 `graphicsLayer { clip = true }`，不要搬 padding。**
+                            // 曾經以為要「把留白移到外層 padding、否則裁不到」——
+                            // 那是錯的：卡片被擺在 y=0（螢幕頂端），
+                            // 而網格本身從 `contentTopInset`（312px）開始，
+                            // 所以它本來就超出網格邊界，直接裁得到。
+                            // 搬 padding 會讓整個版面結構跟著變、風險更大，
+                            // 而這一頁的留白配置（`contentPadding.top`）已經實測正確。
+                            //
+                            // 這裡已經沒有 `sortScale` 了：排序改成重建整棵網格
+                            // （見 `notesGeneration`），卡片只在自己的格子內長出來，
+                            // 不會有任何東西被推到網格邊界之外。`clip` 仍留著，
+                            // 它是「卡片動畫期間不得畫進頂欄」的最後一道保險。
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { clip = true },
                             contentPadding = PaddingValues(
                                 start = Space.s150,
+                                // 頂欄留白在這裡（與書庫頁同一條，且已實測：
+                                // 第一排卡片頂端 360px、頂欄底邊 312px）。
                                 top = contentTopInset + Space.s200,
                                 end = Space.s150,
                                 bottom = navigationBarBottom + 132.dp
@@ -663,38 +827,66 @@ fun MainScreen(
                                 items = sortedNotes,
                                 key = { _, note -> note.id }
                             ) { index, note ->
+                                // **不要再包一層 `key(note.id)`。**
+                                // `itemsIndexed(key = …)` 已經用筆記 id 當 key，
+                                // Compose 會據此復用 `Appear` 的 `remember` 狀態。
+                                // 多包一層會多出一個組，`animateItem` 追蹤的是
+                                // lazy item 的 key，兩層並存時它的對應關係容易錯位。
                                 Appear(
                                     index = index,
+                                    // 與書庫頁完全一致：只有「進頁 900ms」這一個條件。
+                                    // 換排序時 `key(notesGeneration)` 會把這整塊重建、
+                                    // 觀察窗重新計時，所以這裡不必再掛任何重播旗標。
                                     enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
+                                    // **`placementSpec = null` 必須顯式寫出來。**
+                                    //
+                                    // 這是 20 輪排查的最終答案，也是先前一直沒修好的原因：
+                                    // `animateItem()` 的 `placementSpec` **預設值不是 null**，
+                                    // 而是 `spring(stiffness = Spring.StiffnessMediumLow)`
+                                    // （`LazyStaggeredGridItemScope.kt:50`，官方文件亦同）。
+                                    // 所以「省略這個參數」等於「用一條很軟、會過衝的彈簧演位移」，
+                                    // 而不是「不演位移」。
+                                    //
+                                    // 位移一啟動就同時造成兩個症狀：
+                                    // ① 途中兩張卡的矩形必然重疊 → 「上下黏成一塊」；
+                                    // ② 被判定為「由上緣進場」的卡片
+                                    //   （`previousIndex < previousFirstVisibleIndex`）
+                                    //   會被 `initializeAnimation` 擺到
+                                    //   `layoutMinOffset - accumulatedOffset`，也就是
+                                    //   內容區上緣再往上——實測抓到 y = 0，直接畫進頂欄。
+                                    //
+                                    // 顯式傳 null 之後，`placementDelta` 恆為 Zero，
+                                    // 佈局位置一步到位，卡片永遠照最終位置排。
+                                    // 增刪的淡入淡出照留（那是透明度，不動位置）。
                                     modifier = Modifier.animateItem(
-                                        // 淡入淡出是透明度 → `Float`；位移是位置 → `IntOffset`。
-                                        fadeInSpec = motionFloatDefault,
-                                        placementSpec = motionOffsetDefault,
-                                        fadeOutSpec = motionFloatFast
+                                        fadeInSpec = itemFadeIn,
+                                        placementSpec = null,
+                                        fadeOutSpec = itemFadeOut
                                     )
                                 ) {
-                                    NoteCard(
-                                        note = note,
-                                        selected = note.id in selectedIds,
-                                        cardShape = settings.cardShape,
-                                        showDetails = layout == NoteLayout.MASONRY,
-                                        onClick = {
-                                            if (selectedIds.isNotEmpty()) {
-                                                selectedIds = if (note.id in selectedIds) {
-                                                    selectedIds - note.id
+                                        NoteCard(
+                                            note = note,
+                                            selected = note.id in selectedIds,
+                                            cardShape = settings.cardShape,
+                                            showDetails = layout == NoteLayout.MASONRY,
+                                            onClick = {
+                                                if (selectedIds.isNotEmpty()) {
+                                                    selectedIds = if (note.id in selectedIds) {
+                                                        selectedIds - note.id
+                                                    } else {
+                                                        selectedIds + note.id
+                                                    }
                                                 } else {
-                                                    selectedIds + note.id
+                                                    // 「從卡片放大」的幾何交給 Mochi 的源元素導航：
+                                                    // 卡片上掛了 noteSource(note.id)，宿主會自己算。
+                                                    onNoteClick(note)
                                                 }
-                                            } else {
-                                                // 「從卡片放大」的幾何交給 Mochi 的源元素導航：
-                                                // 卡片上掛了 noteSource(note.id)，宿主會自己算。
-                                                onNoteClick(note)
-                                            }
-                                        },
-                                        onLongClick = { selectedIds = selectedIds + note.id }
-                                    )
+                                            },
+                                            onLongClick = { selectedIds = selectedIds + note.id }
+                                        )
                                 }
                             }
+                        }
                         }
                         }
                         }

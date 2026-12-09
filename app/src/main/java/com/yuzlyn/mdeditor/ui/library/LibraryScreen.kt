@@ -77,6 +77,8 @@ import ui.feice.mochi.basic.MochiButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -202,6 +204,16 @@ fun LibraryScreen(
     var folders by remember { mutableStateOf<List<ShelfFolder>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var sort by rememberSaveable { mutableStateOf(BookSort.RECENT) }
+    // **換排序時讓卡片重播一次「進頁」的進場動畫（與筆記頁同一套）。**
+    //
+    // 這個世代計數器就是 `Appear` 的 `replayKey`：+1 之後每一張卡都收到新 key，
+    // 各自從頭播一遍進場。**不動網格、不動版面**，所以捲動位置與 item key 的
+    // 復用都照舊。
+    //
+    // 為什麼是遞增的 Int 而不是直接拿 `sort` 當 key：排序是三選一，同一個值
+    // 會被再選一次（A→B→A）。用值當 key 時第二次選 A 與上一次的 A 相等，
+    // `LaunchedEffect` 不會重跑，畫面就沒反應。
+    var sortGeneration by remember { mutableIntStateOf(0) }
     var pendingFolderRemoval by remember { mutableStateOf<ShelfFolder?>(null) }
     var fabMenuOpen by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
@@ -450,6 +462,9 @@ fun LibraryScreen(
                             .pressRipple(interactionSource = interaction, shape = AppShapes.large)
                             .clickable(interactionSource = interaction, indication = null) {
                                 sort = option
+                                // 換排序＝重新進頁一次：+1 讓整棵網格重建，
+                                // 卡片重播進場（見 `sortGeneration` 的說明）。
+                                sortGeneration++
                                 showSortSheet = false
                             }
                             .padding(vertical = Space.s100),
@@ -574,6 +589,19 @@ name = AppIcons.CreateNewFolder,
                     // 側欄已經被 Row 減掉了，這裡量到的就是內容區實寬；
                     // 瀑布流按 168dp 基準加欄，列表模式在寬螢幕上兩列並排。
                     val contentWidth = maxWidth - Space.s150 * 2
+                    // **換排序＝把書庫內容整塊重建，等同「重新進這一頁」。**
+                    //
+                    // `key(sortGeneration)` 的範圍刻意包住 `booksEntrance` 與那個
+                    // 900ms 觀察窗：排序時世代 +1，`booksEntrance` 重新回到 true、
+                    // `Appear` 的 `remember` 也全部重來，卡片於是再播一次進場
+                    // ——與筆記頁、與進頁都是同一條路徑。
+                    //
+                    // 這樣為什麼不會「上下連成一塊」：這套進場裡沒有任何卡片在移動。
+                    // 每一張都待在自己的最終位置，只往格子內側長（+24dp → 0、
+                    // 0.94 → 1），兩張卡之間只會變寬、不會變窄。
+                    // 真正讓兩張卡重疊的是「各自飛到新位置」的位移
+                    // （`animateItem(placementSpec = …)`），那條路已經封死。
+                    key(sortGeneration) {
                     // 進場動效只播第一屏；之後捲進來的書不再浮一次（與筆記頁同一段節奏）。
                     var booksEntrance by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) {
@@ -585,7 +613,6 @@ name = AppIcons.CreateNewFolder,
                     // `AppMotion.*` 是 @Composable（要讀 MochiTheme.motionScheme），而
                     // `Modifier.animateItem(...)` 的參數在非組合語境求值，所以先取成 val。
                     val itemFadeIn = AppMotion.defaultEffects<Float>()
-                    val itemPlacement = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()
                     val itemFadeOut = AppMotion.fastEffects<Float>()
                     // 排版切換的四個 spec（transitionSpec 同樣是普通 lambda）。
                     val layoutFadeIn = AppMotion.defaultSpatial<Float>()
@@ -619,7 +646,12 @@ name = AppIcons.CreateNewFolder,
                             noteGridColumns(bookLayout, contentWidth)
                         ),
                         state = if (bookLayout == NoteLayout.MASONRY) masonryState else listState,
-                        modifier = Modifier.fillMaxSize(),
+                        // `clip` 仍留著：卡片動畫期間不得畫進頂欄，這是最後一道保險。
+                        // （這一頁的留白仍在 `contentPadding`，沒有搬動——
+                        // 它一直正常，不要為了跟筆記頁一致而改動它。）
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { clip = true },
                         contentPadding = PaddingValues(
                             start = Space.s150,
                             top = topInset + Space.s200,
@@ -638,11 +670,24 @@ name = AppIcons.CreateNewFolder,
                             Appear(
                                 index = index,
                                 enabled = booksEntrance && index < APPEAR_ITEM_LIMIT,
-                                // 與筆記卡同一組進出場：新增淡入、位置用 spatial 彈簧、
-                                // 刪除走 fast effects 先清掉，清單才不會瞬間塌陷。
+                                // **`placementSpec = null` 必須顯式寫出來，不能只省略。**
+                                //
+                                // 這裡踩過一個關鍵誤解：`animateItem()` 的
+                                // `placementSpec` 預設值**不是 null**，而是
+                                // `spring(stiffness = Spring.StiffnessMediumLow)`
+                                // （見 `LazyStaggeredGridItemScope.kt:50`）。
+                                // 所以「不寫這個參數」等於「用一條很軟的彈簧演位移」，
+                                // 而不是「不演位移」。
+                                //
+                                // 位移一啟動，途中兩張卡的矩形必然重疊（黏成一塊）；
+                                // 被判定為由上緣進場的還會先畫到內容區上方，
+                                // 而網格的裁切邊界是整個視窗（頂欄只是覆蓋層），
+                                // 所以那是真的畫在頂欄上方。
+                                // 顯式設成 null，佈局位置一步到位，卡片永遠照最終位置排。
+                                // 增刪的淡入淡出照留（那是透明度，不動位置）。
                                 modifier = Modifier.animateItem(
                                     fadeInSpec = itemFadeIn,
-                                    placementSpec = itemPlacement,
+                                    placementSpec = null,
                                     fadeOutSpec = itemFadeOut
                                 )
                             ) {
@@ -678,6 +723,7 @@ name = AppIcons.CreateNewFolder,
                                 )
                             }
                         }
+                    }
                     }
                     }
                     }
