@@ -614,6 +614,11 @@ class MainActivity : ComponentActivity() {
                                     val notebookTags = liveNotebookTags.value
                                     val profile = liveProfile.value
                                     val hasFolderSelected = liveFolder.value
+                                    // 平板的右窗格用一般側推開筆記，不做「從卡片長大」的源元素
+                                    // 形變：那條轉場的容器會掃過右邊那張卡，把它切出一道硬邊
+                                    // （2560×1600 實測；1280×800 也重現，窗格越寬越明顯）。
+                                    // 這裡在組合範圍內讀，轉屏會跟著重算。
+                                    val morphFromCard = !useExpandedSideBar()
                                     val isImporting = liveImporting.value
                                     val importError = liveImportError.value
                                     // 讀到之前先按預設渲染：DataStore 正常是幾十毫秒，
@@ -710,11 +715,26 @@ class MainActivity : ComponentActivity() {
                                                         // 走 Mochi 的源元素導航：來源 key 就是卡片上
                                                         // `noteSource(key)` 掛的那個 id，Mochi 靠它把
                                                         // 「哪張卡」和「打開哪一頁」配對。
+                                                        //
+                                                        // **平板不這樣開。** 源元素形變的載體是「容器從
+                                                        // 卡片長大」，它會一路掃過右邊那張卡：實測
+                                                        // 2560×1600 時容器從 380px 長到 2016px，隔壁卡片
+                                                        // 被切出一道硬邊（回報的「第二張卡片被截」）。
+                                                        // 這是形變本身的幾何，不是排版錯——同一份程式在
+                                                        // 1280×800 手機窗格也重現，只是窗格越寬越明顯。
+                                                        // 平板的右窗格本來就是「換一頁」的容器，走一般
+                                                        // 側推更乾淨；手機保留「從卡片放大」。
+                                                        // 用上面在組合範圍讀到的 `morphFromCard`：
+                                                        // 手機（false）才傳來源 key，平板走一般推入。
                                                         noteNavigator.push(
                                                             route = MochiRoutes.encode(
                                                                 NoteEditor(note.id)
                                                             ),
-                                                            from = note.id
+                                                            from = if (morphFromCard) {
+                                                                note.id
+                                                            } else {
+                                                                null
+                                                            }
                                                         )
                                                     },
                                                     onCreateNewNote = { title, tag ->
