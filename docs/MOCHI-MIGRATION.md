@@ -446,9 +446,24 @@ exit  = fadeOut(fastEffects)    + slideOutHorizontally(fastSpatial) { it }
    **不需要**再從外面補 `fillMaxSize`；當初在外層反覆包 `Box(fillMaxSize)` 反而把
    約束撐成「內容尺寸」。`AppNavHost` 現在一個 modifier 都不傳、content 直接回傳頁面。
 
-現在是：`Box { Row { if (wideSidebar) HomeSideBar(…); Box(weight(1f)) { AppNavHost(…) } } }`，
+現在是：`Box { Row { if (wideSidebar) HomeSideBar(…); Box(weight(1f).clipToBounds()) { AppNavHost(…) } } }`，
 沉浸頁（編輯器／閱讀器／PDF）的畫布就是右窗格。側欄不再因導航而卸載，首頁網格
 也就不再重排——手機（`wideSidebar == false`）走的是同一條 `Row`，只是少了側欄那一個子節點。
+
+**右窗格必須 `clipToBounds()`（這條是裝機量出來的，不是保險）。**
+
+Mochi 的側推把「下面那一頁」往左推 `0.3 × 窗格寬`（實測 605px）。宿主只佔右窗格時，
+那一頁被推出的部分會**畫到側欄上**，而且它自己的
+`pointerInput`（`MochiNavHost.kt:436`，註解寫「整页都算命中」）也一起壓在側欄上面：
+
+| 症狀 | 量測 |
+|---|---|
+| 設定頁上側欄「看起來正常但整條點不動」 | 依序點 全部筆記／書庫／說明／搜尋鈕／頭像，`dumpsys gfxinfo` 的 `Total frames` 完全不變（一帧都沒重繪）；點右窗格內容立刻 +87 |
+| 轉場時首頁卡片從側欄底下冒出來 | 關掉慢速動畫抓幀：側欄區像素被下層頁蓋掉 |
+
+補上 `.clipToBounds()` 後同一組量測：側欄區像素在整個轉場中固定 `(36,43,39)`（就是
+`surfaceContainer`），點側欄 `Total frames` 立刻增加。**不要**用 `zIndex` 或把側欄
+畫到最後去繞：那只是讓側欄贏了命中測試，下層頁仍然在畫到側欄上。
 
 ---
 

@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -584,7 +585,20 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        // `clipToBounds()` 不是裝飾，是**必須**的：
+                        //
+                        // Mochi 的側推會把「下面那一頁」往左推 0.3×窗格寬（實測 605px）。
+                        // 宿主現在只佔右窗格，那一頁被推出去的部分就會**畫到側欄上**，
+                        // 更糟的是它自己的 `pointerInput`（MochiNavHost.kt:436「整页都算命中」）
+                        // 也跟著壓在側欄上面——側欄看起來正常，卻整條點不動
+                        // （實測：設定頁上點全部筆記／書庫／說明／搜尋／頭像，一帧都不重繪）。
+                        // 裁在窗格邊界上之後，畫與命中都回到右窗格裡。
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clipToBounds()
+                        ) {
                         // 側欄在位時，頁面頂欄的返回箭頭由 BackNavigationIcon 自己收起。
                         CompositionLocalProvider(LocalSideBarPresent provides sidebarShown) {
                     AppNavHost(
