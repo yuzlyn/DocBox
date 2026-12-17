@@ -519,8 +519,8 @@ class ApiServer(
             "md", "markdown" -> NoteExportFormat.MARKDOWN
             "txt", "text", "plain" -> NoteExportFormat.TEXT
             "docx", "word" -> NoteExportFormat.WORD
-            "pdf" -> NoteExportFormat.PDF
-            "png", "image", "img" -> NoteExportFormat.IMAGE
+            "pdf", "png", "image", "img" ->
+                throw ApiException(400, "BAD_FORMAT", "PDF/PNG 由桌面端前端渲染，后端不支持：$raw")
             else -> runCatching { NoteExportFormat.valueOf(raw.trim().uppercase()) }.getOrElse {
                 throw ApiException(400, "BAD_FORMAT", "不支持的导出格式：$raw")
             }

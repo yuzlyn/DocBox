@@ -115,8 +115,12 @@ curl http://127.0.0.1:8765/api/health
 | GET | `/api/stats?from=&to=` | 阅读统计（总量 / 排行 / 热力图） |
 | POST | `/api/stats/record` | 记录一次事件（`{kind, key, name, value}`） |
 | DELETE | `/api/stats` | 清空统计 |
-| GET/POST/DELETE | `/api/fonts` | 字体库 |
-| GET/POST/DELETE | `/api/backgrounds` | 背景图库 |
+| GET | `/api/fonts` | 字体库（文件列表 + 元数据 + 系统字体） |
+| POST | `/api/fonts/import` | 导入字体（`{path}`） |
+| DELETE | `/api/fonts/item?file=` | 删除字体 |
+| GET | `/api/backgrounds` | 背景图库（文件列表 + 元数据） |
+| POST | `/api/backgrounds/import` | 导入背景图（`{path}`） |
+| DELETE | `/api/backgrounds/item?path=` | 删除背景图 |
 
 ## 从手机版移植了什么
 
