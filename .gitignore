@@ -14,3 +14,6 @@ local.properties
 # 桌面后端产物
 desktop-backend/.gradle/
 desktop-backend/build/
+
+# 本地推进文档（不入库）
+PROJECT_GUIDE.md

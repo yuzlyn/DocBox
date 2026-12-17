@@ -106,8 +106,13 @@ class NoteStore(private val database: Database) {
     }
 
     fun delete(id: String) {
-        database.withConnection { connection ->
+        database.transaction { connection ->
             connection.prepareStatement("DELETE FROM notes WHERE id = ?").use { ps ->
+                ps.setString(1, id)
+                ps.executeUpdate()
+            }
+            // 与手机版一致：删笔记时连同草稿一起删掉，避免留下孤儿草稿
+            connection.prepareStatement("DELETE FROM note_drafts WHERE note_id = ?").use { ps ->
                 ps.setString(1, id)
                 ps.executeUpdate()
             }

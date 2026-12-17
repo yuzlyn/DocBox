@@ -90,15 +90,147 @@ class Database(config: DatabaseConfig) : Closeable {
 /**
  * 把 schema.sql 拆成单条语句。
  *
- * 只支持“`--` 独占一行”的注释写法（schema.sql 遵守这个约定），
- * 字符串常量里不出现分号，因此按分号切分是安全的。
+ * 除了普通建表语句，还要兼容课程实验里常见的视图、触发器和存储过程：
+ * - `--`、`#` 行注释与斜杠星号块注释不参与分句；
+ * - 单引号/双引号/反引号内的分号、注释符号原样保留；
+ * - 支持 mysql 客户端的 `DELIMITER $$` 指令；
+ * - 没有写 DELIMITER 时，按 `BEGIN/CASE ... END` 嵌套识别存储程序体，
+ *   不会把程序体内部的 `;` 误当成分句符。
  */
-internal fun sqlStatements(sql: String): List<String> =
-    sql.split(';')
-        .map { chunk ->
-            chunk.lines()
-                .filterNot { it.trimStart().startsWith("--") }
-                .joinToString("\n")
-                .trim()
+internal fun sqlStatements(sql: String): List<String> {
+    val statements = mutableListOf<String>()
+    val current = StringBuilder()
+    var delimiter = ";"
+    var depth = 0
+    var i = 0
+    var lineStart = true
+
+    fun flush() {
+        val text = current.toString().trim()
+        if (text.isNotEmpty()) statements += text
+        current.clear()
+        depth = 0
+    }
+
+    while (i < sql.length) {
+        // DELIMITER 指令必须独占一行，且只出现在两条语句之间
+        if (lineStart && current.isBlank()) {
+            val lineEnd = sql.indexOf('\n', i).let { if (it < 0) sql.length else it }
+            val line = sql.substring(i, lineEnd)
+            val directive = DELIMITER_LINE.matchEntire(line)
+            if (directive != null) {
+                delimiter = directive.groupValues[1]
+                current.clear()
+                i = if (lineEnd < sql.length) lineEnd + 1 else lineEnd
+                lineStart = true
+                continue
+            }
         }
-        .filter { it.isNotEmpty() }
+        val c = sql[i]
+
+        // 行注释：-- 或 #（引号内不会走到这里）
+        if ((c == '-' && i + 1 < sql.length && sql[i + 1] == '-' &&
+                (i + 2 >= sql.length || sql[i + 2].isWhitespace())) ||
+            c == '#'
+        ) {
+            while (i < sql.length && sql[i] != '\n') i++
+            continue
+        }
+
+        // 块注释
+        if (c == '/' && i + 1 < sql.length && sql[i + 1] == '*') {
+            val end = sql.indexOf("*/", i + 2)
+            i = if (end < 0) sql.length else end + 2
+            continue
+        }
+
+        // 自定义分隔符（例如 DELIMITER $$）
+        if (delimiter != ";" && sql.startsWith(delimiter, i)) {
+            flush()
+            i += delimiter.length
+            lineStart = false
+            continue
+        }
+
+        // 引号内的内容原样保留，不参与分句；支持反斜线与连续引号转义
+        if (c == '\'' || c == '"' || c == '`') {
+            val quote = c
+            current.append(c)
+            i++
+            while (i < sql.length) {
+                val ch = sql[i]
+                current.append(ch)
+                i++
+                if (ch == '\\' && quote != '`' && i < sql.length) {
+                    current.append(sql[i])
+                    i++
+                    continue
+                }
+                if (ch == quote) {
+                    if (i < sql.length && sql[i] == quote) {
+                        current.append(sql[i])
+                        i++
+                        continue
+                    }
+                    break
+                }
+            }
+            lineStart = false
+            continue
+        }
+
+        // 默认分号：只有在存储程序体之外才分句
+        if (c == ';' && delimiter == ";" && depth == 0) {
+            flush()
+            i++
+            lineStart = false
+            continue
+        }
+
+        // 追踪 BEGIN / CASE ... END，允许触发器、存储过程不写 DELIMITER
+        if (c.isLetter() || c == '_') {
+            val start = i
+            while (i < sql.length && (sql[i].isLetterOrDigit() || sql[i] == '_')) i++
+            val word = sql.substring(start, i)
+            current.append(word)
+            when (word.uppercase()) {
+                "BEGIN", "CASE" -> depth++
+                "END" -> {
+                    val next = nextSqlWord(sql, i).uppercase()
+                    // END IF / END LOOP / END WHILE / END REPEAT 结束的是控制结构，不是 BEGIN/CASE 块
+                    if (next !in NON_BLOCK_END) depth = (depth - 1).coerceAtLeast(0)
+                    if (next == "CASE") {
+                        // 跳过 END CASE 的 CASE，避免被主循环再算一次 CASE
+                        while (i < sql.length && sql[i].isWhitespace()) {
+                            current.append(sql[i])
+                            i++
+                        }
+                        val wordStart = i
+                        while (i < sql.length && (sql[i].isLetterOrDigit() || sql[i] == '_')) i++
+                        current.append(sql.substring(wordStart, i))
+                    }
+                }
+            }
+            lineStart = false
+            continue
+        }
+
+        if (c == '\n') lineStart = true else lineStart = false
+        current.append(c)
+        i++
+    }
+    flush()
+    return statements
+}
+
+private val DELIMITER_LINE = Regex("""^\s*DELIMITER\s+(\S+)\s*$""", RegexOption.IGNORE_CASE)
+private val NON_BLOCK_END = setOf("IF", "LOOP", "WHILE", "REPEAT")
+
+/** 读取 [pos] 之后的下一个单词（跳过空白），用于判断 `END` 后面跟的是结构名还是另一个词。 */
+private fun nextSqlWord(sql: String, pos: Int): String {
+    var i = pos
+    while (i < sql.length && sql[i].isWhitespace()) i++
+    val start = i
+    while (i < sql.length && (sql[i].isLetterOrDigit() || sql[i] == '_')) i++
+    return sql.substring(start, i)
+}
