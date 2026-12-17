@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     初始化或升级 DocBox 桌面端 MySQL 数据库。
 
