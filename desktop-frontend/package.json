@@ -1,0 +1,33 @@
+{
+  "name": "docbox-desktop",
+  "productName": "DocBox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "dev": "vite",
+    "test": "npm run build && playwright test",
+    "test:electron": "npm run build && node smoke.mjs",
+    "icons": "node scripts/icons.mjs"
+  },
+  "dependencies": {
+    "@fluentui/react-icons": "^2.0.348",
+    "dompurify": "^3.5.1",
+    "html-to-image": "^1.11.13",
+    "marked": "^18.4.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
