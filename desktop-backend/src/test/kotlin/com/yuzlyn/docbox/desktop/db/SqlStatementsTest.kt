@@ -1,7 +1,9 @@
 package com.yuzlyn.docbox.desktop.db
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SqlStatementsTest {
 
@@ -102,5 +104,57 @@ class SqlStatementsTest {
         assertEquals(2, statements.size)
         assertEquals(true, statements[0].contains("END CASE;"))
         assertEquals("SELECT 2", statements[1])
+    }
+
+    @Test
+    fun parsesActualSchemaSqlWithAuditTableAndVersion2() {
+        val sql = javaClass.classLoader.getResourceAsStream("db/schema.sql")
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.use { it.readText() }
+            ?: error("classpath 中缺少 db/schema.sql")
+
+        val statements = sqlStatements(sql)
+        assertTrue(statements.any { it.contains("CREATE TABLE IF NOT EXISTS db_audit_log") })
+        assertTrue(statements.any { it.contains("INSERT IGNORE INTO schema_version") && it.contains("(2,") })
+    }
+
+    @Test
+    fun parsesActualAdvancedSqlWithoutSplittingRoutineBodies() {
+        val file = File("scripts/sql/advanced.sql")
+        assertTrue("缺少 scripts/sql/advanced.sql", file.exists())
+
+        val statements = sqlStatements(file.readText(Charsets.UTF_8))
+        assertTrue(statements.none { it.startsWith("DELIMITER", ignoreCase = true) })
+
+        val expectedObjects = listOf(
+            "CREATE PROCEDURE _docbox_add_check",
+            "CREATE PROCEDURE _docbox_add_index",
+            "CREATE PROCEDURE _docbox_drop_index",
+            "CREATE OR REPLACE VIEW v_book_shelf",
+            "CREATE OR REPLACE VIEW v_note_draft_overview",
+            "CREATE OR REPLACE VIEW v_stats_daily_summary",
+            "CREATE OR REPLACE VIEW v_notebook_tag_stats",
+            "CREATE TRIGGER trg_book_folders_after_delete",
+            "CREATE TRIGGER trg_reading_progress_before_insert",
+            "CREATE TRIGGER trg_reading_progress_before_update",
+            "CREATE TRIGGER trg_notes_before_update",
+            "CREATE PROCEDURE sp_record_stat",
+            "CREATE PROCEDURE sp_search_notes",
+            "CREATE PROCEDURE sp_delete_note_with_audit",
+            "CREATE FUNCTION fn_note_tag_count"
+        )
+        expectedObjects.forEach { marker ->
+            assertTrue("未找到完整语句：$marker", statements.any { it.contains(marker) })
+        }
+
+        val routineStatements = statements.filter {
+            it.startsWith("CREATE PROCEDURE") ||
+                it.startsWith("CREATE TRIGGER") ||
+                it.startsWith("CREATE FUNCTION")
+        }
+        assertEquals(11, routineStatements.size)
+        routineStatements.forEach { stmt ->
+            assertTrue("存储程序/触发器被提前截断：$stmt", stmt.endsWith("END"))
+        }
     }
 }
