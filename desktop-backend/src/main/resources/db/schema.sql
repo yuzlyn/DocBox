@@ -184,3 +184,17 @@ CREATE TABLE IF NOT EXISTS note_backgrounds (
     added_at  BIGINT        NOT NULL,
     PRIMARY KEY (file_name)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- v2：新增 db_audit_log（由触发器 / 存储过程写入的关键变更审计表）
+CREATE TABLE IF NOT EXISTS db_audit_log (
+    id          BIGINT        NOT NULL AUTO_INCREMENT,
+    table_name  VARCHAR(64)   NOT NULL,
+    action_type VARCHAR(16)   NOT NULL,
+    record_key  VARCHAR(255)  NOT NULL,
+    detail      VARCHAR(1024) NOT NULL DEFAULT '',
+    created_at  BIGINT        NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_audit_table_time (table_name, created_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+INSERT IGNORE INTO schema_version (version, applied_at) VALUES (2, UNIX_TIMESTAMP() * 1000);
