@@ -16,6 +16,8 @@ import java.sql.ResultSet
  */
 class Database(config: DatabaseConfig) : Closeable {
 
+    private val embedded = config.embedded
+
     private val dataSource = HikariDataSource(
         HikariConfig().apply {
             jdbcUrl = config.url
@@ -25,9 +27,11 @@ class Database(config: DatabaseConfig) : Closeable {
             minimumIdle = 1
             connectionTimeout = 10_000
             poolName = "docbox-desktop"
-            addDataSourceProperty("cachePrepStmts", "true")
-            addDataSourceProperty("prepStmtCacheSize", "256")
-            addDataSourceProperty("prepStmtCacheSqlLimit", "2048")
+            if (!embedded) {
+                addDataSourceProperty("cachePrepStmts", "true")
+                addDataSourceProperty("prepStmtCacheSize", "256")
+                addDataSourceProperty("prepStmtCacheSqlLimit", "2048")
+            }
         }
     )
 
@@ -55,7 +59,10 @@ class Database(config: DatabaseConfig) : Closeable {
             ?.use { it.readText() }
             ?: error("classpath 中缺少 db/schema.sql")
 
-        val statements = sqlStatements(sql)
+        val statements = sqlStatements(if (embedded) sql
+            .replace("path(191)", "path")
+            .replace("UNIX_TIMESTAMP() * 1000", "UNIX_TIMESTAMP() * 1000.0")
+        else sql)
         transaction { connection ->
             connection.createStatement().use { statement ->
                 statements.forEach(statement::execute)

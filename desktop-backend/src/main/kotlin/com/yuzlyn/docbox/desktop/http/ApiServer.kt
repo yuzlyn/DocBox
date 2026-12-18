@@ -37,6 +37,8 @@ import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 import java.net.InetSocketAddress
 import java.net.URLDecoder
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
 
@@ -56,12 +58,14 @@ class ApiServer(
     private val log = LoggerFactory.getLogger(ApiServer::class.java)
     private val executor = Executors.newFixedThreadPool(4)
     private val server: HttpServer = HttpServer.create(InetSocketAddress(config.host, config.port), 0)
+    private val desktopToken = System.getenv("DOCBOX_DESKTOP_TOKEN")
+    val port get() = server.address.port
 
     fun start() {
         server.createContext("/") { exchange -> handle(exchange) }
         server.executor = executor
         server.start()
-        log.info("DocBox desktop backend listening on http://{}:{}", config.host, config.port)
+        log.info("DocBox desktop backend listening on http://{}:{}", config.host, port)
     }
 
     fun stop() {
@@ -73,12 +77,16 @@ class ApiServer(
 
     private fun handle(exchange: HttpExchange) {
         exchange.responseHeaders.add("Access-Control-Allow-Origin", "*")
-        exchange.responseHeaders.add("Access-Control-Allow-Headers", "Content-Type")
+        exchange.responseHeaders.add("Access-Control-Allow-Headers", "Content-Type, X-DocBox-Token")
         exchange.responseHeaders.add("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
         try {
             val method = exchange.requestMethod.uppercase()
             if (method == "OPTIONS") {
                 exchange.sendResponseHeaders(204, -1)
+                return
+            }
+            if (desktopToken != null && exchange.requestHeaders.getFirst("X-DocBox-Token") != desktopToken) {
+                exchange.sendResponseHeaders(403, -1)
                 return
             }
             val path = exchange.requestURI.path.removePrefix("/api").trim('/')
@@ -117,10 +125,10 @@ class ApiServer(
                 exchange,
                 mapOf(
                     "status" to "ok",
+                    "database" to if (config.database.embedded) "H2" else "MySQL",
                     "version" to "0.1.0",
                     "notesDir" to config.notesDir.toString(),
-                    "dataDir" to config.dataDir.toString(),
-                    "database" to "mysql"
+                    "dataDir" to config.dataDir.toString()
                 )
             )
 
@@ -136,10 +144,10 @@ class ApiServer(
             method == "PATCH" && path == "profile" -> {
                 val updated = app.profileStore.update { current ->
                     current.copy(
-                        nickname = body.str("nickname") ?: current.nickname,
-                        email = body.str("email") ?: current.email,
-                        github = body.str("github") ?: current.github,
-                        avatarPath = body.str("avatarPath") ?: current.avatarPath
+                        nickname = (body["nickname"] as? String)?.trim() ?: current.nickname,
+                        email = (body["email"] as? String)?.trim() ?: current.email,
+                        github = (body["github"] as? String)?.trim() ?: current.github,
+                        avatarPath = body["avatarPath"] as? String ?: current.avatarPath
                     )
                 }
                 ok(exchange, updated)
@@ -173,10 +181,24 @@ class ApiServer(
 
             method == "GET" && path == "notes/item" -> ok(exchange, requireNote(query["id"]))
 
+            method == "PATCH" && path == "notes/layout" -> {
+                val id = requireNote(query["id"]).id
+                runBlocking {
+                    with(app.noteRepository) {
+                        if ("verticalLayout" in body) setVerticalLayout(id, body["verticalLayout"] as? Boolean)
+                        if ("writingGuide" in body) setWritingGuide(id, body.str("writingGuide")?.let { WritingGuide.fromId(it).id })
+                        if ("backgroundPreset" in body) setBackgroundPreset(id, body.str("backgroundPreset")?.let { NoteBackground.fromId(it).id })
+                        if ("backgroundInk" in body) setBackgroundInk(id, body.str("backgroundInk")?.let { NoteBackgroundInk.fromId(it).id })
+                        if ("noteFont" in body) setNoteFont(id, body.str("noteFont"))
+                    }
+                }
+                ok(exchange, requireNote(id))
+            }
+
             method == "PUT" && path == "notes/item" -> {
                 val note = requireNote(query["id"])
                 val title = body.str("title") ?: note.title
-                val content = body.str("content") ?: ""
+                val content = body["content"] as? String ?: note.content
                 app.autoSaver.markLoaded(note.id, note.title, note.content)
                 app.autoSaver.onEdit(note.id, title, content)
                 runBlocking { app.autoSaver.flushAndWait(note.id) }
@@ -203,7 +225,7 @@ class ApiServer(
             method == "PUT" && path == "notes/draft" -> {
                 val id = query["id"] ?: throw ApiException(400, "MISSING_ID", "缺少 id")
                 runBlocking {
-                    app.noteRepository.writeDraft(id, body.str("title") ?: "", body.str("content") ?: "")
+                    app.noteRepository.writeDraft(id, body.str("title") ?: "", body["content"] as? String ?: "")
                 }
                 ok(exchange, mapOf("saved" to true))
             }
@@ -250,7 +272,7 @@ class ApiServer(
                 val note = requireNote(body.str("id") ?: query["id"])
                 val format = resolveExportFormat(body.str("format") ?: "markdown")
                 val card = body.str("card")?.let {
-                    ExportCard(it.lines(), null, CardPosition.AFTER)
+                    ExportCard(it.lines(), null, CardPosition.fromId(body.str("cardPosition")))
                 }
                 val result = app.exporter.build(note.title, note.content, format, card)
                 val target = app.exporter.save(note.title, result, format, config.exportsDir)
@@ -277,6 +299,29 @@ class ApiServer(
             method == "POST" && path == "books/import" -> {
                 val source = body.str("path") ?: throw ApiException(400, "MISSING_PATH", "缺少文件路径")
                 ok(exchange, app.bookLibrary.import(Path.of(source)))
+            }
+
+            method == "POST" && path == "books/export" -> {
+                val ids = (body["ids"] as? List<*>)?.filterIsInstance<String>()?.distinct().orEmpty()
+                if (ids.isEmpty()) throw ApiException(400, "MISSING_ID", "缺少书籍 id")
+                val shelf = app.bookLibrary.books().associateBy { it.id }
+                val selected = ids.map { shelf[it] ?: throw ApiException(404, "BOOK_NOT_FOUND", "书籍不存在：$it") }
+                val directory = Files.createDirectories(config.exportsDir)
+                selected.forEach { book ->
+                    val source = app.bookLibrary.fileOf(book)
+                    val fileName = source.fileName.toString()
+                    var number = 1
+                    while (true) {
+                        val target = if (number == 1) fileName else "($number) $fileName"
+                        try {
+                            Files.copy(source, directory.resolve(target))
+                            break
+                        } catch (_: FileAlreadyExistsException) {
+                            number++
+                        }
+                    }
+                }
+                ok(exchange, mapOf("path" to directory.toString()))
             }
 
             method == "DELETE" && path == "books/item" -> {

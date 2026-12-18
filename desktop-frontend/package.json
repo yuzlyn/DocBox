@@ -1,33 +1,105 @@
 {
   "name": "docbox-desktop",
   "productName": "DocBox",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "homepage": "https://github.com/yuzlyn/DocBox",
   "private": true,
   "type": "module",
   "main": "main.cjs",
+  "build": {
+    "appId": "com.yuzlyn.docbox.desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "backend.cjs",
+      "preload.cjs",
+      "src/locales/*.json",
+      "public/docbox.ico",
+      "dist/**/*",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": ".runtime/mobile",
+        "to": "backend"
+      },
+      {
+        "from": "../desktop-backend/build/install/docbox-desktop-backend/lib",
+        "to": "backend/lib"
+      },
+      {
+        "from": ".runtime/jdk-21.0.13.1+2-jre",
+        "to": "backend/jre"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/docbox.ico",
+      "signtoolOptions": {
+        "signingHashAlgorithms": ["sha256"]
+      }
+    },
+    "nsis": {
+      "include": "scripts/open-with.nsh",
+      "artifactName": "DocBox-Setup-${version}-x64.exe",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DocBox 文書匣子",
+      "runAfterFinish": true
+    }
+  },
   "scripts": {
+    "package:win": "npm run build && node scripts/backend.mjs && electron-builder --win nsis --x64",
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && electron .",
     "dev": "vite",
     "test": "npm run build && playwright test",
     "test:electron": "npm run build && node smoke.mjs",
+    "test:win": "node scripts/smoke-win.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@catppuccin/palette": "^1.8.0",
     "@fluentui/react-icons": "^2.0.348",
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/react": "^1.1.11",
+    "@tailwindcss/vite": "^4.3.5",
+    "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
+    "highlight.js": "^11.13.0",
     "html-to-image": "^1.11.13",
-    "marked": "^18.4.2",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.94.0",
+    "markdown-it": "^15.1.0",
+    "markdown-it-attrs": "^5.0.1",
+    "markdown-it-deflist": "^4.0.0",
+    "markdown-it-footnote": "^4.1.0",
+    "markdown-it-mark": "^4.0.0",
+    "markdown-it-sub": "^2.0.0",
+    "markdown-it-sup": "^2.0.0",
+    "markdown-it-task-lists": "^2.1.1",
+    "markdown-it-texmath": "^1.0.0",
+    "motion": "^15.0.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "@types/markdown-it": "^14.2.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "electron": "^45.8.0",
+    "electron-builder": "^26.18.0",
     "prettier": "^3.10.3",
     "typescript": "^7.0.2",
+    "unzipper": "^0.12.5",
     "vite": "^8.4.4"
   }
 }

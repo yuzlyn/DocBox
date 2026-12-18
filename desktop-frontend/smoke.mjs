@@ -58,12 +58,13 @@ try {
   );
   await page.getByRole("button", { name: "設定", exact: true }).click();
   for (const [label, locale, title] of [
-    ["語言", "fr-FR", "BoîteDoc"],
-    ["Langue", "en-US", "DocBox"],
-    ["Language", "zh-CN", "文书匣子"],
-    ["语言", "zh-TW", "文書匣子"],
+    ["語言", "Français", "BoîteDoc"],
+    ["Langue", "English", "DocBox"],
+    ["Language", "简体中文", "文书匣子"],
+    ["语言", "繁體中文", "文書匣子"],
   ]) {
-    await page.getByLabel(label, { exact: true }).selectOption(locale);
+    await page.getByLabel(label, { exact: true }).click();
+    await page.getByRole("option", { name: locale, exact: true }).click();
     await page.waitForFunction((name) => document.title === name, title);
     assert.equal(
       await app.evaluate(({ BrowserWindow }) =>
@@ -76,18 +77,40 @@ try {
   await page.getByText("本週待辦事項", { exact: true }).click();
   await page.getByTitle("分欄預覽").click();
   await page.locator(".prose li").first().waitFor();
-  for (const [type, signature] of [
-    ["pdf", "%PDF"],
-    ["png", "PNG"],
-  ]) {
-    const path = join(dir, "note." + type);
-    await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = async () => ({ filePath });
-    }, path);
-    await page.getByText("匯出", { exact: true }).click();
-    await page.getByText(type.toUpperCase(), { exact: true }).click();
-    await page.getByText("已匯出至 " + path).waitFor({ timeout: 10000 });
-    assert.ok((await readFile(path)).subarray(0, 8).includes(signature));
+  for (const vertical of [false, true]) {
+    if (vertical) {
+      await page.getByTitle("直排").click();
+      await page
+        .locator("textarea")
+        .fill(
+          Array.from(
+            { length: 70 },
+            (_, index) =>
+              `第${String(index + 1).padStart(3, "0")}行 春江潮水連海平，海上明月共潮生。`,
+          ).join("\n"),
+        );
+    }
+    for (const [type, signature] of [
+      ["pdf", "%PDF"],
+      ["png", "PNG"],
+    ]) {
+      const path = join(dir, (vertical ? "vertical" : "note") + "." + type);
+      await app.evaluate(({ dialog }, filePath) => {
+        dialog.showSaveDialog = async () => ({ filePath });
+      }, path);
+      await page.getByText("匯出", { exact: true }).click();
+      await page.getByText(type.toUpperCase(), { exact: true }).click();
+      await page.getByText("已匯出至 " + path).waitFor({ timeout: 10000 });
+      const bytes = await readFile(path);
+      assert.ok(bytes.subarray(0, 8).includes(signature));
+      if (vertical && type === "png")
+        assert.ok(bytes.readUInt32BE(16) > bytes.readUInt32BE(20));
+      if (vertical && type === "pdf")
+        assert.equal(
+          bytes.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length,
+          4,
+        );
+    }
   }
   console.log("Electron localized titles, PDF and PNG exports passed");
 } finally {

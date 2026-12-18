@@ -1,7 +1,24 @@
+import { Button } from "./ui";
+import { HaloCard } from "@/components/ui/halo-card";
+import { HaloInput } from "@/components/ui/halo-input";
+import { motion } from "motion/react";
+import { layoutSpring, useReducedMotion } from "./cult/utils";
+import { SidePanel } from "@/components/ui/side-panel";
+import {
+  ExpandableScreen,
+  ExpandableScreenContent,
+  ExpandableScreenTrigger,
+} from "@/components/ui/expandable-screen";
 import { sampleKey, samples, localizeSamples } from "./samples";
 import { Language, useLanguage, useStrings, format } from "./i18n";
-import { useEffect, useState, useRef, useDeferredValue } from "react";
-import { flushSync } from "react-dom";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  useDeferredValue,
+} from "react";
+import { useTheme } from "./theme";
 import { createRoot } from "react-dom/client";
 import {
   Add20Regular,
@@ -31,6 +48,7 @@ import {
 } from "@fluentui/react-icons";
 import {
   attachment,
+  base,
   fileUrl,
   api,
   byId,
@@ -49,8 +67,12 @@ import {
 import { Logo, Cover } from "./Art";
 import { Icon, Modal, Empty } from "./ui";
 import { Editor } from "./Editor";
-import { Library, Dictionary, Stats, Preferences } from "./Pages";
+import type { Book } from "./Pages";
+import { Library, Dictionary, Stats, Preferences, ProfilePage } from "./Pages";
+import "./cult/theme.css";
 import "./style.css";
+import "./halo.css";
+import "./layout.css";
 
 const pages = [
   "notes",
@@ -60,7 +82,7 @@ const pages = [
   "stats",
   "settings",
 ] as const;
-type Page = (typeof pages)[number];
+type Page = (typeof pages)[number] | "profile";
 const icons = [
   DocumentMultiple20Regular,
   Star20Regular,
@@ -68,14 +90,6 @@ const icons = [
   BookLetter20Regular,
   DataTrending20Regular,
   Settings20Regular,
-];
-const palette = [
-  "#418be7",
-  "#9964da",
-  "#26a69b",
-  "#e49635",
-  "#e36d86",
-  "#788293",
 ];
 function Summary({ note, image }: { note: Note; image: string }) {
   const ui = useStrings();
@@ -122,26 +136,32 @@ function App() {
       github: "",
     });
   const ui = useLanguage(settings.language);
-  const [edit, setEdit] = useState<Note>(),
-    [draft, setDraft] = useState<Note>();
+  const [editorBar, setEditorBar] = useState<HTMLDivElement | null>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+  const [edit, setEdit] = useState<{
+    note: Note;
+    draft?: Note;
+    origin: string;
+  }>();
   const [search, setSearch] = useState(""),
     [compact, setCompact] = useState(false);
   const [dialog, setDialog] = useState<
     "create" | "remove" | "connection" | "sort" | "more" | ""
   >("");
   const [target, setTarget] = useState<Note>();
+  const [files, setFiles] = useState<string[]>([]);
+  const [incoming, setIncoming] = useState<Book>();
   const toast = useRef<HTMLDivElement>(null);
   const [message, notify] = useState(""),
     [systemDark, setSystemDark] = useState(
       matchMedia("(prefers-color-scheme:dark)").matches,
     );
   const field = useRef<HTMLInputElement>(null);
+  const noteTrigger = useRef<HTMLElement | null>(null);
   const [narrow, setNarrow] = useState(innerWidth < 1008);
   const online = !!health,
     scope = online ? "local:" + health.notesDir : "sample";
-  const dark =
-    settings.darkMode === "DARK" ||
-    (settings.darkMode === "FOLLOW_SYSTEM" && systemDark);
+  useTheme(settings, systemDark);
   const notes = online ? storedNotes : localizeSamples(storedNotes, ui.locale);
   const counts = new Map<string, number>();
   for (const n of notes)
@@ -149,8 +169,6 @@ function App() {
   const tags = [...counts.keys()].sort((a, b) =>
     ui.tag(a).localeCompare(ui.tag(b), ui.locale),
   );
-  const color = (t: string) => palette[tags.indexOf(t) % palette.length];
-  const indices = new Map(notes.map((n, i) => [n.id, i]));
   const filter = useDeferredValue(search).trim().toLowerCase();
   const starred = page === "favorites";
   const list = settings.noteLayout === "LIST";
@@ -164,9 +182,14 @@ function App() {
           n.content.toLowerCase().includes(filter)),
     )
     .sort((a, b) =>
-      settings.noteSort === "CREATED"
-        ? b.createdAt - a.createdAt
-        : b.lastModified - a.lastModified,
+      settings.noteSort === "CUSTOM"
+        ? a.title.localeCompare(b.title, ui.locale, {
+            sensitivity: "base",
+            numeric: true,
+          }) || a.id.localeCompare(b.id)
+        : settings.noteSort === "CREATED"
+          ? b.createdAt - a.createdAt
+          : b.lastModified - a.lastModified,
     );
   const isNotes = page === "notes" || starred;
   const working = useRef(false);
@@ -188,7 +211,7 @@ function App() {
     try {
       h = await api<Health>("health");
     } catch {
-      if (ready) throw Error(ui.offlineError);
+      if (ready || window.desktop?.port) throw Error(ui.offlineError);
       const local = samples();
       store(sampleKey, local);
       setNotes(local);
@@ -214,7 +237,13 @@ function App() {
     setProfile(p);
     setStars(read("local:" + h.notesDir + ":stars", []));
     setReady(true);
-    navigate("notes");
+    navigate(
+      s.homeTarget === "LIBRARY"
+        ? "library"
+        : s.homeTarget === "STATS" && s.statsEnabled
+          ? "stats"
+          : "notes",
+    );
   }
   useEffect(() => {
     run(connect);
@@ -229,17 +258,11 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    window.desktop?.appearance(dark).then((c) => {
-      if (c) document.documentElement.style.setProperty("--indicator", "#" + c);
-    });
-  }, [dark]);
-  useEffect(() => {
     if (!health || !window.desktop) return;
     const loaded: FontFace[] = [];
     let live = true;
     for (const [name, file] of [
-      ["NoteFont", settings.noteFont],
+      ["NoteFont", edit?.note.noteFont ?? settings.noteFont],
       ["ReaderFont", settings.readerFont],
     ]) {
       if (file && file !== "system" && /^[^/\\]+\.(ttf|otf)$/i.test(file)) {
@@ -262,7 +285,7 @@ function App() {
       live = false;
       loaded.forEach((f) => document.fonts.delete(f));
     };
-  }, [health, settings.noteFont, settings.readerFont]);
+  }, [health, settings.noteFont, settings.readerFont, edit?.note.noteFont]);
   useEffect(() => {
     if (message) {
       toast.current?.showPopover();
@@ -270,7 +293,7 @@ function App() {
       return () => clearTimeout(id);
     }
   }, [message]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (dialog || edit || busy || !ready || !e.ctrlKey) return;
       if (e.key === "n" && isNotes) {
@@ -309,15 +332,7 @@ function App() {
       ? await api<Settings>("settings", "PATCH", change)
       : { ...settings, ...change };
     if (!online) store("sample:settings", next);
-    const apply = () => setSettings({ ...defaults, ...next });
-    if (
-      (change.noteLayout || change.noteSort) &&
-      document.startViewTransition &&
-      !matchMedia("(prefers-reduced-motion:reduce)").matches
-    ) {
-      await document.startViewTransition(() => flushSync(apply))
-        .updateCallbackDone;
-    } else apply();
+    setSettings({ ...settings, ...next });
   }
   async function saveProfile(p: Profile) {
     const next = online ? await api<Profile>("profile", "PATCH", p) : p;
@@ -325,7 +340,13 @@ function App() {
     setProfile(next);
     notify(ui.profileSaved);
   }
-  function open(n: Note) {
+  useLayoutEffect(() => {
+    if (!edit && noteTrigger.current) {
+      noteTrigger.current.focus({ preventScroll: true });
+      noteTrigger.current = null;
+    }
+  }, [edit]);
+  function open(n: Note, trigger: HTMLElement) {
     run(async () => {
       const [item, d] = online
         ? await Promise.all([
@@ -334,35 +355,71 @@ function App() {
           ])
         : [n, null];
       if (item.contentUnavailable) throw Error(ui.unreadable);
-      setDraft(
-        d && (d.content !== item.content || d.title !== item.title)
-          ? { ...item, title: d.title, content: d.content }
-          : undefined,
-      );
-      setEdit(item);
+      noteTrigger.current = trigger;
+      setEdit({
+        note: item,
+        origin: `note:${n.id}`,
+        draft:
+          d && (d.content !== item.content || d.title !== item.title)
+            ? { ...item, title: d.title, content: d.content }
+            : undefined,
+      });
       if (online) record(settings, "o", n.id, item.title);
     });
   }
-  function add(n: Note) {
+  function add(n: Note, origin: "create" | "import") {
     replace([n, ...notes.filter((x) => x.id !== n.id)]);
-    setDraft(undefined);
-    setEdit(n);
+    setEdit({ note: n, origin });
     navigate("notes");
   }
+  useEffect(
+    () =>
+      window.desktop?.onOpenFile?.((path) =>
+        setFiles((previous) => [...previous, path]),
+      ),
+    [],
+  );
+  useEffect(() => {
+    if (
+      !online ||
+      busy ||
+      edit ||
+      dialog ||
+      incoming ||
+      !files.length ||
+      working.current
+    )
+      return;
+    const [path, ...remaining] = files;
+    setFiles(remaining);
+    run(async () => {
+      if (/\.(epub|mobi|prc|azw3?|fb2)$/i.test(path)) {
+        const book = await post<Book>("books/import", { path });
+        setIncoming(book);
+        navigate("library");
+      } else {
+        add((await post<{ note: Note }>("import", { path })).note, "import");
+      }
+    });
+  }, [online, busy, edit, dialog, incoming, files]);
   function importNote() {
     run(async () => {
       if (!online) {
         setDialog("connection");
         return;
       }
-      const [path] = await choose(ui, "docx pdf md markdown txt html htm");
-      if (path) add((await post<{ note: Note }>("import", { path })).note);
+      const [path] = await choose(
+        ui,
+        "docx pdf md markdown txt text log html htm xhtml epub mobi prc azw3",
+      );
+      if (path)
+        add((await post<{ note: Note }>("import", { path })).note, "import");
     });
   }
-  function nav(p: Page) {
+  function nav(p: (typeof pages)[number]) {
     const I = icons[pages.indexOf(p)];
     return (
-      <button
+      <Button
         key={p}
         title={ui[p]}
         aria-label={ui[p]}
@@ -371,25 +428,59 @@ function App() {
       >
         <I />
         <span>{ui[p]}</span>
-      </button>
+      </Button>
     );
   }
   const collapsed = narrow ? !compact : compact;
+  const reduceMotion = useReducedMotion();
+  const hideHeader = !!edit && fullScreen;
   const tools = { run, notify };
   return (
     <Language.Provider value={ui}>
-      <header>
-        {!edit && (
+      <motion.header
+        className={edit && window.desktop ? "desktopEditor" : undefined}
+        inert={hideHeader}
+        initial={false}
+        animate={{ height: hideHeader ? 0 : 48, opacity: hideHeader ? 0 : 1 }}
+        transition={
+          reduceMotion
+            ? { duration: 0 }
+            : {
+                height: { ...layoutSpring, bounce: 0.16 },
+                opacity: { duration: 0.16, ease: "easeOut" },
+              }
+        }
+      >
+        <motion.div
+          className="navToggle"
+          inert={!!edit}
+          initial={false}
+          animate={{
+            width: edit ? 0 : 32,
+            marginRight: edit ? -10 : 0,
+            opacity: edit ? 0 : 1,
+          }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { ...layoutSpring, opacity: { duration: 0.15 } }
+          }
+        >
           <Icon label={ui.toggleNav} onClick={() => setCompact(!compact)}>
             <Navigation20Regular />
           </Icon>
+        </motion.div>
+        {!edit && (
+          <>
+            <Logo />
+            <strong>{ui.appName}</strong>
+          </>
         )}
-        <Logo />
-        <strong>{ui.appName}</strong>
+        <div className="editorBar" ref={setEditorBar} hidden={!edit} />
         {!edit && ready && (
           <div className="search">
             <Search20Regular />
-            <input
+            <HaloInput
               aria-label={ui.search}
               ref={field}
               placeholder={ui.search}
@@ -415,221 +506,295 @@ function App() {
           </div>
         )}
         {busy && <div className="progress" />}
-      </header>
+      </motion.header>
       {!ready ? (
         <Empty>
           {busy ? (
             ui.connecting
           ) : (
-            <button onClick={() => run(connect)}>{ui.reconnect}</button>
+            <Button onClick={() => run(connect)}>{ui.reconnect}</Button>
           )}
         </Empty>
-      ) : edit ? (
-        <Editor
-          note={edit}
-          draft={draft}
-          health={health}
-          profile={profile}
-          settings={settings}
-          onSaved={(n) => replace(notes.map((x) => (x.id === n.id ? n : x)))}
-          close={() => setEdit(undefined)}
-          {...tools}
-        />
       ) : (
-        <div className={"shell " + (collapsed ? "compact" : "")}>
-          <aside>
-            {pages.slice(0, 5).map(nav)}
-            <hr />
-            <div className="sideLabel">{ui.notebooks}</div>
-            <div className="folders grow">
-              {tags.map((t) => (
-                <button
-                  key={t}
-                  title={ui.tag(t)}
-                  aria-label={ui.tag(t)}
-                  className={"flat nav " + (tag === t ? "current" : "")}
-                  onClick={() => navigate("notes", t)}
-                >
-                  <Notebook20Filled color={color(t)} />
-                  <span className="grow ellipsis">{ui.tag(t)}</span>
-                  <small>{counts.get(t)}</small>
-                </button>
-              ))}
-            </div>
-            <button
-              className="flat nav"
-              title={online ? ui.service : ui.offline}
-              onClick={() => setDialog("connection")}
+        <ExpandableScreen expandedId={edit?.origin}>
+          <div
+            className={"shell " + (collapsed ? "compact" : "")}
+            inert={!!edit}
+          >
+            <SidePanel
+              panelOpen={!collapsed}
+              expandedWidth={228}
+              collapsedWidth={60}
             >
-              {online ? (
-                <CheckmarkCircle20Regular color="#20945a" />
-              ) : (
-                <CloudOff20Regular />
-              )}
-              <span>{online ? ui.connected : ui.offline}</span>
-            </button>
-            {nav("settings")}
-            <hr />
-            <button
-              className="flat nav person"
-              title={ui.profile}
-              onClick={() => navigate("settings")}
-            >
-              <b>{profile.nickname?.slice(0, 1) || <Person20Regular />}</b>
-              <span className="ellipsis">
-                {profile.nickname || ui.localUser}
-              </span>
-            </button>
-          </aside>
-          <main key={page + tag}>
-            {isNotes ? (
-              <>
-                <div className="row pageHeading">
-                  <h1 className="ellipsis">{tag ? ui.tag(tag) : ui[page]}</h1>
-                  <span className="count">{visible.length}</span>
-                  <div className="grow" />
-                  <button onClick={importNote}>
-                    <ArrowImport20Regular />
-                    {ui.importFile}
-                  </button>
-                  <button
-                    className="primary"
-                    title="Ctrl + N"
-                    onClick={() => setDialog("create")}
+              {pages.slice(0, 5).map(nav)}
+              <hr />
+              <div className="sideLabel">{ui.notebooks}</div>
+              <div className="folders grow">
+                {tags.map((t) => (
+                  <Button
+                    key={t}
+                    title={ui.tag(t)}
+                    aria-label={ui.tag(t)}
+                    className={"flat nav " + (tag === t ? "current" : "")}
+                    onClick={() => navigate("notes", t)}
                   >
-                    <Add20Regular />
-                    {ui.newNote}
-                  </button>
-                </div>
-                <div className="row toolbar">
-                  <button className="flat" onClick={() => setDialog("sort")}>
-                    <ArrowSort20Regular />
-                    {settings.noteSort === "CREATED" ? ui.created : ui.modified}
-                    <ChevronDown16Regular />
-                  </button>
-                  <div className="grow" />
-                  <Icon
-                    label={ui.grid}
-                    active={!list}
-                    onClick={() => run(() => patch({ noteLayout: "MASONRY" }))}
-                  >
-                    <Grid20Regular />
-                  </Icon>
-                  <Icon
-                    label={ui.list}
-                    active={list}
-                    onClick={() => run(() => patch({ noteLayout: "LIST" }))}
-                  >
-                    <TextBulletListLtr20Regular />
-                  </Icon>
-                  <i />
-                  <Icon label={ui.more} onClick={() => setDialog("more")}>
-                    <MoreHorizontal20Regular />
-                  </Icon>
-                </div>
-                {!visible.length ? (
-                  <Empty>
-                    <DocumentMultiple20Regular fontSize={44} />
-                    {filter ? ui.noResults : starred ? ui.starHint : ui.noNotes}
-                    {filter && (
-                      <button onClick={() => setSearch("")}>
-                        {ui.clearSearch}
-                      </button>
-                    )}
-                  </Empty>
+                    <Notebook20Filled />
+                    <span className="grow ellipsis">{ui.tag(t)}</span>
+                    <small>{counts.get(t)}</small>
+                  </Button>
+                ))}
+              </div>
+              <Button
+                className="flat nav"
+                title={online ? ui.service : ui.offline}
+                onClick={() => setDialog("connection")}
+              >
+                {online ? (
+                  <CheckmarkCircle20Regular color="var(--accentInk)" />
                 ) : (
-                  <div className={list ? "notes list" : "notes"}>
-                    {visible.map((n) => {
-                      const star = stars.includes(n.id);
-                      const image = attachment(
-                        health,
-                        n.id,
-                        n.content.match(
-                          /!\[[^\]]*\]\((images\/[^)]+)\)/i,
-                        )?.[1] || "",
-                      );
-                      return (
-                        <article
-                          style={{
-                            viewTransitionName: "note-" + indices.get(n.id),
-                          }}
-                          className={
-                            "card " + (n.cover || image ? "illustrated" : "")
-                          }
-                          key={n.id}
-                        >
-                          <button
-                            className="open flat"
-                            onClick={() => open(n)}
-                            aria-label={n.title}
-                          >
-                            <h3 className="ellipsis">{n.title}</h3>
-                            <Summary note={n} image={image} />
-                          </button>
-                          <div className="meta row">
-                            <span
-                              className="dot"
-                              style={{ background: color(n.notebookTag) }}
-                            />
-                            <span className="ellipsis">
-                              {ui.tag(n.notebookTag)}
-                            </span>
-                            <time>{ui.when(n.lastModified)}</time>
-                          </div>
-                          <div className="actions row">
-                            <Icon
-                              label={ui.deleteNote}
-                              onClick={() => {
-                                setTarget(n);
-                                setDialog("remove");
-                              }}
-                            >
-                              <Delete20Regular />
-                            </Icon>
-                            <Icon
-                              label={star ? ui.unstar : ui.star}
-                              onClick={() => favorite(n.id)}
-                            >
-                              {star ? (
-                                <Star20Filled color="#e89a09" />
-                              ) : (
-                                <Star20Regular />
-                              )}
-                            </Icon>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            ) : !online && page !== "settings" ? (
-              <>
-                <h1>{ui[page]}</h1>
-                <Empty>
                   <CloudOff20Regular />
-                  {ui.needService}
-                  <button onClick={() => run(connect)}>{ui.reconnect}</button>
-                </Empty>
-              </>
-            ) : page === "library" ? (
-              <Library settings={settings} patch={patch} {...tools} />
-            ) : page === "dictionary" ? (
-              <Dictionary {...tools} />
-            ) : page === "stats" ? (
-              <Stats settings={settings} {...tools} />
-            ) : (
-              <Preferences
+                )}
+                <span>{online ? ui.connected : ui.offline}</span>
+              </Button>
+              {nav("settings")}
+              <hr />
+              <Button
+                className={
+                  "flat nav person" + (page === "profile" ? " current" : "")
+                }
+                title={ui.profile}
+                aria-label={profile.nickname || ui.localUser}
+                aria-current={page === "profile" ? "page" : undefined}
+                onClick={() => navigate("profile")}
+              >
+                <b>
+                  {profile.avatarPath && window.desktop ? (
+                    <img
+                      className="avatar"
+                      alt=""
+                      src={fileUrl(profile.avatarPath)}
+                    />
+                  ) : (
+                    profile.nickname?.slice(0, 1) || <Person20Regular />
+                  )}
+                </b>
+                <span className="ellipsis">
+                  {profile.nickname || ui.localUser}
+                </span>
+              </Button>
+            </SidePanel>
+            <motion.main layoutScroll key={page + tag}>
+              {isNotes ? (
+                <>
+                  <div className="row pageHeading">
+                    <h1 className="ellipsis">{tag ? ui.tag(tag) : ui[page]}</h1>
+                    <span className="count">{visible.length}</span>
+                    <div className="grow" />
+                    <Button onClick={importNote}>
+                      <ExpandableScreenTrigger layoutId="import" />
+                      <ArrowImport20Regular />
+                      {ui.importFile}
+                    </Button>
+                    <Button
+                      className="primary"
+                      title="Ctrl + N"
+                      onClick={() => setDialog("create")}
+                    >
+                      <ExpandableScreenTrigger layoutId="create" />
+                      <Add20Regular />
+                      {ui.newNote}
+                    </Button>
+                  </div>
+                  <div className="row toolbar">
+                    <Button className="flat" onClick={() => setDialog("sort")}>
+                      <ArrowSort20Regular />
+                      {settings.noteSort === "CUSTOM"
+                        ? ui.title
+                        : settings.noteSort === "CREATED"
+                          ? ui.created
+                          : ui.modified}
+                      <ChevronDown16Regular />
+                    </Button>
+                    <div className="grow" />
+                    <Icon
+                      label={ui.grid}
+                      active={!list}
+                      onClick={() =>
+                        run(() => patch({ noteLayout: "MASONRY" }))
+                      }
+                    >
+                      <Grid20Regular />
+                    </Icon>
+                    <Icon
+                      label={ui.list}
+                      active={list}
+                      onClick={() => run(() => patch({ noteLayout: "LIST" }))}
+                    >
+                      <TextBulletListLtr20Regular />
+                    </Icon>
+                    <i />
+                    <Icon label={ui.more} onClick={() => setDialog("more")}>
+                      <MoreHorizontal20Regular />
+                    </Icon>
+                  </div>
+                  {!visible.length ? (
+                    <Empty>
+                      <DocumentMultiple20Regular fontSize={44} />
+                      {filter
+                        ? ui.noResults
+                        : starred
+                          ? ui.starHint
+                          : ui.noNotes}
+                      {filter && (
+                        <Button onClick={() => setSearch("")}>
+                          {ui.clearSearch}
+                        </Button>
+                      )}
+                    </Empty>
+                  ) : (
+                    <div
+                      key={settings.noteLayout + settings.noteSort}
+                      className={list ? "notes list" : "notes"}
+                    >
+                      {visible.map((n, index) => {
+                        const star = stars.includes(n.id);
+                        const image = attachment(
+                          health,
+                          n.id,
+                          n.content.match(
+                            /!\[[^\]]*\]\((images\/[^)]+)\)/i,
+                          )?.[1] || "",
+                        );
+                        return (
+                          <HaloCard
+                            entryIndex={index}
+                            padding="none"
+                            role="article"
+                            className={
+                              "card " + (n.cover || image ? "illustrated" : "")
+                            }
+                            key={n.id}
+                          >
+                            <ExpandableScreenTrigger
+                              layoutId={`note:${n.id}`}
+                            />
+                            <Button
+                              className="open flat"
+                              onClick={(event) => open(n, event.currentTarget)}
+                              aria-label={n.title}
+                            >
+                              <h3 className="ellipsis">
+                                {n.title}
+                                {n.sourceFormat && (
+                                  <small className="sourceFormat">
+                                    {n.sourceFormat.toUpperCase()}
+                                  </small>
+                                )}
+                              </h3>
+                              <Summary note={n} image={image} />
+                            </Button>
+                            <div className="meta row">
+                              <span className="dot" />
+                              <span className="ellipsis">
+                                {ui.tag(n.notebookTag)}
+                              </span>
+                              <time>{ui.when(n.lastModified)}</time>
+                            </div>
+                            <div className="actions row">
+                              <Icon
+                                label={ui.deleteNote}
+                                onClick={() => {
+                                  setTarget(n);
+                                  setDialog("remove");
+                                }}
+                              >
+                                <Delete20Regular />
+                              </Icon>
+                              <Icon
+                                label={star ? ui.unstar : ui.star}
+                                onClick={() => favorite(n.id)}
+                              >
+                                {star ? (
+                                  <Star20Filled color="var(--accent)" />
+                                ) : (
+                                  <Star20Regular />
+                                )}
+                              </Icon>
+                            </div>
+                          </HaloCard>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              ) : page === "profile" ? (
+                <ProfilePage
+                  profile={profile}
+                  saveProfile={saveProfile}
+                  run={run}
+                />
+              ) : !online && page !== "settings" ? (
+                <>
+                  <h1>{ui[page]}</h1>
+                  <Empty>
+                    <CloudOff20Regular />
+                    {ui.needService}
+                    <Button onClick={() => run(connect)}>{ui.reconnect}</Button>
+                  </Empty>
+                </>
+              ) : page === "library" ? (
+                <Library
+                  incoming={incoming}
+                  consume={() => setIncoming(undefined)}
+                  settings={settings}
+                  patch={patch}
+                  {...tools}
+                />
+              ) : page === "dictionary" ? (
+                <Dictionary {...tools} />
+              ) : page === "stats" ? (
+                <Stats settings={settings} profile={profile} {...tools} />
+              ) : (
+                <Preferences
+                  settings={settings}
+                  patch={patch}
+                  health={health}
+                  {...tools}
+                />
+              )}
+            </motion.main>
+          </div>
+          <ExpandableScreenContent>
+            {edit && editorBar && (
+              <Editor
+                key={edit.note.id}
+                editorBar={editorBar}
+                fullScreen={fullScreen}
+                setFullScreen={setFullScreen}
+                note={edit.note}
+                draft={edit.draft}
+                health={health}
+                profile={profile}
                 settings={settings}
                 patch={patch}
-                profile={profile}
-                saveProfile={saveProfile}
-                health={health}
+                onFontChange={(noteFont) =>
+                  setEdit(
+                    (current) =>
+                      current && {
+                        ...current,
+                        note: { ...current.note, noteFont },
+                      },
+                  )
+                }
+                onSaved={(n) =>
+                  replace(notes.map((x) => (x.id === n.id ? n : x)))
+                }
+                close={() => setEdit(undefined)}
                 {...tools}
               />
             )}
-          </main>
-        </div>
+          </ExpandableScreenContent>
+        </ExpandableScreen>
       )}
       {dialog && (
         <Modal
@@ -667,17 +832,18 @@ function App() {
                           createdAt: Date.now(),
                           lastModified: Date.now(),
                         },
+                    "create",
                   ),
                 );
               }}
             >
               <label>
                 {ui.title}
-                <input autoFocus name="title" placeholder={ui.untitled} />
+                <HaloInput autoFocus name="title" placeholder={ui.untitled} />
               </label>
               <label>
                 {ui.notebook}
-                <input
+                <HaloInput
                   name="tag"
                   list="tags"
                   defaultValue={ui.tag(tag || defaultTag)}
@@ -689,20 +855,20 @@ function App() {
                 </datalist>
               </label>
               <footer>
-                <button type="button" onClick={() => setDialog("")}>
+                <Button type="button" onClick={() => setDialog("")}>
                   {ui.cancel}
-                </button>
-                <button disabled={busy} className="primary">
+                </Button>
+                <Button disabled={busy} className="primary">
                   {ui.create}
-                </button>
+                </Button>
               </footer>
             </form>
           ) : dialog === "remove" && target ? (
             <>
               <p>{format(ui.deletePrompt, target.title)}</p>
               <footer>
-                <button onClick={() => setDialog("")}>{ui.cancel}</button>
-                <button
+                <Button onClick={() => setDialog("")}>{ui.cancel}</Button>
+                <Button
                   className="danger"
                   disabled={busy}
                   onClick={() =>
@@ -719,13 +885,13 @@ function App() {
                   }
                 >
                   {ui.deleteAction}
-                </button>
+                </Button>
               </footer>
             </>
           ) : dialog === "sort" ? (
             <>
-              {["MODIFIED", "CREATED"].map((v, i) => (
-                <button
+              {["MODIFIED", "CREATED", "CUSTOM"].map((v, i) => (
+                <Button
                   key={v}
                   className="choice flat"
                   onClick={() =>
@@ -735,16 +901,14 @@ function App() {
                     })
                   }
                 >
-                  {i ? ui.created : ui.modified}
-                  {ui.newest}
-                  {(settings.noteSort === "CREATED") === !!i && (
-                    <Checkmark16Regular />
-                  )}
-                </button>
+                  {[ui.modified, ui.created, ui.title][i]}
+                  {i !== 2 && ui.newest}
+                  {settings.noteSort === v && <Checkmark16Regular />}
+                </Button>
               ))}
             </>
           ) : dialog === "more" ? (
-            <button
+            <Button
               className="choice flat"
               onClick={() =>
                 run(async () => {
@@ -761,7 +925,7 @@ function App() {
             >
               <ArrowSync20Regular />
               {ui.scan}
-            </button>
+            </Button>
           ) : (
             <>
               <p>
@@ -769,13 +933,15 @@ function App() {
                   ? ui.appName +
                     " " +
                     health.version +
-                    " · MySQL\n" +
+                    " · " +
+                    (health.database ?? "MySQL") +
+                    "\n" +
                     health.notesDir
                   : ui.demoInfo}
               </p>
-              <p>http://127.0.0.1:8765</p>
+              <p>{new URL(base).origin}</p>
               <footer>
-                <button
+                <Button
                   className="primary"
                   onClick={() => {
                     setDialog("");
@@ -783,19 +949,26 @@ function App() {
                   }}
                 >
                   {ui.reconnect}
-                </button>
+                </Button>
               </footer>
             </>
           )}
         </Modal>
       )}
       {message && (
-        <div role="status" popover="manual" ref={toast} className="toast">
+        <HaloCard
+          padding="none"
+          interactive={false}
+          role="status"
+          popover="manual"
+          ref={toast}
+          className="toast"
+        >
           {message}
           <Icon label={ui.closeToast} onClick={() => notify("")}>
             <Dismiss20Regular />
           </Icon>
-        </div>
+        </HaloCard>
       )}
     </Language.Provider>
   );

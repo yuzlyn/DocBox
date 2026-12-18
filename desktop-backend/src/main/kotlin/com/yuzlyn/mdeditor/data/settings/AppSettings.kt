@@ -42,7 +42,7 @@ enum class AppLanguage(val tag: String, val nativeName: String) {
 }
 
 /** 取色方式：系统壁纸莫奈取色，或由自订种子色派生。 */
-enum class ThemeMode { MONET, CUSTOM_SEED }
+enum class ThemeMode { MONET, CUSTOM_SEED, WINDOWS, LATTE, FRAPPE, MACCHIATO, MOCHA }
 
 /**
  * 自订取色的种子色；实际配色由 MaterialKolor 的 TonalSpot 色票派生。
@@ -60,6 +60,19 @@ enum class SeedColor(val argb: Long) {
     CLAY(0xFF8B5000),
     ROSE(0xFF8E4585),
     SLATE(0xFF4F5B92),
+    ROSEWATER(0xFFDC8A78),
+    FLAMINGO(0xFFDD7878),
+    PINK(0xFFEA76CB),
+    MAUVE(0xFF8839EF),
+    RED(0xFFD20F39),
+    MAROON(0xFFE64553),
+    PEACH(0xFFFE640B),
+    YELLOW(0xFFDF8E1D),
+    GREEN(0xFF40A02B),
+    TEAL(0xFF179299),
+    SKY(0xFF04A5E5),
+    SAPPHIRE(0xFF209FB5),
+    BLUE(0xFF1E66F5),
 
     /** 莫奈《睡莲》浅水区取样 #5D8895；TonalSpot 派生 primary = #396471。 */
     LOTUS(0xFF5D8895);

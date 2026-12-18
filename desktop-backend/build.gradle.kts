@@ -15,6 +15,7 @@ dependencies {
 
     // MySQL 访问
     implementation("com.mysql:mysql-connector-j:8.4.0")
+    runtimeOnly("com.h2database:h2:2.5.252")
     implementation("com.zaxxer:HikariCP:5.1.0")
 
     // JSON（HTTP 层）

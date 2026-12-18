@@ -1,0 +1,208 @@
+svg {
+  shape-rendering: geometricPrecision;
+}
+img {
+  image-rendering: auto;
+}
+.swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--accent);
+  border: 1px solid var(--line);
+}
+[data-slot="halo-switch"] {
+  padding: 0 3px;
+  background: var(--press);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+[data-slot="halo-switch"][data-checked] {
+  background: var(--accent);
+  color: var(--accentText);
+}
+[data-slot="halo-switch"]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.search > svg,
+.search > kbd {
+  pointer-events: none;
+}
+.dialogBody footer button {
+  max-width: 210px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.nav.current {
+  color: var(--accentInk);
+  background: var(--tint);
+}
+.nav:before {
+  left: 3px;
+}
+[data-slot="halo-card"] {
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+}
+[data-slot="halo-card-surface"],
+[data-slot="halo-input-shell"] > div,
+[data-slot="select-content"] {
+  border-width: 1px;
+  border-style: solid;
+}
+.card [data-slot="halo-card-surface"] {
+  height: 100%;
+  overflow: hidden;
+}
+.panel [data-slot="halo-card-surface"] {
+  display: block;
+  padding: 16px 20px;
+}
+.panel.row [data-slot="halo-card-surface"],
+.toast [data-slot="halo-card-surface"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.panel.row[data-slot] > div {
+  width: 100%;
+}
+.dialogBody [data-slot="halo-card-surface"] {
+  padding: 22px 24px;
+}
+.toast[data-slot] {
+  width: fit-content;
+}
+.toast [data-slot="halo-card-surface"] {
+  padding: 9px 12px 9px 18px;
+}
+[data-slot="halo-input-shell"] {
+  min-width: 0;
+}
+[data-slot="halo-input-shell"] > div {
+  outline: 1px solid transparent;
+}
+[data-slot="halo-input-shell"]:focus-within > div {
+  outline-color: var(--accentInk);
+}
+[data-slot="halo-input-shell"] input {
+  border: none;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  width: 100%;
+  min-height: 26px;
+}
+.setting [data-slot="halo-input-shell"] {
+  width: min(50%, 320px);
+}
+.profilePage {
+  max-width: 720px;
+}
+.profilePage .setting {
+  min-height: 62px;
+}
+.profilePage .setting [data-slot="halo-input-shell"] {
+  flex: 0 1 68%;
+}
+.profilePage .setting input {
+  width: 100%;
+}
+.search,
+.search:focus-within {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.search > [data-slot],
+.row > [data-slot="halo-input-shell"] {
+  flex: 1;
+}
+.search > svg,
+.search > kbd,
+.search > button {
+  position: absolute;
+  z-index: 2;
+}
+.search > svg {
+  left: 10px;
+}
+.search > kbd,
+.search > button {
+  right: 12px;
+}
+.search [data-slot] input {
+  padding: 0 64px 0 28px;
+}
+.search .min-h-11 {
+  min-height: 34px;
+  padding-block: 3px;
+}
+.halo-select {
+  position: relative;
+  max-width: 55%;
+  min-width: 0;
+}
+.setting .halo-select {
+  width: 224px;
+}
+[data-slot="halo-select-trigger"] {
+  min-width: min(180px, 100%);
+  width: 100%;
+  border-radius: 8px;
+  padding: 3px 7px 3px 12px;
+}
+[data-slot="select-content"] {
+  background: var(--surface);
+  color: var(--ink);
+  padding: 4px;
+  min-width: 180px;
+  max-height: min(300px, var(--available-height));
+  overflow-y: auto;
+}
+[data-slot="halo-select-item"][data-highlighted] {
+  background: var(--tint);
+}
+.editorHead > [data-slot="halo-input-shell"] {
+  flex: 3 1 160px;
+  max-width: 560px;
+}
+.editorHead [data-slot="halo-input-shell"] > div {
+  background: transparent;
+  border-color: transparent;
+}
+.editorHead .titleRow {
+  min-height: 28px;
+  padding: 1px 8px;
+}
+.editorHead [data-slot="halo-input-shell"]:is(:hover, :focus-within) > div {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.editorHead input.title {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.panes [data-slot] div {
+  display: contents;
+}
+.panes textarea {
+  height: 100%;
+  width: 100%;
+  field-sizing: fixed;
+  resize: none;
+  outline: none;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  padding: 8px;
+  display: block;
+}

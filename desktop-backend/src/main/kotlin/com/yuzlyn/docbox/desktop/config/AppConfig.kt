@@ -5,12 +5,24 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.Properties
 
-/** MySQL 连接参数。 */
 data class DatabaseConfig(
     val url: String,
     val user: String,
     val password: String
-)
+) {
+    val embedded get() = url.startsWith("jdbc:h2:")
+
+    companion object {
+        fun embedded(directory: Path): DatabaseConfig {
+            val file = directory.toAbsolutePath().normalize().resolve("docbox")
+            require(';' !in file.toString()) { "Invalid database directory" }
+            return DatabaseConfig(
+                "jdbc:h2:file:$file;MODE=MySQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=DAY,VALUE;DB_CLOSE_ON_EXIT=FALSE",
+                "sa", ""
+            )
+        }
+    }
+}
 
 /**
  * 桌面后端的运行配置。
@@ -65,15 +77,16 @@ data class AppConfig(
                     ?: Paths.get(home, "Documents", "DocBox").toString()
             )
 
+            val url = env("DOCBOX_DB_URL") ?: properties.getProperty("db.url")
+            val managed = env("DOCBOX_DESKTOP_TOKEN") != null
             return AppConfig(
                 host = env("DOCBOX_HOST") ?: properties.getProperty("server.host") ?: "127.0.0.1",
                 port = (env("DOCBOX_PORT") ?: properties.getProperty("server.port"))?.toIntOrNull()
                     ?: DEFAULT_PORT,
                 dataDir = dataDir.toAbsolutePath().normalize(),
                 notesDir = notesDir.toAbsolutePath().normalize(),
-                database = DatabaseConfig(
-                    url = env("DOCBOX_DB_URL")
-                        ?: properties.getProperty("db.url")
+                database = if (managed && url == null) DatabaseConfig.embedded(dataDir) else DatabaseConfig(
+                    url = url
                         ?: "jdbc:mysql://127.0.0.1:3306/docbox" +
                         "?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true" +
                         "&serverTimezone=Asia/Shanghai&zeroDateTimeBehavior=convertToNull",

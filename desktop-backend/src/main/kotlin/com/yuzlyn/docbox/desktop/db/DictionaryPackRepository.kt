@@ -23,7 +23,7 @@ class DictionaryPackRepository(private val database: Database) {
                             DictionaryInfo(
                                 id = rs.getString("id"),
                                 kind = kind,
-                                name = rs.getString("name"),
+                                name = rs.getString("name").ifEmpty { null },
                                 builtin = rs.getBoolean("builtin"),
                                 entryCount = rs.getInt("entry_count"),
                                 bytes = rs.getLong("byte_size")
@@ -47,7 +47,7 @@ class DictionaryPackRepository(private val database: Database) {
                 infos.forEach { info ->
                     ps.setString(1, info.id)
                     ps.setString(2, info.kind.id)
-                    ps.setString(3, info.name)
+                    ps.setString(3, info.name.orEmpty())
                     ps.setBoolean(4, info.builtin)
                     ps.setInt(5, info.entryCount)
                     ps.setLong(6, info.bytes)

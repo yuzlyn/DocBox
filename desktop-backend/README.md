@@ -1,5 +1,7 @@
 # DocBox 桌面版后端
 
+Windows 安装版由 [桌面前端打包脚本](../desktop-frontend/README.md) 自动集成此模块、JRE 21 和 H2。没有显式配置数据库 URL 时，安装版使用本地文件 `%LOCALAPPDATA%\DocBox\docbox.mv.db`，不需要手动建库。服务只监听动态分配的本机端口，由 Electron 为请求添加临时令牌，退出后自动关闭。下文的 MySQL 及固定端口说明适用于独立运行的开发服务。
+
 把 DocBox（Android 上的 Markdown 笔记 + 电子书阅读器）的后端逻辑移植到 Windows：
 本地 HTTP 服务 + MySQL，供桌面端前端（Compose Desktop / Electron / WPF 均可）调用。
 
@@ -49,7 +51,7 @@ desktop-backend/
 
 ## 快速开始
 
-前置：JDK 17+（本机为 21）、MySQL 8.0、Windows。
+前置：JDK 21、MySQL 8.0、Windows。
 
 ```powershell
 cd desktop-backend
@@ -95,6 +97,8 @@ curl http://127.0.0.1:8765/api/health
 | POST | `/api/notes/scan` | 重新扫描笔记目录并合并 |
 | POST | `/api/notes/create` | 新建 `.md`（`{title, notebookTag}`） |
 | GET/PUT/DELETE | `/api/notes/item?id=` | 读取 / 保存 / 删除一篇笔记 |
+| PATCH | `/api/notes/layout?id=` | 单篇排版：`verticalLayout`、`writingGuide`、`backgroundPreset`、`backgroundInk`、`noteFont`；省略保留，`null` 恢复全局设定。不改 Markdown 文件。 |
+| POST | `/api/books/export` | `ids` 为书籍 ID 数组。复制原档至导出目录，不覆盖同名文件。 |
 | GET/PUT/DELETE | `/api/notes/draft?id=` | 未落盘草稿 |
 | POST | `/api/notes/image?id=` | 插入图片（`{path}`，复制进 `images/`） |
 | POST | `/api/import` | 导入文档为笔记（`{path}`） |

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/cult/theme.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@/components",
+    "ui": "@/components/ui",
+    "utils": "@/src/cult/utils",
+    "lib": "@/src",
+    "hooks": "@/src/hooks"
+  },
+  "registries": { "@cult-ui": "https://www.cult-ui.com/r/{name}.json" }
+}

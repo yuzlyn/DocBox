@@ -70,7 +70,8 @@ class DocBoxApp(val config: AppConfig) : Closeable {
             autoSaver.recoverPendingDrafts()
         }
         val bundled = config.dataDir.resolve("bundled-dictionaries")
-        val installed = dictionary.installBundled(bundled)
+        val installed = dictionary.installBundled(bundled) +
+            (System.getenv("DOCBOX_BUNDLED_DICTIONARIES")?.let { dictionary.installBundled(java.nio.file.Path.of(it)) } ?: 0)
         if (installed > 0) log.info("已展开 {} 本内置词典", installed)
         // 笔记扫描失败时不覆盖数据库（与手机版同一条保护）。
         scanNotes()

@@ -8,7 +8,7 @@ import kotlin.system.exitProcess
 /**
  * 桌面后端的入口。
  *
- * 启动顺序：读配置 → 连 MySQL 并建表 → 扫描笔记目录 / 恢复草稿 → 起本地 HTTP 服务。
+ * 启动顺序：读配置 → 连数据库并建表 → 扫描笔记目录 / 恢复草稿 → 起本地 HTTP 服务。
  * 数据库连不上时直接退出并打印排查提示，而不是起一个“所有接口都 500”的服务。
  */
 fun main() {
@@ -17,6 +17,10 @@ fun main() {
         DocBoxApp(config).also { it.bootstrap() }
     } catch (e: Throwable) {
         System.err.println("DocBox desktop backend 启动失败：${e.message}")
+        if (config.database.embedded) {
+            e.printStackTrace()
+            exitProcess(1)
+        }
         System.err.println()
         System.err.println("请确认：")
         System.err.println("  1. 本机 MySQL 已启动（默认 127.0.0.1:3306）")
@@ -30,7 +34,7 @@ fun main() {
     val server = ApiServer(app, config)
     server.start()
 
-    println("DocBox desktop backend 已启动：http://${config.host}:${config.port}")
+    println("DocBox desktop backend 已启动：http://${config.host}:${server.port}")
     println("笔记目录：${config.notesDir}")
     println("数据目录：${config.dataDir}")
 
@@ -41,5 +45,11 @@ fun main() {
         }
     )
 
+    if (System.getenv("DOCBOX_DESKTOP_TOKEN") != null) {
+        println("DOCBOX_READY=${server.port}")
+        System.out.flush()
+        System.`in`.read()
+        exitProcess(0)
+    }
     CountDownLatch(1).await()
 }

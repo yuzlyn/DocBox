@@ -1,53 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
 
   <defs>
-    <linearGradient id="cover" x1=".12" y1="0" x2=".79" y2="1">
-      <stop stop-color="#85F9E8"/>
-      <stop offset=".3" stop-color="#16D2C6"/>
-      <stop offset=".7" stop-color="#039AAE"/>
-      <stop offset="1" stop-color="#005590"/>
-    </linearGradient>
-    <linearGradient id="top" x1="0" y1="0" x2=".9" y2=".75">
-      <stop stop-color="#0D8BAB"/>
-      <stop offset="1" stop-color="#11C7CB"/>
-    </linearGradient>
-    <linearGradient id="middle" x1=".2" y1="0" x2="1" y2=".5">
-      <stop stop-color="#055598"/>
-      <stop offset="1" stop-color="#0099BA"/>
-    </linearGradient>
-    <linearGradient id="bottom" x1="0" y1=".5" x2="1" y2=".8">
-      <stop stop-color="#0D337B"/>
-      <stop offset="1" stop-color="#0064A5"/>
-    </linearGradient>
-    <linearGradient id="tile" x1=".12" y1="0" x2=".87" y2="1">
-      <stop stop-color="#0BAFCA"/>
-      <stop offset=".4" stop-color="#0077B8"/>
-      <stop offset="1" stop-color="#143695"/>
-    </linearGradient>
-    <linearGradient id="rim" x1=".3" y1="0" x2=".6" y2="1">
-      <stop stop-color="white" stop-opacity=".55"/>
-      <stop offset=".6" stop-color="white" stop-opacity=".06"/>
-      <stop offset="1" stop-color="#002674" stop-opacity=".4"/>
-    </linearGradient>
-    <filter id="shadow" x="-22%" y="-24%" width="155%" height="160%">
-      <feDropShadow dx="4" dy="8" stdDeviation="8" flood-color="#001C56" flood-opacity=".4"/>
-      <feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="#001A4E" flood-opacity=".24"/>
-    </filter>
     <clipPath id="book">
       <rect x="56" y="16" width="192" height="224" rx="28"/>
     </clipPath>
   </defs>
   <g clip-path="url(#book)">
-    <path fill="url(#bottom)" d="M56 16h192v224H56z"/>
-    <path fill="url(#middle)" d="M56 16h192v168h-54q-18 0-18 18v38H56z"/>
-    <path fill="url(#top)" d="M56 16h192v112h-54q-18 0-18 18v94H56z"/>
-    <path fill="url(#cover)" d="M56 16h192v56h-54q-18 0-18 18v150H56z"/>
+    <path fill="#15598d" d="M56 16h192v224H56z"/>
+    <path fill="#117fa4" d="M56 16h192v168h-54q-18 0-18 18v38H56z"/>
+    <path fill="#079ea8" d="M56 16h192v112h-54q-18 0-18 18v94H56z"/>
+    <path fill="#15b8b5" d="M56 16h192v56h-54q-18 0-18 18v150H56z"/>
     <path fill="#C6FFF6" opacity=".24" d="M56 16h184C180 20 186 48 135 56H56z"/>
     <path d="M248 73h-54q-17 0-17 17m71 39h-54q-17 0-17 17m71 39h-54q-17 0-17 17" fill="none" stroke="white" stroke-opacity=".18" stroke-width="2"/>
-    <rect x="8" y="56" width="144" height="144" rx="24" filter="url(#shadow)" fill="#00377D"/>
   </g>
-  <rect x="8" y="56" width="144" height="144" rx="24" fill="url(#tile)"/>
-  <rect x="9" y="57" width="142" height="142" rx="23" fill="none" stroke="url(#rim)" stroke-width="2"/>
+  <rect x="8" y="56" width="144" height="144" rx="24" fill="#0b639d"/>
   <!-- Original 篆書「匣」 outline from Android res/drawable/ic_launcher_foreground.xml. -->
   <path transform="translate(80 128) scale(1.96) translate(-54 -54)"
         fill="white" stroke="white" stroke-width=".45" stroke-linejoin="round"

@@ -2,8 +2,12 @@ import type { Locale, Strings } from "./i18n";
 declare global {
   interface Window {
     desktop?: {
+      port?: number;
+      onAccentChanged?: (notify: (color: string) => void) => () => void;
       initialLanguage?: string;
       systemLanguage: () => Promise<string>;
+      setFullScreen: (enabled: boolean) => void;
+      onFullScreenChanged: (notify: (enabled: boolean) => void) => () => void;
       setLanguage: (locale: Locale) => void;
       appearance: (dark: boolean) => Promise<string | null>;
       choose: (
@@ -13,10 +17,21 @@ declare global {
       ) => Promise<string[]>;
       png: (title: string, src: string) => Promise<string | undefined>;
       pdf: (title: string) => Promise<string | undefined>;
+      openPdf: (file: string) => Promise<string>;
+      onOpenFile?: (callback: (file: string) => void) => () => void;
     };
   }
 }
-export type Note = {
+export type Layout = {
+  verticalLayout?: boolean | null;
+  writingGuide?: string | null;
+  backgroundPreset?: string | null;
+  backgroundInk?: string | null;
+  noteFont?: string | null;
+};
+export type Note = Layout & {
+  sourceFormat?: string;
+  sourceUri?: string;
   id: string;
   title: string;
   content: string;
@@ -27,12 +42,27 @@ export type Note = {
   cover?: string;
 };
 export type Settings = {
+  verticalLayout: boolean;
+  writingGuide: string;
+  showLineNumbers: boolean;
+  noteBackgroundPreset: string;
+  noteBackgroundInk: string;
+  readerVertical: boolean;
+  readerMode: string;
+  readerTheme: string;
+  readerLineHeightTenths: number;
+  readerMargin: number;
+  homeTarget: string;
+  cardPosition: string;
   language: string;
   cardEnabled?: boolean;
+  cardShowAvatar?: boolean;
   cardShowNickname?: boolean;
   cardShowGithub?: boolean;
   cardShowEmail?: boolean;
   darkMode: string;
+  themeMode: string;
+  seedColor: string;
   noteLayout: string;
   noteSort: string;
   statsEnabled: boolean;
@@ -46,9 +76,19 @@ export type Settings = {
   readerFont: string;
   noteBackground: string;
 };
-export type Profile = { nickname: string; email: string; github: string };
-export type Health = { dataDir: string; notesDir: string; version: string };
-export const base = "http://127.0.0.1:8765/api/";
+export type Profile = {
+  nickname: string;
+  email: string;
+  github: string;
+  avatarPath?: string;
+};
+export type Health = {
+  dataDir: string;
+  notesDir: string;
+  version: string;
+  database?: string;
+};
+export const base = `http://127.0.0.1:${window.desktop?.port || 8765}/api/`;
 export const query = (p: Record<string, string>) =>
   "?" + new URLSearchParams(p);
 export const byId = (id: string) => query({ id });
@@ -72,8 +112,22 @@ export const post = <T>(path: string, body: object = {}) =>
   api<T>(path, "POST", body);
 export const defaultTag = "默認筆記本";
 export const defaults: Settings = {
+  verticalLayout: false,
+  writingGuide: "none",
+  showLineNumbers: true,
+  noteBackgroundPreset: "default",
+  noteBackgroundInk: "auto",
+  readerVertical: false,
+  readerMode: "paged",
+  readerTheme: "default",
+  readerLineHeightTenths: 17,
+  readerMargin: 20,
+  homeTarget: "NOTES",
+  cardPosition: "after",
   language: "system",
   darkMode: "FOLLOW_SYSTEM",
+  themeMode: "WINDOWS",
+  seedColor: "BLUE",
   noteLayout: "MASONRY",
   noteSort: "MODIFIED",
   statsEnabled: true,

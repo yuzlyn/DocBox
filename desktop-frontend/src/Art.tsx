@@ -7,11 +7,6 @@ export function Logo() {
 export function Cover({ name }: { name: string }) {
   const autumn = name === "kyoto",
     sea = name === "coast";
-  const sky = autumn
-    ? ["#ffb28a", "#ffe7bf"]
-    : sea
-      ? ["#66c5f1", "#e0faff"]
-      : ["#a59ced", "#ffe2df"];
   return (
     <svg
       className="cover"
@@ -19,13 +14,7 @@ export function Cover({ name }: { name: string }) {
       preserveAspectRatio="xMidYMid slice"
       aria-hidden
     >
-      <defs>
-        <linearGradient id={name} x2="0" y2="1">
-          <stop stopColor={sky[0]} />
-          <stop offset="1" stopColor={sky[1]} />
-        </linearGradient>
-      </defs>
-      <path fill={"url(#" + name + ")"} d="M0 0H480V150H0z" />
+      <path fill="var(--tint)" d="M0 0H480V150H0z" />
       <circle cx={autumn ? 290 : 344} cy="52" r="28" fill="#fff7d9" />
       <path
         d="M0 46h79l-33 4h82l-40 4H0M480 28h-92l38 4h-82l66 4h70"

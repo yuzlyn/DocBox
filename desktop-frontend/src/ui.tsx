@@ -1,4 +1,33 @@
+import { Children, isValidElement } from "react";
+import {
+  HaloSelect,
+  HaloSelectContent,
+  HaloSelectItem,
+  HaloSelectTrigger,
+  HaloSelectValue,
+  HaloSelectTrailingIndicator,
+} from "@/components/ui/halo-select";
+import { HaloCard } from "@/components/ui/halo-card";
 import { useStrings } from "./i18n";
+import {
+  HaloCardButton,
+  type HaloCardButtonProps,
+} from "@/components/ui/halo-card";
+
+export function Button({
+  className = "",
+  type,
+  ...props
+}: Omit<HaloCardButtonProps, "ref">) {
+  return (
+    <HaloCardButton
+      {...props}
+      type={type ?? (props.onClick ? "button" : "submit")}
+      className={className}
+      variant={className === "primary" ? "primary" : "secondary"}
+    />
+  );
+}
 import { useEffect, useRef, type ReactNode } from "react";
 import { Dismiss20Regular } from "@fluentui/react-icons";
 export function Icon({
@@ -15,7 +44,7 @@ export function Icon({
   disabled?: boolean;
 }) {
   return (
-    <button
+    <Button
       className={"icon flat " + (active ? "active" : "")}
       title={label}
       aria-label={label}
@@ -24,7 +53,7 @@ export function Icon({
       onClick={onClick}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 export function Modal({
@@ -50,7 +79,7 @@ export function Modal({
         if (e.target === ref.current) close();
       }}
     >
-      <div className="dialogBody">
+      <HaloCard padding="none" className="dialogBody">
         <div className="row">
           <h2 className="grow">{title}</h2>
           <Icon label={ui.close} onClick={close}>
@@ -58,7 +87,7 @@ export function Modal({
           </Icon>
         </div>
         {children}
-      </div>
+      </HaloCard>
     </dialog>
   );
 }
@@ -69,3 +98,56 @@ export type Feedback = {
   notify: (message: string) => void;
   run: (action: () => Promise<void>) => void;
 };
+export function Setting({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="row setting">
+      <span className="grow">{name}</span>
+      {children}
+    </div>
+  );
+}
+export function Choice(props: {
+  "aria-label": string;
+  value: string | number;
+  children: ReactNode;
+  onValueChange: (value: string) => void;
+}) {
+  const items = Children.toArray(props.children).flatMap((option) =>
+    isValidElement<{ value: string | number; children: ReactNode }>(option)
+      ? [
+          {
+            value: String(option.props.value),
+            label: Children.toArray(option.props.children).join(""),
+          },
+        ]
+      : [],
+  );
+  return (
+    <HaloSelect
+      className="halo-select"
+      items={items}
+      value={String(props.value)}
+      onValueChange={(next) => {
+        if (typeof next === "string") props.onValueChange(next);
+      }}
+    >
+      <HaloSelectTrigger aria-label={props["aria-label"]}>
+        <HaloSelectValue />
+        <HaloSelectTrailingIndicator />
+      </HaloSelectTrigger>
+      <HaloSelectContent>
+        {items.map(({ value, label }, index) => (
+          <HaloSelectItem key={value} value={value} label={label} index={index}>
+            {label}
+          </HaloSelectItem>
+        ))}
+      </HaloSelectContent>
+    </HaloSelect>
+  );
+}
