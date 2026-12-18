@@ -25,6 +25,7 @@ private object Keys {
     val LANGUAGE = stringPreferencesKey("language")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val SEED_COLOR = stringPreferencesKey("seed_color")
+    val CAT_ACCENT = stringPreferencesKey("catppuccin_accent")
     val LAUNCHER_GLYPH = stringPreferencesKey("launcher_glyph")
     val DARK_MODE = stringPreferencesKey("dark_mode")
     val NOTE_LAYOUT = stringPreferencesKey("note_layout")
@@ -100,6 +101,7 @@ class AppSettingsPreferences(context: Context) {
                 seedColor = runCatching {
                     SeedColor.valueOf(preferences[Keys.SEED_COLOR] ?: SeedColor.LOTUS.name)
                 }.getOrDefault(SeedColor.LOTUS),
+                catAccent = CatAccent.entries.find { it.name == preferences[Keys.CAT_ACCENT] } ?: CatAccent.Blue,
                 launcherGlyph = LauncherGlyph.fromId(preferences[Keys.LAUNCHER_GLYPH]),
                 darkMode = runCatching {
                     DarkModeOption.valueOf(
@@ -157,6 +159,7 @@ class AppSettingsPreferences(context: Context) {
                 preferences[Keys.LANGUAGE] = next.language.tag
                 preferences[Keys.THEME_MODE] = next.themeMode.name
                 preferences[Keys.SEED_COLOR] = next.seedColor.name
+                preferences[Keys.CAT_ACCENT] = next.catAccent.name
                 preferences[Keys.LAUNCHER_GLYPH] = next.launcherGlyph.id
                 preferences[Keys.DARK_MODE] = next.darkMode.name
                 preferences[Keys.NOTE_LAYOUT] = next.noteLayout.name

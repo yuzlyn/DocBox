@@ -8,16 +8,23 @@
 
 DocBox is a Markdown notebook and book reader for Android and Windows. Write horizontally or vertically, preview Markdown and keep your notes as local `.md` files.
 
-[简体中文说明](README.zh-CN.md) · [Release notes and checksums](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.2)
+[简体中文说明](README.zh-CN.md) · [Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.3) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/SHA256SUMS.txt)
 
 ## Install
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.2 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-2.4.2.apk) | Open the APK and choose **Update** if prompted. No uninstall is needed for the project's test builds. |
-| Windows x64 | [DocBox Desktop 0.1.1 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-Setup-0.1.1-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| Android 8.0+ | [DocBox 2.4.3 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-2.4.3.apk) | Open the APK and choose **Update**. You can upgrade from 2.4.2 or 2.4.3-test.2 without uninstalling. |
+| Windows x64 | [DocBox Desktop 0.1.5 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-Setup-0.1.5-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
 
-Android build 213 uses the same project debug certificate as the earlier test APKs, not a Play Store key. Windows uses a self-signed test certificate, so Windows may still show an unknown publisher warning. Compare `Get-FileHash .\DocBox-Setup-0.1.1-x64.exe` with `SHA256SUMS.txt` on the release page before installing.
+Android build 216 uses the project's existing debug certificate, not a Play Store key. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.5-x64.exe` with `SHA256SUMS.txt` on the release page.
+
+## What's new in 2.4.3
+
+- **Read on Windows.** Press `F11` for fullscreen. The footer shows your page within the chapter, chapter progress and estimated book progress. Reopening a book restores the saved page before showing the text. If the layout changes, the reader uses your relative position instead.
+- **Write on Windows.** Open the layout panel in the bottom toolbar to change writing direction or paper guides. The panel overlays the text without resizing it. Press `Esc` to dismiss it.
+- **Read and write on Android.** A magnifier follows your finger as you select text horizontally or vertically. EPUB files open without waiting for the table of contents to finish loading. Choose from four Catppuccin palettes and 14 accent colours in Settings.
+- **Export on either platform.** Use PDF or PNG for a fixed layout, or DOCX for editable text with writing direction, manuscript cells or ruled lines. Word processors may render the spacing differently. Markdown and plain text do not store the paper layout.
 
 ## Windows and tablet editing
 
@@ -71,7 +78,7 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 
 ### Look and feel
 
-- Mochi Compose: Monet dynamic colour from the wallpaper, custom seed colours, dark mode and card shapes.
+- Mochi Compose: Monet wallpaper colours, custom seed colours or Catppuccin (Latte, Frappé, Macchiato and Mocha), plus dark mode and card shapes.
 - Import your own `.ttf` / `.otf` fonts and set a default for the editor and for the reader separately. Imported fonts can be deleted again.
 - Note background: Monet, a solid colour, or your own image (several can be imported). Text on an image can be forced dark or light.
 - Four languages: 繁體中文, 简体中文, English, Français. Switch at runtime, or leave it on *Follow system* so the app matches whatever the device is set to. Every screen is covered, including error messages.

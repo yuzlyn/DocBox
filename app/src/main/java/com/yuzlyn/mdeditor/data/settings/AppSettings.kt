@@ -43,7 +43,13 @@ enum class AppLanguage(val tag: String, val nativeName: String) {
 }
 
 /** 取色方式：系統壁紙莫奈取色，或由自訂種子色派生。 */
-enum class ThemeMode { MONET, CUSTOM_SEED }
+enum class ThemeMode(val flavor: String? = null) {
+    MONET, CUSTOM_SEED, LATTE("Latte"), FRAPPE("Frappé"), MACCHIATO("Macchiato"), MOCHA("Mocha")
+}
+
+enum class CatAccent {
+    Rosewater, Flamingo, Pink, Mauve, Red, Maroon, Peach, Yellow, Green, Teal, Sky, Sapphire, Blue, Lavender
+}
 
 /**
  * 自訂取色的種子色；實際配色由 MaterialKolor 的 TonalSpot 色票派生。
@@ -268,6 +274,7 @@ data class AppSettings(
     /** 預設改為固定種子：桌面圖標是靜態資源，跟不了壁紙色，兩者要一致只能固定取色。 */
     val themeMode: ThemeMode = ThemeMode.CUSTOM_SEED,
     val seedColor: SeedColor = SeedColor.LOTUS,
+    val catAccent: CatAccent = CatAccent.Blue,
     /** 桌面圖標用的字形；見 [LauncherGlyph]。字形與配色各自獨立，組合起來才是一套圖標。 */
     val launcherGlyph: LauncherGlyph = LauncherGlyph.XIA,
     val darkMode: DarkModeOption = DarkModeOption.FOLLOW_SYSTEM,

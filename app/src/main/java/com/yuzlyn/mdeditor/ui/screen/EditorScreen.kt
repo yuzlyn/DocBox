@@ -31,7 +31,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,7 +133,6 @@ import com.yuzlyn.mdeditor.data.export.buildExportCard
 import com.yuzlyn.mdeditor.data.profile.ProfileData
 import com.yuzlyn.mdeditor.data.preview.rememberPreviewPalette
 import com.yuzlyn.mdeditor.data.settings.AppSettings
-import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.NoteBackground
 import com.yuzlyn.mdeditor.data.settings.NoteBackgroundInk
 import com.yuzlyn.mdeditor.data.settings.WritingGuide
@@ -600,16 +598,11 @@ fun EditorScreen(
     // 主題那邊的 SideEffect 會在其他設定變動時把圖標重設成主題值（例如剛選完背景色），
     // 所以這裡每次重繪都再套一次；離開編輯頁時還原成主題的判斷。
     val editorView = LocalView.current
-    val systemDark = isSystemInDarkTheme()
     val insetsController = remember(editorView) {
         val activity = editorView.context as? Activity
         activity?.let { WindowCompat.getInsetsController(it.window, editorView) }
     }
-    val themeDark = when (appSettings.darkMode) {
-        DarkModeOption.FOLLOW_SYSTEM -> systemDark
-        DarkModeOption.DARK -> true
-        DarkModeOption.LIGHT -> false
-    }
+    val themeDark = MochiTheme.colorScheme.isDark
     if (editorColors.isFixed && insetsController != null) {
         SideEffect {
             insetsController.isAppearanceLightStatusBars = !editorColors.isDark
@@ -742,12 +735,12 @@ fun EditorScreen(
     val exportManager = remember(context) { NoteExportManager(context) }
     // 匯出用的主題：跟編輯頁同一張紙——背景（含背景圖）、字色、輔助線色與字型。
     // 不傳的話 PDF／圖片永遠是白底黑字，使用者調的米紙或深色背景全部白做。
-    val exportTheme = remember(editorColors, noteFontKey, backgroundBitmap) {
+    val exportTheme = remember(editorColors, noteFontKey, backgroundBitmap, writingGuide) {
         val fontFile = FontStore.fileOf(context, noteFontKey)
         ExportTheme(
             background = editorColors.background.toArgb(),
             text = editorColors.onBackground.toArgb(),
-            guide = editorColors.onBackgroundVariant.toArgb(),
+            guide = editorColors.onBackgroundVariant.copy(alpha = if (writingGuide == WritingGuide.GRID) 0.16f else 0.2f).toArgb(),
             // 系統字型留 null：PDF 用襯線體（長文好讀）、圖片用無襯線體，
             // 與原本的行為一致；只有使用者匯入字型時才換。
             typeface = fontFile?.let { file ->
@@ -2117,6 +2110,12 @@ fun EditorScreen(
                                                     composition = null
                                                 )
                                                 requestEditing()
+                                            },
+                                            onSelect = { range ->
+                                                bodyFieldValue = bodyFieldValue.copy(selection = range, composition = null)
+                                            },
+                                            onSelectionEnd = { position ->
+                                                menuAnchor = position + Offset(bodyTextLeftPx, bodyTextTopPx - bodyScroll.value)
                                             }
                                         )
                                         if (bodyFieldValue.text.isEmpty()) {

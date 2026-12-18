@@ -34,6 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.yuzlyn.mdeditor.data.settings.CatAccent
+import com.yuzlyn.mdeditor.ui.theme.catPalettes
+import com.yuzlyn.mdeditor.ui.theme.contrastInk
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
@@ -206,10 +211,10 @@ fun ThemeSettingsScreen(
     val context = LocalContext.current
     SettingsDetailScaffold(title = strings.theme, onBack = onBack) {
         DetailSection(strings.theme) {
-            listOf(
+            (listOf(
                 ThemeMode.MONET to strings.monet,
                 ThemeMode.CUSTOM_SEED to strings.customMonet
-            ).forEach { (mode, label) ->
+            ) + catPalettes.keys.map { it to "Catppuccin ${it.flavor}" }).forEach { (mode, label) ->
                 val selected = settings.themeMode == mode
                 SettingsRadioRow(
                     selected = selected,
@@ -220,29 +225,36 @@ fun ThemeSettingsScreen(
             }
         }
 
-        DetailSection(strings.seedColors) {
+        val palette = catPalettes[settings.themeMode]
+        DetailSection(if (palette == null) strings.seedColors else "${strings.seedColors} · ${settings.catAccent}") {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.s200),
                 verticalArrangement = Arrangement.spacedBy(Space.s200)
             ) {
-                SeedColor.entries.forEach { seed ->
-                    val selected = settings.seedColor == seed
+                val choices = if (palette == null) SeedColor.entries.map { it.name to Color(it.argb) }
+                    else CatAccent.entries.map { it.name to palette.accent(it) }
+                choices.forEach { (name, color) ->
+                    val selected = name == if (palette == null) settings.seedColor.name else settings.catAccent.name
                     val seedInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(Space.s600)
-                            .background(Color(seed.argb), CircleShape)
+                            .semantics { contentDescription = name }
+                            .background(color, CircleShape)
                             // 波紋自繪並裁成圓形，按住時才不會出現方形遮罩。
                             .pressRipple(interactionSource = seedInteraction, shape = CircleShape)
                             .clickable(
                                 interactionSource = seedInteraction,
                                 indication = null,
-                                onClick = { onChange(settings.copy(seedColor = seed)) }
+                                onClick = {
+                                    onChange(if (palette == null) settings.copy(seedColor = SeedColor.valueOf(name))
+                                        else settings.copy(catAccent = CatAccent.valueOf(name)))
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         if (selected) {
-                            Text("✓", color = Color.White, style = MochiTheme.textStyles.titleMedium)
+                            Text("✓", color = color.contrastInk(), style = MochiTheme.textStyles.titleMedium)
                         }
                     }
                 }

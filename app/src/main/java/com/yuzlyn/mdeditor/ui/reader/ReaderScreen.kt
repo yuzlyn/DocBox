@@ -319,6 +319,10 @@ fun ReaderScreen(
     }
 
     val current = book
+    var contents by remember(current) { mutableStateOf<List<TocEntry>>(emptyList()) }
+    LaunchedEffect(current) {
+        if (current != null) contents = withContext(Dispatchers.IO) { current.toc }
+    }
 
     val background = ComposeColor(0xFF000000L or (colors.background and 0xFFFFFF))
 
@@ -395,6 +399,7 @@ fun ReaderScreen(
                 // 長按成立的那一刻先震一下，這是「選取開始」唯一的觸覺回饋。
                 onSelection = { picked -> selection = picked },
                 onSelectionStart = {
+                    selection = null
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
                 selectionController = selectionController,
@@ -479,7 +484,7 @@ fun ReaderScreen(
             ReaderTopBar(
                 title = displayName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
                     ?: current?.metadata?.title.orEmpty(),
-                subtitle = chapterTitle(current, chapter, strings.readerChapter(chapter + 1)),
+                subtitle = chapterTitle(contents, chapter, strings.readerChapter(chapter + 1)),
                 onBack = {
                     persistNow()
                     onBack()
@@ -591,7 +596,7 @@ fun ReaderScreen(
             // 這裡傳 null，否則面板上會出現兩次同樣的標題。
             AppSheetBody(title = null, scroll = false) {
                 ReaderToc(
-                    toc = current.toc,
+                    toc = contents,
                     chapter = chapter,
                     emptyHint = strings.readerContents,
                     fallback = strings.readerChapter,
@@ -676,8 +681,8 @@ fun ReaderScreen(
 }
 
 /** 目錄裡沒有這一章時退成「第 N 章」。 */
-private fun chapterTitle(book: Book?, chapter: Int, fallback: String): String? {
-    val entry = book?.toc?.firstOrNull { it.chapter == chapter && it.anchor == null }
+private fun chapterTitle(contents: List<TocEntry>, chapter: Int, fallback: String): String {
+    val entry = contents.firstOrNull { it.chapter == chapter && it.anchor == null }
     return entry?.title?.takeIf { it.isNotBlank() } ?: fallback
 }
 

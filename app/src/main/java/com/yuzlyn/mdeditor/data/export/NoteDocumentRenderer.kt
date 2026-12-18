@@ -94,8 +94,7 @@ internal object NoteDocumentRenderer {
     /** 直排字距：同一欄裡字往下走的距離，比格高多一點就是行間隔。 */
     private const val CHAR_ADVANCE_EM = 1.2f
 
-    /** 基線以下留給下沉筆畫的比例；與編輯器 `BASELINE_TO_BOTTOM` 同源。 */
-    private const val BASELINE_TO_BOTTOM = 0.14f
+    private fun charAdvance(guide: WritingGuide) = if (guide == WritingGuide.GRID) CELL_PITCH_EM else CHAR_ADVANCE_EM
 
     /**
      * 直排時要跟著轉九十度的中文標點。
@@ -146,7 +145,7 @@ internal object NoteDocumentRenderer {
             val contentHeight = PAGE_HEIGHT - PAGE_MARGIN * 2
             val cell = cellWidth(paint)
             val rowPitch = cell * ROW_PITCH_EM
-            val charStep = cell * CHAR_ADVANCE_EM
+            val charStep = cell * charAdvance(guide)
             val columnPitch = cell * COLUMN_PITCH_EM
             // 直排：一欄的高度＝頁高；橫排：一行的寬度＝格子紙能排幾格。
             val cellsPerLine = if (vertical) {
@@ -155,7 +154,7 @@ internal object NoteDocumentRenderer {
                 floor(contentWidth / (cell * CELL_PITCH_EM)).toInt()
             }.coerceAtLeast(1)
             val lines = packCellLines(
-                cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine),
+                cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine, guide),
                 cellsPerLine
             )
             if (lines.isEmpty()) return emptyPdf(document)
@@ -174,7 +173,7 @@ internal object NoteDocumentRenderer {
                 )
                 val canvas = page.canvas
                 // 整頁底色先鋪：PDF 預設是白紙，深色主題不鋪這一層就會變回白底配淺字。
-                canvas.drawColor(theme.background)
+                drawPageBackground(canvas, theme, PAGE_WIDTH, PAGE_HEIGHT)
                 canvas.save()
                 canvas.translate(PAGE_MARGIN, PAGE_MARGIN)
                 canvas.clipRect(0f, 0f, contentWidth, contentHeight)
@@ -230,7 +229,6 @@ internal object NoteDocumentRenderer {
             val contentWidth = (PAGE_WIDTH - PAGE_MARGIN * 2).toInt()
             val contentHeight = (PAGE_HEIGHT - PAGE_MARGIN * 2).toInt()
             val body = text.ifEmpty { " " }
-            val cell = cellWidth(paint)
             var start = 0
             var pageNumber = 1
 
@@ -248,7 +246,7 @@ internal object NoteDocumentRenderer {
                     PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
                 )
                 val canvas = page.canvas
-                canvas.drawColor(theme.background)
+                drawPageBackground(canvas, theme, PAGE_WIDTH, PAGE_HEIGHT)
                 canvas.save()
                 canvas.translate(PAGE_MARGIN, PAGE_MARGIN)
                 canvas.clipRect(0f, 0f, contentWidth.toFloat(), contentHeight.toFloat())
@@ -259,7 +257,6 @@ internal object NoteDocumentRenderer {
                     guide = guide,
                     width = contentWidth.toFloat(),
                     height = contentHeight.toFloat(),
-                    cell = cell,
                     color = theme.guide
                 )
                 layout.draw(canvas)
@@ -357,7 +354,7 @@ internal object NoteDocumentRenderer {
         val rowPitch = cell * ROW_PITCH_EM
         val cellsPerLine = floor(contentWidth / (cell * CELL_PITCH_EM)).toInt().coerceAtLeast(1)
         val lines = packCellLines(
-            cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine),
+            cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine, guide),
             cellsPerLine
         )
         val maxRows = ((IMAGE_MAX_HEIGHT - IMAGE_PADDING * 2 - bandSpace) / rowPitch)
@@ -365,7 +362,7 @@ internal object NoteDocumentRenderer {
         val truncated = lines.size > maxRows
         val rows = lines.size.coerceAtMost(maxRows).coerceAtLeast(1)
         // 最後一行的下緣：不是「行數 × 行距」，那會多出一段沒格子的空白。
-        val bodyHeight = rows * rowPitch - (rowPitch - cell)
+        val bodyHeight = rows * rowPitch - (rowPitch - cell * CELL_PITCH_EM)
         val height = (bodyHeight + bandSpace).toInt() + IMAGE_PADDING * 2
         val bitmap = Bitmap.createBitmap(IMAGE_WIDTH, height, Bitmap.Config.ARGB_8888)
         try {
@@ -424,11 +421,11 @@ internal object NoteDocumentRenderer {
     ): PngResult {
         val rows = VERTICAL_IMAGE_ROWS
         val all = packCellLines(
-            cellAtoms(text.ifEmpty { " " }, paint, cell, rows),
+            cellAtoms(text.ifEmpty { " " }, paint, cell, rows, guide),
             rows
         )
         val columnWidth = cell * COLUMN_PITCH_EM
-        val charStep = cell * CHAR_ADVANCE_EM
+        val charStep = cell * charAdvance(guide)
         val band = card?.let { measureVerticalCardBand(it, paint) }
         val cardGap = if (band != null) cell * VERTICAL_CARD_GAP_EM else 0f
         val bandWidth = if (band != null) cardGap + band.width else 0f
@@ -452,8 +449,7 @@ internal object NoteDocumentRenderer {
 
         // 正文與名片在同一條頂線上，圖高就看誰高。
         val usedRows = (columns.maxOfOrNull { it.usedCells() } ?: 0).coerceIn(1, rows)
-        // 每格高一格字身、字往下走 1.2em，所以最後一格的下緣要再收回 0.2em。
-        val bodyHeight = usedRows * charStep - (charStep - cell)
+        val bodyHeight = usedRows * charStep
         val height = maxOf(bodyHeight, band?.height ?: 0f).toInt() + IMAGE_PADDING * 2
 
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -537,7 +533,6 @@ internal object NoteDocumentRenderer {
                 guide = guide,
                 width = contentWidth.toFloat(),
                 height = bodyHeight,
-                cell = cellWidth(paint),
                 color = theme.guide
             )
             layout.draw(canvas)
@@ -811,13 +806,12 @@ internal object NoteDocumentRenderer {
 
     // ------------------------------------------------------- 稿紙模型：畫
 
-    /**
-     * 橫排的一行一行。
-     *
-     * 格線畫在字底下：橫線整份共用（貫穿整行），豎線只畫到有字的格數——
-     * 這是編輯器的畫法（見 `buildGridLines`），兩邊才會長得一樣。
-     * 英文單詞在自己的 N 格裡居中，不會被豎線切開。
-     */
+    private fun drawGlyph(canvas: Canvas, paint: Paint, bounds: Rect, glyph: String, centerX: Float, centerY: Float) {
+        paint.textAlign = Paint.Align.LEFT
+        paint.getTextBounds(glyph, 0, glyph.length, bounds)
+        canvas.drawText(glyph, centerX - bounds.exactCenterX(), centerY - bounds.exactCenterY(), paint)
+    }
+
     private fun drawRows(
         canvas: Canvas,
         paint: TextPaint,
@@ -828,38 +822,27 @@ internal object NoteDocumentRenderer {
         guide: WritingGuide,
         color: Int
     ) {
-        // cell 是字身（1em）。格子比字寬（1.3em）、行距比格高（1.4em），
-        // 多出來的 0.4em 就是行與行之間的空白——和編輯頁同一組數字。
         val cellWidth = cell * CELL_PITCH_EM
         val rowPitch = cell * ROW_PITCH_EM
-        val metrics = paint.fontMetrics
-        val glyphHeight = metrics.descent - metrics.ascent
+        val bounds = Rect()
         val linePaint = guidePaint(color)
         val lineWidth = cellsPerLine * cellWidth
         val align = paint.textAlign
         rows.forEachIndexed { index, atoms ->
             val y = top + index * rowPitch
-            val baseline = y + (cell - glyphHeight) / 2f - metrics.ascent
             if (guide == WritingGuide.GRID) {
                 // 作文紙整行鋪滿：行尾沒寫字的格子照樣在，不是只畫到最後一個字。
                 for (boundary in 0..cellsPerLine) {
                     val x = boundary * cellWidth
-                    canvas.drawLine(x, y, x, y + cell, linePaint)
+                    canvas.drawLine(x, y, x, y + cellWidth, linePaint)
                 }
                 canvas.drawLine(0f, y, lineWidth, y, linePaint)
-                canvas.drawLine(0f, y + cell, lineWidth, y + cell, linePaint)
-            } else if (guide == WritingGuide.RULED) {
-                // 分隔線貼在格底：字下面是格子下緣，不是行框底。
-                canvas.drawLine(0f, y + cell, lineWidth, y + cell, linePaint)
+                canvas.drawLine(0f, y + cellWidth, lineWidth, y + cellWidth, linePaint)
             }
             var column = 0
             atoms.forEach { atom ->
-                val span = atom.cells.coerceAtLeast(1)
-                paint.textAlign = Paint.Align.LEFT
-                val width = paint.measureText(atom.text)
-                val offset = column * cellWidth + (span * cellWidth - width) / 2f
-                canvas.drawText(atom.text, offset, baseline, paint)
-                column += span
+                drawGlyph(canvas, paint, bounds, atom.text, (column + 0.5f) * cellWidth, y + cellWidth / 2f)
+                column++
             }
         }
         paint.textAlign = align
@@ -889,14 +872,15 @@ internal object NoteDocumentRenderer {
         // 三個數字都跟編輯頁同源，直排貼在一起才像同一張紙。
         val columnPitch = cell * COLUMN_PITCH_EM
         val cellWidth = cell * VERTICAL_CELL_WIDTH_EM
-        val charStep = cell * CHAR_ADVANCE_EM
+        val charStep = cell * charAdvance(guide)
+        val bounds = Rect()
         val metrics = paint.fontMetrics
         val glyphHeight = metrics.descent - metrics.ascent
         val linePaint = guidePaint(color)
         val align = paint.textAlign
         // 一頁的欄位共用同一個高度：哪一欄短了就自己縮，整片格紙會參差不齊。
         val rows = columns.maxOfOrNull { it.usedCells() }?.coerceIn(1, maxRows) ?: 1
-        val height = rows * charStep - (charStep - cell)
+        val height = rows * charStep
         val blockRight = areaRight
         val blockLeft = blockRight - columns.size * columnPitch
 
@@ -911,15 +895,13 @@ internal object NoteDocumentRenderer {
                 val cellRight = right - inset
                 canvas.drawLine(cellLeft, top, cellLeft, top + height, linePaint)
                 canvas.drawLine(cellRight, top, cellRight, top + height, linePaint)
-                // 每格自己一條上緣、一條下緣：格高 1em，字與字之間留 0.2em。
-                for (row in 0 until rows) {
+                for (row in 0..rows) {
                     val y = top + row * charStep
                     canvas.drawLine(cellLeft, y, cellRight, y, linePaint)
-                    canvas.drawLine(cellLeft, y + cell, cellRight, y + cell, linePaint)
                 }
             }
         } else if (guide == WritingGuide.RULED) {
-            for (index in 0 until columns.size) {
+            for (index in 1 until columns.size) {
                 val x = blockRight - index * columnPitch
                 canvas.drawLine(x, top, x, top + height, linePaint)
             }
@@ -931,7 +913,9 @@ internal object NoteDocumentRenderer {
             var row = 0
             atoms.forEach { atom ->
                 val rotated = rotatesInVertical(atom.text.codePointAt(0))
-                if (rotated) {
+                if (guide == WritingGuide.GRID) {
+                    drawGlyph(canvas, paint, bounds, atom.text, (left + right) / 2f, top + (row + 0.5f) * charStep)
+                } else if (rotated) {
                     // 旋轉九十度後，本地 +x 就是螢幕向下、本地 +y 指向螢幕左邊；
                     // 所以要讓字身在欄中央，基準線得往右平移 (ascent + descent) / 2。
                     canvas.save()
@@ -957,12 +941,6 @@ internal object NoteDocumentRenderer {
 
     // ------------------------------------------------------- 散文：分隔線
 
-    /**
-     * 散文模式只畫分隔線（方格走稿紙模型）。
-     *
-     * 位置取「基線往下 0.14 格」，不是行框底部：行框底部離字還有一截 leading，
-     * 線會浮在字下面很遠的地方。這個比例與編輯器同源。
-     */
     private fun drawFlowGuides(
         canvas: Canvas,
         paint: TextPaint,
@@ -970,15 +948,16 @@ internal object NoteDocumentRenderer {
         guide: WritingGuide,
         width: Float,
         height: Float,
-        cell: Float,
         color: Int
     ) {
         if (guide != WritingGuide.RULED) return
         val linePaint = guidePaint(color)
-        val gap = cell * BASELINE_TO_BOTTOM
-        for (line in 0 until layout.lineCount) {
-            val y = layout.getLineBaseline(line) + gap
-            if (y >= 0f && y <= height) canvas.drawLine(0f, y, width, y, linePaint)
+        val bounds = Rect()
+        paint.getTextBounds("國", 0, 1, bounds)
+        for (line in 1 until layout.lineCount) {
+            val boundary = (layout.getLineBaseline(line - 1) + layout.getLineBaseline(line)) / 2f + bounds.exactCenterY()
+            if (boundary > height) break
+            canvas.drawLine(0f, boundary, width, boundary, linePaint)
         }
     }
 
@@ -1023,10 +1002,22 @@ internal object NoteDocumentRenderer {
         text: String,
         paint: TextPaint,
         cell: Float,
-        maxCells: Int
+        maxCells: Int,
+        guide: WritingGuide
     ): List<CellAtom> {
         val atoms = ArrayList<CellAtom>()
         var index = 0
+        if (guide == WritingGuide.GRID) {
+            val breaker = java.text.BreakIterator.getCharacterInstance()
+            breaker.setText(text)
+            while (index < text.length) {
+                val next = breaker.next()
+                val glyph = text.substring(index, next)
+                atoms.add(if (glyph.endsWith('\n')) CellAtom.Break else CellAtom(glyph, 1))
+                index = next
+            }
+            return atoms
+        }
         while (index < text.length) {
             val code = text.codePointAt(index)
             val size = Character.charCount(code)

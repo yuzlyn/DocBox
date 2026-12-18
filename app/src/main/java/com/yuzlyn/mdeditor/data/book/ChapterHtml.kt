@@ -2034,10 +2034,14 @@ object ChapterHtml {
   });
 
   // ── 上報 ────────────────────────────────────────────────────────────
+  var hasLayout = false;
+  function viewportReady() {
+    return view.clientWidth > 2 * M + 1 && view.clientHeight > 2 * M + 1;
+  }
   function report() {
     // 排版途中（#__stage 剛被清掉、位移剛歸零）報出去的位置是假的。
     // 舊版就是在這裡把「章首」寫進進度，於是存檔存到章首、下次打開也回章首。
-    if (laying) return;
+    if (laying || !hasLayout) return;
     var page = PAGED ? textPage() : 0;
     var total = PAGED ? N : 1;
     if (window.Android && Android.onProgress) Android.onProgress(page, total, frac());
@@ -2045,6 +2049,7 @@ object ChapterHtml {
   }
 
   function relayout(f) {
+    if (!hasLayout || !viewportReady()) return;
     stopGlide();
     // 字級／行距／留白一改，所有矩形都變了；留著舊選取只會讓覆蓋層停在錯的位置。
     selClear(true);
@@ -2144,8 +2149,13 @@ object ChapterHtml {
   }
 
   function start() {
+    if (!viewportReady()) {
+      requestAnimationFrame(start);
+      return;
+    }
     // 首次定位前必須和換章時一樣量測。靜態視窗不保證會有 resize 事件。
     measure();
+    hasLayout = true;
     if (!COVER) {
       if (PAGED) writePos(posOfPage(pageForFrac(START)));
       else writePos(clamp(START, 0, 1) * posMax());

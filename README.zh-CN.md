@@ -8,16 +8,23 @@
 
 DocBox（文书匣子）是一款支持 Android 和 Windows 的 Markdown 笔记本和阅读器。支持横排、直排和 Markdown 预览，笔记以 `.md` 文件保存在本地。
 
-[English](README.md) · [更新说明与校验值](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.2)
+[English](README.md) · [更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.3) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/SHA256SUMS.txt)
 
 ## 安装
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.2 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-2.4.2.apk) | 打开 APK，按提示选择「更新」。此前安装过本项目测试版的用户不需要卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.1 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-Setup-0.1.1-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| Android 8.0 及以上 | [DocBox 2.4.3 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-2.4.3.apk) | 打开 APK，按提示选择「更新」。从 2.4.2 或 2.4.3-test.2 升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.5 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-Setup-0.1.5-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
 
-Android 正式版的版本代码为 213，沿用此前测试版的项目调试证书，并非 Google Play 签名。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.1-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 216，沿用项目调试证书，并非 Google Play 签名。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.5-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+
+## 2.4.3 更新内容
+
+- **Windows 阅读器**：按 `F11` 进入全屏。底栏显示本章页码、章节进度和估算的全书进度。重新打开书籍时先恢复上次的页码，再显示正文；排版改变时，按章节内的相对位置恢复。
+- **Windows 编辑器**：在底栏的排版面板里切换横排、直排和稿纸样式。面板覆盖在正文上方，不再挤压编辑区，按 `Esc` 即可收起。
+- **Android 阅读与写作**：横排和直排选字时，放大镜跟随手指移动。打开 EPUB 时，正文不用等目录解析完毕。设置中新增四套 Catppuccin 配色和 14 种强调色。
+- **双平台导出**：需要固定版式时选 PDF 或 PNG；需要继续编辑时选 DOCX，可保留书写方向、作文格或分隔线。不同办公软件显示的间距可能有差异。Markdown 和纯文本不保存稿纸样式。
 
 ## Windows 与平板编辑
 
@@ -71,7 +78,7 @@ Android 正式版的版本代码为 213，沿用此前测试版的项目调试�
 
 ### 外观
 
-- Mochi Compose：Monet 从壁纸取色，也可以指定种子色；深色模式、卡片形状都在。
+- Mochi Compose：可用 Monet 从壁纸取色、指定种子色，或选择 Catppuccin（Latte、Frappé、Macchiato、Mocha），另可设置深色模式和卡片形状。
 - 可以导入自己的 `.ttf` / `.otf`，编辑器和阅读器分别指定默认字体。导入的字体可以删掉。
 - 笔记背景：走 Monet、纯色，或自己的图片（可以导入多张）。图片上的字可指定深色或浅色。
 - 四种语言：繁體中文、简体中文、English、Français。可随时手动切换，也可以选「跟随系统语言」让界面跟着设备走。所有页面都已覆盖，包括错误提示。

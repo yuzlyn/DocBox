@@ -20,6 +20,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import com.yuzlyn.mdeditor.ui.component.SelectionLoupe
+import com.yuzlyn.mdeditor.ui.component.selectionLoupe
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +89,7 @@ fun BookReaderView(
     modifier: Modifier = Modifier
 ) {
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
+    val loupe = remember(book) { SelectionLoupe() }
     // 攔截器與 JS 介面活在 WebView 自己的執行緒，拿不到最新的 Compose 值，
     // 所以整包放進 State 讓它們每次自己取。
     val hooks = rememberUpdatedState(
@@ -98,7 +102,10 @@ fun BookReaderView(
             onCenterTap = onCenterTap,
             onLoaded = onLoaded,
             onSelection = onSelection,
-            onSelectionStart = onSelectionStart
+            onSelectionStart = {
+                loupe.start()
+                onSelectionStart()
+            }
         )
     )
     val currentStyle = rememberUpdatedState(style)
@@ -117,10 +124,16 @@ fun BookReaderView(
 
     key(book) {
         AndroidView(
-            modifier = modifier,
+            modifier = modifier.selectionLoupe(loupe, style.vertical),
             factory = { ctx ->
                 val view = object : WebView(ctx) {
                     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1) {
+                                loupe.move(Offset(event.x, event.y))
+                            }
+                            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> loupe.end()
+                        }
                         val handled = super.dispatchTouchEvent(event)
                         // AndroidView 預設到 Final 階段才派送 MOVE。從按下就讓 WebView
                         // 優先接手，避免外層的 Mochi 右滑返回把翻頁中途變成 CANCEL。
@@ -143,6 +156,7 @@ fun BookReaderView(
                 view
             },
             onRelease = { view ->
+                loupe.end()
                 webViewRef.value = null
                 selectionController?.detach(view)
                 runCatching { view.removeJavascriptInterface("Android") }
@@ -169,6 +183,7 @@ fun BookReaderView(
         if (webView == null) return@LaunchedEffect
         // 換文件等於舊的 Range 全部失效；先收掉 Compose 那邊的選單，
         // 否則它會浮在一個已經不存在的選取位置上。
+        loupe.end()
         hooks.value.onSelection(null)
         val target = currentChapter.value
         // **`ChapterHtml.build` 必須一起丟到 IO 執行緒。**

@@ -24,7 +24,6 @@ class NoteExportManager(private val context: Context) {
         format: NoteExportFormat,
         /** 名片（含位置、欄位、頭像）；null 表示不附名片。 */
         card: ExportCard?,
-        /** 書寫輔助線；只有 PDF／圖片這種視覺格式吃得到，純文字格式沒有對應概念。 */
         guide: WritingGuide = WritingGuide.NONE,
         /** 直排：跟著筆記自己的排版走（見 AppSettings.verticalLayout）。 */
         vertical: Boolean = false,
@@ -39,7 +38,7 @@ class NoteExportManager(private val context: Context) {
                 ExportResult(buildPlainText(title, body, card).toByteArray(Charsets.UTF_8))
 
             NoteExportFormat.WORD ->
-                ExportResult(DocxWriter.build(buildBlocks(title, body, card)))
+                ExportResult(DocxWriter.build(buildBlocks(title, body, card), guide, vertical))
 
             // PDF 沒有「圖」這個概念，名片只以文字附上（頭像開關對它無效）。
             // 底色與字色仍然照筆記走：白底黑字的 PDF 貼給別人，和他在 App 裡看到的不一樣。

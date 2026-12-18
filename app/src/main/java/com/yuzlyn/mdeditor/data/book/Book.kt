@@ -129,15 +129,18 @@ internal object Xml {
     /** 把一個標籤的所有屬性抓成 map；屬性名忽略命名空間前綴。 */
     fun attrs(tag: String): Map<String, String> {
         val result = linkedMapOf<String, String>()
-        TAG_ATTR.findAll(tag).forEach { match ->
-            val name = match.groupValues[1].substringAfter(':').lowercase(Locale.ROOT)
-            val value = match.groupValues[2].ifEmpty { match.groupValues[3] }
+        val match = TAG_ATTR.matcher(tag)
+        while (match.find()) {
+            val name = match.group(1)!!.substringAfter(':').lowercase(Locale.ROOT)
+            val value = match.group(2) ?: match.group(3).orEmpty()
             result[name] = unescape(value)
         }
         return result
     }
 
-    private val TAG_ATTR = Regex("""([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+    private val TAG_ATTR = java.util.regex.Pattern.compile("""([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+    private val TAG = Regex("""(?s)<[^>]*>""")
+    private val WHITESPACE = Regex("""\s+""")
 
     fun unescape(text: String): String {
         if (text.indexOf('&') < 0) return text
@@ -186,8 +189,8 @@ internal object Xml {
 
     /** 去掉標籤，留下純文字（目錄標題、描述這類場合用）。 */
     fun textOf(html: String): String =
-        unescape(html.replace(Regex("""(?s)<[^>]*>"""), " "))
-            .replace(Regex("""\s+"""), " ")
+        unescape(html.replace(TAG, " "))
+            .replace(WHITESPACE, " ")
             .trim()
 
     fun attr(tag: String, name: String): String? = attrs(tag)[name.lowercase(Locale.ROOT)]

@@ -126,6 +126,7 @@ import com.yuzlyn.mdeditor.data.settings.NoteLayout
 import com.yuzlyn.mdeditor.data.settings.SeedColor
 import com.yuzlyn.mdeditor.data.settings.SplashCache
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
+import com.yuzlyn.mdeditor.ui.theme.catPalettes
 import com.yuzlyn.mdeditor.ui.component.SplashOverlay
 import com.yuzlyn.mdeditor.ui.theme.LauncherIcon
 import com.yuzlyn.mdeditor.ui.theme.MDEditorTheme
@@ -219,6 +220,7 @@ class MainActivity : ComponentActivity() {
             var appliedLauncherSync by remember { mutableStateOf<LauncherSync?>(null) }
             LaunchedEffect(
                 appSettings.themeMode,
+                appSettings.catAccent,
                 appSettings.seedColor,
                 appSettings.launcherGlyph
             ) {
@@ -247,7 +249,7 @@ class MainActivity : ComponentActivity() {
                 }
                 pendingLauncherSync = LauncherSync(
                     seed = appSettings.seedColor,
-                    monetPrimary = monetPrimary,
+                    monetPrimary = catPalettes[appSettings.themeMode]?.accent(appSettings.catAccent)?.toArgb() ?: monetPrimary,
                     glyph = appSettings.launcherGlyph
                 )
             }

@@ -163,6 +163,7 @@ fun SettingsScreen(
     val themeSubtitle = when (settings.themeMode) {
         ThemeMode.MONET -> strings.monet
         ThemeMode.CUSTOM_SEED -> strings.customMonet
+        else -> "Catppuccin ${settings.themeMode.flavor} · ${settings.catAccent}"
     }
     // 副標題直接報「現在編輯用的是哪一種」，比寫一句「字型設定」有用。
     val fontSubtitle = listOf(settings.noteFont, settings.readerFont)
@@ -202,14 +203,14 @@ fun SettingsScreen(
             Appear(index = 0) {
 SegmentedListGroup(
                     title = strings.theme,
-                    rows = listOf(
+                    rows = listOfNotNull(
                         SettingsRow(
                             icon = AppIcons.Palette,
                             title = strings.theme,
                             subtitle = themeSubtitle,
                             onClick = onOpenTheme
                         ),
-                        SettingsRow(
+                        if (settings.themeMode.flavor != null) null else SettingsRow(
                             icon = AppIcons.DarkMode,
                             title = strings.darkMode,
                             subtitle = darkSubtitle,

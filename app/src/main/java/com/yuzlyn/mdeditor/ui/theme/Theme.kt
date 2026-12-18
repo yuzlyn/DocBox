@@ -119,7 +119,9 @@ fun MDEditorTheme(
 
     // 深色方案把表面家族整體抬一階（見 DarkSurfaces.kt）：M3 原本的表面階梯在近黑底上
     // 只差 4 個 tone，卡片會和頁面糊在一起。函數自己判斷明暗，亮色方案原樣返回。
-    val colorScheme = remember(baseScheme) { baseScheme.liftDarkSurfaces() }
+    val colorScheme = remember(baseScheme, settings.themeMode, settings.catAccent) {
+        catPalettes[settings.themeMode]?.scheme(settings.catAccent) ?: baseScheme.liftDarkSurfaces()
+    }
 
     // 顏色切換用 Mochi 的 Oklab 過場（預設 420ms），與整個 App 的動效語義一致；
     // 關閉系統動畫時 Mochi 會自己退化為直接切換，不必在這裡再判斷一次。

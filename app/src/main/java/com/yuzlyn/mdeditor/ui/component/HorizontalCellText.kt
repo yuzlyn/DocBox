@@ -3,7 +3,12 @@ package com.yuzlyn.mdeditor.ui.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,6 +86,19 @@ class HCellLayout(
             if (col < atom.col + atom.cells) return atom.start + col - atom.col
         }
         return atoms.last().end
+    }
+
+    fun rangeAt(position: Offset, cellPx: Float, rowPitch: Float, wholeWord: Boolean): TextRange? {
+        val row = floor(position.y / rowPitch).toInt().coerceIn(0, rows - 1)
+        val column = floor(position.x / cellPx).toInt().coerceAtLeast(0)
+        val first = atoms.binarySearchBy(rowStarts[row]) { it.start }
+        if (first < 0) return null
+        var index = first
+        while (index < atoms.lastIndex && atoms[index + 1].row == row && atoms[index + 1].col <= column) index++
+        val atom = atoms[index]
+        if (wholeWord || atom.cells == 1) return TextRange(atom.start, atom.end)
+        val start = atom.start + (column - atom.col).coerceIn(0, atom.cells - 1)
+        return TextRange(start, start + 1)
     }
 }
 
@@ -161,7 +179,9 @@ fun HorizontalCellText(
     /** 外層的垂直捲動：只畫看得見的那幾列，長文捲動時不會逐格重畫。 */
     scrollState: ScrollState? = null,
     viewportHeightPx: Float = 0f,
-    onTap: ((Int) -> Unit)? = null
+    onTap: ((Int) -> Unit)? = null,
+    onSelect: (TextRange) -> Unit = {},
+    onSelectionEnd: (Offset) -> Unit = {}
 ) {
     // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter），
     // 先取成 val；協程與繪製回呼才拿得到同一份規格。
@@ -189,13 +209,45 @@ fun HorizontalCellText(
     val target = layout.caretPosition(selection.end, cellPx, rowPitchPx)
     val cursor by rememberSmoothCaret(target, caretVisible && selection.collapsed, composing)
 
+    val loupe = remember(layout) { SelectionLoupe() }
+    val select by rememberUpdatedState(onSelect)
+    val finish by rememberUpdatedState(onSelectionEnd)
+    val haptic = LocalHapticFeedback.current
     Canvas(
-        modifier = modifier.then(
+        modifier = modifier.trackLoupe(loupe).selectionLoupe(loupe, vertical = false) {
+            scrollState?.value?.toFloat() ?: 0f
+        }.then(
             if (onTap != null) {
                 Modifier.pointerInput(layout, cellPx, rowPitchPx) {
-                    detectTapGestures { position ->
-                        handleTick++
-                        onTap(layout.offsetAt(position.x, position.y, cellPx, rowPitchPx))
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        val tapped = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            val up = waitForUpOrCancellation() ?: return@withTimeoutOrNull false
+                            up.consume()
+                            handleTick++
+                            onTap(layout.offsetAt(up.position.x, up.position.y, cellPx, rowPitchPx))
+                            true
+                        }
+                        if (tapped != null) return@awaitEachGesture
+                        val anchor = layout.rangeAt(down.position, cellPx, rowPitchPx, true) ?: return@awaitEachGesture
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        loupe.start()
+                        select(anchor)
+                        var previous = anchor
+                        while (true) {
+                            val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                            if (change.id != down.id || change.isConsumed) break
+                            change.consume()
+                            if (!change.pressed) {
+                                finish(change.position)
+                                break
+                            }
+                            val focus = layout.rangeAt(change.position, cellPx, rowPitchPx, false) ?: continue
+                            val next = TextRange(minOf(anchor.min, focus.min), maxOf(anchor.max, focus.max))
+                            if (next != previous) select(next)
+                            previous = next
+                        }
                     }
                 }
             } else {

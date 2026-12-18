@@ -47,30 +47,38 @@ class EpubBook private constructor(
         ?: throw BookException(BookError.EPUB_OPF_UNREADABLE, opfPath)
 
     /** manifest：id → 項目。 */
-    private val manifest = linkedMapOf<String, ManifestItem>()
+    private val manifest: Map<String, ManifestItem>
 
     /** spine 裡的正文，索引就是閱讀序號。 */
-    private val spine = mutableListOf<ManifestItem>()
+    private val spine: List<ManifestItem>
 
     /** 正文路徑 → 章節序號。 */
     private val chapterIndex: Map<String, Int>
 
     override val metadata: BookMetadata
-    override val toc: List<TocEntry>
+    override val toc: List<TocEntry> by lazy {
+        runCatching { parseToc() }.getOrDefault(emptyList()).ifEmpty { fallbackToc() }
+    }
     override val readingDirection: String
     override val chapterCount: Int get() = spine.size
 
     private val coverPath: String?
 
     init {
-        parseManifest()
-        parseSpine()
+        val key = opfDir to opf
+        val cached = synchronized(packageCache) { packageCache[key] }
+        val index = cached ?: parsePackage().also { parsed ->
+            if (opf.length <= MAX_CACHED_OPF_LENGTH) synchronized(packageCache) {
+                packageCache[key] = parsed
+            }
+        }
+        manifest = index.manifest
+        spine = index.spine.filter { entries.containsKey(it.path) }
         if (spine.isEmpty()) throw BookException(BookError.NO_CONTENT)
         chapterIndex = spine.withIndex().associate { (index, item) -> item.path to index }
         metadata = parseMetadata()
         readingDirection = parseDirection()
         coverPath = findCoverPath()
-        toc = runCatching { parseToc() }.getOrDefault(emptyList()).ifEmpty { fallbackToc() }
     }
 
     override suspend fun readChapter(index: Int): ChapterContent {
@@ -123,7 +131,8 @@ class EpubBook private constructor(
 
     // ------------------------------------------------------------------ 解析
 
-    private fun parseManifest() {
+    private fun parsePackage(): PackageIndex {
+        val manifest = linkedMapOf<String, ManifestItem>()
         Regex("""(?is)<item\b[^>]*>""").findAll(opf).forEach { match ->
             val attrs = Xml.attrs(match.value)
             val id = attrs["id"] ?: return@forEach
@@ -136,16 +145,15 @@ class EpubBook private constructor(
                 properties = attrs["properties"] ?: ""
             )
         }
-    }
-
-    private fun parseSpine() {
+        val spine = mutableListOf<ManifestItem>()
         Regex("""(?is)<itemref\b[^>]*>""").findAll(opf).forEach { match ->
             val attrs = Xml.attrs(match.value)
             // linear="no" 是註釋、封面這類不進閱讀序列的頁面。
             if (attrs["linear"].equals("no", true)) return@forEach
             val item = manifest[attrs["idref"]] ?: return@forEach
-            if (entries.containsKey(item.path)) spine += item
+            spine += item
         }
+        return PackageIndex(manifest, spine)
     }
 
     private fun parseMetadata(): BookMetadata {
@@ -244,7 +252,7 @@ class EpubBook private constructor(
                     val textEnd = ncx.indexOf("</text", textStart).takeIf { it > 0 } ?: return@forEach
                     val label = Xml.textOf(ncx.substring(textStart, textEnd))
                     // navPoint 的 <content> 一定接在 <navLabel> 之後、子節點之前。
-                    val contentTag = Regex("""(?is)<content\b[^>]*>""").find(ncx, textEnd)?.value
+                    val contentTag = NCX_CONTENT.find(ncx, textEnd)?.value
                         ?: return@forEach
                     val src = Xml.attr(contentTag, "src") ?: return@forEach
                     entryFor(src, dir, label, (depth - 1).coerceAtLeast(0))?.let { items += it }
@@ -281,11 +289,18 @@ class EpubBook private constructor(
 
     private class ManifestItem(val path: String, val mime: String, val properties: String)
 
+    private class PackageIndex(val manifest: Map<String, ManifestItem>, val spine: List<ManifestItem>)
+
     companion object {
+        private const val MAX_CACHED_OPF_LENGTH = 128 * 1024
+        private val packageCache = object : LinkedHashMap<Pair<String, String>, PackageIndex>(8, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, String>, PackageIndex>) = size > 8
+        }
         private val NAV_TOC =
             Regex("""(?is)<nav\b[^>]*(?:epub:)?type\s*=\s*["'][^"']*\btoc\b[^"']*["'][^>]*>""")
         private val NAV_TAG = Regex("""(?is)<(/?)(ol|a)\b[^>]*>""")
         private val NCX_TAG = Regex("""(?is)<(/?)(navPoint|text)\b[^>]*>""")
+        private val NCX_CONTENT = Regex("""(?is)<content\b[^>]*>""")
         private val COVER_IMG =
             Regex("""(?is)<(?:img|image)[^>]+(?:src|href)\s*=\s*["']([^"']+)["']""")
 
@@ -323,6 +338,9 @@ internal fun normalize(path: String): String =
 
 internal fun resolve(baseDir: String, href: String): String {
     val decoded = percentDecode(href.trim())
+    if (decoded.isNotEmpty() && decoded != "." && decoded != ".." && '/' !in decoded) {
+        return if (baseDir.isEmpty()) decoded else "$baseDir/$decoded"
+    }
     val parts = if (baseDir.isEmpty()) mutableListOf() else baseDir.split('/').toMutableList()
     decoded.split('/').forEach { segment ->
         when (segment) {

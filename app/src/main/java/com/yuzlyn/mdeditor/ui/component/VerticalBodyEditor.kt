@@ -875,7 +875,8 @@ fun VerticalBodyEditor(
         lineHeight = 11.sp
     )
 
-    BoxWithConstraints(modifier = modifier) {
+    val loupe = remember { SelectionLoupe() }
+    BoxWithConstraints(modifier = modifier.trackLoupe(loupe).selectionLoupe(loupe, vertical = true)) {
         // 直排的斷行取決於「每一欄放得下幾個字」，所以列數絕對不能跟著鍵盤變：
         // 一變就是整篇重新分欄，游標明明還停在同一個字，畫面卻跳到別的欄、別的列，
         // 看起來就是「點在一處、鍵盤一升一降游標跑去三個地方」。
@@ -1246,6 +1247,7 @@ fun VerticalBodyEditor(
                                             }
                                         }
                                         if (slopChange != null) {
+                                            loupe.start()
                                             // 拖把手：整段手勢只調整這一端，另一端固定不動。
                                             // 頭尾互換沒有意義，所以夾住至少留一個字。
                                             val grabStartHandle = startDistance <= endDistance
@@ -1376,6 +1378,7 @@ fun VerticalBodyEditor(
                                         offset = pressOffset
                                     )
                                     if (unit.second <= unit.first) return@awaitEachGesture
+                                    loupe.start()
                                     // 震一下是「選取開始」唯一的觸覺回饋：直排沒有原生手柄，
                                     // 沒有這一下，使用者只會覺得畫面忽然多了一塊顏色。
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1705,7 +1708,7 @@ fun VerticalBodyEditor(
 
             // 選取工具列。固定貼在頂部：直排的選取常常橫跨好幾欄，
             // 跟著選取位置左右跑反而一直跳，找按鈕比找字還費力。
-            if (!value.selection.collapsed) {
+            if (!value.selection.collapsed && !loupe.active) {
                 AppSurface(shape = RoundedCornerShape(percent = 50),modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = Space.s100),color = MochiTheme.colorScheme.surfaceContainerHigh) {
