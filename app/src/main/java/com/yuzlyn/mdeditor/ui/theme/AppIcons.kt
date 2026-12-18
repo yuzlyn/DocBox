@@ -30,6 +30,7 @@ object AppIcons {
     const val ArrowBack = "arrow-back"
     const val Check = "checkmark"
     const val CheckBoxOutlineBlank = "square"
+    const val ChevronBack = "chevron-back"
     const val ChevronRight = "chevron-forward"
     const val Close = "close"
     const val ContentCopy = "copy"

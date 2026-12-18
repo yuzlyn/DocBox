@@ -10,7 +10,17 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.compose.BackHandler
+import ui.feice.mochi.navigation.MochiSidebarLayout
+import ui.feice.mochi.navigation.MochiSidebarStyle
+import ui.feice.mochi.navigation.rememberMochiSidebarState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -28,7 +38,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -45,7 +54,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.navigation3.runtime.NavKey
+import com.yuzlyn.mdeditor.ui.navigation.NavKey
 import com.yuzlyn.mdeditor.ui.component.AppNavHost
 import com.yuzlyn.mdeditor.ui.component.MochiRoutes
 import com.yuzlyn.mdeditor.ui.component.rememberAppNavigator
@@ -62,6 +71,8 @@ import com.yuzlyn.mdeditor.ui.navigation.Home
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
+import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Search
 import com.yuzlyn.mdeditor.ui.navigation.Settings
 import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
@@ -87,10 +98,20 @@ import androidx.compose.runtime.Composable
 import com.yuzlyn.mdeditor.ui.component.HomeNav
 import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
 import com.yuzlyn.mdeditor.ui.component.HomeSideBar
-import com.yuzlyn.mdeditor.ui.component.SideBarSearch
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.ui.Alignment
+import com.yuzlyn.mdeditor.ui.component.useGlobalSearch
+import com.yuzlyn.mdeditor.data.book.ShelfBook
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.screen.GlobalSearchScreen
 import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
-import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.library.LibraryScreen
+import com.yuzlyn.mdeditor.ui.library.rememberLibraryShelf
+import com.yuzlyn.mdeditor.ui.screen.LibrarySearchScreen
 import com.yuzlyn.mdeditor.ui.reader.ReaderScreen
 import com.yuzlyn.mdeditor.ui.screen.ProfileScreen
 import com.yuzlyn.mdeditor.ui.screen.SearchScreen
@@ -247,7 +268,6 @@ class MainActivity : ComponentActivity() {
                 onDispose { activityLifecycle.removeObserver(observer) }
             }
             MDEditorTheme(settings = appSettings) {
-                val strings = LocalAppStrings.current
                 AppSurface(modifier = Modifier.fillMaxSize(),color = MochiTheme.colorScheme.surface) {
                     val notes by fileViewModel.notes.collectAsState()
                     val stats by fileViewModel.stats.collectAsState()
@@ -298,18 +318,7 @@ class MainActivity : ComponentActivity() {
                     // 設定（多半是書庫）——使用者明明在全部筆記，一回來卻站在書庫，
                     // 接著按排版切換，改的自然是書庫。這就是「切換有時失效、切到的卻是書庫」。
                     var homeTarget by rememberSaveable { mutableStateOf<HomeTarget?>(null) }
-                    // 抽屜狀態放在兩個主頁之上。
-                    //
-                    // 抽屜是每個主頁各畫一份的，但「開著沒開著」不能各記一份：
-                    // 在筆記頁點「書庫」時，若書庫那一頁以為抽屜是關的，它會從
-                    // 畫面外再滑進來一次；而且舊的那份一被銷毀，抽屜就瞬間消失、
-                    // 新頁面直接閃進來——就是「切過去沒有動畫」。
-                    // 共用一份狀態，新的那份就會接著舊的進度繼續滑出去。
-                    // 用 State 物件，而不是 `by` 委派值：讀取點移到 HomeDrawer 內部，
-                    // MainActivity 的組合就不會因為開關抽屜而重組。以前 `open = drawerOpen`
-                    // 在這一層讀，每次開抽屜都會重算整個主內容（NavDisplay 的 entryProvider
-                    // 也會重建），動畫第一幀同時要付整頁重組的成本——看起來就是「一開就卡一下」。
-                    val drawerOpen = remember { mutableStateOf(false) }
+                    val drawer = rememberMochiSidebarState()
                     // 筆記主頁內部的「全部筆記 / 筆記本」兩段。提到主頁之上，是因為
                     // 抽屜要能從**任何一頁**直接跳到「筆記本」；若它還留在 MainScreen
                     // 裡面，書庫那一頁就點不到。
@@ -338,8 +347,6 @@ class MainActivity : ComponentActivity() {
                     // `current` 讀的是 Mochi 內部的 `SnapshotStateList`，可被觀察。
                     val currentKey: NavKey? =
                         MochiRoutes.decode(noteNavigator.current)
-                    // 返回去抖的时间戳：见 onBack 的说明。
-                    var lastBackAt by remember { mutableLongStateOf(0L) }
                     // 兩個主頁各自保留自己的狀態：切去書庫再回來，筆記列表的捲動位置還在。
                     val homeStateHolder = rememberSaveableStateHolder()
                     // 抽屜的每一列都走這裡：換頁、換段、關抽屜三件事一起做。
@@ -361,7 +368,7 @@ class MainActivity : ComponentActivity() {
                             if (section == HomeSection.NOTES) notesTag = null
                         }
                         libraryFolderPanel = openFolderPanel
-                        drawerOpen.value = false
+                        if (drawer.isOpen) drawer.close()
                     }
 
                     /**
@@ -390,8 +397,10 @@ class MainActivity : ComponentActivity() {
                     fun pushPage(key: NavKey) {
                         // 與以前一致：先清到根頁，再推。`from = null` 表示「不是從某張卡打開」，
                         // Mochi 會走一般的推入轉場，不會去找源元素。
+                        val route = MochiRoutes.encode(key)
+                        if (noteNavigator.current == route) return
                         if (noteNavigator.canPop) noteNavigator.popTo(0)
-                        noteNavigator.push(MochiRoutes.encode(key), from = null)
+                        noteNavigator.push(route, from = null)
                     }
 
                     // 刪掉一個筆記本的全部筆記後，notesTag 會留在一個已經不存在分類上：
@@ -413,6 +422,7 @@ class MainActivity : ComponentActivity() {
                     }
                     // 書庫：匯入的電子書留在 App 目錄裡，標題列／抽屜都能再打開。
                     val bookLibrary = remember { BookLibrary(this@MainActivity) }
+                    val libraryShelf = rememberLibraryShelf(bookLibrary)
                     val navScope = rememberCoroutineScope()
                     // 從別的 App 遞進來的檔案（QQ／微信／檔案管理器）。
                     // 走跟書庫匯入完全一樣的一條路：Intent 只給一次性授權，
@@ -478,8 +488,14 @@ class MainActivity : ComponentActivity() {
                     // 頁面動作（排版／排序）仍只屬於主頁：在設定頁按了沒有意義，
                     // 所以 sideBar 會依 currentKey 決定要不要顯示那兩顆。
                     var sortSheetRequest by remember { mutableStateOf(false) }
-                    // 書庫的搜尋條件提到這一層：側欄在頁面之外，得能直接寫回去。
-                    var libraryQuery by rememberSaveable { mutableStateOf("") }
+                    val tabletSearch = useGlobalSearch()
+                    // Mochi 保留路由內容。換頁時要讓編輯器和側欄始終讀寫同一份狀態。
+                    var fullscreenNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+                    LaunchedEffect(currentKey) {
+                        if (currentKey !is NoteEditor || currentKey.noteId != fullscreenNoteId) {
+                            fullscreenNoteId = null
+                        }
+                    }
                     val rootTarget = homeTarget ?: HomeTarget.NOTES
                     // 選中狀態跟著**當前目的地**走：在首頁是筆記/筆記本/書庫/統計，
                     // 壓棧到設定或說明時，亮的是那一列而不是還亮著「全部筆記」。
@@ -493,13 +509,20 @@ class MainActivity : ComponentActivity() {
                     val onHelpPage = currentKey is Help
                     val onAuthorPage = currentKey is Author || currentKey is Support
                     val homeNav = HomeNav(
+                        searchSelected = currentKey is GlobalSearch,
+                        onOpenSearch = if (tabletSearch) {
+                            {
+                                if (drawer.isOpen) drawer.close()
+                                pushPage(GlobalSearch)
+                            }
+                        } else null,
                         // 用「等於」而不是「不是書庫」：多了統計這一頁之後，
                         // `!isLibrary` 在統計頁也成立，會同時點亮兩列。
                         notesSelected = onHome && rootTarget == HomeTarget.NOTES &&
                                 homeSection == HomeSection.NOTES,
                         notebookSelected = onHome && rootTarget == HomeTarget.NOTES &&
                                 homeSection == HomeSection.NOTEBOOKS,
-                        librarySelected = onHome && rootTarget.isLibrary,
+                        librarySelected = (onHome && rootTarget.isLibrary) || currentKey is LibrarySearch,
                         // 統計設定是從統計頁進去的，亮著的仍是「統計」。
                         statsSelected = (onHome && rootTarget.isStats) || currentKey is StatsSettings,
                         settingsSelected = onSettingsPage,
@@ -515,75 +538,62 @@ class MainActivity : ComponentActivity() {
                         onOpenLibrary = { goHomeFromAnywhere(HomeTarget.LIBRARY) },
                         onOpenStats = { goHomeFromAnywhere(HomeTarget.STATS) },
                         onOpenSettings = {
-                            drawerOpen.value = false
+                            if (drawer.isOpen) drawer.close()
                             pushPage(Settings)
                         },
                         onOpenHelp = {
-                            drawerOpen.value = false
+                            if (drawer.isOpen) drawer.close()
                             pushPage(Help)
                         },
                         onOpenAuthor = {
-                            drawerOpen.value = false
+                            if (drawer.isOpen) drawer.close()
                             pushPage(Author)
                         }
                     )
 
-                    // ── 側欄是「這一層的家具」，不是某一頁的一部分 ─────────────
-                    //
-                    // 側欄必須留在 `MochiNavHost` **外面**（Row 的兄弟節點，host 放右邊
-                    // 的 `weight` Box），不能像前一版那樣畫在 `home` 這一頁裡面。
-                    //
-                    // 為什麼（實測，2560×1600、340dpi、橫屏：側欄 256dp、右窗格 948dp）：
-                    // 側欄原本的顯示條件含 `currentKey is Home`。push 任何一頁的**同一幀**
-                    // `currentKey` 就變了，側欄於是从 home 那一頁被拿掉，右窗格由 948dp
-                    // 撐成 1204dp——首頁網格連同每一張卡全部重排。畫面上就是
-                    // 「點側欄按鈕先閃一下再跳」；而這一下重排正好落在 note→editor
-                    // 的源元素形變開頭，卡片來源矩形跟著移動，形變就不像手機、
-                    // 退出時卡片還會被重新排到別的位置（「卡片形狀變一下」）。
-                    //
-                    // 放到 host 外面之後，導航只發生在右窗格：側欄永遠不動、首頁網格
-                    // 也永遠不重排，設定／說明／作者這些頁面也跟首頁一樣「左邊那條
-                    // 一直都在」。這才是 AGENTS.md #14 要的 Row 兄弟節點。
-                    //
-                    // `weight` 必須掛在 Row 的**直接子節點**（Box）上：
-                    // `CompositionLocalProvider` 不是 `RowScope`，包在外面會讓 weight
-                    // 失效（歷史上那次「內容只剩 24dp」就是這樣來的）。
-                    val sidebarShown = wideSidebar
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    // 側欄站在導覽宿主之外，僅在編輯器主動切換全螢幕時讓出寬度。
+                    // 保留底層頁面的雙欄模式，避免全螢幕期間又掛上手機頂欄。
+                    LaunchedEffect(wideSidebar) {
+                        if (wideSidebar && drawer.isOpen) drawer.close()
+                    }
+                    MochiSidebarLayout(
+                        state = drawer,
+                        sidebar = { HomeDrawer(homeNav) },
+                        swipeToOpen = onHome && !wideSidebar,
+                        style = MochiSidebarStyle.Floating,
+                        hideNavigationBar = false,
+                        modifier = Modifier.background(MochiTheme.colorScheme.surface)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    ) {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        if (sidebarShown) {
-                            HomeSideBar(
-                                avatarPath = liveProfile.value.avatarPath,
-                                nickname = liveProfile.value.nickname,
-                                nav = homeNav,
-                                layout = liveSettings.value.noteLayout,
-                                onToggleLayout = toggleNoteLayout,
-                                onOpenSort = {
-                                    // 排版與排序是首頁的動作：設定／說明／統計上按了沒意義。
-                                    if (onHome && !rootTarget.isStats) {
-                                        sortSheetRequest = true
-                                    }
-                                },
-                                onOpenProfile = { pushPage(Profile) },
-                                pageTools = onHome && !rootTarget.isStats,
-                                search = if (onHome && rootTarget.isLibrary) {
-                                    SideBarSearch.Field(
-                                        query = libraryQuery,
-                                        placeholder = strings.bookSearch,
-                                        onQueryChange = { libraryQuery = it }
-                                    )
-                                } else {
-                                    SideBarSearch.Entry(
-                                        label = strings.searchNotes,
-                                        onClick = {
-                                            noteNavigator.push(
-                                                MochiRoutes.encode(Search),
-                                                from = null
-                                            )
+                        if (wideSidebar) {
+                            AnimatedVisibility(
+                                visible = currentKey !is NoteEditor || fullscreenNoteId != currentKey.noteId,
+                                enter = expandHorizontally(
+                                    expandFrom = Alignment.End,
+                                    animationSpec = AppMotion.defaultSpatial()
+                                ) + fadeIn(AppMotion.defaultEffects()),
+                                exit = shrinkHorizontally(
+                                    shrinkTowards = Alignment.End,
+                                    animationSpec = AppMotion.fastSpatial()
+                                ) + fadeOut(AppMotion.fastEffects())
+                            ) {
+                                HomeSideBar(
+                                    avatarPath = liveProfile.value.avatarPath,
+                                    nickname = liveProfile.value.nickname,
+                                    nav = homeNav,
+                                    layout = liveSettings.value.noteLayout,
+                                    onToggleLayout = toggleNoteLayout,
+                                    onOpenSort = {
+                                        // 排版與排序是首頁的動作：設定／說明／統計上按了沒意義。
+                                        if (onHome && !rootTarget.isStats) {
+                                            sortSheetRequest = true
                                         }
-                                    )
-                                }
-                            )
+                                    },
+                                    onOpenProfile = { pushPage(Profile) },
+                                    pageTools = onHome && !rootTarget.isStats
+                                )
+                            }
                         }
                         // `clipToBounds()` 不是裝飾，是**必須**的：
                         //
@@ -599,8 +609,7 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxHeight()
                                 .clipToBounds()
                         ) {
-                        // 側欄在位時，頁面頂欄的返回箭頭由 BackNavigationIcon 自己收起。
-                        CompositionLocalProvider(LocalSideBarPresent provides sidebarShown) {
+                        CompositionLocalProvider(LocalSideBarPresent provides wideSidebar) {
                     AppNavHost(
                         navigator = noteNavigator,
                         content = { route ->
@@ -618,7 +627,9 @@ class MainActivity : ComponentActivity() {
                                     // 形變：那條轉場的容器會掃過右邊那張卡，把它切出一道硬邊
                                     // （2560×1600 實測；1280×800 也重現，窗格越寬越明顯）。
                                     // 這裡在組合範圍內讀，轉屏會跟著重算。
-                                    val morphFromCard = !useExpandedSideBar()
+                                    val morphFromCard = with(LocalDensity.current) {
+                                        LocalWindowInfo.current.containerSize.width.toDp() < 600.dp
+                                    }
                                     val isImporting = liveImporting.value
                                     val importError = liveImportError.value
                                     // 讀到之前先按預設渲染：DataStore 正常是幾十毫秒，
@@ -632,15 +643,9 @@ class MainActivity : ComponentActivity() {
                                                     snapshot = stats,
                                                     settings = appSettings,
                                                     profile = profile,
-                                                    // 侧栏在的时候，这一页不需要汉堡钮。
-                                                    //
-                                                    // 这里必须**当场**用 useExpandedSideBar() 重新算：
-                                                    // Nav3 会把 entry 的内容 lambda 留住，入口外算好的
-                                                    // `wideSidebar` 只是被捕获的普通值——转屏后不会重算，
-                                                    // 竖屏就会既没有侧栏、也没有汉堡钮（等于没有导航入口）。
-                                                    showMenu = !useExpandedSideBar(),
+                                                    showMenu = !LocalSideBarPresent.current,
                                                     onOpenProfile = { noteNavigator.push(MochiRoutes.encode(Profile), from = null) },
-                                                    onOpenDrawer = { drawerOpen.value = true },
+                                                    onOpenDrawer = { drawer.open() },
                                                     onOpenStatsSettings = {
                                                         noteNavigator.push(MochiRoutes.encode(StatsSettings), from = null)
                                                     },
@@ -665,10 +670,10 @@ class MainActivity : ComponentActivity() {
                                                 LibraryScreen(
                                                     avatarPath = profile.avatarPath,
                                                     layout = appSettings.noteLayout,
-                                                    // 搜尋狀態提到根層：平板側欄在頁面之外，
-                                                    // 那裡要能直接把關鍵字寫回來。
-                                                    query = libraryQuery,
-                                                    onQueryChange = { libraryQuery = it },
+                                                    shelf = libraryShelf,
+                                                    onOpenSearch = {
+                                                        noteNavigator.push(MochiRoutes.encode(if (tabletSearch) GlobalSearch else LibrarySearch), from = null)
+                                                    },
                                                     // 側欄的「排序」只是發一個請求，
                                                     // 面板本身仍留在這一頁（它有自己的排序狀態）。
                                                     sortRequest = sortSheetRequest,
@@ -680,7 +685,7 @@ class MainActivity : ComponentActivity() {
                                                     onDismissFolderPanel = {
                                                         libraryFolderPanel = false
                                                     },
-                                                    onOpenDrawer = { drawerOpen.value = true },
+                                                    onOpenDrawer = { drawer.open() },
                                                     onToggleLayout = toggleNoteLayout,
                                                     onOpenProfile = { noteNavigator.push(MochiRoutes.encode(Profile), from = null) },
                                                     onOpenBook = { uri, name, sourceKey ->
@@ -762,9 +767,9 @@ class MainActivity : ComponentActivity() {
                                                             fileViewModel.deleteNote(id)
                                                         }
                                                     },
-                                                    onOpenSearch = { noteNavigator.push(MochiRoutes.encode(Search), from = null) },
+                                                    onOpenSearch = { noteNavigator.push(MochiRoutes.encode(if (tabletSearch) GlobalSearch else Search), from = null) },
                                                     onOpenProfile = { noteNavigator.push(MochiRoutes.encode(Profile), from = null) },
-                                                    onOpenDrawer = { drawerOpen.value = true },
+                                                    onOpenDrawer = { drawer.open() },
                                                     importError = importError,
                                                     onImportErrorShown = {
                                                         fileViewModel.clearImportError()
@@ -921,14 +926,36 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                is Search -> {
-                                    SearchScreen(
-                                        notes = liveNotes.value,
-                                        onOpenNote = { noteId ->
-                                            noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
-                                        },
-                                        onBack = { noteNavigator.pop() }
-                                    )
+                                is GlobalSearch, is LibrarySearch, is Search -> {
+                                    if (key !is Search) {
+                                        // 搜尋可直接從筆記或設定進入，書庫頁可能從未組合。
+                                        LaunchedEffect(libraryShelf) {
+                                            if (key is GlobalSearch) {
+                                                runCatching { bookLibrary.refreshLocal() }
+                                                    .onFailure { Log.w("GlobalSearch", "書目更新失敗", it) }
+                                            }
+                                            libraryShelf.reload()
+                                        }
+                                    }
+                                    val openNote: (String) -> Unit = { id ->
+                                        noteNavigator.push(MochiRoutes.encode(NoteEditor(id)), from = null)
+                                    }
+                                    val openBook: (ShelfBook) -> Unit = { book ->
+                                        libraryShelf.recordOpened(book)
+                                        val uri = bookLibrary.uriOf(book).toString()
+                                        noteNavigator.push(
+                                            MochiRoutes.encode(Reader(uri, book.displayName)),
+                                            from = null
+                                        )
+                                    }
+                                    val back: () -> Unit = { noteNavigator.pop() }
+                                    when (key) {
+                                        is GlobalSearch -> GlobalSearchScreen(
+                                            liveNotes.value, libraryShelf.books, openNote, openBook, back
+                                        )
+                                        is LibrarySearch -> LibrarySearchScreen(libraryShelf.books, openBook, back)
+                                        else -> SearchScreen(liveNotes.value, openNote, back)
+                                    }
                                 }
 
                                 is StatsSettings -> {
@@ -964,33 +991,12 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                // 沉浸頁（編輯器／閱讀器／PDF）同樣只是一條 route。
-                                // 以前它們要走另一層 `AnimatedContent` 浮層，因為 Nav3 裡
-                                // 「蓋住整個窗口含側欄」沒法表達；`MochiNavHost` 的上層 entry
-                                // 本來就蓋住整窗，所以這裡跟其他頁面一樣平鋪即可。
-                                is NoteEditor -> ImmersiveDestination(
+                                is Reader, is NoteEditor, is PdfViewer -> ImmersiveDestination(
                                     key = key,
-                                    viewModel = fileViewModel,
-                                    settings = liveSettings.value,
-                                    onPop = { noteNavigator.pop() },
-                                    onPush = { noteNavigator.push(MochiRoutes.encode(it), from = null) }
-                                )
-
-                                // **Reader 不在宿主里渲染**，见下方 `readerOverlayKey`。
-                                //
-                                // `MochiNavHost` 给每一个 entry 都挂了内建的
-                                // `fullSwipeBack`（无边缘限制、也无法在单页关闭），
-                                // 而阅读器的直排正文本身就是靠横向滑动翻页的——
-                                // 两者抢同一个手势：拦了就不能翻页，不拦就退出到书库。
-                                // 这不是参数能调和的问题，只能把它挪出宿主。
-                                //
-                                // 导航状态仍然由 `MochiNavigator` 管（`push`/`pop` 不变），
-                                // 只是渲染位置换到宿主外层：那一层没有 `fullSwipeBack`，
-                                // 阅读器的手势就完全属于自己，系统手势也照常可用。
-                                is Reader -> Unit
-
-                                is PdfViewer -> ImmersiveDestination(
-                                    key = key,
+                                    editorFullscreen = key is NoteEditor && fullscreenNoteId == key.noteId,
+                                    onFullscreenChange = { enabled ->
+                                        fullscreenNoteId = if (enabled && key is NoteEditor) key.noteId else null
+                                    },
                                     viewModel = fileViewModel,
                                     settings = liveSettings.value,
                                     onPop = { noteNavigator.pop() },
@@ -1002,84 +1008,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
-                    // 返回键：全量之后所有目的地都在同一个 `MochiNavigator` 上，
-                    // 所以返回只有一条规则——能 pop 就 pop，到根页才退出 App。
-                    //
-                    // 以前分两套（Nav3 的去抖 + 沉浸层浮层的一条），是因为编辑器
-                    // 不在 Nav3 的栈里；现在栈只有一份，两套合并成一套。
-                    //
-                    // 去抖仍然保留：一次「退出全屏」连点两下返回，第二下会在同一段
-                    // 转场里再 pop 一次——真人不会在半秒内故意连退两页。
-                    if (noteNavigator.canPop) {
-                        BackHandler {
-                            val now = SystemClock.uptimeMillis()
-                            if (now - lastBackAt >= BACK_DEBOUNCE_MS) {
-                                lastBackAt = now
-                                noteNavigator.pop()
-                            }
-                        }
-                    }
-
-                    // 阅读器浮层：**画在 `AppNavHost` 外层**，不进宿主。
-                    //
-                    // 原因见上面 `is Reader -> Unit` 那段的说明：`MochiNavHost` 给每个
-                    // entry 都挂了内建 `fullSwipeBack`，与阅读器的直排横向翻页抢同一个手势，
-                    // 无法在单页关闭。挪到宿主外层后：
-                    //  - 正文横滑只归 WebView，不再触发返回；
-                    //  - 系统全面屏手势与三大金刚键照常可用（我们不再设排除区、
-                    //    也不再 consume 任何事件）。
-                    //
-                    // 导航状态仍由同一个 `MochiNavigator` 维护：`readerKey` 是从它
-                    // 当前路由解出来的，`pop` 也走同一个栈。
-                    val readerKey = currentKey as? Reader
-                    if (readerKey != null) {
-                        // **必须套一层 `fillMaxSize` 的 Box。**
-                        //
-                        // 阅读器是 `AppNavHost` 之后的兄弟节点，没有这层的话它
-                        // 不会撑满窗口（ReaderScreen 内部的根 Box 虽然也是
-                        // fillMaxSize，但它拿到的约束来自外层、不是窗口）。
-                        // 更要紧的是：没有这层遮挡，下面的书库网格会继续参与
-                        // 每一帧的绘制——瀑布流十几张卡、每张都有 `pressRipple`
-                        // 的绘制回调，正是「打开书很卡」的直接来源。
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MochiTheme.colorScheme.surface)
-                        ) {
-                            ReaderScreen(
-                                uriString = readerKey.uri,
-                                displayName = readerKey.displayName,
-                                settings = liveSettings.value,
-                                onChange = { next -> fileViewModel.updateAppSettings { next } },
-                                onBack = { noteNavigator.pop() },
-                                onOpenFontSettings = {
-                                    noteNavigator.push(MochiRoutes.encode(FontSettings), from = null)
-                                },
-                                onOpenDictionaries = {
-                                    noteNavigator.push(MochiRoutes.encode(Dictionaries), from = null)
-                                },
-                                onReading = { seconds ->
-                                    fileViewModel.recordReading(
-                                        key = readerKey.uri,
-                                        name = readerKey.displayName,
-                                        seconds = seconds
-                                    )
-                                }
-                            )
-                        }
-                    }
                         }   // CompositionLocalProvider(LocalSideBarPresent)
                         }   // Box(weight(1f))：右窗格
                     }       // Row：側欄 + 右窗格
 
-                    // 抽屜在側欄之上：它是模態的，開著時整片都要變暗。
-                    // 放在 Row 外面（根層），才會連側欄一起壓暗。
-                    HomeDrawer(
-                        open = drawerOpen,
-                        nav = homeNav,
-                        onDismiss = { drawerOpen.value = false }
-                    )
-                    }
+                    }       // MochiSidebarLayout
 
                     // 開屏疊在最上層：底色取當前主題（莫奈或種子色都成立），
                     // 標誌用使用者選的字形畫在 primary 上，和桌面圖示是同一套。
@@ -1144,25 +1077,15 @@ private data class LauncherSync(
 )
 
 /**
- * 返回去抖窗口。
- *
- * 一次「退出全屏」連點兩下返回時，第二下會落在同一段轉場裡，棧的場景表來不及跟上：
- * 首頁會留下一個「有 key、沒有內容」的空場景，要再切一次頁才畫得出來（實機已復現）。
- * 350ms 覆蓋得了連點的間隔，又短到不影響正常的「退一頁、再退一頁」。
- */
-private const val BACK_DEBOUNCE_MS = 350L
-
-/**
  * 沉浸式目的地（編輯器／閱讀器／PDF）的唯一出口。
  *
- * 這三頁和一般頁面一樣走 `MochiNavHost`：它們要的是整塊畫布，而現在畫布就是
- * **右窗格**（側欄是 Row 的兄弟節點，見上方說明）。側欄不會因為進出這三頁而
- * 卸載或改變寬度，首頁網格也就不會重排——note→editor 的源元素形變從頭到尾
- * 都對著同一張卡。
+ * 一般導覽保持右側窗格寬度。筆記全螢幕由編輯器和側欄共用同一個狀態。
  */
 @Composable
 private fun ImmersiveDestination(
     key: NavKey,
+    editorFullscreen: Boolean,
+    onFullscreenChange: (Boolean) -> Unit,
     viewModel: FileViewModel,
     settings: AppSettings,
     onPop: () -> Unit,
@@ -1173,6 +1096,8 @@ private fun ImmersiveDestination(
             noteId = key.noteId,
             viewModel = viewModel,
             onNavigateBack = onPop,
+            immersive = editorFullscreen,
+            onImmersiveChange = onFullscreenChange,
             // PDF 汇入的笔记可以回到原始版面看一眼。
             onOpenSourcePdf = { uri -> onPush(PdfViewer(uri)) },
             onOpenNoteBackground = { onPush(NoteBackgroundSettings) }

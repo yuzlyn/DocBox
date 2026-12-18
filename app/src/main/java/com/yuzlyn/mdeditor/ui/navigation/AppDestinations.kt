@@ -1,6 +1,6 @@
 package com.yuzlyn.mdeditor.ui.navigation
 
-import androidx.navigation3.runtime.NavKey
+sealed interface NavKey
 
 /**
  * 根頁：兩個平級主頁（全部筆記 / 書庫）的容器。
@@ -16,6 +16,10 @@ data class NoteEditor(val noteId: String) : NavKey
 data object Settings : NavKey
 
 data object Search : NavKey
+
+data object LibrarySearch : NavKey
+
+data object GlobalSearch : NavKey
 
 data object Profile : NavKey
 

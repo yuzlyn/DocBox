@@ -27,11 +27,11 @@ relicense them.
 | AndroidX Activity Compose | 1.13.0 | Apache-2.0 |
 | AndroidX Lifecycle | 2.10.0 | Apache-2.0 |
 | AndroidX DocumentFile | 1.0.1 | Apache-2.0 |
-| AndroidX Navigation 3 | 1.2.1 | Apache-2.0 |
 | AndroidX Room | 2.8.5 | Apache-2.0 |
 | AndroidX DataStore | 1.1.7 | Apache-2.0 |
 | Jetpack Compose BOM | 2026.02.01 | Apache-2.0 |
-| Compose Material 3 | 1.5.0-alpha26 | Apache-2.0 |
+| [Mochi Compose and Mochi Icons](https://github.com/feice11/mochi-compose) | 0.5.0 | Apache-2.0 |
+| [Ionicons](https://github.com/ionic-team/ionicons) | Bundled with Mochi Icons | MIT |
 | Kotlin | 2.2.10 | Apache-2.0 |
 | kotlinx.coroutines | 1.10.2 | Apache-2.0 |
 | MaterialKolor | 4.0.5 | MIT |

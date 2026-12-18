@@ -1,4 +1,36 @@
-# Mochi 迁移交接文档
+# Mochi Compose 遷移與驗證
+
+## 2.4.2-test.7 · 平板搜尋與全螢幕編輯
+
+平板側欄的「搜尋」會開啟 `GlobalSearch`，比對所有筆記的標題與內文，以及書庫中的書名與檔名。結果區寬度達 640 dp 時兩類結果各自捲動，較窄時上下排列。手機保留筆記和書庫各自的搜尋入口。排版與排序在兩種版面都用 `LayoutTools`，按鈕直徑 32 dp，圖示 16 dp。
+
+1. 在測試裝置執行 `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yuzlyn.mdeditor.SearchHeaderTest`，檢查 360 dp 和 960 dp 寬度下的頂欄比例，以及書籍搜尋與選取。
+2. 從手機書庫進入搜尋，輸入關鍵字並開書。按一次系統返回應回到原搜尋結果，保留關鍵字且鍵盤收起。再按左上角返回，應看見完整書庫。
+3. 平板冷啟動後從設定切到搜尋，確認不必先開書庫就能同時找到筆記和書籍。縮窄視窗時檢查關鍵字、兩類結果和點選目標。
+4. 從結果進入筆記並開啟全螢幕。頂欄與側欄同步收起，底欄保留。分別用底欄按鈕和系統返回退出全螢幕，確認兩條欄都恢復、筆記仍開著。
+
+## 2.4.2-test.1 · Mochi Compose 0.5.0
+
+Android 介面使用 Mochi Compose 與 Mochi Icons 0.5.0。導覽統一交給 `MochiNavigator` 和 `MochiNavHost`。Markdown 預覽與電子書繼續使用 WebView，PDF 保留原生渲染。這些畫面的導覽、操作列、面板和提示沿用全 App 的 Mochi 元件。
+
+### 版面與動效
+
+- 視窗寬度至少 840 dp 且高度至少 480 dp 才常駐側欄。較窄或較矮時改用浮動抽屜。請以可用視窗大小判斷，分割畫面也會改變它。
+- 卡片展開限於寬度小於 600 dp 的視窗。大視窗採頁面轉場，避免從小卡片跨越整個右窗格縮放。
+- 清單的進場錯開時間最多 192 ms。動效關閉時直接顯示內容。筆記本用 `MochiLazyItemDefaults.Placement` 讓位，筆記和書庫重新排序時停用跨列位移，舊項目移除時直接釋放。
+- 設定開關即時送出新值。面板內要接續開啟的動作由關閉回呼觸發，避免用固定延遲猜動畫結束時間。
+
+### 回歸檢查
+
+1. 用 `./gradlew :app:test :app:lintDebug :app:assembleRelease` 檢查建置、路由編解碼和側欄門檻。用 `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yuzlyn.mdeditor.ReaderRenderingTest` 在測試裝置檢查 EPUB 橫排、直排和 AZW3。
+2. 開啟抽屜後將視窗放大至常駐側欄，再縮小。檢查遮罩、返回手勢、選中項目與清單捲動位置。快速切換瀑布流、列表及排序，確認卡片不穿過頂欄。
+3. 從編輯器開啟插入面板，再切換預覽並返回。開關設定後立即返回，再進入檢查狀態。確認淺色和深色下的文字、圖示和選取狀態。
+4. 開書後不旋轉裝置直接翻頁，跨章後再往回滑。首次定位前要量測排版，分頁模式下 `ReaderLayout` 的 `step` 要符合視窗，`want` 和 `max` 應一致。正文拖曳由 WebView 處理，避免與整頁返回手勢競爭。
+5. 測試宿主應和正式閱讀器一樣略過主文件的資源攔截。DOM 就緒可先顯示正文，圖片像素寬度要等頁面資源載入完成再檢查。
+
+## 歷史紀錄 · 0.3.0
+
+以下保留早期遷移嘗試與回退原因。版本、元件可見性與導覽架構以現行程式碼為準。
 
 > 迁移目标：把前端从 Material 3 Expressive 换成 [`feice11/mochi-compose`](https://github.com/feice11/mochi-compose) 0.3.0，**所有界面严格套用该库的组件**，且**排版不变**。
 >

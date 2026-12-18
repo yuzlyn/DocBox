@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import ui.feice.mochi.basic.rememberMochiToastState
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -7,15 +8,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -25,7 +22,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,18 +32,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
@@ -59,35 +52,24 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
-// `MaterialShapes` 只用來取一個 `Shape`（歡迎頁九瓣底座的輪廓），
-// 不是 Material 主題或元件——Mochi 沒有對應形狀集，換掉就會改變輪廓。
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import com.yuzlyn.mdeditor.ui.theme.AppSegmented
 import ui.feice.mochi.list.MochiListCard
-import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.list.MochiLazyItemDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.MochiTextField
-import ui.feice.mochi.basic.MochiCheckbox
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiToastState
-import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.list.MochiListRow
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,28 +83,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -139,22 +111,17 @@ import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.MIN_PRESS_HOLD_MS
-import com.yuzlyn.mdeditor.ui.component.CircleIconButton
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.noteSource
-import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
+import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.sortNotes
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
-import com.yuzlyn.mdeditor.ui.component.TopBarButtonMaxGrow
-import com.yuzlyn.mdeditor.ui.component.TopBarButtonSize
-import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
-import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
-import com.yuzlyn.mdeditor.ui.component.pressScale
+import com.yuzlyn.mdeditor.ui.component.AddMenuButton
 import com.yuzlyn.mdeditor.ui.component.resolveContentTopInset
 import com.yuzlyn.mdeditor.ui.component.resolveTopBarInset
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
@@ -164,17 +131,13 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.expandHorizontally
-import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import com.yuzlyn.mdeditor.ui.theme.AppShapes
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
-
-import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import ui.feice.mochi.shape.MochiSuperellipse
 import ui.feice.mochi.shape.MochiRoundedRectangle
+import com.yuzlyn.mdeditor.ui.component.HomeTopBar
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
@@ -232,7 +195,8 @@ fun MainScreen(
 ) {
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = rememberAppSnackbarHostState()
+    val toast = rememberMochiToastState()
+    MochiToastHost(state = toast)
     // 右下角加號的展開選單：一列檔案類型，點哪個開哪個。
     var fabMenuOpen by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -244,20 +208,6 @@ fun MainScreen(
     // 型別參數照語義挑：位移 `IntOffset`、尺寸 `IntSize`、顏色 `Color`、
     // 透明度／縮放 `Float`。Mochi 的 token 本體固定是 `FiniteAnimationSpec<Float>`，
     // 這裡由 AppMotion 用同一組阻尼比／勁度重建目標型別，曲線不變。
-    val fabIconRotation by animateFloatAsState(
-        targetValue = if (fabMenuOpen) 45f else 0f,
-        animationSpec = AppMotion.defaultSpatial<Float>(),
-        label = "fab-icon"
-    )
-    // 展開時由圓角矩形變成正圓；用動畫中的圓角值，而不是換一個 shape。
-    val fabSize = Space.s700 * 1.5f
-    val fabCorner by animateDpAsState(
-        targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        // `animateDpAsState` 要的是 `AnimationSpec<Dp>`；AppMotion 的 token 靜態型別是
-        // `FiniteAnimationSpec<Float>`，所以型別參數必須明寫成 `Dp`。
-        animationSpec = AppMotion.defaultSpatial<Dp>(),
-        label = "fab-corner"
-    )
     val fabScrimAlpha by animateFloatAsState(
         targetValue = if (fabMenuOpen) 1f else 0f,
         animationSpec = AppMotion.defaultEffects<Float>(),
@@ -266,6 +216,7 @@ fun MainScreen(
 
     // 換排版（瀑布流／列表）與頂欄切換共用的那幾條 spec：在組合範圍內先讀好，
     // 再讓 `transitionSpec { }` 與 `AnimatedVisibility` 捕獲。
+    val motionDefaultEffects = AppMotion.defaultEffects<Float>()
     val motionFloatDefault = AppMotion.defaultSpatial<Float>()
     val motionFloatFast = AppMotion.fastSpatial<Float>()
     val motionOffsetDefault = AppMotion.defaultSpatial<IntOffset>()
@@ -368,7 +319,7 @@ fun MainScreen(
 
     LaunchedEffect(importError) {
         if (importError != null) {
-            snackbarHostState.showSnackbar(importError)
+            toast.show(importError)
             onImportErrorShown()
         }
     }
@@ -416,19 +367,13 @@ fun MainScreen(
         selectedIds = emptySet()
     }
 
-    if (showNewNoteDialog) {
-        NewNoteDialog(
-            existingTags = notebookTags,
-            // 正在看某個筆記本時，新筆記預設就放進那個筆記本；
-            // 否則會落在「標籤清單第一個」，建立後畫面上看不到任何變化。
-            initialTag = selectedTag,
-            onDismiss = { showNewNoteDialog = false },
-            onConfirm = { title, tag ->
-                onCreateNewNote(title, tag)
-                showNewNoteDialog = false
-            }
-        )
-    }
+    NewNoteDialog(
+        visible = showNewNoteDialog,
+        existingTags = notebookTags,
+        initialTag = selectedTag,
+        onDismiss = { showNewNoteDialog = false },
+        onConfirm = onCreateNewNote
+    )
 
     if (showSortSheet) {
         // Mochi 的 `MochiSheet` 需要一個 `MochiSheetState`（M3 的 `ModalBottomSheet`
@@ -445,81 +390,17 @@ fun MainScreen(
                     NoteSort.CREATED to strings.sortCreated,
                     NoteSort.MODIFIED to strings.sortModified
                 ).forEach { (option, label) ->
-                    val rowInteraction = remember { MutableInteractionSource() }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pressRipple(
-                                interactionSource = rowInteraction,
-                                shape = AppShapes.large
-                            )
-                            .clickable(
-                                interactionSource = rowInteraction,
-                                indication = null
-                            ) {
-                                // **換排序＝重新進這一頁：整塊內容重建、捲動回第一排。**
-                                //
-                                // 只做兩件事，而且都在同一個事件裡完成：
-                                // ① 頂欄歸零（`topBarOffset` 往上捲時是負值，歸零後
-                                //    頂欄展開到 `topBarInset` = 312px）；
-                                // ② `notesGeneration++`，讓 `key(notesGeneration)`
-                                //    把 `HomeContent.NOTES` 整塊換掉——
-                                //    `notesEntrance` 重新回到 true、`Appear` 的
-                                //    `remember` 全部作廢、兩顆捲動狀態也一起新建。
-                                //
-                                // **不要在這裡再呼叫 `requestScrollToItem(0)`。**
-                                // 捲動狀態已經跟著 `key` 換新，本身就是從第一排開始；
-                                // 而 `requestScrollToItem` 會先 `itemAnimator.reset()`
-                                // （`snapToItemInternal`），接著新網格第一次測量時
-                                // 動畫器沒有「上一次的 key→index」快照，
-                                // 會把一批項目判定成「由上緣進場」、擺到
-                                // `layoutMinOffset - accumulatedOffset`——
-                                // 實測就是卡片被畫到 y = 0，直接壓在頂欄上。
-                                // 這條路走過一次，症狀與舊 bug 一模一樣。
-                                //
-                                // 下面這串是走過的死路，留著避免重走：
-                                // - 完全不碰捲動：清單用第一個可見項目的 key 維持位置，
-                                //   排序後「那張卡」還在原位，但它的新鄰居換人了；
-                                //   實測排序前後第一張卡都是 y=26，而頂欄底邊是 312
-                                //   ——第一排整個藏在頂欄後面，看到的是中段。
-                                // - 靠 `LaunchedEffect` 在新順序排好之後才捲回 0：
-                                //   要等這一幀畫完才跑，那個「壓在頂欄裡」的畫面
-                                //   真的會被畫出來。
-                                // - 用 `animateItem(placementSpec = …)` 演換位：
-                                //   途中兩張卡的矩形必然重疊，就是「上下黏成一塊」。
-                                //
-                                // 兩種排版都不用另外處理：`AnimatedContent` 會把舊排版
-                                // 一起留在樹上，但 `key` 一換，外層整個分支都重建。
-                                topBarOffset = 0f
-                                // **先把新排序寫進本地狀態，再重建。**
-                                // 順序很重要：`notesGeneration++` 會立刻重建內容，
-                                // 那一刻必須已經能讀到新排序，否則重建出來的仍是
-                                // 舊順序，等 DataStore 回流後又換一次內容——
-                                // 第二次換內容會再觸發一次「由上緣進場」，卡片被
-                                // 擺到 y = 0。`localSort` 與 `notesGeneration` 在同一個
-                                // 事件裡改，兩者在同一幀生效，只換一次內容。
-                                localSort = option
-                                notesGeneration++
-                                onSettingsChange { current -> current.copy(noteSort = option) }
-                                showSortSheet = false
-                            }
-                            .padding(vertical = Space.s100),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Mochi 的 checkbox 是 `checked` + `onCheckedChange`，沒有 M3
-                        // 的 `selected`/`onClick` 名字；`onCheckedChange = null` 才是唯讀
-                        // （整列由外面的 Row 負責點擊，這裡只顯示勾選狀態）。
-                        MochiCheckbox(
-                            checked = localSort == option,
-                            onCheckedChange = null
-                        )
-                        Spacer(modifier = Modifier.width(Space.s150))
-                        Text(
-                            text = label,
-                            style = MochiTheme.textStyles.bodyLarge,
-                            color = MochiTheme.colorScheme.onSurface
-                        )
-                    }
+                    MochiListRow(
+                        title = label,
+                        checked = localSort == option,
+                        onClick = {
+                            topBarOffset = 0f
+                            localSort = option
+                            notesGeneration++
+                            onSettingsChange { current -> current.copy(noteSort = option) }
+                            sortSheetState.hide()
+                        }
+                    )
                 }
             }
         }
@@ -534,8 +415,7 @@ fun MainScreen(
             // 視窗寬度直接取自 Configuration，而不是 BoxWithConstraints：
             // 後者第一帧可能量到 0，`expanded` 會 false→true 閃一下，
             // 側欄就變成「每次進首頁都從 0 寬展開」——既露縫，又讓整頁重新測量（卡頓）。
-            // 條件（夠寬 + 橫屏）集中在 useExpandedSideBar，兩個主頁讀同一支。
-            val expanded = useExpandedSideBar()
+            val expanded = LocalSideBarPresent.current
         AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
             // 頂欄為覆蓋層：內容頂端預留頂欄高度，頂欄上移時內容同步上移填補。
             // **頂端留白不得小於「頂欄完全展開」的高度。**
@@ -602,7 +482,7 @@ fun MainScreen(
                             // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
                             transitionSpec = {
                                 (
-                                    fadeIn(motionFloatDefault) +
+                                    fadeIn(motionDefaultEffects) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
@@ -611,7 +491,7 @@ fun MainScreen(
                                             animationSpec = motionFloatDefault
                                         )
                                     ).togetherWith(
-                                    fadeOut(motionFloatFast) +
+                                    fadeOut(motionFastEffects) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
                                             animationSpec = motionFloatFast
@@ -643,13 +523,9 @@ fun MainScreen(
                                     index = index,
                                     enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.animateItem(
-                                        // 笔记本清单没有「排序」这个操作，增删的位移
-                                        // 就是它唯一的动效，保留。
-                                        // 位移用 `AppMotion.placement`（临界阻尼、不过冲），
-                                        // 理由见该属性的注释。淡入淡出是透明度 → `Float`。
-                                        fadeInSpec = motionFloatDefault,
-                                        placementSpec = AppMotion.placement,
-                                        fadeOutSpec = motionFloatFast
+                                        fadeInSpec = MochiLazyItemDefaults.FadeIn,
+                                        placementSpec = MochiLazyItemDefaults.Placement,
+                                        fadeOutSpec = MochiLazyItemDefaults.FadeOut
                                     )
                                 ) {
                                     NotebookCard(
@@ -720,23 +596,6 @@ fun MainScreen(
                         // 各自一顆的理由沒變：共用一顆會在交叉淡出時互相拉扯。
                         val masonryState = rememberLazyStaggeredGridState()
                         val listState = rememberLazyStaggeredGridState()
-                        // `animateItem` 的 spec 是普通參數（非組合語境），而
-                        // `AppMotion.*` 是 @Composable getter，所以先取成 val。
-                        //
-                        // 淡入淡出走主題的 effects spring（透明度 → `Float`）。
-                        // 這裡一度改成照抄 Mochi `MochiLazyItemDefaults` 的
-                        // `tween(220)`，想「更 Mochi」，但那讓筆記頁與書庫頁
-                        // 出現行為差異，而書庫頁一直是正常的。兩頁用同一組 spec，
-                        // 才不會讓「一頁正常、一頁不正常」變成規格不同造成的假象。
-                        // `animateItem` 的 spec 是普通參數（非組合語境），而
-                        // `AppMotion.*` 是 @Composable getter，所以先取成 val。
-                        //
-                        // 淡入淡出走主題的 effects spring（透明度 → `Float`）；
-                        // 位移一律不演（見下面 `placementSpec = null` 的說明）。
-                        // 排序的重播**不走這裡**，而是靠外層 `key(notesGeneration)`
-                        // 把整塊內容重建——那是「重新進頁」的同一條路徑。
-                        val itemFadeIn = AppMotion.defaultEffects<Float>()
-                        val itemFadeOut = AppMotion.fastEffects<Float>()
                         AnimatedContent(
                             targetState = settings.noteLayout,
                             // 換排版不是換頁，所以不用位移：舊的一次淡出（fast），
@@ -744,7 +603,7 @@ fun MainScreen(
                             // 只有 scale 沒有位移，819 個項目也不會整頁飛起來。
                             transitionSpec = {
                                 (
-                                    fadeIn(motionFloatDefault) +
+                                    fadeIn(motionDefaultEffects) +
                                         scaleIn(
                                             // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
                                             // 整块内容像被吸了一下；横向越宽，缩放要越克制。
@@ -753,7 +612,7 @@ fun MainScreen(
                                             animationSpec = motionFloatDefault
                                         )
                                     ).togetherWith(
-                                    fadeOut(motionFloatFast) +
+                                    fadeOut(motionFastEffects) +
                                         scaleOut(
                                             targetScale = if (expanded) 0.985f else 0.96f,
                                             animationSpec = motionFloatFast
@@ -857,11 +716,11 @@ fun MainScreen(
                                     //
                                     // 顯式傳 null 之後，`placementDelta` 恆為 Zero，
                                     // 佈局位置一步到位，卡片永遠照最終位置排。
-                                    // 增刪的淡入淡出照留（那是透明度，不動位置）。
+                                    // 新增時淡入，移除時立即釋放舊卡片，避免和下一批內容重疊。
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = itemFadeIn,
+                                        fadeInSpec = MochiLazyItemDefaults.FadeIn,
                                         placementSpec = null,
-                                        fadeOutSpec = itemFadeOut
+                                        fadeOutSpec = MochiLazyItemDefaults.FadeOut
                                     )
                                 ) {
                                         NoteCard(
@@ -902,9 +761,9 @@ fun MainScreen(
                     visible = !expanded || selectedIds.isNotEmpty(),
                     // 淡入淡出吃 `Float`，上下滑動吃 `IntOffset`（位移軸）；
                     // 兩者混用是換庫後最常見的型別錯誤。
-                    enter = fadeIn(motionFloatDefault) +
+                    enter = fadeIn(motionDefaultEffects) +
                             slideInVertically(animationSpec = motionOffsetDefault) { -it / 3 },
-                    exit = fadeOut(motionFloatFast) +
+                    exit = fadeOut(motionFastEffects) +
                             slideOutVertically(animationSpec = motionOffsetFast) { -it / 3 }
                 ) {
                 AnimatedContent(
@@ -947,7 +806,7 @@ fun MainScreen(
                             // 兩顆都走 TopBarTextButton：多選頂欄的小鈕與平常態那兩顆同尺寸、
                             // 同按壓倍率，切換時不會一邊大一邊小。
                             TopBarTextButton(onClick = {
-                                scope.launch { snackbarHostState.showSnackbar(strings.share) }
+                                scope.launch { toast.show(strings.share) }
                             }) {
                                 MochiIonicon(
                                     name = AppIcons.Share,
@@ -956,7 +815,7 @@ fun MainScreen(
                                 )
                             }
                             TopBarTextButton(onClick = {
-                                scope.launch { snackbarHostState.showSnackbar(strings.export) }
+                                scope.launch { toast.show(strings.export) }
                             }) {
                                 MochiIonicon(
                                     name = AppIcons.SaveAlt,
@@ -967,6 +826,7 @@ fun MainScreen(
                         }
                     } else {
                         HomeTopBar(
+                            searchLabel = strings.searchNotes,
                             avatarPath = avatarPath,
                             noteLayout = settings.noteLayout,
                             onToggleLayout = {
@@ -1027,124 +887,6 @@ fun MainScreen(
 }
 
 @Composable
-private fun HomeTopBar(
-    avatarPath: String,
-    noteLayout: NoteLayout,
-    onToggleLayout: () -> Unit,
-    onOpenSort: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenProfile: () -> Unit,
-    onMenu: () -> Unit
-) {
-    val strings = LocalAppStrings.current
-    AppSurface(color = MochiTheme.colorScheme.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(Space.s700),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 左右按鈕：平常 40dp、按住放大回 48dp（見 TopBarCircleButton）。
-                // 外框仍是 56dp 的正方形熱區，搜尋膠囊寬度不會隨手勢變動。
-                Box(
-                    modifier = Modifier.size(Space.s700),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // 和側欄按鈕同一種圓形遮罩，切到平板時不會覺得換了一套控制項；
-                    // 差別只在這裡的兩顆是「靜止小、按住回到原本大小」。
-                    TopBarCircleButton(
-                        icon = AppIcons.Menu,
-                        description = strings.menu,
-                        onClick = onMenu
-                    )
-                }
-                val searchInteraction = remember { MutableInteractionSource() }
-                // 搜尋欄是膠囊形：`AppSurface` 的 shape 只裁底色，
-                // 這裡直接把 `shape = CircleShape` 交給它，底色與內容才會是同一個圓。
-                AppSurface(
-                    shape = CircleShape,
-                    color = MochiTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .weight(1f)
-                        // 左右各讓 4dp：膠囊和兩側圓鈕之間留一道縫，
-                        // 三顆圓形遮罩才不會黏成一整條。
-                        .padding(horizontal = Space.s50)
-                        .height(Space.s700)
-                        // 膠囊形搜尋欄同樣改用自繪波紋，遮罩才會貼著圓角收邊。
-                        .pressRipple(interactionSource = searchInteraction, shape = CircleShape)
-                        .clickable(
-                            interactionSource = searchInteraction,
-                            indication = null,
-                            onClick = onOpenSearch
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = Space.s250, end = Space.s100),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = strings.searchNotes,
-                            style = MochiTheme.textStyles.bodyLarge,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                        // 兩顆按鈕之間留 16dp：視覺圓只有 32dp，但 M3 的最小觸控區是 48dp，
-                        // 每顆各往外擴 8dp。間距只有 8dp 時兩個觸控區會重疊 8dp，
-                        // 點在排版鈕右緣會打到排序鈕——就是「切換有時沒反應」的另一個來源。
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(Space.s200),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircleIconButton(
-                                icon = if (noteLayout == NoteLayout.MASONRY) {
-                                    AppIcons.ViewList
-                                } else {
-                                    AppIcons.GridView
-                                },
-                                description = strings.toggleLayout,
-                                onClick = onToggleLayout
-                            )
-                            CircleIconButton(
-                                icon = AppIcons.Sort,
-                                description = strings.sort,
-                                onClick = onOpenSort
-                            )
-                        }
-                    }
-                }
-                Box(
-                    modifier = Modifier.size(Space.s700),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Avatar(
-                        avatarPath = avatarPath,
-                        // 與左側那顆圓鈕同一個尺寸：頂欄兩端才是一對，
-                        // 不會一邊大一邊小（見 TopBarCircleButton：兩顆都是
-                        // 48dp × 0.88，按住放大回 48dp）。
-                        size = TopBarButtonSize,
-                        touchSize = TopBarButtonSize,
-                        pressScale = TopBarPressScale,
-                        maxGrow = TopBarButtonMaxGrow,
-                        contentDescription = strings.profileTitle,
-                        onClick = onOpenProfile
-                    )
-                }
-            }
-            // 搜尋欄下方留白，讓頂欄下緣有呼吸空間。
-            Spacer(modifier = Modifier.height(Space.s100))
-        }
-    }
-}
-
-@Composable
 private fun WelcomeState(innerPadding: PaddingValues, onChooseFolder: () -> Unit) {
     val strings = LocalAppStrings.current
     Box(
@@ -1165,10 +907,6 @@ private fun WelcomeState(innerPadding: PaddingValues, onChooseFolder: () -> Unit
                     .size(Space.s900)
                     .background(
                         color = MochiTheme.colorScheme.primaryContainer,
-                        // 這個九瓣「餅乾」形狀是 M3 Expressive 的 `MaterialShapes.Cookie9Sided`。
-                        // Mochi 0.3.0 沒有對應的形狀集（只有圓角矩形與超橢圓），
-                        // 換成任何一種都會改變這個 72dp 圖示底座的輪廓，所以這裡保留
-                        // M3 的形狀單獨使用——它只是一個 `Shape`，不帶任何 Material 主題語義。
                         shape = MochiSuperellipse()
                     ),
                 contentAlignment = Alignment.Center
@@ -1554,6 +1292,7 @@ private fun NotebookCard(
 
 @Composable
 fun NewNoteDialog(
+    visible: Boolean,
     existingTags: List<String>,
     onDismiss: () -> Unit,
     onConfirm: (title: String, tag: String) -> Unit,
@@ -1577,76 +1316,76 @@ fun NewNoteDialog(
     var showTagInput by remember { mutableStateOf(false) }
     var customTag by remember { mutableStateOf("") }
 
-    AppAlertDialog(onDismissRequest = onDismiss,confirmButton = {
-            MochiButton(onClick = {
-                    val finalTag =
-                        if (showTagInput && customTag.isNotBlank()) customTag else selectedTag
-                    onConfirm(title.ifBlank { strings.untitled }, finalTag)
-                },style = MochiButtonStyle.Text) { Text(strings.create) }
-        },dismissButton = { MochiButton(onClick = onDismiss,style = MochiButtonStyle.Text) { Text(strings.cancel) } },title = { Text(strings.newNote, style = MochiTheme.textStyles.headlineSmall) },text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Space.s150)
-            ) {
-                MochiTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    placeholder = strings.noteTitle,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                Text(
-                    text = strings.notebookCategory,
-                    style = MochiTheme.textStyles.labelLarge,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-                // 沒有任何既有筆記本時（例如剛把筆記刪光）不要放一個空的選項列：
-                // 空分段控制器量出來是 0 高，對話框會只剩標題與輸入框。
-                if (tags.isNotEmpty()) {
-                    // 最多三個既有筆記本，走 Mochi 的分段控制器（一條軌道 + 滑動選中塊）。
-                    val shownTags = tags.take(3)
-                    // 「新增筆記本」展開時沒有任何一格是選中的。分段控制器的索引
-                    // 必須落在 0..n-1（它內部用這個索引算選中塊的位置），
-                    // 所以這時夾回 0，但視覺上不要再回寫 selectedTag。
-                    AppSegmented(
-                        options = shownTags,
-                        selectedIndex = shownTags.indexOf(selectedTag)
-                            .takeIf { it >= 0 && !showTagInput } ?: 0,
-                        onSelect = { index ->
-                            selectedTag = shownTags[index]
-                            showTagInput = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (showTagInput) {
-                    // MochiTextField 沒有 label 槽位，用 placeholder 承接原本的 label：
-                    // 兩者都畫在框內、空值時同一位置，靜止狀態看起來一樣。
-                    MochiTextField(
-                        value = customTag,
-                        onValueChange = { customTag = it },
-                        placeholder = strings.newCategoryName,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                } else {
-                    MochiButton(onClick = { showTagInput = true },style = MochiButtonStyle.Text) {
-                        Text(strings.newCategory)
-                    }
-                }
+    LaunchedEffect(visible) {
+        if (visible) {
+            title = ""
+            customTag = ""
+            selectedTag = tags.firstOrNull() ?: strings.defaultNotebook
+            showTagInput = false
+        }
+    }
+    AppAlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = strings.newNote,
+        confirmLabel = strings.create,
+        cancelLabel = strings.cancel,
+        onConfirm = {
+            val finalTag = if (showTagInput && customTag.isNotBlank()) customTag else selectedTag
+            onConfirm(title.ifBlank { strings.untitled }, finalTag)
+        }
+    ) {
+        MochiTextField(
+            value = title,
+            onValueChange = { title = it },
+            placeholder = strings.noteTitle,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Text(
+            text = strings.notebookCategory,
+            style = MochiTheme.textStyles.labelLarge,
+            color = MochiTheme.colorScheme.onSurfaceVariant
+        )
+        // 沒有任何既有筆記本時（例如剛把筆記刪光）不要放一個空的選項列：
+        // 空分段控制器量出來是 0 高，對話框會只剩標題與輸入框。
+        if (tags.isNotEmpty()) {
+            // 最多三個既有筆記本，走 Mochi 的分段控制器（一條軌道 + 滑動選中塊）。
+            val shownTags = tags.take(3)
+            // 「新增筆記本」展開時沒有任何一格是選中的。分段控制器的索引
+            // 必須落在 0..n-1（它內部用這個索引算選中塊的位置），
+            // 所以這時夾回 0，但視覺上不要再回寫 selectedTag。
+            AppSegmented(
+                options = shownTags,
+                selectedIndex = shownTags.indexOf(selectedTag)
+                    .takeIf { it >= 0 && !showTagInput } ?: 0,
+                onSelect = { index ->
+                    selectedTag = shownTags[index]
+                    showTagInput = false
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (showTagInput) {
+            // MochiTextField 沒有 label 槽位，用 placeholder 承接原本的 label：
+            // 兩者都畫在框內、空值時同一位置，靜止狀態看起來一樣。
+            MochiTextField(
+                value = customTag,
+                onValueChange = { customTag = it },
+                placeholder = strings.newCategoryName,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        } else {
+            MochiButton(onClick = { showTagInput = true },style = MochiButtonStyle.Text) {
+                Text(strings.newCategory)
             }
-        })
+        }
+    }
 }
 
 /**
  * 首頁的新增入口：右下的加號，加上往上展開的兩列選單。
- *
- * 為什麼自己畫而不是用 M3 的 `Scaffold(floatingActionButton = …)`：
- * Mochi 的 `AppScaffold` 沒有 FAB 槽位。這裡改畫在內容層的最上層，
- * 幾何照抄原本的 FAB——右緣 16dp、底部 16dp、`fabSize` 的圓角方塊、
- * `primaryContainer` / `onPrimaryContainer`，連按壓時的圓角變化（`fabCorner`）
- * 與加號旋轉 45 度變成叉（`fabIconRotation`）都沿用同一組動畫值，
- * 所以看起來與換庫前一模一樣。
  *
  * 選單與加號包在同一個 `Column`：兩者間距、右緣對齊都只由這一個容器決定，
  * 不會再出現「選單壓到加號」或各自算一次 inset 的錯位。
@@ -1660,19 +1399,6 @@ private fun FabOverlay(
     onNewNote: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    val fabSize = Space.s700 * 1.5f
-    val fabIconRotation by animateFloatAsState(
-        targetValue = if (expanded) 45f else 0f,
-        animationSpec = AppMotion.defaultSpatial<Float>(),
-        label = "fab-icon"
-    )
-    val fabCorner by animateDpAsState(
-        targetValue = if (expanded) fabSize / 2 else 20.dp,
-        // `animateDpAsState` 要的是 `AnimationSpec<Dp>`；AppMotion 的 token 靜態型別是
-        // `FiniteAnimationSpec<Float>`，所以型別參數必須明寫成 `Dp`。
-        animationSpec = AppMotion.defaultSpatial<Dp>(),
-        label = "fab-corner"
-    )
     // 動效 token 在組合期先取成 val：AnimatedVisibility 的 enter/exit 是一般參數。
     val fabEffects = AppMotion.defaultEffects<Float>()
     val fabEffectsFast = AppMotion.fastEffects<Float>()
@@ -1727,46 +1453,7 @@ private fun FabOverlay(
                         )
                     }
                 }
-                // 加號本體：`MochiGlassSurface` 會吃主題材質，這裡要的是實心色塊，
-                // 所以底色仍自己畫（`primaryContainer`），但**形狀與按壓回饋走 Mochi**：
-                //
-                // 外框是自繪的，`clickable(indication = null)` 本身不會產生任何視覺回饋——
-                // 少了 `pressRipple`，「新增」這顆整個 App 最主要的按鈕按下去畫面一片死。
-                // 形狀交給 `MochiRoundedRectangle(fabCorner)`，與底色、波紋裁切共用同一個物件，
-                // 展開／收合時圓角從 20dp 變成膠囊，遮罩也跟著同一個形狀走，不會冒出方角。
-                val fabInteraction = remember { MutableInteractionSource() }
-                val fabShape = MochiRoundedRectangle(fabCorner)
-                Box(
-                    modifier = Modifier
-                        .size(fabSize)
-                        .pressScale(interactionSource = fabInteraction, pressedScale = 0.94f)
-                        .pressRipple(
-                            interactionSource = fabInteraction,
-                            shape = fabShape,
-                            pressedAlpha = 0.12f,
-                            animateScale = false,
-                        )
-                        .background(
-                            color = MochiTheme.colorScheme.primaryContainer,
-                            shape = fabShape
-                        )
-                        .clickable(
-                            interactionSource = fabInteraction,
-                            indication = null,
-                            onClick = onToggle
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    MochiIonicon(
-                        name = AppIcons.Add,
-                        contentDescription = strings.newNote,
-                        tint = MochiTheme.colorScheme.onPrimaryContainer,
-                        // 轉 45 度就變成叉：同一個圖示交代「再點一次收起」。
-                        modifier = Modifier
-                            .size(Space.s400)
-                            .rotate(fabIconRotation)
-                    )
-                }
+                AddMenuButton(expanded, strings.newNote, onToggle)
             }
         }
     }

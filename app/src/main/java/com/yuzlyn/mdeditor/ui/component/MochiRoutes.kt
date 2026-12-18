@@ -1,7 +1,7 @@
 package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.ui.Modifier
-import androidx.navigation3.runtime.NavKey
+import com.yuzlyn.mdeditor.ui.navigation.NavKey
 import java.net.URLDecoder
 import java.net.URLEncoder
 import ui.feice.mochi.navigation.mochiNavSource
@@ -18,6 +18,8 @@ import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
+import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Search
 import com.yuzlyn.mdeditor.ui.navigation.Settings
 import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
@@ -28,7 +30,7 @@ import com.yuzlyn.mdeditor.ui.navigation.ThemeSettings
  * `NavKey` ⇄ Mochi route 字串的唯一转换点。
  *
  * Mochi 的导航器只认 `String` route（`push(route, from)` / `pop()`），而本专案
- * 19 个目的地都是带类型的 `NavKey`。没有这层，route 字符串会散落在 20 几个入口上，
+ * 各个目的地都是带类型的 `NavKey`。没有这层，route 字符串会散落在 20 几个入口上，
  * 改一个目的地就要全仓搜一次——漂了也没人发现。
  *
  * 坚持**双向**（encode 与 decode 成对），且 decode 对未知 route 回 `null` 而不是猜：
@@ -38,6 +40,8 @@ object MochiRoutes {
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val SEARCH = "search"
+    const val GLOBAL_SEARCH = "global-search"
+    const val LIBRARY_SEARCH = "library-search"
     const val PROFILE = "profile"
     const val THEME = "theme"
     const val FONT = "font"
@@ -60,6 +64,8 @@ object MochiRoutes {
         is Home -> HOME
         is Settings -> SETTINGS
         is Search -> SEARCH
+        is GlobalSearch -> GLOBAL_SEARCH
+        is LibrarySearch -> LIBRARY_SEARCH
         is Profile -> PROFILE
         is ThemeSettings -> THEME
         is FontSettings -> FONT
@@ -76,10 +82,6 @@ object MochiRoutes {
         is Reader -> READER_PREFIX + enc(key.uri) +
                 (key.displayName?.let { "?name=" + enc(it) } ?: "")
         is PdfViewer -> PDF_PREFIX + enc(key.uri)
-        // `NavKey` 是开放接口，编译器要求兜底。**刻意抛**而不是回退成某个默认页：
-        // 新增目的地却没接 route 时，应该在第一次点它的时候就炸出来，
-        // 而不是默默渲染成首页——后者在真机上表现为「点了没反应」，最难查。
-        else -> error("MochiRoutes.encode 未覆盖的 NavKey: ${key::class.simpleName}")
     }
 
     /** route 字符串 → `NavKey`；认不出来就 `null`（不猜）。 */
@@ -87,6 +89,8 @@ object MochiRoutes {
         route == HOME -> Home
         route == SETTINGS -> Settings
         route == SEARCH -> Search
+        route == GLOBAL_SEARCH -> GlobalSearch
+        route == LIBRARY_SEARCH -> LibrarySearch
         route == PROFILE -> Profile
         route == THEME -> ThemeSettings
         route == FONT -> FontSettings

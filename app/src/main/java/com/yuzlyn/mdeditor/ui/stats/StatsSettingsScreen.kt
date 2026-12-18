@@ -3,25 +3,14 @@
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiSwitch
-import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -134,18 +123,16 @@ fun StatsSettingsScreen(
         }
     }
 
-    if (confirmClear) {
-        AppAlertDialog(onDismissRequest = { confirmClear = false },confirmButton = {
-                MochiButton(onClick = {
-                        confirmClear = false
-                        onClear()
-                    },style = MochiButtonStyle.Text) {
-                    Text(strings.statsClearData, color = MochiTheme.colorScheme.error)
-                }
-            },dismissButton = {
-                MochiButton(onClick = { confirmClear = false },style = MochiButtonStyle.Text) { Text(strings.cancel) }
-            },title = { Text(strings.statsClearData) },text = { Text(strings.statsClearDataSummary) })
-    }
+    AppAlertDialog(
+        visible = confirmClear,
+        onDismissRequest = { confirmClear = false },
+        title = strings.statsClearData,
+        message = strings.statsClearDataSummary,
+        confirmLabel = strings.statsClearData,
+        cancelLabel = strings.cancel,
+        destructive = true,
+        onConfirm = onClear
+    )
 }
 
 /** 一行開關：整列可點，行為與右邊的 Switch 一致。 */

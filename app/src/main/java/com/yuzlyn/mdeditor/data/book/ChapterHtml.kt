@@ -2144,6 +2144,8 @@ object ChapterHtml {
   }
 
   function start() {
+    // 首次定位前必須和換章時一樣量測。靜態視窗不保證會有 resize 事件。
+    measure();
     if (!COVER) {
       if (PAGED) writePos(posOfPage(pageForFrac(START)));
       else writePos(clamp(START, 0, 1) * posMax());

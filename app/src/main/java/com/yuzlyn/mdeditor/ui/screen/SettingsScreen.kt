@@ -1,32 +1,21 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import ui.feice.mochi.basic.rememberMochiToastState
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiToastState
-import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.MochiSwitch
-import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,9 +47,7 @@ import com.yuzlyn.mdeditor.ui.i18n.updateError
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.launch
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
-import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-import com.yuzlyn.mdeditor.ui.theme.AppSnackbarResult
 
 @Composable
 fun SettingsScreen(
@@ -94,7 +81,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val bookLibrary = remember { BookLibrary(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    val snackbar = rememberAppSnackbarHostState()
+    val toast = rememberMochiToastState()
+    MochiToastHost(state = toast)
     var scanning by remember { mutableStateOf(false) }
     // 掃描進行中把右邊的箭頭換成載入指示：雲端資料夾可能要等好幾秒，
     // 沒有回饋的話使用者會以為按了沒反應，然後再按一次。
@@ -114,7 +102,7 @@ fun SettingsScreen(
             scanning = true
             val result = runCatching { bookLibrary.rescan() }
             scanning = false
-            snackbar.showSnackbar(
+            toast.show(
                 result.fold(
                     onSuccess = { added ->
                         if (added > 0) strings.librarySyncAdded(added) else strings.libraryScanNothing
@@ -150,25 +138,17 @@ fun SettingsScreen(
             }
             when (result) {
                 is UpdateResult.Available -> pendingRelease = result.release
-                UpdateResult.UpToDate -> snackbar.showSnackbar(strings.updateUpToDate)
+                UpdateResult.UpToDate -> toast.show(strings.updateUpToDate)
                 is UpdateResult.Failed -> {
                     // 失敗時附一個「開啟版本頁面」的動作：GitHub 的 API 在部分網路
                     // 環境下連不上，但網頁版通常還能開；與其讓使用者卡在一句錯誤訊息，
                     // 不如把唯一可行的替代路徑直接放在他手邊。
-                    val response = snackbar.showSnackbar(
-                        message = strings.updateError(result.error),
-                        actionLabel = strings.openReleasesPage,
-                        withDismissAction = true,
-                        // 有 actionLabel 時預設是 Indefinite：一條連線錯誤不該一直掛在
-                        // 螢幕下緣擋住內容。四秒足夠看見，錯過了也還能再按一次。
-                        // Mochi 的 toast 沒有 `SnackbarDuration` 型別，時長由 host 決定，
-                        // 所以這裡改傳它自己的毫秒數（4 秒，與原本 Short 等價）。
-                        duration = 4_000L
+                    toast.show(
+                        title = strings.updateError(result.error),
+                        subtitle = strings.openReleasesPage,
+                        durationMillis = 4_000L,
+                        onClick = { runCatching { uriHandler.openUri(PROJECT_RELEASES_URL) } }
                     )
-                    // M3 的 SnackbarResult 換成 AppSnackbarResult（同名語義）。
-                    if (response == AppSnackbarResult.ActionPerformed) {
-                        runCatching { uriHandler.openUri(PROJECT_RELEASES_URL) }
-                    }
                 }
             }
         }
@@ -492,26 +472,19 @@ SegmentedListGroup(
 
     // 新版本提示。用 AlertDialog 而不是自製圖層：更新是「打斷一次、要你決定」的
     // 訊息，不需要容器變形帶來的戲劇性；兩個按鈕（下載／稍後）也剛好對上它的語義。
-    pendingRelease?.let { release ->
-        AppAlertDialog(onDismissRequest = { pendingRelease = null },confirmButton = {
-                MochiButton(onClick = {
-                        pendingRelease = null
-                        // 沒有 APK 附件時退回版本頁：寧可讓使用者自己找，
-                        // 也不要給一個不存在的下載連結。
-                        runCatching { uriHandler.openUri(release.apkUrl ?: release.pageUrl) }
-                    },style = MochiButtonStyle.Text) {
-                    Text(strings.downloadUpdate)
-                }
-            },dismissButton = {
-                MochiButton(onClick = { pendingRelease = null },style = MochiButtonStyle.Text) {
-                    Text(strings.later)
-                }
-            },title = { Text(strings.updateAvailableTitle) },text = {
-                // 大字号（200%）下这一句会撑高对话框；可滚动才不会被裁掉半行。
-                Text(
-                    text = strings.updateAvailableBody(release.version.toString()),
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                )
-            })
-    }
+    AppAlertDialog(
+        visible = pendingRelease != null,
+        onDismissRequest = { pendingRelease = null },
+        title = strings.updateAvailableTitle,
+        message = pendingRelease?.let { strings.updateAvailableBody(it.version.toString()) },
+        confirmLabel = strings.downloadUpdate,
+        cancelLabel = strings.later,
+        destructive = false,
+        onConfirm = {
+            val release = pendingRelease ?: return@AppAlertDialog
+            // 沒有 APK 附件時退回版本頁：寧可讓使用者自己找，
+            // 也不要給一個不存在的下載連結。
+            runCatching { uriHandler.openUri(release.apkUrl ?: release.pageUrl) }
+        }
+    )
 }

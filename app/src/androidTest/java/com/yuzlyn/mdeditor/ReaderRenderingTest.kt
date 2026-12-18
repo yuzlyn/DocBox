@@ -1,8 +1,6 @@
 package com.yuzlyn.mdeditor
 
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -92,12 +90,13 @@ class ReaderRenderingTest {
             initialAnchor = null
         )
 
+        val initialStep = AtomicInteger(0)
         val pages = AtomicInteger(0)
         val extent = AtomicInteger(0)
         val imageWidth = AtomicInteger(0)
         val console = AtomicReference("")
         val loaded = CountDownLatch(1)
-        val main = Handler(Looper.getMainLooper())
+        val ready = CountDownLatch(1)
         // 只回傳「長度,圖片寬」這種純文字，省得在 Kotlin 裡拆 JSON。
         val measureScript = StringBuilder("(function(){")
             .append("var s=document.getElementById('__stage');")
@@ -118,15 +117,12 @@ class ReaderRenderingTest {
                 object {
                     @JavascriptInterface
                     fun onReady() {
-                        // 量一次「整章有多長」與圖片的實際像素寬。
-                        main.post {
-                            view.evaluateJavascript(measureScript) { raw ->
-                                val parts = raw.trim().trim('"').split(',')
-                                extent.set(parts.getOrNull(0)?.toIntOrNull() ?: 0)
-                                imageWidth.set(parts.getOrNull(1)?.toIntOrNull() ?: 0)
-                                loaded.countDown()
-                            }
-                        }
+                        ready.countDown()
+                    }
+
+                    @JavascriptInterface
+                    fun onMetrics(metrics: String) {
+                        initialStep.compareAndSet(0, org.json.JSONObject(metrics).optInt("step"))
                     }
 
                     @JavascriptInterface
@@ -155,7 +151,18 @@ class ReaderRenderingTest {
                 override fun shouldInterceptRequest(
                     v: WebView,
                     request: WebResourceRequest
-                ): WebResourceResponse? = handler.response(request.url)
+                ): WebResourceResponse? =
+                    if (request.isForMainFrame) null else handler.response(request.url)
+
+                // onReady 在 DOMContentLoaded 時就會送出，圖片要等到載入完成才有 naturalWidth。
+                override fun onPageFinished(view: WebView, url: String) {
+                    view.evaluateJavascript(measureScript) { raw ->
+                        val parts = raw.trim().trim('"').split(',')
+                        extent.set(parts.getOrNull(0)?.toIntOrNull() ?: 0)
+                        imageWidth.set(parts.getOrNull(1)?.toIntOrNull() ?: 0)
+                        loaded.countDown()
+                    }
+                }
             }
             view.loadDataWithBaseURL(
                 ReaderPaths.ORIGIN + ReaderPaths.chapter(0),
@@ -166,10 +173,11 @@ class ReaderRenderingTest {
             )
         }
 
-        val ok = loaded.await(15, TimeUnit.SECONDS)
+        val ok = loaded.await(15, TimeUnit.SECONDS) && ready.await(5, TimeUnit.SECONDS)
         scenario.close()
         runCatching { book.close() }
-        assertTrue("15 秒內 WebView 應該要回報版面結果", ok)
+        assertTrue("WebView 未回報版面。載入中 ${loaded.count}，等候 JS ${ready.count}，${console.get()}", ok)
+        assertTrue("第一幀必須量出實際翻頁步距，得到 ${initialStep.get()}", initialStep.get() > 1)
         return Rendered(pages.get(), extent.get(), imageWidth.get(), console.get())
     }
 }

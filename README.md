@@ -3,10 +3,10 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Material 3](https://img.shields.io/badge/Material%203-Expressive-6750A4.svg)](https://m3.material.io)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-DocBox is a Markdown notebook and book reader for Android, written in Kotlin with Jetpack Compose and Material 3 Expressive.
+DocBox is a Markdown notebook and book reader for Android, written in Kotlin with Jetpack Compose and Mochi Compose.
 
 Notes are plain `.md` files inside a folder you pick through the system folder picker. The app keeps only metadata (title, tags, layout) in a local Room database. There is no account, no sync and no internet permission. Imported books stay in the app's own directory and are read in a built-in reader that shares the editor's typography, including vertical (top-to-bottom, right-to-left) layout. It also registers itself for *Open with*, so a document can come straight from another app.
 
@@ -56,7 +56,7 @@ Notes are plain `.md` files inside a folder you pick through the system folder p
 
 ### Look and feel
 
-- Material 3 Expressive: Monet dynamic colour from the wallpaper, custom seed colours, dark mode and card shapes.
+- Mochi Compose: Monet dynamic colour from the wallpaper, custom seed colours, dark mode and card shapes.
 - Import your own `.ttf` / `.otf` fonts and set a default for the editor and for the reader separately. Imported fonts can be deleted again.
 - Note background: Monet, a solid colour, or your own image (several can be imported). Text on an image can be forced dark or light.
 - Four languages: 繁體中文, 简体中文, English, Français. Switch at runtime, or leave it on *Follow system* so the app matches whatever the device is set to. Every screen is covered, including error messages.
@@ -91,8 +91,8 @@ A release build (`./gradlew assembleRelease`) is signed with the debug keystore 
 | Category | Technology |
 |---|---|
 | Language | [Kotlin](https://kotlinlang.org) 2.2.10 |
-| UI | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Material 3 Expressive](https://m3.material.io) 1.5.0-alpha26 |
-| Navigation | [Navigation 3](https://developer.android.com/guide/navigation) 1.2.1 |
+| UI | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Mochi Compose](https://github.com/feice11/mochi-compose) 0.5.0 |
+| Navigation | MochiNavigator + MochiNavHost |
 | Architecture | MVVM, `ViewModel` + `StateFlow` |
 | Markdown rendering | [markdown-it](https://github.com/markdown-it/markdown-it) 14 + [highlight.js](https://highlightjs.org) + [MathJax](https://www.mathjax.org), bundled into a WebView preview engine |
 | File access | [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider) (DocumentFile) 1.0.1 |
@@ -105,7 +105,7 @@ A release build (`./gradlew assembleRelease`) is signed with the debug keystore 
 
 ```
 app/src/main/java/com/yuzlyn/mdeditor/
-├── MainActivity.kt              # Entry point, Navigation 3 back stack, transitions
+├── MainActivity.kt              # Entry point, MochiNavigator back stack, transitions
 ├── data/
 │   ├── local/                   # Room database, DAOs, entities, migrations
 │   ├── repository/              # Note repository and merge rules

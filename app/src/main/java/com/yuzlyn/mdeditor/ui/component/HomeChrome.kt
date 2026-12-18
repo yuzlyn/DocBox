@@ -1,24 +1,19 @@
 package com.yuzlyn.mdeditor.ui.component
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,42 +33,35 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonColors
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.navigation.mochiNavOccluder
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import androidx.compose.ui.draw.shadow
 import ui.feice.mochi.basic.MochiButtonStyle
 import com.yuzlyn.mdeditor.ui.theme.AppDivider
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.navigation.MochiSidebarItem
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import ui.feice.mochi.basic.Text
 import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.settings.NoteLayout
@@ -150,7 +138,8 @@ fun RailButton(
     /** 按壓縮放；`null` 表示用 Mochi 預設的 1.08（按住放大）。 */
     pressScale: Float? = null,
     /** 每邊最多長出多少：Mochi 用它把 [pressScale] 鉗在合理範圍。 */
-    maxGrow: Dp = 2.dp
+    maxGrow: Dp = 2.dp,
+    colors: MochiButtonColors? = null
 ) {
     // 選中／取消選中走 effects spring：顏色不能彈，換頁的那一下才不會「啪」地跳色。
     //
@@ -198,7 +187,7 @@ fun RailButton(
         onClick = onClick,
         modifier = Modifier.size(size),
         style = MochiButtonStyle.Tonal,
-        colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
+        colors = colors ?: MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
             .copy(container = container, content = content),
         // 圓鈕放大不該長出邊角：每邊最多 maxGrow（預設 2dp）。
         // pressScale 傳 null 時走 Mochi 預設（1.08，按住放大）——側欄與統計頁就是這個。
@@ -215,7 +204,7 @@ fun RailButton(
 /**
  * 頂欄兩側的小圓鈕：**靜止 42.24dp，按住放大回 48dp，鬆手縮回**。
  *
- * 展開側欄與頭像共用這個函式，尺寸與手感就不會各寫一份而走形。
+ * 展開側欄與返回鍵共用這個函式，尺寸與手感就不會各寫一份而走形。
  * 只有「按住回到原本大小」這一種行為：`MochiIconButton` 的 `pressScale`
  * 由 Mochi 自己的 spatial spring 帶，App 不另外寫縮放曲線。
  */
@@ -223,7 +212,8 @@ fun RailButton(
 fun TopBarCircleButton(
     icon: String,
     description: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    colors: MochiButtonColors? = null
 ) {
     RailButton(
         icon = icon,
@@ -232,8 +222,139 @@ fun TopBarCircleButton(
         size = TopBarButtonSize,
         iconSize = TopBarButtonIconSize,
         pressScale = TopBarPressScale,
-        maxGrow = TopBarButtonMaxGrow
+        maxGrow = TopBarButtonMaxGrow,
+        colors = colors
     )
+}
+
+@Composable
+private fun LayoutTools(
+    noteLayout: NoteLayout,
+    onToggleLayout: () -> Unit,
+    onOpenSort: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    // 兩顆按鈕之間留 16dp：視覺圓只有 32dp，但 M3 的最小觸控區是 48dp，
+    // 每顆各往外擴 8dp。間距只有 8dp 時兩個觸控區會重疊 8dp，
+    // 點在排版鈕右緣會打到排序鈕——就是「切換有時沒反應」的另一個來源。
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Space.s200),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircleIconButton(
+            icon = if (noteLayout == NoteLayout.MASONRY) {
+                AppIcons.ViewList
+            } else {
+                AppIcons.GridView
+            },
+            description = strings.toggleLayout,
+            onClick = onToggleLayout
+        )
+        CircleIconButton(
+            icon = AppIcons.Sort,
+            description = strings.sort,
+            onClick = onOpenSort
+        )
+    }
+}
+
+@Composable
+internal fun HomeTopBar(
+    searchLabel: String,
+    avatarPath: String,
+    noteLayout: NoteLayout,
+    onToggleLayout: () -> Unit,
+    onOpenSort: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenProfile: () -> Unit,
+    onMenu: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    AppSurface(color = MochiTheme.colorScheme.surface) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(Space.s700),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 左右按鈕：平常 42.24dp、按住放大回 48dp（見 TopBarCircleButton）。
+                // 外框仍是 56dp 的正方形熱區，搜尋膠囊寬度不會隨手勢變動。
+                Box(
+                    modifier = Modifier.size(Space.s700),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // 和側欄按鈕同一種圓形遮罩，切到平板時不會覺得換了一套控制項；
+                    // 差別只在這裡的兩顆是「靜止小、按住回到原本大小」。
+                    TopBarCircleButton(
+                        icon = AppIcons.Menu,
+                        description = strings.menu,
+                        onClick = onMenu
+                    )
+                }
+                val searchInteraction = remember { MutableInteractionSource() }
+                // 搜尋欄是膠囊形：`AppSurface` 的 shape 只裁底色，
+                // 這裡直接把 `shape = CircleShape` 交給它，底色與內容才會是同一個圓。
+                AppSurface(
+                    shape = CircleShape,
+                    color = MochiTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .weight(1f)
+                        // 左右各讓 4dp：膠囊和兩側圓鈕之間留一道縫，
+                        // 三顆圓形遮罩才不會黏成一整條。
+                        .padding(horizontal = Space.s50)
+                        .height(Space.s700)
+                        // 膠囊形搜尋欄同樣改用自繪波紋，遮罩才會貼著圓角收邊。
+                        .pressRipple(interactionSource = searchInteraction, shape = CircleShape)
+                        .clickable(
+                            interactionSource = searchInteraction,
+                            indication = null,
+                            onClick = onOpenSearch
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = Space.s250, end = Space.s100),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (useGlobalSearch()) strings.searchEverything else searchLabel,
+                            style = MochiTheme.textStyles.bodyLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        LayoutTools(noteLayout, onToggleLayout, onOpenSort)
+                    }
+                }
+                Box(
+                    modifier = Modifier.size(Space.s700),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Avatar(
+                        avatarPath = avatarPath,
+                        // 與左側那顆圓鈕同一個尺寸：頂欄兩端才是一對，
+                        // 不會一邊大一邊小（見 TopBarCircleButton：兩顆都是
+                        // 48dp × 0.88，按住放大回 48dp）。
+                        size = TopBarButtonSize,
+                        touchSize = TopBarButtonSize,
+                        pressScale = TopBarPressScale,
+                        maxGrow = TopBarButtonMaxGrow,
+                        contentDescription = strings.profileTitle,
+                        onClick = onOpenProfile
+                    )
+                }
+            }
+            // 搜尋欄下方留白，讓頂欄下緣有呼吸空間。
+            Spacer(modifier = Modifier.height(Space.s100))
+        }
+    }
 }
 
 /**
@@ -405,55 +526,22 @@ class FabMenuEntry(
 
 // ── 常駐側欄 ──────────────────────────────────────────────────────────────
 
-/**
- * 側欄要不要展開。
- *
- * 條件是「夠寬 **而且** 是橫屏」，兩者缺一不可：
- * - 只看到寬度：1024dp 的平板豎屏也會展開，256dp 的側欄就吃掉四分之一，
- *   而豎屏本來就有完整的高度可以放頂欄。
- * - 只看到方向：橫屏手機（約 900×400dp）也會展開，內容只剩 600dp 出頭，得不償失。
- *
- * 收回的是頂欄形態（搜尋膠囊、排版、排序、頭像），不是另一條窄軌：
- * 這一版沒有第二種側欄，少一種形態就少一處要對齊的地方。
- * 判斷仍用 `LocalConfiguration`：`BoxWithConstraints` 第一幀可能量到 0，
- * 會讓側欄先以 0 寬出現再撐開，閃一下。
- */
+/** 依目前視窗決定導覽方式，避免手機橫向誤開側欄。 */
+internal fun hasRoomForSidebar(widthDp: Int, heightDp: Int) =
+    widthDp >= 840 && heightDp >= 480
+
+val LocalSideBarPresent = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
-fun useExpandedSideBar(): Boolean {
-    val config = LocalConfiguration.current
-    return config.screenWidthDp >= 840 && config.screenWidthDp > config.screenHeightDp
+fun useExpandedSideBar(): Boolean = with(LocalConfiguration.current) {
+    hasRoomForSidebar(screenWidthDp, screenHeightDp)
 }
 
-/**
- * 常駐側欄寬度。
- *
- * 取 **M3 的展開態導航欄（expanded navigation rail）256dp**：這一欄放的是圖示 + 文字的一列列導覽，
- * 不是 360dp 的抽屜內容；80dp 的收合態窄軌放不下搜尋欄，360dp 又會把 1205dp 的橫屏逼到只剩 845dp。
- *
- * **我的設計決定（不在 M3 規格內）**：把「搜尋欄」也放進這條導覽欄。M3 的展開態導航欄沒有搜尋，
- * 但筆記與書庫的搜尋是這一類 App 最常用的一個動作，放進常駐欄比留在頂欄少一次視線往返。
- */
+@Composable
+internal fun useGlobalSearch(): Boolean =
+    useExpandedSideBar() || LocalConfiguration.current.smallestScreenWidthDp >= 600
+
 val SideBarWidth = 256.dp
-
-/**
- * 側欄上半部那個搜尋位置。
- *
- * 兩頁共用同一個位置、同一種外觀，但行為不同：書庫的書全在記憶體裡，就地輸入過濾最快；
- * 筆記的搜尋是一整頁（有篩選、有高亮預覽），側欄只當入口。
- * 用密封介面而不是一堆 nullable 參數，是因為**兩種形態互斥**：
- * 同時傳 query 與 onClick 是無意義的組合，型別上就讓它不存在。
- */
-sealed interface SideBarSearch {
-    /** 就地輸入（書庫）。 */
-    class Field(
-        val query: String,
-        val placeholder: String,
-        val onQueryChange: (String) -> Unit
-    ) : SideBarSearch
-
-    /** 跳去搜尋頁（筆記）。 */
-    class Entry(val label: String, val onClick: () -> Unit) : SideBarSearch
-}
 
 /**
  * 主導覽：現在在哪一頁、要去哪一頁。
@@ -462,6 +550,8 @@ sealed interface SideBarSearch {
  * 早晚會出現「抽屜有統計、側欄沒有」這種漂移，而使用者只會覺得其中一個壞了。
  */
 class HomeNav(
+    val searchSelected: Boolean,
+    val onOpenSearch: (() -> Unit)?,
     val notesSelected: Boolean,
     val notebookSelected: Boolean,
     val librarySelected: Boolean,
@@ -484,6 +574,7 @@ class HomeNav(
 
 /** 導覽組：去哪裡。統計可在設定裡關掉，關了就不長這一列。 */
 private fun HomeNav.primaryEntries(strings: AppStrings): List<DrawerEntry> = buildList {
+    onOpenSearch?.let { add(DrawerEntry(AppIcons.Search, strings.searchPageTitle, searchSelected, it)) }
     add(DrawerEntry(AppIcons.Note, strings.allNotes, notesSelected, onOpenNotes))
     add(DrawerEntry(AppIcons.Folder, strings.notebooks, notebookSelected, onOpenNotebooks))
     add(
@@ -514,22 +605,7 @@ private fun HomeNav.secondaryEntries(strings: AppStrings): List<DrawerEntry> = l
     DrawerEntry(AppIcons.Person, strings.authorTitle, authorSelected, onOpenAuthor)
 )
 
-/**
- * 平板（橫屏、≥840dp）常駐側欄。
- *
- * 這一條**就是導覽本身**，不是「點開才有東西」的抽屜：橫屏時左邊一直站著，
- * 全部筆記／筆記本／書庫／統計／資料夾都在這裡直接點，不必先按一顆展開鈕。
- * 手機與平板豎屏沒有它，走頂欄 + 模态抽屜（兩邊讀同一份 [HomeNav]）。
- *
- * 幾個刻意的取捨：
- * - 選中列用 `secondaryContainer` 膠囊，是這一欄唯一「有狀態」的顏色；
- *   搜尋、排版、排序、設定都不帶色，否則整條欄會有四、五個東西同時在喊「選我」。
- * - 一列 48dp、圖示 + 文字：260dp 的寬度足夠寫清楚，不該再讓使用者在平板上猜圖示。
- * - 中間那一段（導覽 + 本頁動作 + 設定）可以捲：橫屏只有 750dp 高，
- *   再加上大字号，固定高度一定會切掉最後一列。
- * - 底色用 `surfaceContainerLow`：和內容區的 `surface` 差一階，深色模式下這一階
- *   （tone 18 對 8）足以看出「左邊是一條獨立的欄」，不必再加陰影。
- */
+/** 搜尋和其他目的地共用導覽列。排版與排序只在清單頁顯示。 */
 @Composable
 fun HomeSideBar(
     avatarPath: String,
@@ -540,25 +616,9 @@ fun HomeSideBar(
     onToggleLayout: () -> Unit,
     onOpenSort: () -> Unit,
     onOpenProfile: () -> Unit,
-    search: SideBarSearch,
-    /**
-     * 排版與排序是「主頁」的動作：在設定、統計、說明這些頁面上按了沒有意義，
-     * 所以那些頁面只留搜尋，不讓一排按鈕裡藏著兩個按了沒反應的。
-     */
     pageTools: Boolean = true
 ) {
     val strings = LocalAppStrings.current
-    // 書庫：搜尋是一個圖示，點開才變成輸入框。筆記：圖示直接跳搜尋頁（search 是 Entry）。
-    val searchField = search as? SideBarSearch.Field
-    // 已經有搜尋條件時，側欄預設就該是展開的：側欄在進出全屏時會被重建，
-    // 若收着，清單卻還被一個看不見的關鍵字過濾著——使用者只會覺得「書不見了」。
-    var searchExpanded by remember {
-        mutableStateOf(searchField != null && searchField.query.isNotEmpty())
-    }
-    val searchLabel = when (search) {
-        is SideBarSearch.Field -> search.placeholder
-        is SideBarSearch.Entry -> search.label
-    }
     // M3 的區域配色：內容區用 `surface`，**導覽區用 `surface container`**。
     // 深色模式下兩者差 12 個 tone（8 對 20），一眼就看得出左邊是一條獨立的欄。
     //
@@ -581,66 +641,24 @@ fun HomeSideBar(
                     .padding(horizontal = Space.s150, vertical = Space.s200),
                 horizontalAlignment = Alignment.Start
             ) {
-                // 標頭只剩應用名：這一版沒有「展開」這個動作，硬留一顆選單鈕
-                // 只會讓人以為側欄還能再展開一次。
-                Text(
-                    text = strings.appName,
-                    style = MochiTheme.textStyles.titleLarge,
-                    color = MochiTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = Space.s150, top = Space.s100)
-                )
-
-                Spacer(modifier = Modifier.height(Space.s200))
-
-                // 搜尋、排版、排序排成一列圓鈕：三個都是「這一頁的動作」，不是目的地，
-                // 佔一整條 48dp 的搜尋欄只是把下面的導覽往下推。
-                if (searchField != null && searchExpanded) {
-                    SideBarSearchField(
-                        field = searchField,
-                        onClose = {
-                            // 收起就一併清掉條件：否則清單還被一個看不見的關鍵字過濾著。
-                            searchField.onQueryChange("")
-                            searchExpanded = false
-                        }
+                // 固定標頭高度，切換到沒有排版工具的頁面時，導覽列的位置不變。
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(Space.s600)
+                        .padding(start = Space.s150, end = Space.s100),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.appName,
+                        style = MochiTheme.textStyles.titleLarge,
+                        color = MochiTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Space.s100),
-                        modifier = Modifier.padding(start = Space.s50)
-                    ) {
-                        RailButton(
-                            icon = AppIcons.Search,
-                            description = searchLabel,
-                            onClick = {
-                                // 書庫的搜尋是就地過濾，展開成輸入框；其餘頁面直接跳搜尋頁。
-                                if (searchField != null) {
-                                    searchExpanded = true
-                                } else {
-                                    (search as? SideBarSearch.Entry)?.onClick?.invoke()
-                                }
-                            }
-                        )
-                        if (pageTools) {
-                            RailButton(
-                                icon = if (layout == NoteLayout.MASONRY) {
-                                    AppIcons.ViewList
-                                } else {
-                                    AppIcons.GridView
-                                },
-                                description = strings.toggleLayout,
-                                onClick = onToggleLayout
-                            )
-                            RailButton(
-                                icon = AppIcons.Sort,
-                                description = strings.sort,
-                                onClick = onOpenSort
-                            )
-                        }
+                    if (pageTools) {
+                        LayoutTools(layout, onToggleLayout, onOpenSort)
                     }
                 }
-
                 Spacer(modifier = Modifier.height(Space.s150))
 
                 // 中段可捲：橫屏高度有限，大字号時最後幾列不能就這樣被切掉。
@@ -701,146 +719,20 @@ fun HomeSideBar(
 }
 
 
-/**
- * 側欄展開後的搜尋輸入框（只有書庫用得到）。
- *
- * 點搜尋圖示那一刻才出現，並自動取得焦點、彈出鍵盤——多按一次「這裡可以打字」很煩。
- * 右端那顆 × 同時負責「清條件」與「收回去」：清單若還被一個看不見的關鍵字過濾著，
- * 使用者只會覺得書消失了。
- */
-@Composable
-private fun SideBarSearchField(
-    field: SideBarSearch.Field,
-    onClose: () -> Unit
-) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboard?.show()
-    }
-    AppSurface(shape = CircleShape,modifier = Modifier
-            .fillMaxWidth()
-            .height(Space.s600),color = MochiTheme.colorScheme.surfaceContainerHigh) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = Space.s200, end = Space.s50),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.s150)
-        ) {
-            MochiIonicon(
-name = AppIcons.Search,
-                contentDescription = null,
-                modifier = Modifier.size(Space.s250),
-                tint = MochiTheme.colorScheme.onSurfaceVariant
-)
-            Box(modifier = Modifier.weight(1f)) {
-                if (field.query.isEmpty()) {
-                    Text(
-                        text = field.placeholder,
-                        style = MochiTheme.textStyles.bodyLarge,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                BasicTextField(
-                    value = field.query,
-                    onValueChange = field.onQueryChange,
-                    singleLine = true,
-                    textStyle = MochiTheme.textStyles.bodyLarge.copy(
-                        color = MochiTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(MochiTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                )
-            }
-            CircleIconButton(
-                icon = AppIcons.Close,
-                description = LocalAppStrings.current.clear,
-                onClick = onClose
-            )
-        }
-    }
-}
-
 /** 側欄分組之間的髮絲線：導覽、本頁動作、設定是三個不同性質的群組。 */
 @Composable
 private fun SideBarDivider() {
     AppDivider(modifier = Modifier.padding(horizontal = Space.s100, vertical = Space.s50),color = MochiTheme.colorScheme.outlineVariant)
 }
 
-/**
- * 側欄的一列：48dp 高、整列可點、圖示與文字同一個左緣。
- *
- * 選中與否只影響容器色與圖示色，而且走 effects spring——換頁那一下不能「啪」地跳色。
- * 未選中不塗色：常駐側欄一列接一列，每一列都帶底色的話就分不出哪一列是「現在位置」。
- */
 @Composable
-private fun SideBarRow(
-    icon: String,
-    label: String,
-    selected: Boolean = false,
-    onClick: () -> Unit
-) {
-    // 顏色過場要 `AnimationSpec<Color>`：AppMotion 的 token 是 Float 型別，
-    // 這裡改成 effects 版並明寫 `Color`（見 RailButton 的說明）。
-    val container by animateColorAsState(
-        targetValue = if (selected) {
-            MochiTheme.colorScheme.secondaryContainer
-        } else {
-            Color.Transparent
-        },
-        animationSpec = AppMotion.defaultEffects<Color>(),
-        label = "sidebar-row-container"
+private fun SideBarRow(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    MochiSidebarItem(
+        title = label,
+        selected = selected,
+        onClick = onClick,
+        leading = { MochiIonicon(name = icon, contentDescription = null) }
     )
-    val content by animateColorAsState(
-        targetValue = if (selected) {
-            MochiTheme.colorScheme.onSecondaryContainer
-        } else {
-            MochiTheme.colorScheme.onSurface
-        },
-        animationSpec = AppMotion.defaultEffects<Color>(),
-        label = "sidebar-row-content"
-    )
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // **我的設計決定（M3 是 56dp）**：列高取 48dp。這一欄有 11 列，
-            // 56dp 光是列表就 616dp，753dp 的橫屏連同標頭、搜尋、頭像一定放不下；
-            // 48dp 仍是 M3 的最小觸控尺寸，圖示 24dp、標籤 label large 都不變。
-            .height(Space.s600)
-            // 圓角取膠囊形：整列寬，波紋收邊才不會出現直角方塊。
-            .clip(CircleShape)
-            .background(container)
-            .pressRipple(interactionSource = interaction, shape = CircleShape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = Space.s200),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s150)
-    ) {
-        MochiIonicon(
-name = icon,
-            contentDescription = null,
-            modifier = Modifier.size(Space.s300),
-            tint = content
-)
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.labelLarge,
-            color = content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
 }
 
 @Composable
@@ -852,49 +744,25 @@ fun FabMenuRow(
 ) {
     val visibility = remember { MutableTransitionState(false) }
 
-    // 展開：order 0 先出；收起：倒過來，最後出來的那列最先收。
-    val stagger = if (expanded) order else (total - 1 - order)
+    // 靠近加號的選項先展開，收合時順序相反。
+    val stagger = if (expanded) order else total - 1 - order
     LaunchedEffect(expanded) {
-        // 延遲只能放在協程裡：md3e 的空間動效是彈簧，塞不進 delay。
         delay(stagger * 34L)
         visibility.targetState = expanded
     }
 
-    // `AnimatedVisibility` 的 enter/exit 是一般參數（不是 @Composable lambda），
-    // 但組合時就得算好；動效 token 是 @Composable getter，所以在這裡先讀成 val。
-    // `expandVertically` / `shrinkVertically` 要的是 `FiniteAnimationSpec<IntSize>`
-    // （尺寸軸），`scaleIn`/`scaleOut` 與 `fadeIn`/`fadeOut` 要 `Float`——
-    // 型別參數寫錯就是換庫後最常見的編譯錯誤。
-    val floatFast = AppMotion.fastSpatial<Float>()
-    val sizeDefault = AppMotion.defaultSpatial<IntSize>()
-    val sizeFast = AppMotion.fastSpatial<IntSize>()
-    val effectsDefault = AppMotion.defaultEffects<Float>()
-    val effectsFast = AppMotion.fastEffects<Float>()
-
+    // 先量出完整膠囊，再移動和縮放。尺寸動畫會裁切超出量測寬度的彈簧回彈，
+    // 尤其支點靠右時，左端的圓弧會在展開途中變成直邊。
+    val origin = TransformOrigin(0.86f, 0.5f)
+    val scale = AppMotion.fastSpatial<Float>()
     AnimatedVisibility(
         visibleState = visibility,
-        enter = fadeIn(effectsDefault) +
-                scaleIn(
-                    animationSpec = floatFast,
-                    initialScale = 0.6f,
-                    // 以右下角為支點：看起來是從加號那個方向長出來。
-                    transformOrigin = TransformOrigin(0.9f, 1f)
-                ) +
-                expandVertically(
-                    animationSpec = sizeDefault,
-                    expandFrom = Alignment.Bottom
-                ),
-        // 與 enter 一一對應、規格相同，才是真正的反向播放。
-        exit = fadeOut(effectsFast) +
-                scaleOut(
-                    animationSpec = floatFast,
-                    targetScale = 0.6f,
-                    transformOrigin = TransformOrigin(0.9f, 1f)
-                ) +
-                shrinkVertically(
-                    animationSpec = sizeFast,
-                    shrinkTowards = Alignment.Bottom
-                )
+        enter = fadeIn(AppMotion.defaultEffects()) +
+            slideInVertically(AppMotion.defaultSpatial()) { it / 5 } +
+            scaleIn(scale, initialScale = 0.76f, transformOrigin = origin),
+        exit = fadeOut(AppMotion.fastEffects()) +
+            slideOutVertically(AppMotion.fastSpatial()) { it / 5 } +
+            scaleOut(scale, targetScale = 0.76f, transformOrigin = origin)
     ) {
         FabMenuItem(
             icon = entry.icon,
@@ -958,208 +826,57 @@ private class DrawerEntry(
     val onClick: () -> Unit
 )
 
-/**
- * 左側抽屜：整個 App 的主導覽。
- *
- * **內容永遠不變**：不論現在站在哪一頁，永遠是同一批列、同一個順序。
- * 前一版是兩個主頁各畫一份——筆記頁少「資料夾」、書庫頁少「筆記本」，
- * 切一次頁選單就矮一截、換一副樣子，看起來像在跳。導覽是「位置」不是「內容」，
- * 不該隨頁面變形，所以整份抽屜提到主頁之上，只畫一次。
- *
- * 只畫一次還有第二個好處：切頁時它不會被銷毀重建。舊版每切一次頁就是一個
- * 全新的節點、從頭播一次進場，動畫永遠接不上——這才是「切到書庫時側邊欄
- * 沒有動畫」的真正原因。
- *
- * @param notesSelected / notebooksSelected / librarySelected 目前所在的那一列（只亮一列）
- */
+/** 浮動抽屜和常駐側欄共用導覽資料，MochiSidebarLayout 處理拖曳和系統返回。 */
 @Composable
-fun HomeDrawer(
-    /**
-     * 開關狀態用 State 傳進來，由這一層自己讀。
-     *
-     * 呼叫端（MainActivity）若直接讀值，開關抽屜就會重組整個主內容；
-     * 抽屜動畫的第一幀正好和整頁重組撞在一起，看起來就是卡一下。
-     */
-    open: State<Boolean>,
-    /** 與平板側欄同一份導覽：清單、順序、選中狀態都只寫在 [HomeNav] 裡。 */
-    nav: HomeNav,
-    onDismiss: () -> Unit
-) {
+fun HomeDrawer(nav: HomeNav) {
     val strings = LocalAppStrings.current
-    val isOpen = open.value
-
-    // 初值跟著當下的 open 走，不是寫死 0：這個節點只有在 NavEntry 重建時才重新
-    // 建立，那一刻若抽屜是開著的，就該直接站在開啟的位置，而不是再滑進來一次。
-    val drawerProgress = remember { Animatable(if (isOpen) 1f else 0f) }
-
-    // MD3 把動效拆成兩條軌道，抽屜正好各用一條：
-    //   位置（translationX）→ defaultSpatialSpec，Expressive 的空間彈簧
-    //   遮罩（alpha）      → defaultEffectsSpec，只改透明度、不帶位移
-    // 兩者共用同一條曲線會彆扭：彈簧套在遮罩上，變暗的節奏會忽快忽慢。
-    //
-    // 用彈簧而不是固定時長曲線還有第三個好處：開到一半又改主意時，它會帶著
-    // 當下的速度轉向；tween 只能從 0 重跑一趟，看起來就是「頓一下」。
-    //
-    // 兩個 `Animatable` 都是 `Float`，所以型別參數必須是 `Float`——
-    // 換庫時這裡曾被改成 `Color`（因為顏色過場也要 spec），結果兩條都編不過。
-    val drawerSpatial = AppMotion.defaultSpatial<Float>()
-    val scrimDefault = AppMotion.defaultEffects<Float>()
-    val scrimFast = AppMotion.fastEffects<Float>()
-    LaunchedEffect(isOpen) {
-        drawerProgress.animateTo(
-            targetValue = if (isOpen) 1f else 0f,
-            animationSpec = drawerSpatial
-        )
-    }
-    // 遮罩用 effects spring：進場 default、退場 fast。MD3 的序列化做法是
-    // 「先清場再進場」——關閉時讓遮罩先退，抽屜還在滑的那幾幀就不會壓著一層暗幕。
-    val scrimAlpha = remember { Animatable(if (isOpen) 1f else 0f) }
-    LaunchedEffect(isOpen) {
-        scrimAlpha.animateTo(
-            targetValue = if (isOpen) 1f else 0f,
-            animationSpec = if (isOpen) scrimDefault else scrimFast
-        )
-    }
-
-    // 模態抽屜開著時，返回鍵先收抽屜，而不是直接把整頁退掉。
-    BackHandler(enabled = isOpen) { onDismiss() }
-
-    // 這個鋪滿全屏的 Box 只在抽屜打開時才掛手勢節點。
-    //
-    // 之前寫成「永遠掛 pointerInput，block 裡判斷 open 再決定要不要處理」——
-    // 看起來一樣，實際差很多：pointerInput 本身就是命中測試的目標，而這個 Box
-    // 是全屏、又壓在內容之上的兄弟節點，Compose 命中到它就**不再往下測**。
-    // block 有沒有做事是下一步的事，手勢在命中的那一刻就斷了。
-    // 結果就是：抽屜關著時，整頁的列表、卡片全都拖不動。
-    Box(
+    Column(
         modifier = Modifier
-            .fillMaxSize()
-            .then(
-                if (isOpen) {
-                    Modifier.pointerInput(Unit) {
-                        val threshold = Space.s600.toPx()
-                        var total = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { total = 0f },
-                            onHorizontalDrag = { change, dragAmount ->
-                                if (dragAmount < 0f) {
-                                    change.consume()
-                                    total += dragAmount
-                                }
-                            },
-                            onDragEnd = {
-                                if (total < -threshold) onDismiss()
-                                total = 0f
-                            }
-                        )
-                    }
-                } else {
-                    Modifier
-                }
-            )
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Space.s150, vertical = Space.s200),
+        verticalArrangement = Arrangement.spacedBy(Space.s50)
     ) {
-        // 遮罩：透明度在內部讀取，開關時不會把整份抽屜內容重新組合。
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = scrimAlpha.value.coerceIn(0f, 1f) }
-                .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                .then(
-                    if (isOpen) {
-                        Modifier.clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
+        Text(
+            text = strings.appName,
+            style = MochiTheme.textStyles.headlineMedium,
+            color = MochiTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = Space.s150, vertical = Space.s200)
         )
-
-        // MD3 模態抽屜只在**靠內容那一側**做圓角，貼著螢幕的左緣是直角。
-        //
-        // `AppSurface` 沒有 `shape` 參數（它只畫底色 + 傳 contentColor，見 MochiMapping），
-        // 而原本 M3 的 `Surface(shape = …)` 是「底色依 shape 畫、內容依 shape 裁」。
-        // 為了不讓抽屜四角從圓角變成直角，這裡把同一個 shape 以 `clip` 掛在 modifier 上：
-        // `clip` 在 modifier 鏈裡排在 `background` 之前，底色的圓角與內容裁切都與原本一致。
-        val drawerShape = RoundedCornerShape(
-            topStart = Space.s0,
-            topEnd = Space.s200,
-            bottomEnd = Space.s200,
-            bottomStart = Space.s0
-        )
-        AppSurface(
-            modifier = Modifier
-                // 手機是 86% 寬；平板橫屏再乘下去就幾乎整屏了，
-                // 所以封頂 320dp——和豎屏同一個寬度，才有「抽屜」的感覺。
-                .width(
-                    (LocalConfiguration.current.screenWidthDp.dp * 0.86f)
-                        .coerceAtMost(320.dp)
-                )
-                .fillMaxHeight()
-                .graphicsLayer {
-                    // 鉗位：彈簧會短暫超過 1，不鉗的話整塊會被推到右邊、左緣露縫。
-                    translationX = (drawerProgress.value.coerceIn(0f, 1f) - 1f) * size.width
-                }
-                .clip(drawerShape),
-            color = MochiTheme.colorScheme.surfaceContainerLow
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    // 橫屏手機只有 360dp 高，這幾列加標題放不下；
-                    // 寧可整份抽屜可以捲，也不要最後兩列被切掉。
-                    .verticalScroll(rememberScrollState())
-                    .statusBarsPadding()
-                    // 系統手勢列（小白條）：抽屜整條貼到螢幕底，最後幾列若不吃這個 inset，
-                    // 設定／說明／作者那組就會壓在手勢區上——上滑手勢會先被系統接走。
-                    // `statusBarsPadding` 只處理頂部，底部要在這裡自己補。
-                    .navigationBarsPadding()
-                    .padding(bottom = Space.s200)
-            ) {
-                Text(
-                    text = strings.appName,
-                    style = MochiTheme.textStyles.headlineMedium,
-                    color = MochiTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(
-                        start = Space.s300,
-                        end = Space.s300,
-                        top = Space.s250,
-                        bottom = Space.s200
-                    )
-                )
-
-                // 固定內容。上面幾列是「去哪裡」（統計可關），下面四列是動作與設定。
-                // 清單本身來自 HomeNav：平板側欄讀的是同一份，兩邊不會漂。
-                val navEntries = nav.primaryEntries(strings)
-                val entries = navEntries + nav.secondaryEntries(strings)
-
-                entries.forEachIndexed { index, entry ->
-                    // `NavigationDrawerItem` 沒有 Mochi 對應；Mochi 的等價列是
-                    // `MochiSidebarItem(title, onClick, selected, leading, trailing)`。
-                    // 內距沿用 M3 `NavigationDrawerItemDefaults.ItemPadding` 的 12dp 左右，
-                    // 所以列緣與分隔線的位置都不變。
-                    MochiSidebarItem(
-                        title = entry.label,
-                        onClick = entry.onClick,
-                        selected = entry.selected,
-                        leading = {
-                            MochiIonicon(name = entry.icon, contentDescription = null)
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                    // 導覽（去哪裡）與設定（做什麼）之間用髮絲線分開：
-                    // 這兩組的性質不同，混在一起會讓「資料夾」看起來像另一個目的地。
-                    if (index == navEntries.size - 1) {
-                        AppDivider(modifier = Modifier.padding(
-                                horizontal = Space.s300,
-                                vertical = Space.s100
-                            ),color = MochiTheme.colorScheme.outlineVariant)
-                    }
-                }
-            }
+        nav.primaryEntries(strings).forEach { entry ->
+            SideBarRow(entry.icon, entry.label, entry.selected, entry.onClick)
         }
+        SideBarDivider()
+        nav.secondaryEntries(strings).forEach { entry ->
+            SideBarRow(entry.icon, entry.label, entry.selected, entry.onClick)
+        }
+    }
+}
+
+/** 加號旋轉和圓角共用同一個彈簧，快速反向時從當前形狀接續。 */
+@Composable
+internal fun AddMenuButton(expanded: Boolean, label: String, onToggle: () -> Unit) {
+    val progress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = AppMotion.defaultSpatial(),
+        label = "add-menu"
+    )
+    val size = 64.dp
+    val corner = 20.dp + (size / 2 - 20.dp) * progress.coerceIn(0f, 1f)
+    // MochiFloatingActionButton 固定圓形，改用它底層的 MochiIconButton 保留按壓回饋。
+    MochiIconButton(
+        onClick = onToggle,
+        modifier = Modifier.mochiNavOccluder()
+            .shadow(6.dp, MochiRoundedRectangle(corner), clip = false),
+        size = size,
+        cornerRadius = corner,
+        style = MochiButtonStyle.Filled,
+        behavior = MochiButtonDefaults.heroBehavior()
+    ) {
+        MochiIonicon(
+            name = AppIcons.Add,
+            contentDescription = if (expanded) LocalAppStrings.current.cancel else label,
+            modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = 45f * progress }
+        )
     }
 }

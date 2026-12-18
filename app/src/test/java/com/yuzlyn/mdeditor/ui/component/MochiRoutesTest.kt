@@ -8,12 +8,14 @@ import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.Home
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
 import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
-import androidx.navigation3.runtime.NavKey
+import com.yuzlyn.mdeditor.ui.navigation.NavKey
 import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
 import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
+import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Search
 import com.yuzlyn.mdeditor.ui.navigation.Settings
 import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
@@ -41,7 +43,7 @@ class MochiRoutesTest {
 
     /** 所有無參數目的地，漏一個就會在 `encode` 的 `else` 分支炸掉。 */
     private val noArgKeys: List<NavKey> = listOf(
-        Home, Settings, Search, Profile, ThemeSettings, FontSettings,
+        Home, Settings, Search, LibrarySearch, GlobalSearch, Profile, ThemeSettings, FontSettings,
         Dictionaries, NoteBackgroundSettings, DarkModeSettings,
         LanguageSettings, LayoutSettings, Help, StatsSettings, Author, Support
     )

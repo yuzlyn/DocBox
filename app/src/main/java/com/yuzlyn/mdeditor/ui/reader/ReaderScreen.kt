@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.reader
 
+import ui.feice.mochi.basic.rememberMochiToastState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,14 +37,13 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiProgressRing
-import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiProgressBar
@@ -51,17 +51,12 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiToastState
-import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.Composable
@@ -134,8 +129,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
-import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
-import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import com.yuzlyn.mdeditor.ui.theme.AppText
 
@@ -237,7 +230,8 @@ fun ReaderScreen(
     var webSize by remember { mutableStateOf(IntSize.Zero) }
     val haptic = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
-    val snackbar = rememberAppSnackbarHostState()
+    val toast = rememberMochiToastState()
+    MochiToastHost(state = toast)
     val uiScope = rememberCoroutineScope()
     val density = LocalDensity.current
     // 選單的 y 上限要扣掉狀態列；WebView 自己已經吃了 statusBars，這裡取的是同一份值。
@@ -558,7 +552,7 @@ fun ReaderScreen(
                         val value = full ?: picked.text
                         if (value.isNotEmpty()) {
                             clipboard.setText(AnnotatedString(value))
-                            uiScope.launch { snackbar.showSnackbar(strings.copied) }
+                            uiScope.launch { toast.show(strings.copied) }
                         }
                         selectionController.clear()
                         selection = null
@@ -569,7 +563,6 @@ fun ReaderScreen(
             )
         }
 
-        AppSnackbarHost(hostState = snackbar)
     }
 
     // 查詞面板。`query` 是長按選到的原文；面板自己收成詞，再依書的語言猜預設分頁。
@@ -603,7 +596,7 @@ fun ReaderScreen(
                     emptyHint = strings.readerContents,
                     fallback = strings.readerChapter,
                     onPick = { entry ->
-                        showToc = false
+                        tocSheetState.hide()
                         if (entry.chapter in 0 until current.chapterCount) {
                             // 一律走 locate：目標章不在 DOM 裡時腳本會就地換內容，
                             // 就在當前章時只是重新定位，都不會重載文件。
@@ -631,7 +624,7 @@ fun ReaderScreen(
                     chinese = chinese,
                     title = strings.theme,
                     onPick = { picked ->
-                        showThemes = false
+                        themesSheetState.hide()
                         onChange(settings.copy(readerTheme = picked.id))
                     }
                 )
@@ -651,11 +644,11 @@ fun ReaderScreen(
                 title = strings.font,
                 current = settings.readerFont,
                 onPick = { fileName ->
-                    showFonts = false
+                    fontsSheetState.hide()
                     onChange(settings.copy(readerFont = fileName))
                 },
                 onOpenFontSettings = {
-                    showFonts = false
+                    fontsSheetState.hide()
                     onOpenFontSettings()
                 }
             )
@@ -697,13 +690,11 @@ private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
                 .windowInsetsPadding(WindowInsets.statusBars)
                 // 只保留下限，讓較大的系統字級能撐高頂欄，避免標題與副標題被裁切。
                 .heightIn(min = 56.dp)
-                .padding(horizontal = Space.s50),
+                .padding(end = Space.s100),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MochiIconButton( style = MochiButtonStyle.Text,onClick = onBack,) {
-                MochiIonicon(
-name = AppIcons.ArrowBack, contentDescription = null
-)
+            Box(Modifier.size(Space.s700), contentAlignment = Alignment.Center) {
+                BackNavigationIcon(onBack, LocalAppStrings.current.back)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -952,12 +943,25 @@ private fun ReaderBottomBar(
         // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
         val moreSheetState = rememberMochiSheetState()
         LaunchedEffect(Unit) { moreSheetState.show() }
-        MochiSheet(onDismiss = { moreSheet = null },state = moreSheetState, hideNavigationBar = false) {
+        var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+        MochiSheet(
+            state = moreSheetState,
+            hideNavigationBar = false,
+            onDismiss = {
+                moreSheet = null
+                pendingAction?.invoke()
+            }
+        ) {
             ReaderMoreSheet(
                 strings = strings,
                 slots = moreSheet.orEmpty(),
                 textScale = settings.readerTextScale,
-                onDismiss = { moreSheet = null },
+                onAction = { action ->
+                    if (moreSheetState.isVisible) {
+                        pendingAction = action
+                        moreSheetState.hide()
+                    }
+                },
                 onTextScale = onTextScale
             )
         }
@@ -1108,7 +1112,7 @@ private fun ReaderMoreSheet(
     strings: AppStrings,
     slots: List<ReaderBarSlot>,
     textScale: Int,
-    onDismiss: () -> Unit,
+    onAction: (() -> Unit) -> Unit,
     onTextScale: (Int) -> Unit
 ) {
     // 同 ReaderFontSheet：本函式自己包 AppSheetBody（含 48dp 頂部內距與捲動），
@@ -1121,8 +1125,7 @@ private fun ReaderMoreSheet(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         // 先關面板再開下一個：兩個 sheet 疊在一起會互相搶返回鍵。
-                        onDismiss()
-                        slot.onClick()
+                        onAction(slot.onClick)
                     },
                     leading = {
                         MochiIonicon(

@@ -10,7 +10,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,9 +25,7 @@ import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
@@ -58,9 +55,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.yuzlyn.mdeditor.ui.theme.AppText
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
-import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
 import ui.feice.mochi.basic.MochiButtonStyle
 
 /**
@@ -90,7 +86,8 @@ fun PdfViewerScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf("PDF") }
     var importing by remember { mutableStateOf(false) }
-    val snackbarHostState = rememberAppSnackbarHostState()
+    val toast = rememberMochiToastState()
+    MochiToastHost(state = toast)
     val scope = rememberCoroutineScope()
 
     DisposableEffect(uri) {
@@ -129,11 +126,7 @@ fun PdfViewerScreen(
     }
 
     AppScaffold(title = title,navigationIcon = {
-                    MochiIconButton( style = MochiButtonStyle.Text,onClick = onBack) {
-                        MochiIonicon(
-name = AppIcons.ArrowBack, contentDescription = strings.back
-)
-                    }
+                    BackNavigationIcon(onBack, strings.back)
                 },actions = {
                     // 把 PDF 的文字層抽出來存成筆記；抽不到時這裡會直接說原因。
                     // 從筆記進來的檢視沒有這個回呼，按鈕就不出現。
@@ -147,7 +140,7 @@ name = AppIcons.ArrowBack, contentDescription = strings.back
                                             onImported(result.noteId)
 
                                         is FileViewModel.ImportNoteResult.Failure ->
-                                            snackbarHostState.showSnackbar(result.message)
+                                            toast.show(result.message)
                                     }
                                     importing = false
                                 }
@@ -161,13 +154,13 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
                             }
                         }
                     }
-                },containerColor = MochiTheme.colorScheme.surface) {
+                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         // 用局部變數接住：robust smart cast，避免在重組期間 renderer 被清空後 !! 炸掉。
         val activeRenderer = renderer
         when {
             error != null -> Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxSize().padding(innerPadding)
                     .padding(Space.s300),
                 contentAlignment = Alignment.Center
             ) {
@@ -181,16 +174,15 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
 
             activeRenderer == null -> Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    ,
+                    .fillMaxSize().padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                MochiProgressRing(progress = null, )
+                MochiProgressRing(progress = null)
             }
 
             else -> LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxSize().padding(innerPadding)
                     .background(MochiTheme.colorScheme.surfaceContainerLow)
                     // 系統手勢列：最後一頁原本貼在螢幕底緣。掛在 LazyColumn 上而不是塞進
                     // contentPadding，是因為縮的是視窗本身，滑到最後一頁才不會留一條死白。

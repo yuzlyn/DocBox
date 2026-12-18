@@ -23,7 +23,6 @@ require(Regex("""^\d+(\.\d+){1,3}(-[0-9A-Za-z.\-]+)?$""").matches(appVersionName
 
 android {
     namespace = "com.yuzlyn.mdeditor"
-    // M3 Expressive alpha26 / Compose 1.12 declare minCompileSdk 37;
     // targetSdk stays at 36 as required by the platform doctrine.
     compileSdk {
         version = release(37) {
@@ -94,8 +93,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.navigation3.runtime)
-    implementation(libs.androidx.navigation3.ui)
     implementation(libs.material.color.utilities)
     implementation(libs.androidx.documentfile)
     implementation(libs.pdfbox.android)

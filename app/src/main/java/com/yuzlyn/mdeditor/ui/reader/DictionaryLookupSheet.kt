@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.theme.MochiTheme
@@ -90,7 +88,12 @@ fun DictionaryLookupSheet(
     // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須顯式 show()。
     val lookupSheetState = rememberMochiSheetState()
     LaunchedEffect(Unit) { lookupSheetState.show() }
-    MochiSheet(onDismiss = onDismiss, state = lookupSheetState, hideNavigationBar = false) {
+    var openManager by remember { mutableStateOf(false) }
+    MochiSheet(
+        state = lookupSheetState,
+        hideNavigationBar = false,
+        onDismiss = { if (openManager) onOpenDictionaries() else onDismiss() }
+    ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。
@@ -235,7 +238,10 @@ fun DictionaryLookupSheet(
                         .padding(horizontal = Space.s150, vertical = Space.s100),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MochiButton(onClick = onOpenDictionaries,style = MochiButtonStyle.Text) {
+                    MochiButton(onClick = {
+                        openManager = true
+                        lookupSheetState.hide()
+                    }, style = MochiButtonStyle.Text) {
                         MochiIonicon(
 
                             name = AppIcons.MenuBook,

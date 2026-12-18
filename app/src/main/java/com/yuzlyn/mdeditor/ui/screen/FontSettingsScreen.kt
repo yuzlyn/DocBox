@@ -10,14 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.fonts.FontStore
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
@@ -176,38 +172,42 @@ name = AppIcons.DeleteOutline,
         }
     }
 
-    pendingDelete?.let { font ->
-        AppAlertDialog(onDismissRequest = { pendingDelete = null },confirmButton = {
-                MochiButton(onClick = {
-                    FontStore.delete(context, font.fileName)
-                    // 正在用的字型被刪掉就退回系統字型，而不是留一個指不到檔案的值。
-                    onChange(
-                        settings.copy(
-                            noteFont = if (settings.noteFont == font.fileName) {
-                                FontStore.SYSTEM
-                            } else {
-                                settings.noteFont
-                            },
-                            readerFont = if (settings.readerFont == font.fileName) {
-                                FontStore.SYSTEM
-                            } else {
-                                settings.readerFont
-                            }
-                        )
-                    )
-                    fonts = FontStore.list(context)
-                    pendingDelete = null
-                },style = MochiButtonStyle.Text) { Text(strings.delete) }
-            },dismissButton = {
-                MochiButton(onClick = { pendingDelete = null },style = MochiButtonStyle.Text) { Text(strings.cancel) }
-            },title = { Text(strings.fontDeleteTitle) },text = { Text(strings.fontDeleteMessage(font.displayName)) })
-    }
+    AppAlertDialog(
+        visible = pendingDelete != null,
+        onDismissRequest = { pendingDelete = null },
+        title = strings.fontDeleteTitle,
+        message = pendingDelete?.let { strings.fontDeleteMessage(it.displayName) },
+        confirmLabel = strings.delete,
+        cancelLabel = strings.cancel,
+        destructive = true,
+        onConfirm = {
+            val font = pendingDelete ?: return@AppAlertDialog
+            FontStore.delete(context, font.fileName)
+            // 正在用的字型被刪掉就退回系統字型，而不是留一個指不到檔案的值。
+            onChange(
+                settings.copy(
+                    noteFont = if (settings.noteFont == font.fileName) {
+                        FontStore.SYSTEM
+                    } else {
+                        settings.noteFont
+                    },
+                    readerFont = if (settings.readerFont == font.fileName) {
+                        FontStore.SYSTEM
+                    } else {
+                        settings.readerFont
+                    }
+                )
+            )
+            fonts = FontStore.list(context)
+        }
+    )
 
-    if (failed) {
-        AppAlertDialog(onDismissRequest = { failed = false },confirmButton = {
-                MochiButton(onClick = { failed = false },style = MochiButtonStyle.Text) { Text(strings.cancel) }
-            },title = { Text(strings.fontImportFailed) })
-    }
+    AppAlertDialog(
+        visible = failed,
+        onDismissRequest = { failed = false },
+        title = strings.fontImportFailed,
+        confirmLabel = strings.done
+    )
 }
 
 @Composable

@@ -8,30 +8,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +58,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
-import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 
 /**
@@ -83,7 +76,8 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     val store = remember { DictionaryStore(context) }
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    val snackbar = rememberAppSnackbarHostState()
+    val toast = rememberMochiToastState()
+    MochiToastHost(state = toast)
 
     var dictionaries by remember { mutableStateOf<List<DictionaryInfo>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -117,12 +111,12 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
             importing = false
             result.onSuccess { info ->
                 refreshTick++
-                snackbar.showSnackbar(strings.dictionaryImportedDone(info.displayName(strings)))
+                toast.show(strings.dictionaryImportedDone(info.displayName(strings)))
             }.onFailure { failure ->
                 val message = (failure as? DictionaryException)?.let {
                     strings.dictionaryError(it.error, it.message)
                 } ?: strings.dictionaryError(DictionaryError.UNREADABLE, null)
-                snackbar.showSnackbar(message)
+                toast.show(message)
             }
         }
     }
@@ -305,80 +299,61 @@ name = AppIcons.Add, contentDescription = null
         }
     }
 
-    if (showKindPicker) {
-        AppAlertDialog(onDismissRequest = { showKindPicker = false },confirmButton = {},dismissButton = {
-                MochiButton(onClick = { showKindPicker = false },style = MochiButtonStyle.Text) {
-                    Text(strings.cancel)
-                }
-            },title = { Text(strings.dictionaryImportPickKind) },text = {
-                // 六個方向直接列出來；選完立刻開檔案選擇器，不再多一顆「確定」。
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    DictionaryKind.entries.forEach { kind ->
-                        MochiButton(
-                            onClick = {
-                                importKind = kind
-                                showKindPicker = false
-                                picker.launch(arrayOf("*/*"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            style = MochiButtonStyle.Text
-                        ) {
-                            Text(
-                                text = kind.label(strings),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            })
+    AppAlertDialog(
+        visible = showKindPicker,
+        onDismissRequest = { showKindPicker = false },
+        title = strings.dictionaryImportPickKind,
+        confirmLabel = strings.cancel
+    ) {
+        DictionaryKind.entries.forEach { kind ->
+            MochiButton(
+                onClick = {
+                    importKind = kind
+                    showKindPicker = false
+                    picker.launch(arrayOf("*/*"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                style = MochiButtonStyle.Text
+            ) {
+                Text(kind.label(strings), modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 
-    if (showFormat) {
-        AppAlertDialog(onDismissRequest = { showFormat = false },confirmButton = {
-                MochiButton(onClick = { showFormat = false },style = MochiButtonStyle.Text) {
-                    Text(strings.done)
-                }
-            },title = { Text(strings.dictionaryFormatTitle) },text = {
-                // 格式範例要能複製：使用者通常是拿這一段去改自己的檔案。
-                SelectionContainer {
-                    Text(
-                        text = strings.dictionaryFormatBody,
-                        style = MochiTheme.textStyles.bodySmall,
-                        modifier = Modifier.verticalScroll(rememberScrollState())
+    AppAlertDialog(
+        visible = showFormat,
+        onDismissRequest = { showFormat = false },
+        title = strings.dictionaryFormatTitle,
+        confirmLabel = strings.done
+    ) {
+        SelectionContainer {
+            Text(strings.dictionaryFormatBody, style = MochiTheme.textStyles.bodySmall)
+        }
+    }
+
+    AppAlertDialog(
+        visible = pendingDelete != null,
+        onDismissRequest = { pendingDelete = null },
+        title = strings.dictionaryDeleteTitle,
+        message = pendingDelete?.let { strings.dictionaryDeleteBody(it.displayName(strings)) },
+        confirmLabel = strings.delete,
+        cancelLabel = strings.cancel,
+        destructive = true,
+        onConfirm = {
+            val info = pendingDelete ?: return@AppAlertDialog
+            scope.launch {
+                val removed = withContext(Dispatchers.IO) { store.delete(info) }
+                refreshTick++
+                if (!removed) {
+                    toast.show(
+                        strings.dictionaryError(
+                            DictionaryError.STORE_FAILED,
+                            info.displayName(strings)
+                        )
                     )
                 }
-            })
-    }
-
-    pendingDelete?.let { info ->
-        AppAlertDialog(onDismissRequest = { pendingDelete = null },confirmButton = {
-                MochiButton(onClick = {
-                        pendingDelete = null
-                        scope.launch {
-                            val removed = withContext(Dispatchers.IO) { store.delete(info) }
-                            refreshTick++
-                            if (!removed) {
-                                snackbar.showSnackbar(
-                                    strings.dictionaryError(
-                                        DictionaryError.STORE_FAILED,
-                                        info.displayName(strings)
-                                    )
-                                )
-                            }
-                        }
-                    },style = MochiButtonStyle.Text) {
-                    Text(strings.delete, color = MochiTheme.colorScheme.error)
-                }
-            },dismissButton = {
-                MochiButton(onClick = { pendingDelete = null },style = MochiButtonStyle.Text) {
-                    Text(strings.cancel)
-                }
-            },title = { Text(strings.dictionaryDeleteTitle) },text = {
-                Text(
-                    text = strings.dictionaryDeleteBody(info.displayName(strings)),
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                )
-            })
-    }
+            }
+        }
+    )
 }
 

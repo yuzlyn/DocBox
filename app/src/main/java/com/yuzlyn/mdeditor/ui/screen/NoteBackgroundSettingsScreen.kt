@@ -9,24 +9,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -258,27 +251,30 @@ name = AppIcons.Add,
         }
     }
 
-    pendingDelete?.let { file ->
-        AppAlertDialog(onDismissRequest = { pendingDelete = null },confirmButton = {
-                MochiButton(onClick = {
-                    BackgroundStore.delete(file.absolutePath)
-                    onChange(
-                        if (settings.noteBackground == file.absolutePath) {
-                            settings.copy(
-                                noteBackground = "",
-                                noteBackgroundPreset = NoteBackground.DEFAULT.id
-                            )
-                        } else {
-                            settings
-                        }
+    AppAlertDialog(
+        visible = pendingDelete != null,
+        onDismissRequest = { pendingDelete = null },
+        title = strings.noteBackgroundDeleteTitle,
+        message = pendingDelete?.let { strings.noteBackgroundDeleteMessage(it.name) },
+        confirmLabel = strings.delete,
+        cancelLabel = strings.cancel,
+        destructive = true,
+        onConfirm = {
+            val file = pendingDelete ?: return@AppAlertDialog
+            BackgroundStore.delete(file.absolutePath)
+            onChange(
+                if (settings.noteBackground == file.absolutePath) {
+                    settings.copy(
+                        noteBackground = "",
+                        noteBackgroundPreset = NoteBackground.DEFAULT.id
                     )
-                    images = BackgroundStore.list(context)
-                    pendingDelete = null
-                },style = MochiButtonStyle.Text) { Text(strings.delete) }
-            },dismissButton = {
-                MochiButton(onClick = { pendingDelete = null },style = MochiButtonStyle.Text) { Text(strings.cancel) }
-            },title = { Text(strings.noteBackgroundDeleteTitle) },text = { Text(strings.noteBackgroundDeleteMessage(file.name)) })
-    }
+                } else {
+                    settings
+                }
+            )
+            images = BackgroundStore.list(context)
+        }
+    )
 }
 
 @Composable

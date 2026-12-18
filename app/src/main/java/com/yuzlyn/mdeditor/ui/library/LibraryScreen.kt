@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.library
 
+import ui.feice.mochi.basic.rememberMochiToastState
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -9,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,38 +41,26 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.basic.MochiProgressBar
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.list.MochiLazyItemDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.rememberMochiSheetState
-import ui.feice.mochi.basic.MochiCheckbox
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiToastState
-import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.list.MochiListRow
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,20 +69,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.book.BookFormat
-import com.yuzlyn.mdeditor.data.book.BookLibrary
 import com.yuzlyn.mdeditor.data.book.BookOpener
 import com.yuzlyn.mdeditor.data.book.BookShare
 import com.yuzlyn.mdeditor.data.book.ShelfBook
@@ -108,25 +90,19 @@ import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.MIN_PRESS_HOLD_MS
-import com.yuzlyn.mdeditor.ui.component.CircleIconButton
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
-import com.yuzlyn.mdeditor.ui.component.TopBarButtonMaxGrow
-import com.yuzlyn.mdeditor.ui.component.TopBarButtonSize
-import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
-import com.yuzlyn.mdeditor.ui.component.TopBarPressScale
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
-import com.yuzlyn.mdeditor.ui.component.useExpandedSideBar
+import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.noteSource
 import com.yuzlyn.mdeditor.ui.component.pressRipple
-import com.yuzlyn.mdeditor.ui.component.pressScale
+import com.yuzlyn.mdeditor.ui.component.AddMenuButton
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.bookMessage
-import com.yuzlyn.mdeditor.ui.screen.Avatar
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -138,10 +114,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import com.yuzlyn.mdeditor.ui.theme.AppShapes
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
-
-/** 書庫的排序方式；只存在這一頁，不進設定（書庫不需要像筆記那樣長期記住偏好）。 */
-private enum class BookSort { RECENT, TITLE, ADDED }
+import com.yuzlyn.mdeditor.ui.component.HomeTopBar
 
 /**
  * 書庫主頁：匯入過的電子書都在這裡。
@@ -161,18 +134,12 @@ private enum class BookSort { RECENT, TITLE, ADDED }
 // 用了反而在頂欄收合時留下一條空白。內容改自己算 topInset，所以這裡刻意不用它。
 @Suppress("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
-fun LibraryScreen(
+internal fun LibraryScreen(
+    shelf: LibraryShelf,
     avatarPath: String,
     layout: NoteLayout,
     cardShape: CardShape,
-    /**
-     * 搜尋條件由呼叫端持有。
-     *
-     * 平板橫屏時側欄站在這一頁之外（MainActivity 那一層），搜尋框長在那條側欄上，
-     * 所以關鍵字不能只活在這一頁裡——由上面傳值下來、再由側欄寫回去。
-     */
-    query: String,
-    onQueryChange: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     /** 側欄的「排序」只送請求：面板本身留在這一頁（它的排序狀態是這一頁自己的）。 */
     sortRequest: Boolean = false,
     onSortRequestHandled: () -> Unit = {},
@@ -194,16 +161,14 @@ fun LibraryScreen(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
-    val library = remember { BookLibrary(context) }
+    val library = shelf.library
     val motion = MochiTheme.motionScheme
 
-    // 與「全部筆記」同一個判斷：平板橫屏才展開側欄，豎屏收回頂欄形態。
-    val expanded = useExpandedSideBar()
+    val expanded = LocalSideBarPresent.current
 
-    var books by remember { mutableStateOf<List<ShelfBook>>(emptyList()) }
+    val books = shelf.books
     var folders by remember { mutableStateOf<List<ShelfFolder>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
-    var sort by rememberSaveable { mutableStateOf(BookSort.RECENT) }
     // **換排序時讓卡片重播一次「進頁」的進場動畫（與筆記頁同一套）。**
     //
     // 這個世代計數器就是 `Appear` 的 `replayKey`：+1 之後每一張卡都收到新 key，
@@ -228,10 +193,11 @@ fun LibraryScreen(
     // 多選狀態與筆記頁同一套：長按進入、點卡片切換、返回取消。
     // 書目本身以 id 為 key，跨排序／搜尋都認得同一本。
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val snackbarHostState = rememberAppSnackbarHostState()
+    val toast = rememberMochiToastState()
+    MochiToastHost(state = toast)
 
     fun reload() {
-        books = library.books()
+        shelf.reload()
         folders = library.folders()
     }
 
@@ -343,7 +309,7 @@ fun LibraryScreen(
 
     LaunchedEffect(message) {
         message?.let {
-            snackbarHostState.showSnackbar(it)
+            toast.show(it)
             message = null
         }
     }
@@ -396,42 +362,12 @@ fun LibraryScreen(
     val topInset = if (expanded) statusBarHeight else statusBarHeight + Space.s700 + Space.s100
     val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    val fabSize = Space.s700 * 1.5f
-    val fabIconRotation by animateFloatAsState(
-        targetValue = if (fabMenuOpen) 45f else 0f,
-        animationSpec = AppMotion.defaultSpatial<Float>(),
-        label = "lib-fab-icon"
-    )
-    val fabCorner by animateDpAsState(
-        targetValue = if (fabMenuOpen) fabSize / 2 else 20.dp,
-        // 這裡的量是 Dp，型別要跟著目標值走，所以指定 <Dp>。
-        animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.Dp>(),
-        label = "lib-fab-corner"
-    )
     val fabScrim by animateFloatAsState(
         targetValue = if (fabMenuOpen) 1f else 0f,
         // 透明度走 effects spring（不是 spatial），與改版前同一條 token。
         animationSpec = AppMotion.defaultEffects<Float>(),
         label = "lib-fab-scrim"
     )
-
-    // 搜尋 + 排序一次算完：這頁的書不會多到需要分頁。
-    val visibleBooks = remember(books, query, sort) {
-        val keyword = query.trim()
-        books.asSequence()
-            .filter {
-                keyword.isEmpty() || it.title.contains(keyword, ignoreCase = true) ||
-                        it.displayName.contains(keyword, ignoreCase = true)
-            }
-            .let { seq ->
-                when (sort) {
-                    BookSort.RECENT -> seq.sortedByDescending { maxOf(it.lastOpenedAt, it.addedAt) }
-                    BookSort.TITLE -> seq.sortedBy { it.title.lowercase(Locale.getDefault()) }
-                    BookSort.ADDED -> seq.sortedByDescending { it.addedAt }
-                }
-            }
-            .toList()
-    }
 
     // 資料夾的本數／授權狀態先算一次：`books()` 每次都要解析一遍 JSON，
     // `canRead` 更是跨進程查詢，都不該在重組裡反覆呼叫。
@@ -455,31 +391,15 @@ fun LibraryScreen(
                     BookSort.TITLE to strings.sortByTitle,
                     BookSort.ADDED to strings.sortByAdded
                 ).forEach { (option, label) ->
-                    val interaction = remember { MutableInteractionSource() }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pressRipple(interactionSource = interaction, shape = AppShapes.large)
-                            .clickable(interactionSource = interaction, indication = null) {
-                                sort = option
-                                // 換排序＝重新進頁一次：+1 讓整棵網格重建，
-                                // 卡片重播進場（見 `sortGeneration` 的說明）。
-                                sortGeneration++
-                                showSortSheet = false
-                            }
-                            .padding(vertical = Space.s100),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // MochiCheckbox 的參數是 checked/onCheckedChange（不是 M3 的
-                        // selected/onClick）；整列才是唯一操作入口，所以傳 null 表示唯讀。
-                        MochiCheckbox(checked = sort == option, onCheckedChange = null)
-                        Spacer(modifier = Modifier.size(Space.s150))
-                        Text(
-                            text = label,
-                            style = MochiTheme.textStyles.bodyLarge,
-                            color = MochiTheme.colorScheme.onSurface
-                        )
-                    }
+                    MochiListRow(
+                        title = label,
+                        checked = shelf.sort == option,
+                        onClick = {
+                            shelf.sort = option
+                            sortGeneration++
+                            sortSheetState.hide()
+                        }
+                    )
                 }
             }
         }
@@ -526,7 +446,7 @@ fun LibraryScreen(
                         .fillMaxWidth()
                         .pressRipple(interactionSource = interaction, shape = AppShapes.large)
                         .clickable(interactionSource = interaction, indication = null) {
-                            onDismissFolderPanel()
+                            folderSheetState.hide()
                             pickFolder.launch(null)
                         }
                         .padding(vertical = Space.s150),
@@ -549,17 +469,20 @@ name = AppIcons.CreateNewFolder,
         }
     }
 
-    pendingFolderRemoval?.let { folder ->
-        AppAlertDialog(onDismissRequest = { pendingFolderRemoval = null },confirmButton = {
-                MochiButton(onClick = {
-                        library.removeFolder(folder)
-                        pendingFolderRemoval = null
-                        reload()
-                    },style = MochiButtonStyle.Text) { Text(strings.delete) }
-            },dismissButton = {
-                MochiButton(onClick = { pendingFolderRemoval = null },style = MochiButtonStyle.Text) { Text(strings.cancel) }
-            },title = { Text(folder.name.ifBlank { strings.libraryFolderFallback }) },text = { Text(strings.libraryRemoveFolderHint) })
-    }
+    AppAlertDialog(
+        visible = pendingFolderRemoval != null,
+        onDismissRequest = { pendingFolderRemoval = null },
+        title = pendingFolderRemoval?.name.orEmpty().ifBlank { strings.libraryFolderFallback },
+        message = strings.libraryRemoveFolderHint,
+        confirmLabel = strings.delete,
+        cancelLabel = strings.cancel,
+        destructive = true,
+        onConfirm = {
+            val folder = pendingFolderRemoval ?: return@AppAlertDialog
+            library.removeFolder(folder)
+            reload()
+        }
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 側欄已經提到導覽之上（MainActivity）：這一頁只負責右邊的內容區，
@@ -575,13 +498,9 @@ name = AppIcons.CreateNewFolder,
                 val topBarEnterEffects = AppMotion.slowEffects<Float>()
                 val topBarExitSpatial = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()
                 val topBarExitEffects = AppMotion.fastEffects<Float>()
-                if (visibleBooks.isEmpty()) {
+                if (books.isEmpty()) {
                     LibraryEmpty(
-                        title = if (query.isNotBlank()) {
-                            strings.libraryNoMatch
-                        } else {
-                            strings.libraryEmpty
-                        },
+                        title = strings.libraryEmpty,
                         topPadding = topInset + Space.s200
                     )
                 } else {
@@ -610,13 +529,9 @@ name = AppIcons.CreateNewFolder,
                     }
                     val masonryState = rememberLazyStaggeredGridState()
                     val listState = rememberLazyStaggeredGridState()
-                    // `AppMotion.*` 是 @Composable（要讀 MochiTheme.motionScheme），而
-                    // `Modifier.animateItem(...)` 的參數在非組合語境求值，所以先取成 val。
-                    val itemFadeIn = AppMotion.defaultEffects<Float>()
-                    val itemFadeOut = AppMotion.fastEffects<Float>()
                     // 排版切換的四個 spec（transitionSpec 同樣是普通 lambda）。
-                    val layoutFadeIn = AppMotion.defaultSpatial<Float>()
-                    val layoutFadeOut = AppMotion.fastSpatial<Float>()
+                    val layoutFadeIn = AppMotion.defaultEffects<Float>()
+                    val layoutFadeOut = AppMotion.fastEffects<Float>()
                     val layoutScaleIn = AppMotion.defaultSpatial<Float>()
                     val layoutScaleOut = AppMotion.fastSpatial<Float>()
                     // 切換排版同樣要有過渡：以前這裡換完 columns 就直接重排，
@@ -664,7 +579,7 @@ name = AppIcons.CreateNewFolder,
                         // 與筆記頁同一條規則：刪除時消失的那張卡還會多活幾幀，
                         // 用 itemsIndexed 直接把書傳進來，不要回頭索引已經縮短的清單。
                         itemsIndexed(
-                            items = visibleBooks,
+                            items = books,
                             key = { _, book -> book.id }
                         ) { index, book ->
                             Appear(
@@ -684,11 +599,11 @@ name = AppIcons.CreateNewFolder,
                                 // 而網格的裁切邊界是整個視窗（頂欄只是覆蓋層），
                                 // 所以那是真的畫在頂欄上方。
                                 // 顯式設成 null，佈局位置一步到位，卡片永遠照最終位置排。
-                                // 增刪的淡入淡出照留（那是透明度，不動位置）。
+                                // 新增時淡入，移除時立即釋放舊卡片，避免和下一批內容重疊。
                                 modifier = Modifier.animateItem(
-                                    fadeInSpec = itemFadeIn,
+                                    fadeInSpec = MochiLazyItemDefaults.FadeIn,
                                     placementSpec = null,
-                                    fadeOutSpec = itemFadeOut
+                                    fadeOutSpec = MochiLazyItemDefaults.FadeOut
                                 )
                             ) {
                                 BookCard(
@@ -708,8 +623,7 @@ name = AppIcons.CreateNewFolder,
                                                 selectedIds + book.id
                                             }
                                         } else {
-                                            library.touch(book)
-                                            reload()
+                                            shelf.recordOpened(book)
                                             onOpenBook(
                                                 library.uriOf(book).toString(),
                                                 book.displayName,
@@ -731,13 +645,12 @@ name = AppIcons.CreateNewFolder,
 
                 // 覆蓋在頂欄下緣，不佔版面：掃描時版面不會跟著跳一下。
                 if (busy) {
-                    // Mochi 的 MochiProgressBar 沒有「不確定進度」模式，第一個參數
-                    // `progress` 是不可空的 Float（沒有預設值）。掃描的完成度不可知，
-                    // 傳 0f 讓它顯示成一根空條；位置與寬度與改版前完全相同。
-                    MochiProgressBar(progress = 0f, modifier = Modifier
-                            .align(Alignment.TopCenter)
+                    MochiProgressRing(
+                        progress = null,
+                        modifier = Modifier.align(Alignment.TopCenter)
                             .padding(top = topInset)
-                            .fillMaxWidth())
+                            .size(Space.s300)
+                    )
                 }
 
                 AnimatedContent(
@@ -781,11 +694,11 @@ name = AppIcons.CreateNewFolder,
                     } else if (!expanded) {
                         // 平板沒有頂欄：搜尋、版面、排序、選單、頭像全部搬到側欄，
                         // 內容因此多出一整條頂欄的高度。
-                        LibraryTopBar(
-                            query = query,
-                            onQueryChange = onQueryChange,
+                        HomeTopBar(
+                            searchLabel = strings.bookSearch,
+                            onOpenSearch = onOpenSearch,
                             avatarPath = avatarPath,
-                            layout = layout,
+                            noteLayout = layout,
                             onToggleLayout = onToggleLayout,
                             onOpenSort = { showSortSheet = true },
                             onMenu = onOpenDrawer,
@@ -811,19 +724,6 @@ name = AppIcons.CreateNewFolder,
                 }
 
                 // 新增／匯入書的 FAB。
-                //
-                // M3 的 `Scaffold(floatingActionButton = …)` 槽位在 AppScaffold 沒有，
-                // Mochi 0.3.0 也沒有 FAB 元件，所以在內容區右下角自繪一顆同尺寸、同位置的圓鈕：
-                // 位置（end 16dp）與大小（`fabSize` = 56dp × 1.5）照舊，形狀與按壓回饋改用 Mochi 的語言。
-                //
-                // 兩個「只有真機才看得出來」的細節：
-                //  1. **底部要自己吃 `navigationBarsPadding()`**：這一頁的 FAB 直接 `align` 在
-                //     `Box` 底緣，沒有 Scaffold 幫忙；少了這個 inset，加號與展開後的
-                //     「新增資料夾」會壓在系統手勢列上，點最下面那一列等於在系統手勢區滑動。
-                //  2. **按壓要有回饋**：外框是自繪的，`clickable(indication = null)` 若不再配
-                //     `pressRipple`，按下去畫面上什麼都不會發生（AGENTS 第 15 條禁止這種寫法）。
-                //     形狀用 `MochiRoundedRectangle(fabCorner)`，跟底色是同一個物件，
-                //     手指按在圓角上時遮罩不會冒出方角。
                 //
                 // 多選時整組往**右邊移出螢幕**、取消多選再從右邊滑回來（與筆記頁同一套）。
                 // 之前是多選時直接 `if` 條件不畫，等於硬切；現在用 AnimatedVisibility 讓它
@@ -873,175 +773,13 @@ name = AppIcons.CreateNewFolder,
                             )
                         }
                     }
-                    val fabInteraction = remember { MutableInteractionSource() }
-                    val fabShape = MochiRoundedRectangle(fabCorner)
-                    Box(
-                        modifier = Modifier
-                            .size(fabSize)
-                            .pressScale(interactionSource = fabInteraction, pressedScale = 0.94f)
-                            .pressRipple(
-                                interactionSource = fabInteraction,
-                                shape = fabShape,
-                                pressedAlpha = 0.12f,
-                                animateScale = false,
-                            )
-                            .background(MochiTheme.colorScheme.primaryContainer, fabShape)
-                            .clickable(
-                                interactionSource = fabInteraction,
-                                indication = null
-                            ) { fabMenuOpen = !fabMenuOpen },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MochiIonicon(
-                            name = AppIcons.Add,
-                            contentDescription = strings.libraryImport,
-                            tint = MochiTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier
-                                .size(Space.s400)
-                                .rotate(fabIconRotation)
-                        )
+                    AddMenuButton(fabMenuOpen, strings.libraryImport) {
+                        fabMenuOpen = !fabMenuOpen
                     }
                 }
                 }
                 }
             }
-        }
-    }
-}
-
-/**
- * 書庫頂欄：和「全部筆記」同尺寸、同材質。
- *
- * 差別只有搜尋欄是真的可以打字（筆記那邊是跳去搜尋頁）——書庫的書全在記憶體裡，
- * 就地過濾比再開一頁快。
- *
- * 形狀是矩形：這是一條滿寬的頂欄，`CircleShape` 會把四角裁成短邊的一半，
- * 整條欄因此變成兩端圓、中間方的怪形狀。
- */
-@Composable
-private fun LibraryTopBar(
-    modifier: Modifier = Modifier,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    avatarPath: String,
-    layout: NoteLayout,
-    onToggleLayout: () -> Unit,
-    onOpenSort: () -> Unit,
-    onMenu: () -> Unit,
-    onOpenProfile: () -> Unit
-) {
-    val strings = LocalAppStrings.current
-    AppSurface(modifier = modifier.fillMaxWidth(), color = MochiTheme.colorScheme.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(Space.s700),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier.size(Space.s700),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // 平常 40dp、按住放大回 48dp；外框仍是 56dp，膠囊寬度不隨手勢變動。
-                    TopBarCircleButton(
-                        icon = AppIcons.Menu,
-                        description = strings.menu,
-                        onClick = onMenu
-                    )
-                }
-                // M3 `Surface(shape = CircleShape, …)` 換成 AppSurface：
-                // 圓角用 `clip(CircleShape)` 表達（AppSurface 的底色畫在 clip 之後，
-                // 所以圓形裁切與原本的 shape 參數同一個效果），其餘尺寸完全不動。
-                AppSurface(
-                    color = MochiTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .weight(1f)
-                        // 和筆記頁同一個寬度節奏：左右各讓 4dp。
-                        .padding(horizontal = Space.s50)
-                        .height(Space.s700)
-                        .clip(CircleShape)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = Space.s250, end = Space.s100),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = strings.bookSearch,
-                                    style = MochiTheme.textStyles.bodyLarge,
-                                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            BasicTextField(
-                                value = query,
-                                onValueChange = onQueryChange,
-                                singleLine = true,
-                                textStyle = MochiTheme.textStyles.bodyLarge.copy(
-                                    color = MochiTheme.colorScheme.onSurface
-                                ),
-                                cursorBrush = SolidColor(MochiTheme.colorScheme.primary),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.CenterStart)
-                            )
-                        }
-                        // 相鄰圓鈕至少留 16dp：32dp 的視覺 + 各 8dp 的觸控外擴，
-                        // 間距小於 16dp 時 48dp 觸控區會互相重疊，點排版可能打到排序。
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(Space.s200),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (query.isNotEmpty()) {
-                                CircleIconButton(
-                                    icon = AppIcons.Close,
-                                    description = strings.clear,
-                                    onClick = { onQueryChange("") }
-                                )
-                            }
-                            CircleIconButton(
-                                icon = if (layout == NoteLayout.MASONRY) {
-                                    AppIcons.ViewList
-                                } else {
-                                    AppIcons.GridView
-                                },
-                                description = strings.toggleLayout,
-                                onClick = onToggleLayout
-                            )
-                            CircleIconButton(
-                                icon = AppIcons.Sort,
-                                description = strings.sort,
-                                onClick = onOpenSort
-                            )
-                        }
-                    }
-                }
-                Box(
-                    modifier = Modifier.size(Space.s700),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Avatar(
-                        avatarPath = avatarPath,
-                        // 與左側圓鈕同一組尺寸：靜止 40dp、按住放大回 48dp。
-                        size = TopBarButtonSize,
-                        touchSize = TopBarButtonSize,
-                        pressScale = TopBarPressScale,
-                        maxGrow = TopBarButtonMaxGrow,
-                        contentDescription = strings.profileTitle,
-                        onClick = onOpenProfile
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(Space.s100))
         }
     }
 }

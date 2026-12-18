@@ -29,6 +29,8 @@ class AppStrings {
 
     lateinit var settings: String
     lateinit var help: String
+    lateinit var searchEverything: String
+    lateinit var notesSection: String
     lateinit var searchNotes: String
     lateinit var searchNotebooks: String
     lateinit var selectedCount: (Int) -> String
@@ -586,10 +588,12 @@ val ZhTwStrings = AppStrings().apply {
     allNotes = "全部筆記"
     notebooks = "筆記本"
     changeFolder = "變更筆記資料夾"
-    folderSection = "Folders"
+    folderSection = "資料夾"
     folderSectionHint = "存放 Markdown 檔案的位置"
     settings = "設定"
     help = "說明"
+    searchEverything = "搜尋筆記與書籍"
+    notesSection = "筆記"
     searchNotes = "搜尋筆記"
     searchNotebooks = "搜尋筆記本"
     selectedCount = { "已選 $it 項" }
@@ -817,7 +821,7 @@ val ZhTwStrings = AppStrings().apply {
     libraryImport = "匯入書籍"
     libraryImportFolder = "匯入資料夾"
     libraryImportFailed = "無法匯入這本書"
-    bookSearch = "搜尋書名或作者"
+    bookSearch = "搜尋書籍"
     libraryAllBooks = "全部圖書"
     libraryFolders = "資料夾"
     libraryNewFolder = "新增資料夾"
@@ -1057,10 +1061,12 @@ val ZhCnStrings = AppStrings().apply {
     allNotes = "全部笔记"
     notebooks = "笔记本"
     changeFolder = "更改笔记文件夹"
-    folderSection = "Folders"
+    folderSection = "文件夹"
     folderSectionHint = "存放 Markdown 文件的位置"
     settings = "设置"
     help = "说明"
+    searchEverything = "搜索笔记与书籍"
+    notesSection = "笔记"
     searchNotes = "搜索笔记"
     searchNotebooks = "搜索笔记本"
     selectedCount = { "已选 $it 项" }
@@ -1288,7 +1294,7 @@ val ZhCnStrings = AppStrings().apply {
     libraryImport = "导入书籍"
     libraryImportFolder = "导入文件夹"
     libraryImportFailed = "无法导入这本书"
-    bookSearch = "搜索书名或作者"
+    bookSearch = "搜索书籍"
     libraryAllBooks = "全部图书"
     libraryFolders = "文件夹"
     libraryNewFolder = "新增文件夹"
@@ -1532,6 +1538,8 @@ val EnUsStrings = AppStrings().apply {
     folderSectionHint = "Where your Markdown files live"
     settings = "Settings"
     help = "Help"
+    searchEverything = "Search notes and books"
+    notesSection = "Notes"
     searchNotes = "Search notes"
     searchNotebooks = "Search notebooks"
     selectedCount = { "$it selected" }
@@ -1998,10 +2006,12 @@ val FrFrStrings = AppStrings().apply {
     allNotes = "Toutes les notes"
     notebooks = "Carnets"
     changeFolder = "Changer le dossier des notes"
-    folderSection = "Folders"
+    folderSection = "Dossiers"
     folderSectionHint = "Emplacement des fichiers Markdown"
     settings = "Paramètres"
     help = "Aide"
+    searchEverything = "Rechercher des notes et des livres"
+    notesSection = "Notes"
     searchNotes = "Rechercher des notes"
     searchNotebooks = "Rechercher des carnets"
     selectedCount = { "$it sélectionné(s)" }

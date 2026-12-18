@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.view.MotionEvent
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,7 +119,17 @@ fun BookReaderView(
         AndroidView(
             modifier = modifier,
             factory = { ctx ->
-                val view = WebView(ctx).apply {
+                val view = object : WebView(ctx) {
+                    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                        val handled = super.dispatchTouchEvent(event)
+                        // AndroidView 預設到 Final 階段才派送 MOVE。從按下就讓 WebView
+                        // 優先接手，避免外層的 Mochi 右滑返回把翻頁中途變成 CANCEL。
+                        if (event.actionMasked == MotionEvent.ACTION_DOWN && handled) {
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        return handled
+                    }
+                }.apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -185,13 +196,16 @@ fun BookReaderView(
                 initialFraction = currentFraction.value
             )
         }
-        webView.loadDataWithBaseURL(
-            ReaderPaths.ORIGIN + ReaderPaths.chapter(target),
-            html,
-            "text/html",
-            "utf-8",
-            null
-        )
+        withContext(Dispatchers.Main.immediate) {
+            if (webViewRef.value !== webView) return@withContext
+            webView.loadDataWithBaseURL(
+                ReaderPaths.ORIGIN + ReaderPaths.chapter(target),
+                html,
+                "text/html",
+                "utf-8",
+                null
+            )
+        }
     }
 
     // 只換顏色與字級：改 CSS + textZoom，不重載文件，閱讀位置才不會跳掉。

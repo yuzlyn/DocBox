@@ -1,19 +1,12 @@
 ﻿package com.yuzlyn.mdeditor.ui.preview
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
 import com.yuzlyn.mdeditor.ui.theme.AppSegmented
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +15,6 @@ import com.yuzlyn.mdeditor.data.preview.PreviewConfig
 import com.yuzlyn.mdeditor.data.preview.PreviewFlavor
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
-import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 
 
@@ -36,67 +28,68 @@ private fun AppStrings.fontScaleLabel(scale: Float): String = when {
 
 @Composable
 fun PreviewSettingsDialog(
+    visible: Boolean,
     config: PreviewConfig,
     onChange: (PreviewConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    AppAlertDialog(onDismissRequest = onDismiss,confirmButton = { MochiButton(onClick = onDismiss,style = MochiButtonStyle.Text) { Text(strings.done) } },title = { Text(strings.previewSettings, style = MochiTheme.textStyles.headlineSmall) },text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Space.s150)
-            ) {
-                Text(
-                    text = strings.previewFontSize,
-                    style = MochiTheme.textStyles.labelLarge,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-                AppSegmented(
-                    options = FontScaleOptions.map { (scale, _) -> strings.fontScaleLabel(scale) },
-                    selectedIndex = FontScaleOptions.indexOfFirst { (scale, _) ->
-                        config.fontScale == scale
-                    }.coerceAtLeast(0),
-                    onSelect = { index ->
-                        FontScaleOptions.getOrNull(index)?.let { (scale, _) ->
-                            onChange(config.copy(fontScale = scale))
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    AppAlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = strings.previewSettings,
+        confirmLabel = strings.done
+    ) {
+        Text(
+            text = strings.previewFontSize,
+            style = MochiTheme.textStyles.labelLarge,
+            color = MochiTheme.colorScheme.onSurfaceVariant
+        )
+        AppSegmented(
+            options = FontScaleOptions.map { (scale, _) -> strings.fontScaleLabel(scale) },
+            selectedIndex = FontScaleOptions.indexOfFirst { (scale, _) ->
+                config.fontScale == scale
+            }.coerceAtLeast(0),
+            onSelect = { index ->
+                FontScaleOptions.getOrNull(index)?.let { (scale, _) ->
+                    onChange(config.copy(fontScale = scale))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-                Text(
-                    text = strings.previewSyntax,
-                    style = MochiTheme.textStyles.labelLarge,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
+        Text(
+            text = strings.previewSyntax,
+            style = MochiTheme.textStyles.labelLarge,
+            color = MochiTheme.colorScheme.onSurfaceVariant
+        )
+        AppSegmented(
+            options = listOf("CommonMark", "GitHub"),
+            selectedIndex = if (config.flavor == PreviewFlavor.GITHUB) 1 else 0,
+            onSelect = { index ->
+                onChange(
+                    config.copy(
+                        flavor = if (index == 1) PreviewFlavor.GITHUB
+                        else PreviewFlavor.COMMONMARK
+                    )
                 )
-                AppSegmented(
-                    options = listOf("CommonMark", "GitHub"),
-                    selectedIndex = if (config.flavor == PreviewFlavor.GITHUB) 1 else 0,
-                    onSelect = { index ->
-                        onChange(
-                            config.copy(
-                                flavor = if (index == 1) PreviewFlavor.GITHUB
-                                else PreviewFlavor.COMMONMARK
-                            )
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-                SettingToggle(strings.previewToc, config.showToc) { onChange(config.copy(showToc = it)) }
-                SettingToggle(strings.previewCodeHighlight, config.syntaxHighlight) {
-                    onChange(config.copy(syntaxHighlight = it))
-                }
-                SettingToggle(strings.previewHeadingAnchors, config.headingAnchors) {
-                    onChange(config.copy(headingAnchors = it))
-                }
-                SettingToggle(strings.previewMath, config.math) { onChange(config.copy(math = it)) }
-                // 與閱讀器的同名開關各自獨立：筆記與書的排版口味可以不同。
-                SettingToggle(strings.previewCornerQuotes, config.cornerQuotes) {
-                    onChange(config.copy(cornerQuotes = it))
-                }
-            }
-        })
+        SettingToggle(strings.previewToc, config.showToc) { onChange(config.copy(showToc = it)) }
+        SettingToggle(strings.previewCodeHighlight, config.syntaxHighlight) {
+            onChange(config.copy(syntaxHighlight = it))
+        }
+        SettingToggle(strings.previewHeadingAnchors, config.headingAnchors) {
+            onChange(config.copy(headingAnchors = it))
+        }
+        SettingToggle(strings.previewMath, config.math) { onChange(config.copy(math = it)) }
+        // 與閱讀器的同名開關各自獨立：筆記與書的排版口味可以不同。
+        SettingToggle(strings.previewCornerQuotes, config.cornerQuotes) {
+            onChange(config.copy(cornerQuotes = it))
+        }
+    }
 }
 
 @Composable

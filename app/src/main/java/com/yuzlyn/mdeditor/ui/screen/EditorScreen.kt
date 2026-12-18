@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import ui.feice.mochi.basic.rememberMochiToastState
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -29,23 +30,19 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -53,6 +50,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppSegmented
 import ui.feice.mochi.basic.MochiIconButton
@@ -62,10 +60,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppDivider
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiToastState
-import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiSheetState
@@ -80,7 +75,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
@@ -88,7 +82,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
@@ -118,7 +111,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -148,7 +140,6 @@ import com.yuzlyn.mdeditor.ui.component.EditHistory
 import com.yuzlyn.mdeditor.ui.component.EditorBringIntoViewSpec
 import com.yuzlyn.mdeditor.ui.component.EditSnapshot
 import com.yuzlyn.mdeditor.ui.component.VerticalBodyEditor
-import com.yuzlyn.mdeditor.ui.component.CellAlignedTransformation
 import com.yuzlyn.mdeditor.ui.component.GuideLines
 import com.yuzlyn.mdeditor.ui.component.buildGridLines
 import com.yuzlyn.mdeditor.ui.component.WritingGuideBackground
@@ -173,7 +164,6 @@ import java.util.Locale
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import kotlin.math.floor
 import kotlin.math.max
@@ -188,11 +178,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppContentChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-import com.yuzlyn.mdeditor.ui.theme.AppSnackbarHost
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
-
-import com.yuzlyn.mdeditor.ui.theme.rememberAppSnackbarHostState
-import com.yuzlyn.mdeditor.ui.theme.AppText
 import ui.feice.mochi.basic.MochiButtonDefaults
 
 private enum class FormatAction(
@@ -554,6 +540,8 @@ fun EditorScreen(
     noteId: String,
     viewModel: FileViewModel,
     onNavigateBack: () -> Unit,
+    immersive: Boolean,
+    onImmersiveChange: (Boolean) -> Unit,
     /** 開啟這篇筆記的原始 PDF（只有從 PDF 匯入、且拿到常駐權限時才有）。 */
     onOpenSourcePdf: (String) -> Unit = {},
     /** 筆記背景（預設／純色／圖片）搬到設定頁，編輯器只留一個入口。 */
@@ -635,9 +623,6 @@ fun EditorScreen(
     var initialized by remember(noteId) { mutableStateOf(false) }
     var autoFocusDone by remember(noteId) { mutableStateOf(false) }
     var isPreview by remember(noteId) { mutableStateOf(false) }
-    // 全螢幕編輯：只收掉頂欄，讓正文吃滿整螢幕。
-    // 用 rememberSaveable 綁 noteId：轉屏、夜間模式重建後仍在全螢幕狀態，換一篇筆記則歸零。
-    var immersive by rememberSaveable(noteId) { mutableStateOf(false) }
     var showPreviewSettings by remember { mutableStateOf(false) }
     var activeSheet by remember { mutableStateOf<EditorSheet?>(null) }
     var actionsEnabled by remember { mutableStateOf(true) }
@@ -658,7 +643,8 @@ fun EditorScreen(
 
     var titleFocused by remember(noteId) { mutableStateOf(false) }
 
-    val snackbarHostState = rememberAppSnackbarHostState()
+    val toast = rememberMochiToastState()
+    MochiToastHost(state = toast)
     // 系統相片選擇器：Android 13+ 走 Photo Picker，舊版本由 Activity 函式庫自動退回文件選擇器。
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -789,7 +775,7 @@ fun EditorScreen(
                         } ?: error(strings.msgCannotOpenFile)
                     }
                 }.isSuccess
-                snackbarHostState.showSnackbar(
+                toast.show(
                     if (ok) strings.msgCopySaved else strings.msgCopySaveFailed
                 )
             }
@@ -931,61 +917,26 @@ fun EditorScreen(
         actionsEnabled = true
     }
 
-    // 先播完收合動畫再把彈窗移出組合，避免點按鈕後彈窗瞬間消失。
-    //
-    // Mochi 的面板狀態是 `MochiSheetState`：沒有 M3 的 `currentValue == Hidden` /
-    // `targetValue` 這種列舉可比，改用 `isVisible()`（= 有沒有請求顯示）。
-    // 動畫途中再呼叫 `hide()` 一樣會打斷 spring，所以判斷條件照舊保留。
+    // hide() 只會送出請求，真正收合後由 onDismiss 執行一次後續操作。
+    var afterSheet by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun closeSheet(afterClose: () -> Unit = {}) {
-        if (activeSheet == null) return
-        if (!sheetState.isVisible) {
-            activeSheet = null
-            afterClose()
-            return
-        }
-        contentScope.launch {
-            sheetState.hide()
-            activeSheet = null
-            afterClose()
-        }
+        if (activeSheet == null || !sheetState.isVisible) return
+        afterSheet = afterClose
+        sheetState.hide()
     }
 
-    // 點按鈕時鍵盤還開著，收合鍵盤會讓 ime inset 逐幀變化，編輯區跟著重排；
-    // 若和彈窗首幀（建窗、組合內容、初始化錨點）撞在一起，就是「先卡一下才滑出」。
-    //
-    // **但「先收鍵盤、隔一幀再設 `activeSheet`」本身是個 bug 來源**：
-    // `MochiSheet` 只在 `activeSheet != null` 時才組合，而 `show()` 又必須在
-    // 那個分支裡（panel 要存在才能升）。先 `show()`、下一幀才給內容，
-    // 中間那一幀就是「面板已升起、裡面是空的」，而且 `activeSheet` 還是 null，
-    // 所以 `if (activeSheet != null) return` 這道守衛也攔不住——
-    // 使用者看到的正是「第一次點只有面板框、要再點一次才有內容」。
-    //
-    // 正確順序：先把狀態設好（內容就位），再 `show()` 讓它升起來。
-    // 鍵盤仍然先收，只是不再多等那一幀——inset 的穩定交給 `editorImeInsets`
-    // 在 `activeSheet != null` 時直接切斷（第 `val editorImeInsets` 那行），
-    // 不需要靠延遲去等。
     fun openSheet(sheet: EditorSheet) {
-        // **收合動畫期間也要能開另一個面板。**
-        //
-        // 原本是 `if (activeSheet != null) return`——可是 `closeSheet` 關閉時
-        // 要等 `hide()` 跑完才把 `activeSheet` 設成 null（那段 spring 動畫
-        // 大約 300ms）。使用者「關一個、馬上點另一個」時 `activeSheet` 還是
-        // 舊值，這道守衛就把點擊整個吞掉，看起來就是「按了沒反應」。
-        //
-        // 現在改成：真的在收合途中（`!isVisible` 且 `activeSheet != null`）時
-        // 直接換成新面板並重新 `show()`；只有「同一個面板已經在畫面上」才忽略，
-        // 避免連點同一個按鈕重複觸發。
-        if (activeSheet == sheet && sheetState.isVisible) return
+        if (activeSheet != null && !sheetState.isVisible) return
         keyboardController?.hide()
         activeSheet = sheet
+        sheetState.show()
     }
 
-    BackHandler(enabled = activeSheet != null) { closeSheet() }
     BackHandler(enabled = isPreview) { isPreview = false }
     // 全螢幕時，系統返回先還原頂欄，而不是直接離開筆記——否則使用者會「一按就出了編輯器」。
     // 註冊在 isPreview 之後：兩者不會同時成立（進預覽會自動退出全螢幕），先後只影響優先級。
-    BackHandler(enabled = immersive) { immersive = false }
-    LaunchedEffect(isPreview) { if (isPreview) immersive = false }
+    BackHandler(enabled = immersive) { onImmersiveChange(false) }
+    LaunchedEffect(isPreview) { if (isPreview) onImmersiveChange(false) }
 
     // 每次改動都送進自動保存管線：防抖寫草稿，停手後寫回 .md，離開前再強制寫一次。
     fun noteEdited(title: String = titleValue.text, body: String = bodyFieldValue.text) {
@@ -1029,19 +980,19 @@ fun EditorScreen(
                     theme = exportTheme
                 )
             } catch (e: Exception) {
-                snackbarHostState.showSnackbar(
+                toast.show(
                     strings.msgExportFailed(e.message ?: strings.msgUnknownError)
                 )
                 return@launch
             }
             if (result.truncated) {
-                snackbarHostState.showSnackbar(strings.msgImageTruncated)
+                toast.show(strings.msgImageTruncated)
             }
             if (mode == ExportMode.SHARE) {
                 try {
                     exportManager.share(title, result, format, strings.share)
                 } catch (e: Exception) {
-                    snackbarHostState.showSnackbar(
+                    toast.show(
                         strings.msgShareFailed(e.message ?: strings.msgNoShareTarget)
                     )
                 }
@@ -1134,7 +1085,7 @@ fun EditorScreen(
 
     LaunchedEffect(noteId) {
         viewModel.sourceLinkMessage.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            toast.show(message)
         }
     }
 
@@ -1144,7 +1095,7 @@ fun EditorScreen(
             when (result) {
                 is ImageInsertResult.Success -> insertImage(result.markdownPath, result.alt)
                 is ImageInsertResult.Failure -> launch {
-                    snackbarHostState.showSnackbar(
+                    toast.show(
                         strings.imageInsertError(result.error, result.detail)
                     )
                 }
@@ -1193,28 +1144,24 @@ fun EditorScreen(
         }
     }
 
-    if (showPreviewSettings) {
-        PreviewSettingsDialog(
-            config = previewConfig,
-            onChange = { next -> viewModel.updatePreviewConfig { next } },
-            onDismiss = { showPreviewSettings = false }
-        )
-    }
+    PreviewSettingsDialog(
+        visible = showPreviewSettings,
+        config = previewConfig,
+        onChange = { next -> viewModel.updatePreviewConfig { next } },
+        onDismiss = { showPreviewSettings = false }
+    )
 
     if (activeSheet != null) {
-        // **`MochiSheet` 是受控元件：只傳 `state` 不會顯示，必須顯式 `show()`。**
-        // （AGENTS.md 明列的 Mochi 坑之一。）
-        //
-        // key 用 `activeSheet`：換面板時（例如從「插入」切到「樣式」）面板沒有被
-        // 解構，`Unit` 那個 key 不會重跑，新的內容就會停在 `isVisible = false`
-        // 的狀態下——同樣是「點了沒反應」。用面板本身當 key，換一個就重新 `show()`。
-        //
-        // 順序之所以重要：`openSheet` 先把 `activeSheet` 設好，這裡才組合出
-        // 真正有內容的面板並升起，不會出現「空面板先升起來」的中間幀。
-        LaunchedEffect(activeSheet) { sheetState.show() }
-        MochiSheet(onDismiss = { activeSheet = null }, state = sheetState, hideNavigationBar = false) {
-            // 五個面板本體一律走 AppSheetBody：它保證標題與第一行內容退到面板
-            // 上方 48dp 的圓角內側，也順帶處理了頂端抓握條與底部安全區。
+        MochiSheet(
+            state = sheetState,
+            hideNavigationBar = false,
+            onDismiss = {
+                activeSheet = null
+                val action = afterSheet
+                afterSheet = null
+                action?.invoke()
+            }
+        ) {
             when (activeSheet) {
                 EditorSheet.INSERT -> {
                     AppSheetBody(title = strings.insert) {
@@ -1235,7 +1182,7 @@ fun EditorScreen(
                                             }.onFailure { error ->
                                                 // 少數精簡系統沒有相片選擇器／文件選擇器。
                                                 contentScope.launch {
-                                                    snackbarHostState.showSnackbar(
+                                                    toast.show(
                                                         strings.msgImagePickerFailed(error.message ?: strings.msgSystemUnsupported)
                                                     )
                                                 }
@@ -1648,12 +1595,13 @@ fun EditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.s100)
                     ) {
-                        EditorToolButton(
-                            icon = AppIcons.ArrowBack,
+                        BackNavigationIcon(
+                            onBack = { if (isPreview) isPreview = false else handleExit() },
                             description = strings.back,
-                            containerColor = editorColors.buttonContainer,
-                            contentColor = editorColors.buttonContent,
-                            onClick = { if (isPreview) isPreview = false else handleExit() }
+                            colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal).copy(
+                                container = editorColors.buttonContainer,
+                                content = editorColors.buttonContent
+                            )
                         )
                         // 從 PDF 匯入的筆記：頂欄多一顆入口。
                         // 已關聯原始檔→打開原始版面；還沒關聯→當場指定一次（舊筆記就是這種）。
@@ -2230,7 +2178,7 @@ fun EditorScreen(
                                     containerColor = editorColors.buttonContainer,
                                     contentColor = if (immersive) editorColors.accent
                                     else editorColors.buttonContent,
-                                    onClick = { immersive = !immersive }
+                                    onClick = { onImmersiveChange(!immersive) }
                                 )
                                 EditorToolButton(
                                     icon = AppIcons.MoreVert,
@@ -2246,9 +2194,6 @@ fun EditorScreen(
             }
         }
         }
-        // 提示訊息：M3 的 `Scaffold(snackbarHost = …)` 換成 Mochi 的 toast host。
-        // 放在這個頁面的外層（不隨 Crossfade 進出），與原本的 snackbarHost 層級一致。
-        AppSnackbarHost(hostState = snackbarHostState)
     }
     }
 }

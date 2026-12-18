@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -15,7 +16,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import kotlinx.coroutines.delay
 
 /** 進場錯開的步進；設定頁、說明頁、清單頁共用同一支。 */
-internal const val APPEAR_STEP_MS = 45L
+internal const val APPEAR_STEP_MS = 32L
 
 /**
  * 進場動效覆蓋的卡片數。
@@ -37,14 +38,14 @@ internal const val APPEAR_WINDOW_MS = 900L
  * 錯開步數的上限。
  *
  * 卡片一多，第 30 張要等 1.3 秒才起步，看起來像壞掉。超過這個步數的一律同時起步，
- * 總時長因此封頂在 450ms + 一段彈簧。
+ * 總時長因此封頂在 192ms + 一段彈簧。
  */
-private const val APPEAR_MAX_STEPS = 10
+private const val APPEAR_MAX_STEPS = 6
 
 /**
  * 進場動效：元素依 [index] 錯開起步，用帶回彈的 spatial spring 由下往上浮。
  *
- * 錯開的步進（預設 45ms）與上浮距離（24dp）是設計值——M3 有彈簧 token，
+ * 錯開的步進（預設 32ms）與上浮距離（24dp）是設計值——M3 有彈簧 token，
  * 但沒有規定列表要怎麼錯開，這兩項屬於本專案的排版決定。
  *
  * 三條視覺屬性共用同一個進度：[translationY] 與 [scale] 走 `fastSpatial` 彈簧，
@@ -74,7 +75,12 @@ internal fun Appear(
     val progress = remember { Animatable(if (enabled) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (!enabled) return@LaunchedEffect
-        delay(index.coerceIn(0, APPEAR_MAX_STEPS) * stepMillis)
+        val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        if (scale == 0f) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        delay((index.coerceIn(0, APPEAR_MAX_STEPS) * stepMillis * scale).toLong())
         progress.animateTo(
             targetValue = 1f,
             // fast 對應「小元件」：卡片進場要跟手，等 default 的慢彈簧會讓錯開
@@ -99,12 +105,12 @@ internal fun Appear(
     // `remember { Animatable(if (enabled) 0f else 1f) }` 只在**第一次組合**時讀
     // `enabled`；之後捲進來的項目若也從 0 開始播，`translationY` 會大於 0，
     // 在 8dp 行距的瀑布流裡每一張都壓住下鄰。這道保險讓進度直接算成 1。
-    val p = if (enabled) progress.value else 1f
     Box(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                alpha = p.coerceIn(0f, 1f)
+                val p = if (enabled) progress.value.coerceIn(0f, 1f) else 1f
+                alpha = p
                 translationY = (1f - p) * offset.toPx()
                 val grow = 0.94f + 0.06f * p
                 scaleX = grow

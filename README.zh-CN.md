@@ -3,10 +3,10 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Material 3](https://img.shields.io/badge/Material%203-Expressive-6750A4.svg)](https://m3.material.io)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-DocBox（中文名「文书匣子」）是 Android 上的 Markdown 笔记本和阅读器，用 Kotlin、Jetpack Compose 与 Material 3 Expressive 写成。
+DocBox（中文名「文书匣子」）是 Android 上的 Markdown 笔记本和阅读器，用 Kotlin、Jetpack Compose 与 Mochi Compose 写成。
 
 笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。App 只在本机数据库里存标题、标签、排版这些元数据，没有账号、不做同步；只在「检查更新」里由你按下按钮后连一次 GitHub，问一个版本号，不携带任何本机内容。导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
 
@@ -56,7 +56,7 @@ DocBox（中文名「文书匣子」）是 Android 上的 Markdown 笔记本和�
 
 ### 外观
 
-- Material 3 Expressive：Monet 从壁纸取色，也可以指定种子色；深色模式、卡片形状都在。
+- Mochi Compose：Monet 从壁纸取色，也可以指定种子色；深色模式、卡片形状都在。
 - 可以导入自己的 `.ttf` / `.otf`，编辑器和阅读器分别指定默认字体。导入的字体可以删掉。
 - 笔记背景：走 Monet、纯色，或自己的图片（可以导入多张）。图片上的字可指定深色或浅色。
 - 四种语言：繁體中文、简体中文、English、Français。可随时手动切换，也可以选「跟随系统语言」让界面跟着设备走。所有页面都已覆盖，包括错误提示。
@@ -91,8 +91,8 @@ cd DocBox
 | 分类 | 使用 |
 |---|---|
 | 语言 | [Kotlin](https://kotlinlang.org) 2.2.10 |
-| 界面 | [Jetpack Compose](https://developer.android.com/develop/ui/compose)（BOM 2026.02.01）+ [Material 3 Expressive](https://m3.material.io) 1.5.0-alpha26 |
-| 导航 | [Navigation 3](https://developer.android.com/guide/navigation) 1.2.1 |
+| 界面 | [Jetpack Compose](https://developer.android.com/develop/ui/compose)（BOM 2026.02.01）+ [Mochi Compose](https://github.com/feice11/mochi-compose) 0.5.0 |
+| 导航 | MochiNavigator + MochiNavHost |
 | 架构 | MVVM，`ViewModel` + `StateFlow` |
 | Markdown 渲染 | [markdown-it](https://github.com/markdown-it/markdown-it) 14 + [highlight.js](https://highlightjs.org) + [MathJax](https://www.mathjax.org)，打包进 WebView 预览引擎 |
 | 文件访问 | [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider)（DocumentFile）1.0.1 |
@@ -105,7 +105,7 @@ cd DocBox
 
 ```
 app/src/main/java/com/yuzlyn/mdeditor/
-├── MainActivity.kt              # 入口、Navigation 3 回退栈、转场
+├── MainActivity.kt              # 入口、MochiNavigator 回退栈、转场
 ├── data/
 │   ├── local/                   # Room 数据库、DAO、实体、迁移
 │   ├── repository/              # 笔记仓库与合并规则

@@ -1,6 +1,5 @@
 package com.yuzlyn.mdeditor.ui.theme
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
@@ -19,13 +18,11 @@ import ui.feice.mochi.basic.MochiChipDefaults
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiSegmentedControl
 import kotlinx.collections.immutable.toImmutableList
-import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.theme.LocalContentColor
-import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 以 **Material3 的呼叫形狀**包住 Mochi 元件。
@@ -259,18 +256,6 @@ fun AppCircularProgress(
         progress = progress,
         modifier = modifier.size(size),
         size = size,
-    )
-}
-
-/** `LinearProgressIndicator` 的替代；`progress = null` 表示不確定進度。 */
-@Composable
-fun AppLinearProgress(
-    modifier: Modifier = Modifier,
-    progress: Float? = null,
-) {
-    MochiProgressBar(
-        progress = progress ?: 0f,
-        modifier = modifier,
     )
 }
 
