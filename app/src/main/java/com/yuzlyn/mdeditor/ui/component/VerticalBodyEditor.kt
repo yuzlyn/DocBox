@@ -38,7 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.focus.onFocusChanged
+import android.view.KeyEvent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -260,19 +261,6 @@ internal fun measuredLineAdvance(measurer: TextMeasurer, style: TextStyle): Floa
     if (layout.lineCount < 2) return null
     val advance = layout.getLineBaseline(1) - layout.getLineBaseline(0)
     return advance.takeIf { it.isFinite() && it > 0f }
-}
-
-/**
- * 量出「一行字裡基線在第幾 px」。
- *
- * 直排的格子要對齊字，靠「行高的一半」去猜是猜不準的：字的基線由字型的 ascent 決定，
- * 中文/日文字型的上伸往往比下伸大很多（字會偏下），不同字型還不一樣。
- * 直接量一行的基線，格子就知道該落在哪裡。
- */
-internal fun measuredBaseline(measurer: TextMeasurer, style: TextStyle): Float? {
-    val layout = measurer.measure("字", style = style, softWrap = false, maxLines = 1)
-    if (layout.lineCount < 1) return null
-    return layout.getLineBaseline(0).takeIf { it > 0f }
 }
 
 /**
@@ -517,7 +505,7 @@ internal fun buildVerticalColumns(
         lastEndCell = endCell
 
         val nextCell = if (endedByNewline) newlineCell + 1 else endCell
-        if (nextCell >= cellCount) break
+        if (nextCell >= cellCount && !endedByNewline) break
         if (endedByNewline) line++
         continuation = !endedByNewline
         startCell = nextCell
@@ -815,6 +803,8 @@ fun VerticalBodyEditor(
     /** 書寫輔助線；直排的分隔線是豎線、格子按 1em 字身對齊。 */
     writingGuide: WritingGuide = WritingGuide.NONE,
     placeholder: String = "",
+    onContextMenu: (Offset, Int) -> Unit = { _, _ -> },
+    hardwareKeyboard: Boolean = false,
     accentColor: Color = MochiTheme.colorScheme.primary,
     variantColor: Color = MochiTheme.colorScheme.onSurfaceVariant
 ) {
@@ -834,7 +824,8 @@ fun VerticalBodyEditor(
     val fontSizePx = with(density) { fontSize.toPx() }
     val cellWidthPx = fontSizePx * COLUMN_PITCH_EM
     // 這是「要求」的字格高度：lineHeight 只是給 Compose 的建議值，真正的行距要看字型。
-    val requestedCellHeightPx = fontSizePx * CHAR_ADVANCE_EM
+    val grid = writingGuide == WritingGuide.GRID
+    val requestedCellHeightPx = fontSizePx * if (grid) CELL_PITCH_EM else CHAR_ADVANCE_EM
     val cellWidth = with(density) { cellWidthPx.toDp() }
     val lineHeight = with(density) { requestedCellHeightPx.toSp() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -872,9 +863,9 @@ fun VerticalBodyEditor(
     // 格線、游標、點擊換算全部用「量出來的行距」：只要有一邊用要求值，兩者就會越差越遠。
     // 不用 remember：字型是資產檔時是非同步載入的，載入完成後要重新量一次才不會沿用替代字型。
     // 樣本字串固定，TextMeasurer 自己有快取，重算只是一次查表。
-    val cellHeightPx = measuredLineAdvance(measurer, columnStyle) ?: requestedCellHeightPx
-    // 格子要用「真正的基線」定位；量不到才退回 0.88em 的通用值。
-    val baselinePx = measuredBaseline(measurer, columnStyle) ?: (fontSizePx * 0.88f)
+    val cellHeightPx = if (grid) requestedCellHeightPx else measuredLineAdvance(measurer, columnStyle) ?: requestedCellHeightPx
+    val ink = if (grid) rememberGridInk(columnStyle) else null
+    var focused by remember { mutableStateOf(false) }
     val placeholderStyle = columnStyle.copy(
         color = variantColor.copy(alpha = 0.6f)
     )
@@ -916,17 +907,7 @@ fun VerticalBodyEditor(
             buildVerticalColumns(text, rows, graphemes)
         }
         val listState = rememberLazyListState()
-        // 格子的節拍（行距、基線）由「真的渲染出文字的那一欄」量出來之後**全欄共用**。
-        // 原本每欄自己量、空白欄用全域量測值，兩套數字一有出入，
-        // 有字的欄和沒字的欄就會畫出兩種節奏——往下幾十列就明顯錯開。
-        var guideAdvancePx by remember { mutableFloatStateOf(0f) }
-        var guideBaselinePx by remember { mutableFloatStateOf(0f) }
-        // 字型或字級換了就重新量：沿用舊節拍，格子會跟新的字完全對不上。
-        LaunchedEffect(cellHeightPx, baselinePx) {
-            guideAdvancePx = 0f
-            guideBaselinePx = 0f
-        }
-        val caretIndex = value.selection.start.coerceIn(0, text.length)
+        val caretIndex = value.selection.end.coerceIn(0, text.length)
         // 選取範圍的頭尾各在哪一欄：畫端點與「選了幾行」都靠它。
         // 尾端用 `max - 1`（最後一個被選到的字）而不是 `max`：max 正好落在欄界時，
         // 它屬於「下一欄的欄首」，端點會畫到沒被選中的那一欄去。
@@ -1052,19 +1033,19 @@ fun VerticalBodyEditor(
             if (imeVisible) collapsedHeight = maxHeight else expandedHeight = maxHeight
         }
 
-        var caretVisible by remember { mutableStateOf(true) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(520)
-                caretVisible = !caretVisible
-            }
-        }
-        LaunchedEffect(value.selection) { caretVisible = true }
+        val cursorColumn = if (tailColumn >= 0) tailColumn else columns.columnOf[caretIndex]
+        val cursorRow = caretRowInColumn(columns, cursorColumn, caretIndex, tailColumn)
+        val cursor by rememberSmoothCaret(
+            Offset(-cursorColumn * cellWidthPx, cursorRow * cellHeightPx),
+            focused && !hasSelection,
+            value.composition != null || listState.isScrollInProgress
+        )
 
         // 每次點擊直排內容：重新聚焦隱藏輸入框，並明確要求顯示鍵盤。
         LaunchedEffect(focusTick) {
             if (focusTick == 0) return@LaunchedEffect
             focusRequester.requestFocus()
+            if (hardwareKeyboard) return@LaunchedEffect
             // 等焦點真的落到輸入框後再叫鍵盤，否則系統會忽略這次請求。
             delay(60)
             keyboardController?.show()
@@ -1150,8 +1131,7 @@ fun VerticalBodyEditor(
                     val end = columns.ends[index]
                     val columnRows = columns.rowsOf(index)
                     // 這一欄畫游標、換算點擊，用的都是同一個節拍。
-                    val rowHeightPx = if (guideAdvancePx > 0f) guideAdvancePx else cellHeightPx
-                    val rowBaselinePx = if (guideBaselinePx > 0f) guideBaselinePx else baselinePx
+                    val rowHeightPx = cellHeightPx
                     // 欄尾與下一欄欄首是同一個 offset：預設畫在下一欄的欄首，
                     // 只有真的點在這一欄的行尾時，游標才沿著這一欄畫在欄尾。
                     val caretRow = caretRowInColumn(columns, index, caretIndex, tailColumn)
@@ -1165,6 +1145,11 @@ fun VerticalBodyEditor(
                         modifier = Modifier
                             .width(cellWidth)
                             .fillMaxHeight()
+                            .editorRightClick { anchor, local ->
+                                val tap = caretForTap(columns, index, local.y - textTopPx, rowHeightPx, text.length)
+                                tailCaret = if (tap.atTail && !hasSelection) tap.offset else NO_TAIL_CARET
+                                onContextMenu(anchor, tap.offset)
+                            }
                             .pointerInput(
                                 index,
                                 start,
@@ -1177,6 +1162,7 @@ fun VerticalBodyEditor(
                                 // 不用 detectTapGestures：它在 down 就消費事件，會擋住 LazyRow 的拖曳捲動。
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
+                                    if (down.isConsumed) return@awaitEachGesture
                                     val timeout = viewConfiguration.longPressTimeoutMillis
 
                                     /**
@@ -1435,7 +1421,6 @@ fun VerticalBodyEditor(
                                     guide = writingGuide,
                                     cellWidthPx = fontSizePx,
                                     rowHeightPx = rowHeightPx,
-                                    baselinePx = rowBaselinePx,
                                     color = variantColor
                                 )
                             }
@@ -1467,7 +1452,6 @@ fun VerticalBodyEditor(
                                         guide = writingGuide,
                                         cellWidthPx = fontSizePx,
                                         rowHeightPx = rowHeightPx,
-                                        baselinePx = rowBaselinePx,
                                         color = variantColor
                                     )
                                 }
@@ -1515,18 +1499,6 @@ fun VerticalBodyEditor(
                                 }
                             }
 
-                            // 一個「字」一格：emoji 這種代理對整格放進同一行，
-                            // 逐 char 排會把它拆成上下兩個半個字、顯示成兩個方塊。
-                            // columns 一定要放進 key：鍵盤升降只換列數、不換文字，
-                            // 少了它就會沿用舊分欄的字串——版面重排了、字卻還是舊的。
-                            val columnText = remember(columns, text, index) {
-                                columns.columnText(text, index)
-                            }
-                            // 待辦語法（`- ` 與 `[ ]`）隱形，勾選那行變灰加刪除線；
-                            // 只加樣式、字數不變，分欄與字格位置完全不受影響。
-                            val columnAnnotated = remember(columns, text, index, tasks, checkedInk) {
-                                columns.columnAnnotated(text, index, tasks, checkedInk)
-                            }
                             // 這一欄是否含有某個待辦的方框；有就記下列位置與狀態。
                             val marker = remember(columns, index, tasks) {
                                 columns.markerIn(index, tasks)
@@ -1539,32 +1511,30 @@ fun VerticalBodyEditor(
                                     overflow = TextOverflow.Visible,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                            } else if (ink != null) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    for (cell in columns.cellStarts[index] until columns.cellEnds[index]) {
+                                        val offset = columns.cells[cell]
+                                        val task = tasks.firstOrNull { offset in it.lineStart until it.lineEnd }
+                                        if (task != null && offset < task.boxEnd) continue
+                                        val checked = task?.checked == true
+                                        ink.draw(
+                                            drawContext.canvas, text.substring(offset, columns.cells[cell + 1]),
+                                            size.width / 2f, (cell - columns.cellStarts[index] + 0.5f) * rowHeightPx,
+                                            if (checked) checkedInk else textColor, checked
+                                        )
+                                    }
+                                }
                             } else {
-                                // 這一欄要拿**自己的排版結果**（基線與行距）去畫書寫輔助線，
-                                // 而 Mochi 的 Text 沒有 onTextLayout、也不收 AnnotatedString。
-                                // 這裡直接用 foundation 的 BasicText：它與 Mochi Text 背後是
-                                // 同一套文字排版，只是多給一個 TextLayoutResult 回呼。
+                                val annotated = remember(columns, index, tasks, checkedInk) {
+                                    columns.columnAnnotated(text, index, tasks, checkedInk)
+                                }
                                 androidx.compose.foundation.text.BasicText(
-                                    text = columnAnnotated,
+                                    text = annotated,
                                     style = columnStyle,
                                     softWrap = false,
                                     overflow = TextOverflow.Visible,
-                                    modifier = Modifier.fillMaxSize(),
-                                    // 用這一欄「自己的」排版結果來畫格子：行距與基線都以實際渲染為準。
-                                    // 拿全域量到的值去套，只要差一點點，往下十幾行就會累積成明顯的偏移。
-                                    onTextLayout = { result ->
-                                        val b = result.getLineBaseline(0)
-                                        val a = if (result.lineCount > 1) {
-                                            result.getLineBaseline(1) - b
-                                        } else {
-                                            0f
-                                        }
-                                        // 只採納「第一個量得到的值」，之後固定住：
-                                        // 每欄都回寫的話，兩欄浮點尾數差一點點就會互相覆蓋、
-                                        // 每一帧都重組，格子反而跟著抖。
-                                        if (guideBaselinePx <= 0f && b > 0f) guideBaselinePx = b
-                                        if (guideAdvancePx <= 0f && a > 0f) guideAdvancePx = a
-                                    }
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
 
@@ -1618,17 +1588,16 @@ fun VerticalBodyEditor(
                                     // 2dp 的線會把空隙填滿、看起來就像貼在字上。
                                     val stroke = 1.5.dp.toPx()
                                     // 游標要落在「字與字之間」的格線上，而不是字格中央。
-                                    val y = (caretRow * rowHeightPx)
-                                        .coerceIn(stroke / 2f, size.height - stroke / 2f)
-                                    if (caretVisible) {
-                                        drawLine(
-                                            color = caretColor,
-                                            start = Offset(size.width * 0.2f, y),
-                                            end = Offset(size.width * 0.8f, y),
-                                            strokeWidth = stroke,
-                                            cap = StrokeCap.Round
-                                        )
-                                    }
+                                    val point = cursor ?: return@Canvas
+                                    val y = point.y.coerceIn(stroke / 2f, max(stroke / 2f, size.height - stroke / 2f))
+                                    val shift = point.x + index * cellWidthPx
+                                    drawLine(
+                                        color = caretColor,
+                                        start = Offset(size.width * 0.2f + shift, y),
+                                        end = Offset(size.width * 0.8f + shift, y),
+                                        strokeWidth = stroke,
+                                        cap = StrokeCap.Round
+                                    )
                                     // 重排後短暫出現的「光標柄」（原生那種水滴氣泡）：
                                     // 豎排的光標是一條橫線，重排時它會換到別的列去，
                                     // 光靠閃爍很難一眼找到；這顆氣泡就指著它，淡入、停一下、淡出。
@@ -1637,7 +1606,7 @@ fun VerticalBodyEditor(
                                         // 同一滴水，轉 90 度：尖端抵住光標線右端，肚子往右。
                                         // （用 teardropPath 的切線+圓弧，邊緣才順。）
                                         val radius = 8.dp.toPx()
-                                        val tipX = size.width * 0.8f
+                                        val tipX = size.width * 0.8f + shift
                                         val centerY = y.coerceIn(
                                             radius * 2f,
                                             size.height - radius * 2f
@@ -1710,7 +1679,6 @@ fun VerticalBodyEditor(
                                     guide = writingGuide,
                                     cellWidthPx = fontSizePx,
                                     rowHeightPx = 1f,
-                                    baselinePx = 0f,
                                     color = variantColor
                                 )
                             }
@@ -1725,16 +1693,7 @@ fun VerticalBodyEditor(
                                     drawVerticalGuide(
                                         guide = writingGuide,
                                         cellWidthPx = fontSizePx,
-                                        rowHeightPx = if (guideAdvancePx > 0f) {
-                                            guideAdvancePx
-                                        } else {
-                                            cellHeightPx
-                                        },
-                                        baselinePx = if (guideBaselinePx > 0f) {
-                                            guideBaselinePx
-                                        } else {
-                                            baselinePx
-                                        },
+                                        rowHeightPx = cellHeightPx,
                                         color = variantColor
                                     )
                                 }
@@ -1842,12 +1801,20 @@ fun VerticalBodyEditor(
                     onValueChange(snapped)
                 },
                 textStyle = textStyle,
-                cursorBrush = SolidColor(Color.Transparent),
+                cursorBrush = SolidColor(Color.Unspecified),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .size(1.dp)
                     .alpha(0f)
                     .focusRequester(focusRequester)
+                    .onFocusChanged { focused = it.isFocused }
+                    .cellNavigation(value, { key, offset ->
+                        val next = columns.moveCaret(key, offset, tailColumn)
+                        if (next != null) {
+                            tailCaret = if (key == KeyEvent.KEYCODE_MOVE_END) next else NO_TAIL_CARET
+                        }
+                        next
+                    }, onValueChange)
             )
         }
     }

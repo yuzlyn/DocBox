@@ -64,6 +64,11 @@ class AppStrings {
     lateinit var more: String
     lateinit var image: String
     lateinit var codeBlock: String
+    lateinit var editorDetails: String
+    lateinit var editorTimestamp: String
+    lateinit var editorHeading: String
+    lateinit var editorColumn: String
+    lateinit var editorText: String
     lateinit var table: String
     lateinit var link: String
     lateinit var divider: String
@@ -625,6 +630,11 @@ val ZhTwStrings = AppStrings().apply {
     more = "更多"
     image = "圖片"
     codeBlock = "程式碼區塊"
+    editorDetails = "摺疊區塊"
+    editorTimestamp = "日期與時間"
+    editorHeading = "標題"
+    editorColumn = "欄"
+    editorText = "文字"
     table = "表格"
     link = "連結"
     divider = "分隔線"
@@ -1098,6 +1108,11 @@ val ZhCnStrings = AppStrings().apply {
     more = "更多"
     image = "图片"
     codeBlock = "代码块"
+    editorDetails = "折叠区块"
+    editorTimestamp = "日期和时间"
+    editorHeading = "标题"
+    editorColumn = "列"
+    editorText = "文字"
     table = "表格"
     link = "链接"
     divider = "分隔线"
@@ -1571,6 +1586,11 @@ val EnUsStrings = AppStrings().apply {
     more = "More"
     image = "Image"
     codeBlock = "Code block"
+    editorDetails = "Collapsible section"
+    editorTimestamp = "Date and time"
+    editorHeading = "Heading"
+    editorColumn = "Column"
+    editorText = "Text"
     table = "Table"
     link = "Link"
     divider = "Divider"
@@ -2043,6 +2063,11 @@ val FrFrStrings = AppStrings().apply {
     more = "Plus"
     image = "Image"
     codeBlock = "Bloc de code"
+    editorDetails = "Section repliable"
+    editorTimestamp = "Date et heure"
+    editorHeading = "Titre"
+    editorColumn = "Colonne"
+    editorText = "Texte"
     table = "Tableau"
     link = "Lien"
     divider = "Séparateur"

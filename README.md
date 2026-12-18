@@ -6,13 +6,28 @@
 [![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-DocBox is a Markdown notebook and book reader for Android, written in Kotlin with Jetpack Compose and Mochi Compose.
+DocBox is a Markdown notebook and book reader for Android and Windows. Write horizontally or vertically, preview Markdown and keep your notes as local `.md` files.
 
-Notes are plain `.md` files inside a folder you pick through the system folder picker. The app keeps only metadata (title, tags, layout) in a local Room database. There is no account, no sync and no internet permission. Imported books stay in the app's own directory and are read in a built-in reader that shares the editor's typography, including vertical (top-to-bottom, right-to-left) layout. It also registers itself for *Open with*, so a document can come straight from another app.
+[简体中文说明](README.zh-CN.md) · [Release notes and checksums](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.2)
 
-[简体中文说明](README.zh-CN.md)
+## Install
 
-## Features
+| Platform | Download | Installation |
+| --- | --- | --- |
+| Android 8.0+ | [DocBox 2.4.2 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-2.4.2.apk) | Open the APK and choose **Update** if prompted. No uninstall is needed for the project's test builds. |
+| Windows x64 | [DocBox Desktop 0.1.1 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-Setup-0.1.1-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+
+Android build 213 uses the same project debug certificate as the earlier test APKs, not a Play Store key. Windows uses a self-signed test certificate, so Windows may still show an unknown publisher warning. Compare `Get-FileHash .\DocBox-Setup-0.1.1-x64.exe` with `SHA256SUMS.txt` on the release page before installing.
+
+## Windows and tablet editing
+
+Right-click in the editor or press `Shift+F10` to insert a link, table, code block, formula or timestamp. Select text first to format it. Both writing directions support a smooth caret and centred manuscript cells. On Windows, **Settings → About** shows the desktop version and opens the project in your default browser.
+
+The [Windows source and build instructions](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-frontend) and [local backend](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-backend) live on `desktop-port`. The rest of this README describes the Android app on `main`.
+
+## Android features
+
+Choose a notes folder with the system picker. Room stores metadata and recovery drafts locally. No account or sync is required. The app contacts GitHub only when you check for updates. Imported books stay in the app's own directory.
 
 ### Writing
 
@@ -66,13 +81,7 @@ Notes are plain `.md` files inside a folder you pick through the system folder p
 - **Changing the sort re-enters the page.** The note grid (and the shelf) is rebuilt against the new order and scrolls back to the first row, replaying the same staggered entrance you see on arrival — so the two never look like different effects, and cards are never seen sliding over each other.
 - The launcher icon is part of the theme: six glyphs over the active palette, chosen in Settings. The splash screen uses that same icon and follows light/dark and the colour scheme, so it never flashes the wrong colour.
 
-## Install
-
-Download the APK from [Releases](https://github.com/yuzlyn/DocBox/releases). Android 8.0 (API 26) or newer.
-
-The APK is signed with the Android debug certificate, the same one used since v1.0.0, so it installs over an older version without uninstalling first. It is not a Play Store build.
-
-## Build
+## Build for Android
 
 Requirements: JDK 17 or newer, and an Android SDK with platform 37 and its build tools.
 

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
@@ -130,6 +132,7 @@ fun StatsScreen(
         }
 
         LazyColumn(
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
             modifier = Modifier.fillMaxSize().navigationBarsPadding(),
             contentPadding = PaddingValues(
                 start = Space.s200,
@@ -266,7 +269,7 @@ fun StatsScreen(
 /** 大螢幕收斂寬度；手機上等於滿版。 */
 @Composable
 private fun NarrowColumn(content: @Composable () -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.homeScrollTransition().fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
             content()
         }

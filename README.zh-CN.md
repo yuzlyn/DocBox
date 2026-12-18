@@ -6,13 +6,28 @@
 [![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-DocBox（中文名「文书匣子」）是 Android 上的 Markdown 笔记本和阅读器，用 Kotlin、Jetpack Compose 与 Mochi Compose 写成。
+DocBox（文书匣子）是一款支持 Android 和 Windows 的 Markdown 笔记本和阅读器。支持横排、直排和 Markdown 预览，笔记以 `.md` 文件保存在本地。
+
+[English](README.md) · [更新说明与校验值](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.2)
+
+## 安装
+
+| 平台 | 下载 | 安装方式 |
+| --- | --- | --- |
+| Android 8.0 及以上 | [DocBox 2.4.2 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-2.4.2.apk) | 打开 APK，按提示选择「更新」。此前安装过本项目测试版的用户不需要卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.1 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.2/DocBox-Setup-0.1.1-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+
+Android 正式版的版本代码为 213，沿用此前测试版的项目调试证书，并非 Google Play 签名。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.1-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+
+## Windows 与平板编辑
+
+在正文中点击鼠标右键或按 `Shift+F10`，可以快捷插入链接、表格、代码块、公式和时间戳，也可以选中文字后套用格式。横排和直排均支持平滑光标与作文格文字居中。Windows 版在「设置」底部的「关于」显示桌面版版本号，点击项目链接即可用默认浏览器打开 GitHub。
+
+[Windows 前端与构建说明](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-frontend)和[本地后端](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-backend)位于 `desktop-port` 分支。以下内容介绍 `main` 分支上的 Android 版。
+
+## Android 功能
 
 笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。App 只在本机数据库里存标题、标签、排版这些元数据，没有账号、不做同步；只在「检查更新」里由你按下按钮后连一次 GitHub，问一个版本号，不携带任何本机内容。导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
-
-[English](README.md)
-
-## 功能
 
 ### 写作
 
@@ -65,12 +80,6 @@ DocBox（中文名「文书匣子」）是 Android 上的 Markdown 笔记本和�
 - 卡片按 45ms 间隔依次浮入，带一点回弹；只播第一屏，滚动不会重播。
 - **换排序等于重新进一次这一页。** 笔记网格（以及书库）会按新顺序整块重建并回到第一排，重播的就是进页那一套错开进场——两者不会像是两种不同的效果，也看不到卡片互相压过去。
 - 桌面图标属于主题的一部分：六个字形配当前配色，可在设置里换。开屏用的是同一颗图标，底色跟随亮暗与当前配色，不会闪错色。
-
-## 安装
-
-到 [Releases](https://github.com/yuzlyn/DocBox/releases) 下载 APK，Android 8.0（API 26）以上可用。
-
-APK 用的是 Android debug 证书签名，和 v1.0.0 起一直是同一张，可以直接覆盖旧版本安装，不用先卸载。这不是上架 Google Play 用的签名。
 
 ## 构建
 

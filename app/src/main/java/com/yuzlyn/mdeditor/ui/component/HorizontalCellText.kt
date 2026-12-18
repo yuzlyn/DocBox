@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
-import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,7 +11,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -20,12 +18,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
@@ -63,47 +57,30 @@ class HCellLayout(
     val rows: Int,
     val columns: Int,
     /** 每一列從哪個 char offset 開始；空行也記得住，游標才停得進去。 */
-    val rowStarts: List<Int> = emptyList()
+    val rowStarts: List<Int>
 ) {
-    /** 某個 char offset 的游標位置（px，相對於版面左上角）。 */
     fun caretPosition(offset: Int, cellPx: Float, rowPitch: Float = cellPx): Offset {
-        if (atoms.isEmpty()) return Offset(0f, 0f)
-        // 先找「包含這個 offset 的原子」；找不到（例如 offset 正好是空白列的開頭、
-        // 或是換行符）就退到「下一列的列首」，再不行才用下一個原子／最後一個。
-        val atom = atoms.firstOrNull { offset >= it.start && offset < it.end }
-        if (atom == null) {
-            val emptyRow = rowStarts.indexOf(offset)
-            if (emptyRow >= 0) return Offset(0f, emptyRow * rowPitch)
+        val row = rowStarts.binarySearch(offset).let { if (it >= 0) it else (-it - 2).coerceAtLeast(0) }
+        val atom = atoms.binarySearchBy(offset) { it.start }.let {
+            atoms.getOrNull(if (it >= 0) it else -it - 2)
         }
-        val target = atom
-            ?: atoms.firstOrNull { it.start >= offset }
-            ?: atoms.last()
-        val fraction = if (target.end > target.start && offset >= target.start) {
-            ((offset - target.start).toFloat() / (target.end - target.start)).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-        val x = (target.col + fraction * target.cells) * cellPx
-        return Offset(x, target.row * rowPitch)
+        if (atom == null || atom.row != row) return Offset(0f, row * rowPitch)
+        val within = if (offset >= atom.end) atom.cells else (offset - atom.start).coerceIn(0, atom.cells - 1)
+        return Offset((atom.col + within) * cellPx, row * rowPitch)
     }
 
-    /** 點在 (x, y) 時應該落在哪個 char offset。 */
     fun offsetAt(x: Float, y: Float, cellPx: Float, rowPitch: Float = cellPx): Int {
-        if (atoms.isEmpty()) return 0
         val row = floor(y / rowPitch).toInt().coerceIn(0, rows - 1)
-        val inRow = atoms.filter { it.row == row }
-        if (inRow.isEmpty()) {
-            // 這一列沒有字（空行）：落在這一列的列首；沒有就退到最近的原子開頭。
-            return rowStarts.getOrNull(row)
-                ?: atoms.firstOrNull { it.row > row }?.start
-                ?: atoms.last().end
+        val col = (x / cellPx).roundToInt().coerceIn(0, columns)
+        val start = rowStarts[row]
+        val first = atoms.binarySearchBy(start) { it.start }
+        if (first < 0) return start
+        for (index in first until atoms.size) {
+            val atom = atoms[index]
+            if (atom.row != row) return atoms[index - 1].end
+            if (col < atom.col + atom.cells) return atom.start + col - atom.col
         }
-        val col = x / cellPx
-        val atom = inRow.firstOrNull { col < it.col + it.cells } ?: inRow.last()
-        val fraction = ((col - atom.col) / atom.cells).coerceIn(0f, 1f)
-        val within = (fraction * (atom.end - atom.start)).roundToInt()
-            .coerceIn(0, atom.end - atom.start)
-        return atom.start + within
+        return atoms.last().end
     }
 }
 
@@ -115,9 +92,7 @@ class HCellLayout(
  */
 internal fun buildHCellLayout(
     text: String,
-    columns: Int,
-    cellPx: Float,
-    widthOf: (String) -> Float
+    columns: Int
 ): HCellLayout {
     val safeColumns = columns.coerceAtLeast(1)
     val starts = graphemeStarts(text)
@@ -140,21 +115,18 @@ internal fun buildHCellLayout(
         }
         var last = i
         if (piece.length == 1 && piece[0].isAsciiWordChar()) {
-            while (last + 1 < starts.size - 1) {
+            while (last + 1 < starts.size - 1 && last - i + 1 < safeColumns) {
                 val next = text.substring(starts[last + 1], starts[last + 2])
                 if (next.length == 1 && next[0].isAsciiWordChar()) last++ else break
             }
         }
         val end = starts[last + 1]
         val whole = text.substring(from, end)
-        val cells = if (last > i && cellPx > 0f) {
-            ceil(widthOf(whole) / cellPx).toInt().coerceAtLeast(1)
-        } else {
-            1
-        }.coerceAtMost(safeColumns)
+        val cells = last - i + 1
         if (col + cells > safeColumns) {
             row++
             col = 0
+            rowStarts.add(from)
         }
         atoms.add(HAtom(whole, from, end, row, col, cells))
         col += cells
@@ -168,11 +140,8 @@ internal fun buildHCellLayout(
  *
  * 三個尺寸是分開的，不要混用：
  * - [cellPx]：**列距**（橫向一格多寬，比字身寬，字四周才有空隙）；
- * - [fontPx]：字身（1em），也是格子的高；
+ * - [fontPx]：字身（1em）；
  * - [rowPitchPx]：**行距**，比格高多一點，行與行之間才有縫。
- *
- * 游標與點擊一律用「這個字實際排版出來的位置」反推，不做平均分配：
- * 英文單詞佔好幾格時，字母是連著寫的，按格數平均算，游標就會落在字母縫外。
  */
 @Composable
 fun HorizontalCellText(
@@ -184,7 +153,7 @@ fun HorizontalCellText(
     caretColor: Color,
     selectionColor: Color,
     guideColor: Color?,
-    measurer: TextMeasurer,
+    composing: Boolean,
     selection: TextRange,
     caretVisible: Boolean,
     rowPitchPx: Float,
@@ -200,7 +169,6 @@ fun HorizontalCellText(
 
     // 點一下會短暫冒出「游標手柄」：淡入 → 停一下 → 淡出。
     // 透明度統一使用主題的 effects spring，不在排版元件內另寫時長與曲線。
-    val motion = MochiTheme.motionScheme
     var handleTick by remember { mutableIntStateOf(0) }
     val handleAlpha = remember { Animatable(0f) }
     LaunchedEffect(handleTick) {
@@ -217,58 +185,9 @@ fun HorizontalCellText(
         )
     }
 
-    // 字的排版結果按字串快取：打字只會新增一兩個字，其餘都是查表。
-    val cache = remember(style, textColor) { HashMap<String, TextLayoutResult>() }
-    val drawStyle = remember(style, textColor) { style.copy(color = textColor) }
-
-    fun resultOf(atom: HAtom): TextLayoutResult = cache.getOrPut(atom.text) {
-        measurer.measure(
-            text = AnnotatedString(atom.text),
-            style = drawStyle,
-            softWrap = false,
-            maxLines = 1
-        )
-    }
-
-    /** 這個原子畫在哪個 x（多格時在格子範圍內居中）。 */
-    fun originX(atom: HAtom, result: TextLayoutResult): Float =
-        atom.col * cellPx + (atom.cells * cellPx - result.size.width) / 2f
-
-    /** 原子內第 [local] 個字元的 x —— 走真實排版，英文詞裡才落得準。 */
-    fun caretX(atom: HAtom, local: Int): Float {
-        val result = resultOf(atom)
-        return originX(atom, result) +
-            result.getHorizontalPosition(local.coerceIn(0, atom.text.length), true)
-    }
-
-    fun caretFor(offset: Int): Offset {
-        val atom = layout.atoms.firstOrNull { offset >= it.start && offset < it.end }
-            ?: layout.atoms.firstOrNull { it.start >= offset }
-            ?: layout.atoms.lastOrNull()
-            ?: return Offset(0f, 0f)
-        return Offset(caretX(atom, offset - atom.start), atom.row * rowPitchPx)
-    }
-
-    fun offsetAtPosition(position: Offset): Int {
-        if (layout.atoms.isEmpty()) return 0
-        val row = floor(position.y / rowPitchPx).toInt().coerceIn(0, layout.rows - 1)
-        val inRow = layout.atoms.filter { it.row == row }
-        if (inRow.isEmpty()) {
-            return layout.rowStarts.getOrNull(row)
-                ?: layout.atoms.firstOrNull { it.row > row }?.start
-                ?: layout.atoms.last().end
-        }
-        val atom = inRow.firstOrNull { position.x < (it.col + it.cells) * cellPx } ?: inRow.last()
-        val result = resultOf(atom)
-        val local = result.getOffsetForPosition(
-            Offset(
-                (position.x - originX(atom, result)).coerceIn(0f, result.size.width.toFloat()),
-                (position.y - atom.row * rowPitchPx)
-                    .coerceIn(0f, (result.size.height - 1).toFloat())
-            )
-        )
-        return atom.start + local.coerceIn(0, atom.end - atom.start)
-    }
+    val ink = rememberGridInk(style)
+    val target = layout.caretPosition(selection.end, cellPx, rowPitchPx)
+    val cursor by rememberSmoothCaret(target, caretVisible && selection.collapsed, composing)
 
     Canvas(
         modifier = modifier.then(
@@ -276,7 +195,7 @@ fun HorizontalCellText(
                 Modifier.pointerInput(layout, cellPx, rowPitchPx) {
                     detectTapGestures { position ->
                         handleTick++
-                        onTap(offsetAtPosition(position))
+                        onTap(layout.offsetAt(position.x, position.y, cellPx, rowPitchPx))
                     }
                 }
             } else {
@@ -291,6 +210,9 @@ fun HorizontalCellText(
         } else {
             0
         }
+        val firstAtom = layout.rowStarts.getOrNull(firstRow)?.let { start ->
+            layout.atoms.binarySearchBy(start) { it.start }.let { if (it >= 0) it else -it - 1 }
+        } ?: layout.atoms.size
         // 格線要鋪到畫布底端，而不是只鋪到最後一行字——空白稿紙也是紙。
         // 上限取「畫布裝得下幾列」與「可見範圍到第幾列」的較小值，長文捲動時才不會整份重畫。
         val rowsInCanvas = ceil(height / rowPitchPx).toInt()
@@ -301,28 +223,24 @@ fun HorizontalCellText(
             rowsInCanvas
         }
 
-        // 格線：豎線貫通到底，橫線是每一格自己的上下邊（所以行與行之間有縫）。
         if (guideColor != null) {
             val path = Path()
-            var x = 0f
-            while (x <= size.width) {
-                path.moveTo(x, 0f)
-                path.lineTo(x, height)
-                x += cellPx
-            }
-            var row = firstRow
-            while (row <= lastRow && row * rowPitchPx < height) {
+            val right = layout.columns * cellPx
+            for (row in firstRow..lastRow) {
                 val top = row * rowPitchPx
-                val bottom = top + fontPx
+                val bottom = top + cellPx
+                if (bottom > height) break
                 path.moveTo(0f, top)
-                path.lineTo(size.width, top)
-                if (bottom < height) {
-                    path.moveTo(0f, bottom)
-                    path.lineTo(size.width, bottom)
+                path.lineTo(right, top)
+                path.moveTo(0f, bottom)
+                path.lineTo(right, bottom)
+                for (column in 0..layout.columns) {
+                    val edge = column * cellPx
+                    path.moveTo(edge, top)
+                    path.lineTo(edge, bottom)
                 }
-                row++
             }
-            drawPath(path, guideColor, style = Stroke(width = 1.dp.toPx() * 0.8f))
+            drawPath(path, guideColor, style = Stroke(width = 0.8.dp.toPx()))
         }
 
         // 選取：逐字取真實位置，不會和字錯開。
@@ -333,39 +251,40 @@ fun HorizontalCellText(
             var firstTop = 0f
             var lastRight = Float.NaN
             var lastBottom = 0f
-            for (atom in layout.atoms) {
-                if (atom.row !in firstRow..lastRow) continue
+            for (index in firstAtom until layout.atoms.size) {
+                val atom = layout.atoms[index]
+                if (atom.row > lastRow) break
                 if (atom.end <= selection.min || atom.start >= selection.max) continue
                 val from = (selection.min - atom.start).coerceIn(0, atom.end - atom.start)
                 val to = (selection.max - atom.start).coerceIn(0, atom.end - atom.start)
                 if (to <= from) continue
-                val left = caretX(atom, from)
-                val right = caretX(atom, to)
+                val left = (atom.col + from.coerceAtMost(atom.cells)) * cellPx
+                val right = (atom.col + to.coerceAtMost(atom.cells)) * cellPx
                 val top = atom.row * rowPitchPx
                 drawRect(
                     color = selectionColor,
                     topLeft = Offset(left, top),
-                    size = Size(right - left, fontPx)
+                    size = Size(right - left, cellPx)
                 )
                 if (firstLeft.isNaN()) {
                     firstLeft = left
                     firstTop = top
                 }
                 lastRight = right
-                lastBottom = top + fontPx
+                lastBottom = top + cellPx
             }
             if (!firstLeft.isNaN() && !lastRight.isNaN()) {
                 val stroke = 3.dp.toPx()
                 drawLine(
                     color = caretColor,
                     start = Offset(firstLeft, firstTop),
-                    end = Offset(firstLeft, firstTop + fontPx),
+                    end = Offset(firstLeft, firstTop + cellPx),
                     strokeWidth = stroke,
                     cap = StrokeCap.Round
                 )
                 drawLine(
                     color = caretColor,
-                    start = Offset(lastRight, lastBottom - fontPx),
+                    start = Offset(lastRight, lastBottom - cellPx),
                     end = Offset(lastRight, lastBottom),
                     strokeWidth = stroke,
                     cap = StrokeCap.Round
@@ -373,29 +292,22 @@ fun HorizontalCellText(
             }
         }
 
-        // 字：按基線擺，不受行框的 leading 影響。
-        for (atom in layout.atoms) {
-            if (atom.row !in firstRow..lastRow) continue
-            val result = resultOf(atom)
-            val x = originX(atom, result)
-            val y = atom.row * rowPitchPx + fontPx * BASELINE_IN_CELL -
-                result.getLineBaseline(0)
-            drawText(result, topLeft = Offset(x, y))
+        for (index in firstAtom until layout.atoms.size) {
+            val atom = layout.atoms[index]
+            if (atom.row > lastRow) break
+            for (slot in 0 until atom.cells) {
+                val glyph = if (atom.cells == 1) atom.text else atom.text.substring(slot, slot + 1)
+                ink.draw(drawContext.canvas, glyph, (atom.col + slot + 0.5f) * cellPx,
+                    atom.row * rowPitchPx + cellPx / 2f, textColor)
+            }
         }
 
-        // 游標：兩端圓角，像原生編輯器那樣收成半圓。
-        val caret = caretFor(selection.start)
-        val caretTop = caret.y + fontPx * 0.12f
-        val caretBottom = caret.y + fontPx * 0.88f
-        if (caretVisible) {
-            drawLine(
-                color = caretColor,
-                start = Offset(caret.x, caretTop),
-                end = Offset(caret.x, caretBottom),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
+        val caret = cursor ?: return@Canvas
+        val caretTop = caret.y + (cellPx - fontPx) / 2f
+        val caretBottom = caretTop + fontPx
+        val stroke = 2.dp.toPx()
+        val caretX = caret.x.coerceIn(stroke / 2f, (size.width - stroke / 2f).coerceAtLeast(stroke / 2f))
+        drawLine(caretColor, Offset(caretX, caretTop), Offset(caretX, caretBottom), stroke, cap = StrokeCap.Round)
 
         // 游標手柄：一滴完整的水滴——尖端收在游標下端，往下是整圓的肚子。
         // 用一條連續的曲線畫（切線 + 圓弧），不是三角拼膠囊，邊緣才是順的。
@@ -442,19 +354,13 @@ internal fun teardropPath(tip: Offset, radius: Float, tipAngleDeg: Float): Path 
 }
 
 /**
- * 基線落在字身高度的第幾倍處。0.92 是量出來的：字面高約 0.9em，
- * 留一點上下空隙時字才在格子正中。只影響字在格內的上下位置。
- */
-private const val BASELINE_IN_CELL = 0.92f
-
-/**
  * 列距（以字身為 1）：橫向一格比字身寬，字左右才有空隙。
  * 對齊直排的欄寬感覺——直排是 1.72em 欄距，這裡取 1.3em 已經明顯鬆開，
  * 再寬一行人放不下幾個字。
  */
 const val CELL_PITCH_EM = 1.3f
 
-/** 行距（以字身為 1）：格高仍是 1em，多出來的 0.4em 就是每行下方的空隙。 */
+/** 行距（以字身為 1）：格高為 1.3em，多出來的 0.1em 就是每行下方的空隙。 */
 const val ROW_PITCH_EM = 1.4f
 
 /** 只把 ASCII 字母數字當成「可以連寫的單詞」；全角英文/中文一律各自佔一格。 */

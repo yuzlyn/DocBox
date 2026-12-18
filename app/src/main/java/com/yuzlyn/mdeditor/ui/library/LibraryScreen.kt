@@ -42,7 +42,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import com.yuzlyn.mdeditor.ui.component.HomeGrid
+import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
@@ -556,25 +557,17 @@ name = AppIcons.CreateNewFolder,
                         },
                         label = "library-layout"
                     ) { bookLayout ->
-                    LazyVerticalStaggeredGrid(
+                    HomeGrid(
                         columns = StaggeredGridCells.Fixed(
                             noteGridColumns(bookLayout, contentWidth)
                         ),
                         state = if (bookLayout == NoteLayout.MASONRY) masonryState else listState,
-                        // `clip` 仍留著：卡片動畫期間不得畫進頂欄，這是最後一道保險。
-                        // （這一頁的留白仍在 `contentPadding`，沒有搬動——
-                        // 它一直正常，不要為了跟筆記頁一致而改動它。）
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { clip = true },
                         contentPadding = PaddingValues(
                             start = Space.s150,
                             top = topInset + Space.s200,
                             end = Space.s150,
                             bottom = 132.dp + navigationBarBottom
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(Space.s100),
-                        verticalItemSpacing = Space.s100
+                        )
                     ) {
                         // 與筆記頁同一條規則：刪除時消失的那張卡還會多活幾幀，
                         // 用 itemsIndexed 直接把書傳進來，不要回頭索引已經縮短的清單。
@@ -600,7 +593,7 @@ name = AppIcons.CreateNewFolder,
                                 // 所以那是真的畫在頂欄上方。
                                 // 顯式設成 null，佈局位置一步到位，卡片永遠照最終位置排。
                                 // 新增時淡入，移除時立即釋放舊卡片，避免和下一批內容重疊。
-                                modifier = Modifier.animateItem(
+                                modifier = Modifier.homeScrollTransition().animateItem(
                                     fadeInSpec = MochiLazyItemDefaults.FadeIn,
                                     placementSpec = null,
                                     fadeOutSpec = MochiLazyItemDefaults.FadeOut

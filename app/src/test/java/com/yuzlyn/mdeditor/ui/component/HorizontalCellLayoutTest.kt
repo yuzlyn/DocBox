@@ -8,15 +8,12 @@ import org.junit.Test
  * 橫排「一格一字」版面的切格規則。
  *
  * 這裡只驗證純幾何（哪個字落在第幾列第幾格、游標換算），不涉及繪製。
- * [buildHCellLayout] 的量測用「一個字 10px」的假量測器代入，結果才可預期。
  */
 class HorizontalCellLayoutTest {
 
     private val cell = 10f
-    private val fakeWidth: (String) -> Float = { it.length * cell }
-
     private fun layout(text: String, columns: Int) =
-        buildHCellLayout(text, columns, cell, fakeWidth)
+        buildHCellLayout(text, columns)
 
     @Test
     fun `中文每字一格並依欄數換列`() {
@@ -72,10 +69,11 @@ class HorizontalCellLayoutTest {
     }
 
     @Test
-    fun `換行處的游標落在下一列開頭`() {
+    fun `換行前後分別落在行末與下一行開頭`() {
         val grid = layout("一二\n三四", columns = 10)
-        // offset 2 是換行符，游標應該出現在第二列行首。
-        val caret = grid.caretPosition(2, cell)
+        assertEquals(20f, grid.caretPosition(2, cell).x)
+        assertEquals(0f, grid.caretPosition(2, cell).y)
+        val caret = grid.caretPosition(3, cell)
 
         assertEquals(10f, caret.y)
         assertEquals(0f, caret.x)
@@ -102,6 +100,17 @@ class HorizontalCellLayoutTest {
         assertEquals(3, grid.rows)
         val caret = grid.caretPosition(2, cell)
         assertEquals(10f, caret.y)
+    }
+
+    @Test
+    fun `長單詞換行與空行使用同一套點擊座標`() {
+        val grid = layout("abcdef\n\n😀中\n", columns = 3)
+        assertEquals(listOf(0, 3, 7, 8, 12), grid.rowStarts)
+        for (offset in listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12)) {
+            val point = grid.caretPosition(offset, cell, 14f)
+            assertEquals(offset, grid.offsetAt(point.x, point.y + 1, cell, 14f))
+        }
+        assertEquals(10, grid.offsetAt(8f, 43f, cell, 14f))
     }
 
     @Test

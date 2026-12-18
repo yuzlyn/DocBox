@@ -2,6 +2,11 @@ package com.yuzlyn.mdeditor.ui.screen
 
 import ui.feice.mochi.basic.rememberMochiToastState
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.res.Configuration
+import android.view.KeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -104,13 +109,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -140,9 +145,16 @@ import com.yuzlyn.mdeditor.ui.component.EditHistory
 import com.yuzlyn.mdeditor.ui.component.EditorBringIntoViewSpec
 import com.yuzlyn.mdeditor.ui.component.EditSnapshot
 import com.yuzlyn.mdeditor.ui.component.VerticalBodyEditor
-import com.yuzlyn.mdeditor.ui.component.GuideLines
-import com.yuzlyn.mdeditor.ui.component.buildGridLines
-import com.yuzlyn.mdeditor.ui.component.WritingGuideBackground
+import com.yuzlyn.mdeditor.ui.component.RuledBackground
+import com.yuzlyn.mdeditor.ui.component.rememberGridInk
+import com.yuzlyn.mdeditor.ui.component.rememberSmoothCaret
+import com.yuzlyn.mdeditor.ui.component.cellNavigation
+import com.yuzlyn.mdeditor.ui.component.moveCaret
+import com.yuzlyn.mdeditor.ui.component.editorRightClick
+import com.yuzlyn.mdeditor.ui.component.measuredLineAdvance
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.foundation.Canvas
 import com.yuzlyn.mdeditor.ui.component.caretScrollDelta
 import com.yuzlyn.mdeditor.ui.component.clampScrollTarget
 import com.yuzlyn.mdeditor.ui.component.pressRipple
@@ -181,7 +193,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import ui.feice.mochi.basic.MochiButtonDefaults
 
-private enum class FormatAction(
+internal enum class FormatAction(
     val badge: String,
     val prefix: String? = null,
     val wrap: Pair<String, String>? = null,
@@ -204,7 +216,7 @@ private enum class FormatAction(
 }
 
 /** 選單上的名字。枚舉本身不帶字，換語言時不必重建一張表。 */
-private fun FormatAction.label(strings: AppStrings): String = when (this) {
+internal fun FormatAction.label(strings: AppStrings): String = when (this) {
     FormatAction.H1 -> strings.editorFormatH1
     FormatAction.H2 -> strings.editorFormatH2
     FormatAction.H3 -> strings.editorFormatH3
@@ -614,6 +626,9 @@ fun EditorScreen(
     }
 
     val focusRequester = remember { FocusRequester() }
+    val configuration = LocalConfiguration.current
+    val hardwareKeyboard = configuration.keyboard == Configuration.KEYBOARD_QWERTY &&
+        configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
     val keyboardController = LocalSoftwareKeyboardController.current
     // M3 的 `rememberBottomSheetState(initialValue = Hidden, enabledValues = …)` 換成 Mochi 的
     // `rememberMochiSheetState()`：Mochi 的 detent 只有 Large（預設），面板內容本身就比較矮，
@@ -690,7 +705,10 @@ fun EditorScreen(
     val taskTransformation = remember(taskLines, taskCheckedColor) {
         TaskListTransformation(tasks = taskLines, checkedColor = taskCheckedColor)
     }
-    var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var bodyLayout by remember(noteId, verticalLayout, writingGuide) { mutableStateOf<TextLayoutResult?>(null) }
+    var bodyFocused by remember(noteId, verticalLayout) { mutableStateOf(false) }
+    var editorOrigin by remember { mutableStateOf(Offset.Zero) }
+    var menuAnchor by remember(noteId, isPreview, verticalLayout) { mutableStateOf<Offset?>(null) }
     val bodyScroll = rememberScrollState()
     var bodyViewportPx by remember { mutableIntStateOf(0) }
     // 接管「自動帶入畫面」的政策：手勢期間不動、大跳一律放棄（見 EditorBringIntoViewSpec）。
@@ -699,6 +717,8 @@ fun EditorScreen(
     // 才是游標真正落在螢幕上的位置。三者缺一，換算就會差一整個視口。
     var caretRect by remember { mutableStateOf(Rect.Zero) }
     var bodyTextTopPx by remember { mutableFloatStateOf(0f) }
+    var bodyTextLeftPx by remember { mutableFloatStateOf(0f) }
+    var keyboardMove by remember { mutableStateOf(false) }
     // 上一次看到的內容與視口高度：只有這兩者變了才需要校正游標位置。
     var lastBodyText by remember(noteId) { mutableStateOf("") }
     var lastViewportPx by remember(noteId) { mutableIntStateOf(0) }
@@ -785,7 +805,7 @@ fun EditorScreen(
     // 游標被頂欄／底欄遮住才回正，而且只補最小距離；在可視範圍內一律不動。
     // 排版每打一個字都會重跑，這裡用「游標矩形」當鍵：位置沒變就不會反覆校正。
     LaunchedEffect(caretRect, bodyViewportPx, bodyTextTopPx) {
-        if (bodyViewportPx <= 0 || caretRect == Rect.Zero) return@LaunchedEffect
+        if (verticalLayout || bodyViewportPx <= 0 || caretRect == Rect.Zero) return@LaunchedEffect
         // 只有「內容變了」或「鍵盤把視口壓矮」才需要校正。
         // 長按選字、複製、點一下換游標都不動畫面：那些操作本來就發生在看得見的位置，
         // 跟著游標滾，反而會在選取結束、選單收起的那一刻跳一下。
@@ -794,7 +814,9 @@ fun EditorScreen(
         val viewportShrank = previousViewport > 0 && bodyViewportPx < previousViewport
         lastBodyText = bodyFieldValue.text
         lastViewportPx = bodyViewportPx
-        if (!textChanged && !viewportShrank) return@LaunchedEffect
+        val movedByKey = keyboardMove
+        keyboardMove = false
+        if (!textChanged && !viewportShrank && !movedByKey) return@LaunchedEffect
 
         val safeTop = with(density) { Space.s50.toPx() }
         // 游標此刻在畫面哪裡（用的是上一次排版記下的矩形）。
@@ -822,7 +844,7 @@ fun EditorScreen(
         )
         if (delta == 0f) return@LaunchedEffect
         // 一次校正不該跨過一整個視窗；算出來超過，說明座標還沒同步，寧可不動也不要大跳。
-        if (abs(delta) > bodyViewportPx) return@LaunchedEffect
+        if (!movedByKey && abs(delta) > bodyViewportPx) return@LaunchedEffect
         // 四捨五入而不是直接截斷：少算的那不到 1px 會讓游標一直壓在邊線上，
         // 下一個字又觸發一次校正，看起來就是細碎的抖動。
         bodyScroll.scrollTo(
@@ -897,6 +919,7 @@ fun EditorScreen(
     // 所以要再明確 show 一次；等焦點落到輸入框後再叫，系統才不會忽略。
     fun requestEditing() {
         focusRequester.requestFocus()
+        if (hardwareKeyboard) return
         contentScope.launch {
             delay(60)
             keyboardController?.show()
@@ -938,6 +961,12 @@ fun EditorScreen(
     BackHandler(enabled = immersive) { onImmersiveChange(false) }
     LaunchedEffect(isPreview) { if (isPreview) onImmersiveChange(false) }
 
+    LaunchedEffect(initialized, hardwareKeyboard, verticalLayout, isPreview) {
+        if (initialized && hardwareKeyboard && !isPreview && !titleFocused) {
+            focusRequester.requestFocus()
+        }
+    }
+
     // 每次改動都送進自動保存管線：防抖寫草稿，停手後寫回 .md，離開前再強制寫一次。
     fun noteEdited(title: String = titleValue.text, body: String = bodyFieldValue.text) {
         if (!initialized) return
@@ -951,7 +980,7 @@ fun EditorScreen(
      */
     fun applyHistory(snapshot: EditSnapshot) {
         val start = snapshot.selectionStart.coerceIn(0, snapshot.body.length)
-        val end = snapshot.selectionEnd.coerceIn(start, snapshot.body.length)
+        val end = snapshot.selectionEnd.coerceIn(0, snapshot.body.length)
         // 標題沒變就別碰它：撤銷正文時，正在改的標題不該被搶走游標。
         if (titleValue.text != snapshot.title) {
             titleValue = TextFieldValue(snapshot.title, TextRange(snapshot.title.length))
@@ -1043,8 +1072,8 @@ fun EditorScreen(
 
     fun insertAtCursor(insert: String, selectFrom: Int? = null, selectTo: Int? = null) {
         val text = bodyFieldValue.text
-        val start = bodyFieldValue.selection.start.coerceIn(0, text.length)
-        val end = bodyFieldValue.selection.end.coerceIn(0, text.length)
+        val start = bodyFieldValue.selection.min.coerceIn(0, text.length)
+        val end = bodyFieldValue.selection.max.coerceIn(0, text.length)
         val newText = text.substring(0, start) + insert + text.substring(end)
         val range = if (selectFrom != null && selectTo != null) {
             TextRange(
@@ -1065,8 +1094,8 @@ fun EditorScreen(
     /** 把圖片 Markdown 片段放成獨立一行插入游標處。 */
     fun insertImage(path: String, alt: String) {
         val text = bodyFieldValue.text
-        val start = bodyFieldValue.selection.start.coerceIn(0, text.length)
-        val end = bodyFieldValue.selection.end.coerceIn(0, text.length)
+        val start = bodyFieldValue.selection.min.coerceIn(0, text.length)
+        val end = bodyFieldValue.selection.max.coerceIn(0, text.length)
         // 圖片要自成一行：前面不是換行就先補一個。
         val leading = if (start == 0 || text[start - 1] == '\n') "" else "\n"
         val snippet = "$leading![$alt]($path)\n"
@@ -1105,23 +1134,12 @@ fun EditorScreen(
 
     fun applyFormat(action: FormatAction) {
         val text = bodyFieldValue.text
-        val start = bodyFieldValue.selection.start.coerceIn(0, text.length)
-        val end = bodyFieldValue.selection.end.coerceIn(0, text.length)
+        val start = bodyFieldValue.selection.min.coerceIn(0, text.length)
+        val end = bodyFieldValue.selection.max.coerceIn(0, text.length)
 
-        val prefix = action.prefix
-        if (prefix != null) {
-            val lineStart = text.substring(0, start).lastIndexOf('\n').let {
-                if (it == -1) 0 else it + 1
-            }
-            val line = text.substring(lineStart)
-            if (line.startsWith(prefix)) {
-                val newText = text.removeRange(lineStart, lineStart + prefix.length)
-                val cursor = (start - prefix.length).coerceAtLeast(lineStart)
-                updateBody(newText, TextRange(cursor.coerceIn(0, newText.length)))
-            } else {
-                val newText = text.substring(0, lineStart) + prefix + text.substring(lineStart)
-                updateBody(newText, TextRange((start + prefix.length).coerceIn(0, newText.length)))
-            }
+        if (action.prefix != null) {
+            val result = bodyFieldValue.prefixLines(action.prefix)
+            updateBody(result.text, result.selection)
             return
         }
 
@@ -1141,6 +1159,45 @@ fun EditorScreen(
             val leading = if (start > 0 && text[start - 1] != '\n') "\n" else ""
             val trailing = if (text.getOrNull(end) != '\n' && end < text.length) "\n" else ""
             insertAtCursor(leading + snippet + trailing)
+        }
+    }
+
+    fun pickImage() {
+        runCatching {
+            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }.onFailure { error ->
+            contentScope.launch {
+                toast.show(strings.msgImagePickerFailed(error.message ?: strings.msgSystemUnsupported))
+            }
+        }
+    }
+
+    fun changeHeading(level: Int) {
+        val result = bodyFieldValue.prefixLines("#".repeat(level) + " ")
+        updateBody(result.text, result.selection)
+    }
+
+    fun quickAction(action: QuickAction) {
+        val field = bodyFieldValue
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        when (action) {
+            QuickAction.IMAGE -> pickImage()
+            QuickAction.TIMESTAMP -> insertAtCursor(java.text.DateFormat.getDateTimeInstance().format(Date()))
+            QuickAction.ALL -> bodyFieldValue = field.copy(selection = TextRange(0, field.text.length), composition = null)
+            QuickAction.COPY, QuickAction.CUT -> {
+                if (field.selection.collapsed || clipboard == null) return
+                val text = field.text.substring(field.selection.min, field.selection.max)
+                clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
+                if (action == QuickAction.CUT) insertAtCursor("")
+            }
+            QuickAction.PASTE -> clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.text?.toString()?.takeIf { it.isNotEmpty() }?.let {
+                    insertAtCursor(it.replace("\r\n", "\n").replace('\r', '\n'))
+                }
+            else -> {
+                val result = field.insertMarkup(action, strings)
+                updateBody(result.text, result.selection)
+            }
         }
     }
 
@@ -1173,21 +1230,7 @@ fun EditorScreen(
                                     // 改正文會觸發長文本重新排版，放到收合動畫結束後再做。
                                     closeSheet {
                                         when {
-                                            action == InsertAction.IMAGE -> runCatching {
-                                                imagePicker.launch(
-                                                    PickVisualMediaRequest(
-                                                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                                                    )
-                                                )
-                                            }.onFailure { error ->
-                                                // 少數精簡系統沒有相片選擇器／文件選擇器。
-                                                contentScope.launch {
-                                                    toast.show(
-                                                        strings.msgImagePickerFailed(error.message ?: strings.msgSystemUnsupported)
-                                                    )
-                                                }
-                                            }
-
+                                            action == InsertAction.IMAGE -> pickImage()
                                             action.snippet.isNotEmpty() ->
                                                 insertAtCursor(action.snippet)
                                         }
@@ -1683,6 +1726,16 @@ fun EditorScreen(
                                             .fillMaxWidth()
                                             .alpha(titleAlpha)
                                             .onFocusChanged { titleFocused = it.isFocused }
+                                            .onPreviewKeyEvent { event ->
+                                                val key = event.nativeKeyEvent
+                                                if (key.action != KeyEvent.ACTION_DOWN || isPreview) return@onPreviewKeyEvent false
+                                                when {
+                                                    key.keyCode == KeyEvent.KEYCODE_S && (key.isCtrlPressed || key.isMetaPressed) -> viewModel.flushNote(noteId)
+                                                    key.keyCode == KeyEvent.KEYCODE_ENTER && titleValue.composition == null -> focusRequester.requestFocus()
+                                                    else -> return@onPreviewKeyEvent false
+                                                }
+                                                true
+                                            }
                                             .fadeEdges(
                                                 start = fadeStart,
                                                 end = fadeEnd,
@@ -1748,6 +1801,30 @@ fun EditorScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(editorBackground)
+                            .onGloballyPositioned { editorOrigin = it.positionInWindow() }
+                            .onPreviewKeyEvent { event ->
+                                val key = event.nativeKeyEvent
+                                if (key.action == KeyEvent.ACTION_DOWN && !verticalLayout) {
+                                    keyboardMove = key.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT ||
+                                        key.keyCode == KeyEvent.KEYCODE_MOVE_HOME || key.keyCode == KeyEvent.KEYCODE_MOVE_END ||
+                                        key.keyCode == KeyEvent.KEYCODE_PAGE_UP || key.keyCode == KeyEvent.KEYCODE_PAGE_DOWN
+                                }
+                                false
+                            }
+                            .editorShortcuts(
+                                onSave = { viewModel.flushNote(noteId) },
+                                onUndo = { editHistory.undo()?.let { applyHistory(it) } },
+                                onRedo = { editHistory.redo()?.let { applyHistory(it) } },
+                                onMenu = {
+                                    menuAnchor = if (verticalLayout) Offset.Zero else Offset(
+                                        caretRect.left + bodyTextLeftPx,
+                                        (caretRect.bottom + bodyTextTopPx - bodyScroll.value).coerceIn(0f, bodyViewportPx.toFloat())
+                                    )
+                                },
+                                onLink = { quickAction(QuickAction.LINK) },
+                                onHeading = ::changeHeading,
+                                onFormat = ::applyFormat
+                            )
                             .windowInsetsPadding(editorImeInsets)
                             .onSizeChanged { if (bodyViewportPx != it.height) bodyViewportPx = it.height }
                             .pointerInput(Unit) {
@@ -1757,6 +1834,7 @@ fun EditorScreen(
                                             val event = awaitPointerEvent(PointerEventPass.Initial)
                                             bringIntoViewSpec.gestureInProgress =
                                                 event.changes.any { it.pressed }
+                                            if (bringIntoViewSpec.gestureInProgress) keyboardMove = false
                                         }
                                     }
                                 } finally {
@@ -1781,51 +1859,12 @@ fun EditorScreen(
                             color = editorColors.onBackground,
                             fontFamily = bodyFontFamily
                         )
-                        // 輔助線要貼著字畫，所以拿「實際排版的基線」當基準：
-                        // 行框（lineHeight）比字高出一截，用行框底畫線，字就會浮在格子偏上。
-                        var guideBaselinePx by remember { mutableFloatStateOf(0f) }
-                        var guideAdvancePx by remember { mutableFloatStateOf(0f) }
-                        // 格子的邊長不能用「字號」：M3 的 bodyLarge 帶 letterSpacing = 0.5sp，
-                        // 每個字的實際步進是「字號 + 字距」，用字號鋪線一排下來就會愈來愈偏。
-                        // 量「国国」兩個字，取第二個字的起點，就是一步的寬度。
-                        val guideMeasurer = rememberTextMeasurer()
-                        // 格子寬＝一個漢字的**真實步進**。先用樣字量一個初值，
-                        // 之後每次排版都從實際的 TextLayoutResult 校正（見 onTextLayout）——
-                        // 字型若換了、或量測與渲染有零點幾 px 的差，都會被逐字累積成「越寫越歪」。
-                        val probeCellPx = run {
-                            val probe = guideMeasurer.measure(
-                                text = "国国",
-                                style = bodyTextStyle,
-                                softWrap = false,
-                                maxLines = 1
-                            )
-                            probe.getHorizontalPosition(1, true)
-                                .takeIf { it > 0f }
-                                ?: with(density) { bodyTextStyle.fontSize.toPx() }
-                        }
-                        // 量到的「格寬」只是初值：真正的字寬要等實際排版才看得到
-                        // （字型替換、字距換算都可能差 1%）。差的那一點會逐字累積，
-                        // 一整行二十字就是四分之一格，看起來就是「越寫越歪」。
-                        var guideCellPx by remember { mutableFloatStateOf(probeCellPx) }
-                        LaunchedEffect(probeCellPx) { guideCellPx = probeCellPx }
-                        // 格線不畫「等距線」，而是從實際排版算出來（見 buildGridLines）：
-                        // 等距線的週期是估的，估錯 1% 就會越寫越歪；取每個字的真實位置則不會。
-                        var guideLines by remember { mutableStateOf(GuideLines()) }
-                        // 方格紙的「行」就是格子的高：行高必須等於格高。
-                        // 行距若比格高大，每一行都會落在格子裡不同的相位，
-                        // 那就必然出現「字不在格子裡」——這不是偏移，是節拍不同。
-                        val gridStyle = if (
-                            writingGuide == WritingGuide.GRID && guideCellPx > 0f
-                        ) {
-                            bodyTextStyle.copy(
-                                lineHeight = with(density) { guideCellPx.toSp() },
-                                lineHeightStyle = LineHeightStyle(
-                                    alignment = LineHeightStyle.Alignment.Center,
-                                    trim = LineHeightStyle.Trim.None
-                                )
-                            )
-                        } else {
-                            bodyTextStyle
+                        fun openMenu(anchor: Offset, offset: Int) {
+                            if (bodyFieldValue.selection.collapsed) {
+                                bodyFieldValue = bodyFieldValue.copy(selection = TextRange(offset), composition = null)
+                            }
+                            focusRequester.requestFocus()
+                            menuAnchor = anchor - editorOrigin
                         }
                         if (verticalLayout) {
                             VerticalBodyEditor(
@@ -1846,6 +1885,8 @@ fun EditorScreen(
                                 bottomReserve = editorBottomReserve,
                                 showLineNumbers = appSettings.showLineNumbers,
                                 writingGuide = writingGuide,
+                                onContextMenu = ::openMenu,
+                                hardwareKeyboard = hardwareKeyboard,
                                 placeholder = strings.bodyPlaceholder,
                                 accentColor = editorColors.accent,
                                 variantColor = editorColors.onBackgroundVariant,
@@ -1876,25 +1917,22 @@ fun EditorScreen(
                                     val cellPx = fontPx * CELL_PITCH_EM
                                     val columns = max(1, floor(constraints.maxWidth / cellPx).toInt())
                                     val cellLayout = if (gridActive) {
-                                        remember(bodyFieldValue.text, columns, cellPx, gridStyle) {
-                                            buildHCellLayout(
-                                                text = bodyFieldValue.text,
-                                                columns = columns,
-                                                cellPx = cellPx
-                                            ) { piece ->
-                                                guideMeasurer.measure(
-                                                    text = AnnotatedString(piece),
-                                                    style = gridStyle,
-                                                    softWrap = false,
-                                                    maxLines = 1
-                                                ).size.width.toFloat()
-                                            }
+                                        remember(bodyFieldValue.text, columns) {
+                                            buildHCellLayout(bodyFieldValue.text, columns)
                                         }
-                                    } else {
-                                        null
-                                    }
+                                    } else null
                                     // 行距比格高多一些，字下方才有空隙。
                                     val rowPitchPx = fontPx * ROW_PITCH_EM
+                                    val offset = bodyFieldValue.selection.end
+                                    val currentRect = if (cellLayout != null) {
+                                        val point = cellLayout.caretPosition(offset, cellPx, rowPitchPx)
+                                        Rect(point.x, point.y, point.x, point.y + cellPx)
+                                    } else {
+                                        bodyLayout?.takeIf { it.layoutInput.text.text == bodyFieldValue.text }
+                                            ?.getCursorRect(offset) ?: caretRect
+                                    }
+                                    LaunchedEffect(currentRect) { caretRect = currentRect }
+                                    val nativeCursor = !gridActive && (bodyFieldValue.composition != null || bodyLayout == null)
                                     // 內層在 verticalScroll 裡，maxHeight 是無限大，拿不到可視高度，
                                     // 改用外層 Box 實測的高度，再扣掉上下內距與底部工具列的預留。
                                     val viewportPx = (bodyViewportPx -
@@ -1935,16 +1973,19 @@ fun EditorScreen(
                                     BasicTextField(
                                         value = bodyFieldValue,
                                         onValueChange = { next ->
+                                            val changed = next.text != bodyFieldValue.text
                                             bodyFieldValue = next
-                                            noteEdited(body = next.text)
-                                            recordHistory()
+                                            if (changed) {
+                                                noteEdited(body = next.text)
+                                                recordHistory()
+                                            }
                                         },
                                         // 作文格時文字由下面的 Canvas 自己畫，這裡只負責輸入，
                                         // 所以字與游標都設成透明，避免出現兩份。
                                         textStyle = if (gridActive) {
-                                            gridStyle.copy(color = Color.Transparent)
+                                            bodyTextStyle.copy(color = Color.Transparent)
                                         } else {
-                                            gridStyle
+                                            bodyTextStyle
                                         },
                                         // 作文格的字由 Canvas 自己畫，套 transformation 反而會多一層；
                                         // 其餘情況把 `- [ ]` 藏起來、已勾選的行變灰加刪除線。
@@ -1953,28 +1994,8 @@ fun EditorScreen(
                                         } else {
                                             taskTransformation
                                         },
-                                        cursorBrush = if (gridActive) {
-                                            SolidColor(Color.Transparent)
-                                        } else {
-                                            SolidColor(editorColors.accent)
-                                        },
-                                        // 排版階段只記錄游標位置，不在這裡改滾動狀態：
-                                        // 邊排版邊捲動，下一幀會拿過期的位置再算一次，越算越偏。
-                                        onTextLayout = { layout ->
-                                            bodyLayout = layout
-                                            val offset = bodyFieldValue.selection.start
-                                                .coerceIn(0, layout.layoutInput.text.length)
-                                            val rect = layout.getCursorRect(offset)
-                                            if (rect != caretRect) caretRect = rect
-                                            val baseline = layout.getLineBaseline(0)
-                                            val advance = if (layout.lineCount > 1) {
-                                                layout.getLineBaseline(1) - baseline
-                                            } else {
-                                                layout.size.height.toFloat()
-                                            }
-                                            if (baseline != guideBaselinePx) guideBaselinePx = baseline
-                                            if (advance != guideAdvancePx) guideAdvancePx = advance
-                                        },
+                                        cursorBrush = SolidColor(if (nativeCursor) editorColors.accent else Color.Unspecified),
+                                        onTextLayout = { if (!gridActive) bodyLayout = it },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             // 固定高度會把溢出可視區的段落直接裁掉，外層又因為
@@ -1988,23 +2009,34 @@ fun EditorScreen(
                                                 }
                                             )
                                             .focusRequester(focusRequester)
+                                            .onFocusChanged { bodyFocused = it.isFocused }
+                                            .then(
+                                                if (cellLayout != null) {
+                                                    Modifier.cellNavigation(bodyFieldValue, cellLayout::moveCaret) { bodyFieldValue = it }
+                                                } else {
+                                                    Modifier.editorRightClick { anchor, local ->
+                                                        openMenu(anchor, bodyLayout?.getOffsetForPosition(local) ?: offset)
+                                                    }
+                                                }
+                                            )
                                             .onGloballyPositioned { coords ->
                                                 // 相對滾動內容的起點，等於欄位上方那段內距。
                                                 val top = coords.positionInParent().y
                                                 if (top != bodyTextTopPx) bodyTextTopPx = top
+                                                bodyTextLeftPx = coords.positionInWindow().x - editorOrigin.x
                                             },
                                         decorationBox = { innerTextField ->
                                             Box {
                                                 if (!gridActive) {
-                                                    // 分隔線仍然貼著字畫（實測基線 + 行距）。
-                                                    WritingGuideBackground(
-                                                        guide = writingGuide,
-                                                        baselinePx = guideBaselinePx,
-                                                        lineAdvancePx = guideAdvancePx,
-                                                        cellPx = guideCellPx,
-                                                        color = editorColors.onBackgroundVariant,
-                                                        modifier = Modifier.matchParentSize()
-                                                    )
+                                                    val layout = bodyLayout
+                                                    if (writingGuide == WritingGuide.RULED && layout != null) {
+                                                        val measurer = rememberTextMeasurer()
+                                                        RuledBackground(
+                                                            layout, rememberGridInk(bodyTextStyle).centerFromBaseline,
+                                                            measuredLineAdvance(measurer, bodyTextStyle) ?: fontPx,
+                                                            editorColors.onBackgroundVariant, Modifier.matchParentSize()
+                                                        )
+                                                    }
                                                     if (bodyFieldValue.text.isEmpty()) {
                                                         Text(
                                                             text = strings.bodyPlaceholder,
@@ -2015,6 +2047,18 @@ fun EditorScreen(
                                                 }
                                                 innerTextField()
                                                 if (!gridActive) {
+                                                    if (!nativeCursor && bodyFocused && bodyFieldValue.selection.collapsed) {
+                                                        val point by rememberSmoothCaret(
+                                                            currentRect.topLeft, currentRect != Rect.Zero, bodyScroll.isScrollInProgress
+                                                        )
+                                                        Canvas(Modifier.matchParentSize()) {
+                                                            val start = point ?: return@Canvas
+                                                            val stroke = 2.dp.toPx()
+                                                            val left = start.x.coerceIn(0f, (size.width - stroke).coerceAtLeast(0f)) + stroke / 2f
+                                                            drawLine(editorColors.accent, Offset(left, start.y),
+                                                                Offset(left, start.y + currentRect.height), stroke)
+                                                        }
+                                                    }
                                                     TaskCheckboxOverlay(
                                                         layout = bodyLayout ?: return@Box,
                                                         tasks = taskLines,
@@ -2048,22 +2092,25 @@ fun EditorScreen(
                                             layout = cellLayout,
                                             cellPx = cellPx,
                                             fontPx = fontPx,
-                                            style = gridStyle,
+                                            style = bodyTextStyle,
                                             textColor = editorColors.onBackground,
                                             caretColor = editorColors.accent,
                                             // 22% 在淺色紙上幾乎看不見；32% 才辨識得出範圍（見 HorizontalCellText）。
                                             selectionColor = editorColors.accent.copy(alpha = 0.32f),
                                             guideColor = editorColors.onBackgroundVariant
                                                 .copy(alpha = 0.16f),
-                                            measurer = guideMeasurer,
+                                            composing = bodyFieldValue.composition != null || bodyScroll.isScrollInProgress,
                                             selection = bodyFieldValue.selection,
-                                            caretVisible = true,
+                                            caretVisible = bodyFocused,
                                             rowPitchPx = rowPitchPx,
                                             scrollState = bodyScroll,
                                             viewportHeightPx = viewportPx,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(editorHeight),
+                                                .height(editorHeight)
+                                                .editorRightClick { anchor, local ->
+                                                    openMenu(anchor, cellLayout.offsetAt(local.x, local.y, cellPx, rowPitchPx))
+                                                },
                                             onTap = { offset ->
                                                 bodyFieldValue = bodyFieldValue.copy(
                                                     selection = TextRange(offset),
@@ -2083,6 +2130,17 @@ fun EditorScreen(
                                 }
                                 Spacer(modifier = Modifier.height(editorBottomReserve))
                             }
+                        }
+
+                        menuAnchor?.let { anchor ->
+                            EditorQuickMenu(
+                                anchor = anchor,
+                                selected = !bodyFieldValue.selection.collapsed,
+                                onDismiss = { menuAnchor = null },
+                                onAction = ::quickAction,
+                                onHeading = ::changeHeading,
+                                onFormat = ::applyFormat
+                            )
                         }
 
                         Row(
