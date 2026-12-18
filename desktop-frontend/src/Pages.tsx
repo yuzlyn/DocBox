@@ -5,18 +5,33 @@ import { HaloSwitch } from "@/components/ui/halo-switch";
 import { Choice, Setting } from "./ui";
 import { HaloInput } from "@/components/ui/halo-input";
 import { useStrings, format, preference, languages } from "./i18n";
-import { useEffect, useState, useRef, useLayoutEffect } from "react";
+import { useEffect, useState, useRef, useLayoutEffect, useMemo } from "react";
+import {
+  cachePosition,
+  measurePosition,
+  pendingPosition,
+  type Position,
+} from "./readingPosition";
+import { useWindowFullScreen } from "./useWindowFullScreen";
+import {
+  Contents,
+  ReaderFont,
+  ReadingProgress,
+  TouchLoupe,
+  lookupDirection,
+  type ContentsEntry,
+  type ProgressHint,
+} from "./ReaderTools";
 import {
   Add20Regular,
+  FullScreenMaximize20Regular,
+  FullScreenMinimize20Regular,
   ArrowLeft20Regular,
-  ChevronLeft20Regular,
-  ChevronRight20Regular,
   Delete20Regular,
   Folder20Regular,
   BookOpen20Regular,
   Search20Regular,
   Options20Regular,
-  TextDirectionVertical20Regular,
   Grid20Regular,
   TextBulletListLtr20Regular,
 } from "@fluentui/react-icons";
@@ -44,6 +59,8 @@ import {
   readerMode,
 } from "./Layout";
 import { useHorizontalWheel } from "./flow";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./cult/utils";
 
 type Config = {
   settings: Settings;
@@ -123,12 +140,11 @@ type Shelf = {
   folders: { name: string; id: string; path: string }[];
 };
 type Meta = {
-  metadata: { title: string; author: string };
+  metadata: { title: string; author: string; language?: string };
   chapterCount: number;
-  toc: { chapter: number; title: string }[];
+  toc: ContentsEntry[];
 };
-type Position = { chapter: number; fraction: number };
-type OpenBook = Meta & Position & { book: Book };
+type OpenBook = Meta & Position & { book: Book; pendingKey: string };
 export function Library(
   props: Feedback & Config & { incoming?: Book; consume: () => void },
 ) {
@@ -166,13 +182,19 @@ export function Library(
     run(async () => {
       const [meta, resp] = await Promise.all([
         api<Meta>("books/meta" + byId(book.id)),
-        api<{ progress: Position | null }>("books/progress" + byId(book.id)),
+        api<{ key?: string; progress: Position | null }>(
+          "books/progress" + byId(book.id),
+        ),
       ]);
+      const pendingKey = `docbox:pending-reading:${resp.key || book.id}`;
+      const saved = pendingPosition(pendingKey) ?? resp.progress;
       set({
         ...meta,
         book,
-        chapter: Math.min(resp.progress?.chapter || 0, meta.chapterCount - 1),
-        fraction: resp.progress?.fraction || 0,
+        pendingKey,
+        chapter: Math.min(saved?.chapter || 0, meta.chapterCount - 1),
+        fraction: saved?.fraction || 0,
+        anchor: saved?.anchor,
       });
     });
   }
@@ -193,7 +215,14 @@ export function Library(
     });
   }
   if (reading)
-    return <Reader {...props} data={reading} close={() => set(undefined)} />;
+    return (
+      <Reader
+        key={reading.book.id}
+        {...props}
+        data={reading}
+        close={() => set(undefined)}
+      />
+    );
   return (
     <>
       <div className="row">
@@ -347,28 +376,111 @@ function Reader({
   const ui = useStrings();
   const [index, setIndex] = useState(data.chapter);
   const [chapter, set] = useState<{ index: number; html: string }>();
+  const [positioned, setPositioned] = useState<typeof chapter>();
+  const ready = chapter?.index === index && positioned === chapter;
+  const content = useMemo(
+    () => ({ __html: chapter?.index === index ? chapter.html : "" }),
+    [chapter, index],
+  );
   const viewport = useRef<HTMLDivElement>(null);
+  const hint = useRef<ProgressHint>(null);
+  const anchor = useRef<string | null>(null);
+  const restored = useRef(0);
+  const [fullScreen, setFullScreen] = useState(false);
+  const [chrome, setChrome] = useState(true);
+  const [contentsIndex, setContentsIndex] = useState<number>();
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [term, setTerm] = useState("");
+  const [selection, setSelection] = useState<{ left: number; top: number }>();
   const [lookup, setLookup] = useState<Lookup>();
+  const [direction, setDirection] = useState("en-zh");
+  const [manage, setManage] = useState(false);
+  const reduced = useReducedMotion();
+  const windowMode = useWindowFullScreen(setFullScreen, reduced, notify);
+  useLayoutEffect(() => {
+    setChrome(!fullScreen);
+    setLayoutOpen(false);
+    setSelection(undefined);
+    viewport.current?.focus({ preventScroll: true });
+  }, [fullScreen]);
+  useEffect(
+    () => () => {
+      if (window.desktop && windowMode.active())
+        window.desktop.setFullScreen(false);
+      else if (document.fullscreenElement) void document.exitFullscreen();
+    },
+    [],
+  );
+  const lookupRequest = useRef(0);
   function define(word: string, kind: string) {
-    run(async () =>
-      setLookup(
-        await post<Lookup>("dictionaries/lookup", { term: word, kind }),
-      ),
-    );
+    const request = ++lookupRequest.current;
+    setSelection(undefined);
+    setDirection(kind);
+    run(async () => {
+      const result = await post<Lookup>("dictionaries/lookup", {
+        term: word,
+        kind,
+      });
+      if (request === lookupRequest.current) setLookup(result);
+    });
   }
   function selectWord() {
-    const selection = window.getSelection();
-    const word = selection?.toString().trim() ?? "";
-    setTerm(word.length <= 80 ? word : "");
+    const range = window.getSelection();
+    const view = viewport.current;
+    if (
+      !view ||
+      !range?.rangeCount ||
+      range.isCollapsed ||
+      !view.contains(range.anchorNode) ||
+      !view.contains(range.focusNode)
+    ) {
+      setSelection(undefined);
+      return;
+    }
+    const word = range.toString();
+    const rect = range.getRangeAt(0).getBoundingClientRect();
+    const paper = view.parentElement!.getBoundingClientRect();
+    setTerm(word);
+    setSelection({
+      left: Math.max(
+        0,
+        Math.min(
+          paper.width - 232,
+          rect.left - paper.left + rect.width / 2 - 116,
+        ),
+      ),
+      top: Math.max(
+        0,
+        Math.min(
+          paper.height - 48,
+          rect.top - paper.top > 53
+            ? rect.top - paper.top - 53
+            : rect.bottom - paper.top + 6,
+        ),
+      ),
+    });
   }
-  const [page, setPage] = useState({ current: 0, total: 1 });
+  function selectChapter() {
+    const range = document.createRange();
+    range.selectNodeContents(viewport.current!);
+    const selected = window.getSelection()!;
+    selected.removeAllRanges();
+    selected.addRange(range);
+    selectWord();
+  }
+  const showOnLoad = useRef(false);
   const mode = readerMode(settings);
   const paged = mode === "paged";
   const vertical = settings.readerVertical;
   const horizontal = mode !== "scroll-v";
   const sign = vertical ? -1 : 1;
+  const swipe = useRef<{
+    x: number;
+    y: number;
+    first: boolean;
+    last: boolean;
+  } | null>(null);
+  const lastBoundary = useRef(0);
   const image =
     settings.readerTheme === "default" && settings.noteBackground !== "none"
       ? fileUrl(settings.noteBackground)
@@ -378,6 +490,7 @@ function Reader({
   const progress = useRef<Position>({
     chapter: index,
     fraction: data.fraction,
+    anchor: data.anchor,
   });
   const queue = useRef(Promise.resolve());
   const timer = useRef<number>(0);
@@ -385,9 +498,11 @@ function Reader({
     clearTimeout(timer.current);
     timer.current = 0;
     const pos = progress.current;
+    const committed = cachePosition(data.pendingKey, pos);
     queue.current = queue.current
       .then(async () => {
         await api("books/progress" + byId(id), "PUT", pos);
+        committed?.();
       })
       .catch((e) => notify(e.message));
     return queue.current;
@@ -424,36 +539,145 @@ function Reader({
       live = false;
     };
   }, [index, id, settings.readerCornerQuotes]);
-  function seek(fraction: number) {
+  function readingPosition(view: HTMLElement) {
+    const { fraction, anchor } = progress.current;
+    return measurePosition(view, mode, vertical, fraction, anchor);
+  }
+  function seek(show: boolean, smooth = false) {
     const view = viewport.current;
     if (!view) return;
-    const amount = Math.max(0, Math.min(1, fraction));
-    if (horizontal)
-      view.scrollLeft = sign * (view.scrollWidth - view.clientWidth) * amount;
-    else view.scrollTop = (view.scrollHeight - view.clientHeight) * amount;
+    const position = readingPosition(view);
+    if (!progress.current.anchor || show) {
+      progress.current = { ...progress.current, anchor: position.anchor };
+    }
+    hint.current?.(position, show);
+    restored.current = position.target;
+    const offset = horizontal ? Math.abs(view.scrollLeft) : view.scrollTop;
+    if (!smooth && Math.abs(offset - position.target) < 1) return;
+    view.scrollTo({
+      left: horizontal ? sign * restored.current : 0,
+      top: horizontal ? 0 : restored.current,
+      behavior: smooth && !reduced ? "smooth" : "instant",
+    });
+  }
+  function locate(token: string) {
+    const view = viewport.current;
+    if (!view) return;
+    let name = token;
+    try {
+      name = decodeURIComponent(token);
+    } catch {
+      name = token;
+    }
+    const target = view.querySelector(
+      `[data-book-anchor="${CSS.escape(name)}"]`,
+    );
+    if (!target) return;
+    const box = view.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    if (!horizontal)
+      return Math.min(
+        1,
+        Math.max(
+          0,
+          (rect.top - box.top + view.scrollTop) /
+            Math.max(1, view.scrollHeight - view.clientHeight),
+        ),
+      );
+    const offset =
+      Math.abs(view.scrollLeft) +
+      (vertical ? box.right - rect.right : rect.left - box.left);
+    const left = paged
+      ? Math.floor((offset + 1) / view.clientWidth) * view.clientWidth
+      : offset;
+    return Math.min(
+      1,
+      Math.max(0, left / Math.max(1, view.scrollWidth - view.clientWidth)),
+    );
+  }
+  function openContents() {
+    const view = viewport.current;
+    let active = data.toc.length
+      ? data.toc.findIndex((entry) => entry.chapter === index)
+      : index;
+    if (view && chapter?.index === index) {
+      const distance = horizontal
+        ? view.scrollWidth - view.clientWidth
+        : view.scrollHeight - view.clientHeight;
+      const offset = horizontal ? Math.abs(view.scrollLeft) : view.scrollTop;
+      let nearest = -1;
+      data.toc.forEach((entry, entryIndex) => {
+        if (entry.chapter !== index || !entry.anchor) return;
+        const fraction = locate(entry.anchor);
+        if (fraction === undefined) return;
+        const start = fraction * distance;
+        if (start > nearest && start <= offset + 1) {
+          active = entryIndex;
+          nearest = start;
+        }
+      });
+    }
+    setContentsIndex(active);
+    setSelection(undefined);
   }
   useLayoutEffect(() => {
     const view = viewport.current;
     if (!view || chapter?.index !== index) return;
+    let disposed = false;
+    let timeout: number | undefined;
     function restore() {
-      if (!view || !view.clientWidth || progress.current.chapter !== index)
+      if (
+        disposed ||
+        !view ||
+        !view.clientWidth ||
+        !view.clientHeight ||
+        progress.current.chapter !== index
+      )
         return;
-      const total = Math.max(
-        1,
-        Math.ceil((view.scrollWidth - 1) / view.clientWidth),
-      );
-      const current = Math.round(progress.current.fraction * (total - 1));
-      setPage({ current, total });
-      seek(
-        paged ? current / Math.max(1, total - 1) : progress.current.fraction,
-      );
+      const jumping = !!anchor.current;
+      if (anchor.current) {
+        progress.current = {
+          chapter: index,
+          fraction: locate(anchor.current) ?? 0,
+        };
+        anchor.current = null;
+      }
+      seek(showOnLoad.current);
+      if (jumping) save();
+      showOnLoad.current = false;
+      setPositioned(chapter);
     }
-    restore();
     const observer = new ResizeObserver(restore);
-    observer.observe(view);
-    view.addEventListener("load", restore, true);
-    document.fonts.addEventListener("loadingdone", restore);
+    function start() {
+      if (disposed || !view) return;
+      window.clearTimeout(timeout);
+      timeout = undefined;
+      restore();
+      observer.observe(view);
+      view.addEventListener("load", restore, true);
+      document.fonts.addEventListener("loadingdone", restore);
+    }
+    const resuming =
+      !ready && (progress.current.fraction > 0 || anchor.current);
+    const assets: Promise<unknown>[] = [];
+    if (resuming) {
+      for (const image of view.querySelectorAll("img")) {
+        if (image.complete) continue;
+        image.loading = "eager";
+        assets.push(image.decode());
+      }
+      if (document.fonts.status === "loading")
+        assets.push(document.fonts.ready);
+    }
+    if (assets.length) {
+      timeout = window.setTimeout(start, 1500);
+      void Promise.allSettled(assets).then(() => {
+        if (!disposed && timeout !== undefined) start();
+      });
+    } else start();
     return () => {
+      disposed = true;
+      window.clearTimeout(timeout);
       observer.disconnect();
       view.removeEventListener("load", restore, true);
       document.fonts.removeEventListener("loadingdone", restore);
@@ -491,34 +715,94 @@ function Reader({
   function go(chapter: number, fraction = 0) {
     if (chapter < 0 || chapter >= data.chapterCount || chapter === index)
       return;
+    setSelection(undefined);
     progress.current = { chapter, fraction };
     setIndex(chapter);
+    showOnLoad.current = true;
+    save();
+  }
+  function jump(chapter: number, token?: string | null) {
+    if (chapter < 0 || chapter >= data.chapterCount) return;
+    setContentsIndex(undefined);
+    setSelection(undefined);
+    if (chapter !== index) {
+      anchor.current = token || null;
+      return go(chapter);
+    }
+    const fraction = token ? (locate(token) ?? 0) : 0;
+    progress.current = { chapter, fraction };
+    seek(true);
     save();
   }
   function turn(delta: number) {
-    if (chapter?.index !== index) return;
+    if (!viewport.current || !ready) return;
+    const page = readingPosition(viewport.current);
     const next = page.current + delta;
     if (next < 0 || next >= page.total)
       return go(index + delta, delta < 0 ? 1 : 0);
     const fraction = next / (page.total - 1);
-    setPage({ ...page, current: next });
     progress.current = { chapter: index, fraction };
-    seek(fraction);
+    seek(true, true);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(save, 600);
   }
   const lastWheel = useRef(0);
+  function scrollByPage(delta: number) {
+    const view = viewport.current;
+    if (!view || !ready) return;
+    if (paged) return turn(delta);
+    const available = horizontal
+      ? view.scrollWidth - view.clientWidth
+      : view.scrollHeight - view.clientHeight;
+    const position = horizontal ? Math.abs(view.scrollLeft) : view.scrollTop;
+    if (delta > 0 ? available - position <= 1 : position <= 1) {
+      go(index + delta, delta < 0 ? 1 : 0);
+    } else {
+      view.scrollBy({
+        left: horizontal ? sign * delta * view.clientWidth * 0.9 : 0,
+        top: horizontal ? 0 : delta * view.clientHeight * 0.9,
+        behavior: reduced ? "instant" : "smooth",
+      });
+    }
+  }
   useEffect(() => {
-    if (!paged) return;
     function key(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||
-        event.ctrlKey ||
         event.altKey ||
-        document.querySelector('[role="listbox"],dialog[open]') ||
-        (event.target as HTMLElement).closest('input,[role="combobox"]')
+        document.querySelector(
+          '[role="combobox"][aria-expanded="true"],dialog[open]',
+        ) ||
+        (event.target as HTMLElement).closest("input,textarea")
       )
         return;
+      if (event.ctrlKey || event.metaKey) {
+        if (
+          event.key.toLowerCase() === "a" &&
+          viewport.current?.contains(document.activeElement)
+        ) {
+          event.preventDefault();
+          selectChapter();
+        }
+        return;
+      }
+      if (
+        event.key === "F11" ||
+        (event.key === "Escape" &&
+          (fullScreen || windowMode.active() || layoutOpen || selection))
+      ) {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (event.key === "Escape" && selection) {
+          window.getSelection()?.removeAllRanges();
+          setSelection(undefined);
+        } else if (event.key === "Escape" && layoutOpen) setLayoutOpen(false);
+        else void windowMode.toggle();
+        return;
+      }
+      if ((event.target as HTMLElement).closest('[role="combobox"]')) return;
+      if (event.key === "Tab" && !chrome) setChrome(true);
+      if (event.shiftKey || event.isComposing) return;
       const delta = (
         {
           ArrowLeft: -sign,
@@ -529,70 +813,108 @@ function Reader({
       )[event.key];
       if (delta) {
         event.preventDefault();
-        turn(delta);
+        scrollByPage(delta);
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
   return (
-    <div className="reader">
-      <div className="row">
-        <Icon
-          label={ui.backLibrary}
-          onClick={() =>
-            run(async () => {
-              await save();
-              close();
-            })
-          }
-        >
-          <ArrowLeft20Regular />
-        </Icon>
-        <h2 className="grow ellipsis">{data.metadata.title}</h2>
-        {term && (
+    <motion.div
+      className="reader"
+      data-fullscreen={fullScreen}
+      data-chrome={chrome}
+      onPointerMove={(event) => {
+        if (event.pointerType !== "mouse" || event.buttons || chrome) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.clientY - rect.top < 16 || rect.bottom - event.clientY < 16)
+          setChrome(true);
+      }}
+      initial={reduced ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
+    >
+      <div className="readerTop" inert={!chrome}>
+        <div className="row">
           <Icon
-            label={ui.lookup}
+            label={ui.backLibrary}
             onClick={() =>
-              define(term, /\p{Script=Han}/u.test(term) ? "zh-zh" : "en-zh")
+              run(async () => {
+                await save();
+                if (fullScreen || windowMode.active()) {
+                  if (window.desktop) window.desktop.setFullScreen(false);
+                  else await windowMode.toggle();
+                }
+                close();
+              })
             }
           >
-            <Search20Regular />
+            <ArrowLeft20Regular />
           </Icon>
-        )}
-        <Choice
-          aria-label={ui.chapter}
-          value={index}
-          onValueChange={(next) => go(Number(next))}
+          <h2 className="ellipsis" title={data.metadata.title}>
+            {data.metadata.title}
+          </h2>
+          <span className="grow ellipsis readerChapterTitle">
+            {data.toc.find((entry) => entry.chapter === index)?.title ||
+              format(ui.chapterNumber, index + 1)}
+          </span>
+          <Button
+            className="readerChapter"
+            aria-label={ui.contents}
+            title={ui.contents}
+            onClick={openContents}
+          >
+            <TextBulletListLtr20Regular />
+            {ui.contents}
+          </Button>
+          <Icon
+            label={ui.reader}
+            controls="reader-layout"
+            active={layoutOpen}
+            onClick={() => {
+              setLayoutOpen(!layoutOpen);
+              setSelection(undefined);
+            }}
+          >
+            <Options20Regular />
+          </Icon>
+          <Icon
+            label={fullScreen ? ui.exitReading : ui.fullReading}
+            onClick={windowMode.toggle}
+          >
+            {fullScreen ? (
+              <FullScreenMinimize20Regular />
+            ) : (
+              <FullScreenMaximize20Regular />
+            )}
+          </Icon>
+        </div>
+        <LayoutPanel
+          id="reader-layout"
+          open={layoutOpen}
+          close={() => setLayoutOpen(false)}
         >
-          {Array.from({ length: data.chapterCount }, (_, i) => (
-            <option key={i} value={i}>
-              {data.toc.find((t) => t.chapter === i)?.title ||
-                format(ui.chapterNumber, i + 1)}
-            </option>
-          ))}
-        </Choice>
-        <Icon
-          label={ui.vertical}
-          active={vertical}
-          onClick={() => run(() => patch({ readerVertical: !vertical }))}
-        >
-          <TextDirectionVertical20Regular />
-        </Icon>
-        <Icon
-          label={ui.reader}
-          active={layoutOpen}
-          onClick={() => setLayoutOpen(!layoutOpen)}
-        >
-          <Options20Regular />
-        </Icon>
+          <ReadingOptions
+            settings={settings}
+            update={(change) => run(() => patch(change))}
+          />
+          <ReaderFont
+            value={settings.readerFont}
+            change={(readerFont) => patch({ readerFont })}
+            notify={notify}
+            run={run}
+          />
+        </LayoutPanel>
       </div>
-      <LayoutPanel open={layoutOpen}>
-        <ReadingOptions
-          settings={settings}
-          update={(change) => run(() => patch(change))}
+      {contentsIndex !== undefined && (
+        <Contents
+          entries={data.toc}
+          active={contentsIndex}
+          count={data.chapterCount}
+          jump={(entry) => jump(entry.chapter, entry.anchor)}
+          close={() => setContentsIndex(undefined)}
         />
-      </LayoutPanel>
+      )}
       <div
         className="readerPaper panel"
         data-paper={settings.readerTheme}
@@ -602,13 +924,58 @@ function Reader({
           backgroundImage: image ? `url("${image}")` : undefined,
         }}
       >
+        {!ready && <span className="readerLoading">{ui.loading}</span>}
         <div
           ref={viewport}
           key={`${index}:${mode}:${vertical}`}
+          data-ready={ready}
           className="prose"
           tabIndex={0}
+          onMouseDown={() => setSelection(undefined)}
           onMouseUp={selectWord}
           onKeyUp={selectWord}
+          onKeyDown={(event) => {
+            if (event.key === "Enter")
+              (event.target as HTMLElement)
+                .closest("a[role=link]")
+                ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          }}
+          onTouchStart={(event) => {
+            const touch = event.touches[0];
+            const view = event.currentTarget;
+            const distance = horizontal
+              ? view.scrollWidth - view.clientWidth
+              : view.scrollHeight - view.clientHeight;
+            const position = horizontal
+              ? Math.abs(view.scrollLeft)
+              : view.scrollTop;
+            swipe.current =
+              event.touches.length === 1
+                ? {
+                    x: touch.clientX,
+                    y: touch.clientY,
+                    first: position <= 1,
+                    last: distance - position <= 1,
+                  }
+                : null;
+            setSelection(undefined);
+          }}
+          onTouchEnd={(event) => {
+            if (!window.getSelection()?.isCollapsed) return selectWord();
+            const start = swipe.current;
+            swipe.current = null;
+            if (!start) return;
+            const touch = event.changedTouches[0];
+            const dx = start.x - touch.clientX;
+            const dy = start.y - touch.clientY;
+            const offset = horizontal ? sign * dx : dy;
+            if (
+              Math.abs(offset) <= Math.max(38, Math.abs(horizontal ? dy : dx))
+            )
+              return;
+            if (paged || (offset > 0 ? start.last : start.first))
+              scrollByPage(Math.sign(offset));
+          }}
           data-vertical={vertical}
           data-mode={mode}
           style={{
@@ -616,60 +983,142 @@ function Reader({
             lineHeight: settings.readerLineHeightTenths / 10,
           }}
           onWheel={(event) => {
-            if (
-              !paged ||
-              event.ctrlKey ||
-              performance.now() - lastWheel.current < 280
-            )
-              return;
+            if (event.ctrlKey || event.shiftKey || !ready) return;
+            if (fullScreen && chrome && !layoutOpen) setChrome(false);
             const delta =
               Math.abs(event.deltaY) > Math.abs(event.deltaX)
                 ? event.deltaY
                 : sign * event.deltaX;
             if (Math.abs(delta) < 4) return;
-            lastWheel.current = performance.now();
-            turn(Math.sign(delta));
+            const now = performance.now();
+            if (paged) {
+              if (now - lastWheel.current < 280) return;
+              lastWheel.current = now;
+              turn(Math.sign(delta));
+            } else {
+              const view = event.currentTarget;
+              const distance = horizontal
+                ? view.scrollWidth - view.clientWidth
+                : view.scrollHeight - view.clientHeight;
+              const position = horizontal
+                ? Math.abs(view.scrollLeft)
+                : view.scrollTop;
+              const edge = delta > 0 ? distance - position <= 1 : position <= 1;
+              if (edge && now - lastBoundary.current > 350)
+                scrollByPage(Math.sign(delta));
+              lastBoundary.current = now;
+            }
           }}
           onClick={(event) => {
-            if (
-              !paged ||
-              !window.getSelection()?.isCollapsed ||
-              (event.target as HTMLElement).closest("details,a,img")
-            )
+            if (!window.getSelection()?.isCollapsed) return;
+            const element = event.target as HTMLElement;
+            const link = element.closest<HTMLAnchorElement>("a[role=link]");
+            if (link) {
+              const match = /^(?:\/reader\/chapter\/(\d+))?(?:#(.*))?$/.exec(
+                link.title,
+              );
+              if (match) jump(match[1] ? Number(match[1]) : index, match[2]);
               return;
+            }
+            if (element.closest("details,a")) return;
             const rect = event.currentTarget.getBoundingClientRect();
             const fraction = (event.clientX - rect.left) / rect.width;
             if (fraction < 0.3 || fraction > 0.7)
-              turn(fraction < 0.3 ? -sign : sign);
+              scrollByPage(fraction < 0.3 ? -sign : sign);
+            else {
+              setLayoutOpen(false);
+              setChrome(!chrome);
+            }
           }}
           onScroll={(e) => {
             const v = e.currentTarget;
-            if (
-              paged ||
-              chapter?.index !== index ||
-              progress.current.chapter !== index
-            )
-              return;
+            setSelection(undefined);
+            if (paged || !ready || progress.current.chapter !== index) return;
+            const offset = horizontal ? Math.abs(v.scrollLeft) : v.scrollTop;
+            if (Math.abs(offset - restored.current) < 1) return;
+            restored.current = NaN;
+            const distance = horizontal
+              ? v.scrollWidth - v.clientWidth
+              : v.scrollHeight - v.clientHeight;
+            const fraction = Math.min(
+              1,
+              Math.max(0, offset / Math.max(1, distance)),
+            );
+            const position = measurePosition(v, mode, vertical, fraction);
             progress.current = {
               chapter: index,
-              fraction: horizontal
-                ? Math.abs(v.scrollLeft) /
-                  Math.max(1, v.scrollWidth - v.clientWidth)
-                : v.scrollTop / Math.max(1, v.scrollHeight - v.clientHeight),
+              fraction,
+              anchor: position.anchor,
             };
+            hint.current?.(position, true);
             clearTimeout(timer.current);
             timer.current = window.setTimeout(save, 600);
           }}
-          dangerouslySetInnerHTML={{
-            __html: chapter?.index === index ? chapter.html : ui.loading,
-          }}
+          dangerouslySetInnerHTML={content}
         />
+        <TouchLoupe
+          key={`loupe:${index}:${mode}:${vertical}`}
+          viewport={viewport}
+          vertical={vertical}
+        />
+        {selection && !lookup && (
+          <div
+            className="readerSelection row"
+            style={selection}
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            <Button
+              className="flat"
+              onClick={() =>
+                run(async () => {
+                  await navigator.clipboard.writeText(term);
+                  window.getSelection()?.removeAllRanges();
+                  setSelection(undefined);
+                })
+              }
+            >
+              {ui.copy}
+            </Button>
+            <Button className="flat" onClick={selectChapter}>
+              {ui.selectAll}
+            </Button>
+            <Button
+              className="flat"
+              disabled={!term.trim()}
+              onClick={() =>
+                define(
+                  term.trim().slice(0, 4000),
+                  lookupDirection(term, data.metadata.language ?? ""),
+                )
+              }
+            >
+              {ui.lookup}
+            </Button>
+          </div>
+        )}
       </div>
-      <div className="row center">
-        {lookup && (
+      {lookup &&
+        (manage ? (
           <Modal
-            title={lookup.query || term}
-            close={() => setLookup(undefined)}
+            key="packs"
+            title={ui.managePacks}
+            close={() => setManage(false)}
+          >
+            <Dictionary
+              run={run}
+              notify={notify}
+              manageOnly
+              initialKind={direction}
+            />
+          </Modal>
+        ) : (
+          <Modal
+            key="definitions"
+            title={lookup.query || term.slice(0, 48)}
+            close={() => {
+              lookupRequest.current++;
+              setLookup(undefined);
+            }}
           >
             <div className="lookupDirections">
               {Object.entries({
@@ -680,55 +1129,37 @@ function Reader({
                 "zh-en": ui.zhEn,
                 "zh-fr": ui.zhFr,
               }).map(([kind, name]) => (
-                <Button key={kind} onClick={() => define(term, kind)}>
+                <Button
+                  key={kind}
+                  className={kind === direction ? "primary" : ""}
+                  onClick={() => define(lookup.query || term, kind)}
+                >
                   {name}
                 </Button>
               ))}
             </div>
             <Definitions result={lookup} />
+            {lookup.suggestions?.map((word) => (
+              <Button key={word} onClick={() => define(word, direction)}>
+                {word}
+              </Button>
+            ))}
+            <Button className="flat" onClick={() => setManage(true)}>
+              {ui.managePacks}
+            </Button>
           </Modal>
-        )}
-        <Icon
-          label={ui.previous}
-          disabled={!index}
-          onClick={() => go(index - 1)}
-        >
-          <ChevronLeft20Regular />
-        </Icon>
-        {index + 1} / {data.chapterCount}
-        <Icon
-          label={ui.next}
-          disabled={index + 1 >= data.chapterCount}
-          onClick={() => go(index + 1)}
-        >
-          <ChevronRight20Regular />
-        </Icon>
-        {paged && (
-          <div className="row pageSteps" dir={vertical ? "rtl" : "ltr"}>
-            <Icon
-              label={ui.prevPage}
-              disabled={!index && !page.current}
-              onClick={() => turn(-1)}
-            >
-              {vertical ? <ChevronRight20Regular /> : <ChevronLeft20Regular />}
-            </Icon>
-            <span dir="ltr">
-              {page.current + 1} / {page.total}
-            </span>
-            <Icon
-              label={ui.nextPage}
-              disabled={
-                index === data.chapterCount - 1 &&
-                page.current === page.total - 1
-              }
-              onClick={() => turn(1)}
-            >
-              {vertical ? <ChevronLeft20Regular /> : <ChevronRight20Regular />}
-            </Icon>
-          </div>
-        )}
-      </div>
-    </div>
+        ))}
+      <ReadingProgress
+        key={index}
+        ref={hint}
+        chapter={index}
+        count={data.chapterCount}
+        vertical={vertical}
+        chrome={chrome}
+        go={go}
+        turn={scrollByPage}
+      />
+    </motion.div>
   );
 }
 type Pack = {
@@ -762,7 +1193,12 @@ function Definitions({ result }: { result: Lookup }) {
     </div>
   );
 }
-export function Dictionary({ notify, run }: Feedback) {
+export function Dictionary({
+  notify,
+  run,
+  manageOnly = false,
+  initialKind = "en-zh",
+}: Feedback & { manageOnly?: boolean; initialKind?: string }) {
   const ui = useStrings();
   const directions: Record<string, string> = {
     "en-zh": ui.enZh,
@@ -777,7 +1213,7 @@ export function Dictionary({ notify, run }: Feedback) {
     directions[p.kind.toLowerCase().replace("_", "-")] ||
     ui.dictionary;
   const [packs, reload] = useData<Pack[]>("dictionaries", notify);
-  const [kind, setKind] = useState("en-zh"),
+  const [kind, setKind] = useState(initialKind),
     [term, setTerm] = useState(""),
     [result, set] = useState<Lookup>();
   function lookup(word: string) {
@@ -794,7 +1230,7 @@ export function Dictionary({ notify, run }: Feedback) {
   }
   return (
     <>
-      <h1>{ui.dictionary}</h1>
+      {!manageOnly && <h1>{ui.dictionary}</h1>}
       <form
         className="row panel"
         onSubmit={(e) => {
@@ -816,17 +1252,21 @@ export function Dictionary({ notify, run }: Feedback) {
             </option>
           ))}
         </Choice>
-        <HaloInput
-          autoFocus
-          placeholder={ui.lookupHint}
-          shellClassName="grow"
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-        />
-        <Button className="primary">
-          <Search20Regular />
-          {ui.lookup}
-        </Button>
+        {!manageOnly && (
+          <>
+            <HaloInput
+              autoFocus
+              placeholder={ui.lookupHint}
+              shellClassName="grow"
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+            <Button className="primary">
+              <Search20Regular />
+              {ui.lookup}
+            </Button>
+          </>
+        )}
       </form>
       {result && (
         <HaloCard padding="none" interactive={false} className="panel">
@@ -840,7 +1280,7 @@ export function Dictionary({ notify, run }: Feedback) {
         </HaloCard>
       )}
       <div className="row">
-        <h2 className="grow">{ui.managePacks}</h2>
+        {!manageOnly && <h2 className="grow">{ui.managePacks}</h2>}
         <Button
           onClick={() =>
             run(async () => {

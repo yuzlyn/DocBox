@@ -270,15 +270,11 @@ function App() {
           name,
           'url("' + fileUrl(health.dataDir + "/fonts/" + file) + '")',
         );
-        font
-          .load()
-          .then(() => {
-            if (live) {
-              document.fonts.add(font);
-              loaded.push(font);
-            }
-          })
-          .catch(() => notify(ui.fontError));
+        document.fonts.add(font);
+        loaded.push(font);
+        font.load().catch(() => {
+          if (live) notify(ui.fontError);
+        });
       }
     }
     return () => {
@@ -295,7 +291,15 @@ function App() {
   }, [message]);
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (dialog || edit || busy || !ready || !e.ctrlKey) return;
+      if (
+        dialog ||
+        edit ||
+        busy ||
+        !ready ||
+        !e.ctrlKey ||
+        document.querySelector('.reader[data-fullscreen="true"],dialog[open]')
+      )
+        return;
       if (e.key === "n" && isNotes) {
         e.preventDefault();
         setDialog("create");

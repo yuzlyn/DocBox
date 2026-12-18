@@ -1,5 +1,28 @@
 import { useEffect, type RefObject } from "react";
 
+export function manuscriptHtml(html: string) {
+  const body = document.createElement("div");
+  body.innerHTML = html;
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  const nodes: Node[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const parent = node.parentElement!;
+    if (parent.closest("pre, table, .katex")) continue;
+    const fragment = document.createDocumentFragment();
+    for (const { segment } of segmenter.segment(node.textContent ?? "")) {
+      if (segment === "\n") continue;
+      const glyph = document.createElement("span");
+      glyph.className = "glyph";
+      glyph.textContent = segment;
+      fragment.append(glyph);
+    }
+    parent.replaceChild(fragment, node);
+  }
+  return body.innerHTML;
+}
+
 export function verticalPages(paper: HTMLElement) {
   const stack = document.createElement("div");
   stack.className = "printStack";

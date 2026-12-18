@@ -25,9 +25,8 @@ class NoteExportManager {
         format: NoteExportFormat,
         /** 名片（含位置、字段、头像）；null 表示不附名片。 */
         card: ExportCard?,
-        /** 书写辅助线：只有 PDF／图片吃得到，这里接受参数是为了界面兼容。 */
-        @Suppress("UNUSED_PARAMETER") guide: WritingGuide = WritingGuide.NONE,
-        @Suppress("UNUSED_PARAMETER") vertical: Boolean = false
+        guide: WritingGuide = WritingGuide.NONE,
+        vertical: Boolean = false
     ): ExportResult = when (format) {
         NoteExportFormat.MARKDOWN ->
             ExportResult(buildMarkdown(title, body, card).toByteArray(Charsets.UTF_8))
@@ -36,7 +35,7 @@ class NoteExportManager {
             ExportResult(buildPlainText(title, body, card).toByteArray(Charsets.UTF_8))
 
         NoteExportFormat.WORD ->
-            ExportResult(DocxWriter.build(buildBlocks(title, body, card)))
+            ExportResult(DocxWriter.build(buildBlocks(title, body, card), guide, vertical))
 
         NoteExportFormat.PDF, NoteExportFormat.IMAGE ->
             throw UnsupportedOperationException(

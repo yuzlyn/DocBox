@@ -3,6 +3,16 @@ const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 test.use({ locale: "zh-TW" });
 const server = "http://127.0.0.1:8765/api/**";
+async function verticalReading(page: Page) {
+  const settings = button(page, "閱讀設定");
+  await settings.click();
+  await page
+    .locator("#reader-layout")
+    .getByRole("switch", { name: "直排" })
+    .click();
+  await settings.click();
+  await expect(page.locator(".layoutPanel")).toHaveCount(0);
+}
 test("the sidebar profile opens separately and saves changes across restarts", async ({
   page,
 }) => {
@@ -68,10 +78,15 @@ test("fullscreen keeps all footer tools active and restores the editor", async (
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   expect((await page.locator(".editor").boundingBox())!.y).toBe(0);
   expect((await footer.boundingBox())!.height).toBe(height);
+  const writingBounds = await page.locator("textarea").boundingBox();
   await button(page, "本篇排版").click();
   await expect(page.locator(".layoutPanel")).toBeVisible();
-  await button(page, "本篇排版").click();
-  await button(page, "直排").click();
+  await page.getByLabel("書寫方向").click();
+  expect(await page.locator("textarea").boundingBox()).toEqual(writingBounds);
+  await page.getByRole("option", { name: "直排" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".layoutPanel")).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await button(page, "分欄預覽").click();
   await expect(page.locator(".prose")).toHaveCSS("writing-mode", "vertical-rl");
   const closing = sampleTransition();
@@ -113,6 +128,18 @@ test("one title bar and one compact footer leave the window to the note", async 
     const writing = (await field.boundingBox())!;
     expect(writing.y).toBeLessThanOrEqual(64);
     expect(writing.height).toBeGreaterThanOrEqual(size.height - 110);
+    await button(page, "本篇排版").click();
+    const panel = page.locator(".layoutPanel");
+    await expect(panel).toBeVisible();
+    expect(await field.boundingBox()).toEqual(writing);
+    const overlay = (await panel.boundingBox())!;
+    expect(overlay.y).toBeLessThan(writing.y + writing.height);
+    expect(overlay.y + overlay.height).toBeCloseTo(
+      (await page.locator(".status").boundingBox())!.y,
+      0,
+    );
+    await field.click({ position: { x: 15, y: 10 } });
+    await expect(panel).toHaveCount(0);
     for (const selector of [".editorHead", ".format", ".status"]) {
       expect(
         await page
@@ -124,7 +151,8 @@ test("one title bar and one compact footer leave the window to the note", async 
     expect((await button(page, "匯出").boundingBox())!.y).toBeLessThan(
       writing.y,
     );
-    for (const name of ["粗體", "直排", "本篇排版", "分欄預覽", "專注寫作"]) {
+    await expect(button(page, "直排")).toHaveCount(0);
+    for (const name of ["粗體", "本篇排版", "分欄預覽", "專注寫作"]) {
       expect((await button(page, name).boundingBox())!.y).toBeGreaterThan(
         writing.y + writing.height,
       );
@@ -183,15 +211,372 @@ test("vertical writing, guides, wrapping, Markdown and note overrides survive re
     )
     .toBeLessThan(0);
   await button(page, "專注寫作").click();
+  await expect(button(page, "專注寫作")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.keyboard.press("Escape");
-  await expect(button(page, "本篇排版")).toBeVisible();
-  await button(page, "直排").click();
+  await expect(button(page, "專注寫作")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await button(page, "本篇排版").click();
+  await page.getByLabel("書寫方向").click();
+  await page.getByRole("option", { name: "橫排" }).click();
+  await button(page, "本篇排版").click();
   await button(page, "返回筆記").click();
   await page.reload();
   await button(page, "本週待辦事項").click();
   await expect(field).toHaveCSS("writing-mode", "horizontal-tb");
   await expect(field).toHaveCSS("background-image", /svg/);
   await expect(field).toHaveValue(text);
+});
+
+test("saved page is visible on the first frame after a normal or immediate exit", async ({
+  page,
+}) => {
+  const { calls } = await mock(page);
+  await page.route("**/api/books/chapter?*", (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { ok: true, data: { html: "<p>山川與湖海。</p>".repeat(250) } },
+    }),
+  );
+  const view = page.locator(".reader .prose[data-ready=true]");
+  const pages = page.locator(".pageSteps span");
+  await button(page, "書庫").click();
+  await button(page, "書名").click();
+  await view.waitFor();
+  await page.keyboard.press("PageDown");
+  await page.keyboard.press("PageDown");
+  await expect(pages).toHaveText(/^頁碼 3 \/ /);
+  await button(page, "返回書庫").click();
+  await expect(page.locator(".books")).toBeVisible();
+  const write = calls
+    .filter((call) => call.path === "books/progress" && call.method === "PUT")
+    .at(-1)!;
+  expect(write.body.anchor).toMatch(/^docbox:paged:ltr:3:/);
+  await button(page, "書名").click();
+  await expect(pages).toHaveText(/^頁碼 3 \/ /);
+  expect(
+    await view.evaluate((element) => element.scrollLeft / element.clientWidth),
+  ).toBeCloseTo(2, 2);
+  await page.keyboard.press("PageDown");
+  await expect(pages).toHaveText(/^頁碼 4 \/ /);
+  await page.reload();
+  await button(page, "書庫").click();
+  await button(page, "書名").click();
+  await expect(pages).toHaveText(/^頁碼 4 \/ /);
+  expect(
+    await view.evaluate((element) => element.scrollLeft / element.clientWidth),
+  ).toBeCloseTo(3, 2);
+  await expect(page.locator(".readingProgress")).toHaveCSS("opacity", "0");
+});
+
+test("resuming waits for delayed illustrations and never shows a preliminary scroll location", async ({
+  page,
+}) => {
+  await mock(page);
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  let finish!: () => void;
+  const image = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route("**/api/books/resource?*", async (route) => {
+    await image;
+    await route.fulfill({
+      headers,
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="500"/>',
+    });
+  });
+  await page.route("**/api/books/progress?*", (route) =>
+    route.fulfill({
+      headers,
+      json: { ok: true, data: { progress: { chapter: 1, fraction: 0.57 } } },
+    }),
+  );
+  await page.route("**/api/books/chapter?*", (route) =>
+    route.fulfill({
+      headers,
+      json: {
+        ok: true,
+        data: {
+          html:
+            '<img src="/reader/raw/eA">'.repeat(5) + "<p>正文</p>".repeat(100),
+        },
+      },
+    }),
+  );
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({
+      headers,
+      json: { ok: true, data: { readerMode: "scroll-v" } },
+    }),
+  );
+  await page.reload();
+  await button(page, "書庫").click();
+  await button(page, "書名").click();
+  const view = page.locator(".reader .prose");
+  await expect(view.locator("img")).toHaveCount(5);
+  await expect(view).toHaveCSS("opacity", "0");
+  await expect(view).toHaveAttribute("data-ready", "false");
+  finish();
+  await expect(view).toHaveAttribute("data-ready", "true");
+  const offsets = await view.evaluate(async (element) => {
+    const samples = [];
+    for (let frame = 0; frame < 12; frame++) {
+      samples.push(
+        element.scrollTop / (element.scrollHeight - element.clientHeight),
+      );
+      await new Promise(requestAnimationFrame);
+    }
+    return samples;
+  });
+  expect(new Set(offsets).size).toBe(1);
+  expect(offsets[0]).toBeCloseTo(0.57, 3);
+  await expect(page.locator(".readingProgress")).toHaveCSS("opacity", "0");
+});
+
+test("reader fullscreen overlays, page progress, settings and exit", async ({
+  page,
+}) => {
+  await mock(page);
+  await page.route("**/api/books/chapter?*", (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { ok: true, data: { html: "<p>山川與湖海。</p>".repeat(230) } },
+    }),
+  );
+  await button(page, "書庫").click();
+  await button(page, "書名").click();
+  const view = page.locator('.reader .prose[data-ready="true"]');
+  const hint = page.getByRole("progressbar", { name: "閱讀進度" });
+  await expect(view).toBeVisible();
+  await expect(hint).toHaveCSS("opacity", "0");
+  await button(page, "全螢幕閱讀").click();
+  await expect(page.locator("header")).toBeHidden();
+  await expect(page.locator("aside")).toBeHidden();
+  await expect(page.locator(".readerTop")).toHaveCSS("opacity", "0");
+  await expect(page.locator(".readerPaper")).toHaveCSS("height", "880px");
+  await expect(hint).toHaveCSS("opacity", "0");
+  await page.keyboard.press("PageDown");
+  await expect(hint).toHaveCSS("opacity", "1");
+  await expect(page.locator(".readingTrack")).toHaveCSS("height", "2px");
+  expect(Number(await hint.getAttribute("aria-valuenow"))).toBeGreaterThan(0);
+  await expect(page.locator(".pageSteps span")).toHaveText(/^頁碼 2 \/ \d+$/);
+  await expect(page.locator(".readerBottom")).toHaveCSS("opacity", "1");
+  await expect(hint).toHaveCSS("opacity", "0");
+  await expect(page.locator(".readerBottom")).toHaveCSS("opacity", "0");
+  const before = await view.boundingBox();
+  await view.click();
+  await expect(page.locator(".readerBottom")).toHaveCSS("opacity", "1");
+  await button(page, "閱讀設定").click();
+  await expect(button(page, "匯入字體")).toBeVisible();
+  await expect(page.getByLabel("閱讀字體", { exact: true })).toBeVisible();
+  expect(await view.boundingBox()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await button(page, "退出全螢幕").click();
+  await expect(page.locator("header")).toBeVisible();
+  await page.keyboard.press("F11");
+  await expect(page.locator("header")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("header")).toBeVisible();
+  await expect(page.locator("aside")).toBeVisible();
+});
+
+test("scrolling a long book shows viewport pages and moves the chapter bar independently of book progress", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 760, height: 540 });
+  await mock(page);
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  await page.route("**/api/books/meta?*", (route) =>
+    route.fulfill({
+      headers,
+      json: {
+        ok: true,
+        data: {
+          metadata: { title: "書名".repeat(60) },
+          chapterCount: 300,
+          toc: [{ chapter: 1, title: "章節標題".repeat(40) }],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/books/chapter?*", (route) =>
+    route.fulfill({
+      headers,
+      json: { ok: true, data: { html: "<p>山川與湖海。</p>".repeat(200) } },
+    }),
+  );
+  await button(page, "書庫").click();
+  await button(page, "書名").click();
+  const body = page.locator(".reader .prose[data-ready=true]");
+  await body.waitFor();
+  const bounds = await body.boundingBox();
+  await expect(button(page, "直排")).toHaveCount(0);
+  await button(page, "閱讀設定").click();
+  await page.getByLabel("翻頁方式").click();
+  expect(await body.boundingBox()).toEqual(bounds);
+  await page.getByRole("option", { name: "上下捲動" }).click();
+  await button(page, "閱讀設定").click();
+  await expect(page.locator(".layoutPanel")).toHaveCount(0);
+  const view = page.locator(
+    ".reader .prose[data-ready=true][data-mode=scroll-v]",
+  );
+  const pages = page.locator(".pageSteps span");
+  const percent = page.locator(".readerPercent");
+  const hint = page.locator(".readingProgress");
+  const totalPages = () =>
+    view.evaluate((element) =>
+      Math.ceil((element.scrollHeight - 1) / element.clientHeight),
+    );
+  const total = await totalPages();
+  expect(total).toBeGreaterThan(10);
+  await expect(pages).toHaveText(`頁碼 1 / ${total}`);
+  await expect(page.locator(".chapterSteps span")).toHaveText("章節 2 / 300");
+  await expect(button(page, "目錄")).toHaveText("目錄");
+  for (const selector of [".readerTop > .row", ".readerBottom"]) {
+    expect(
+      await page
+        .locator(selector)
+        .evaluate((row) => row.scrollWidth <= row.clientWidth),
+    ).toBe(true);
+  }
+  await view.hover();
+  await page.mouse.wheel(0, 240);
+  await expect(hint).toHaveCSS("opacity", "1");
+  await expect(pages).toHaveText(`頁碼 2 / ${total}`);
+  await view.evaluate(
+    (element) =>
+      (element.scrollTop = (element.scrollHeight - element.clientHeight) * 0.6),
+  );
+  await expect(percent).toContainText("本章 60%");
+  await expect(percent).toContainText("全書約 0.5%");
+  await expect
+    .poll(() =>
+      page
+        .locator(".readingFill")
+        .evaluate(
+          (fill) =>
+            fill.getBoundingClientRect().width /
+            fill.parentElement!.getBoundingClientRect().width,
+        ),
+    )
+    .toBeCloseTo(0.6, 2);
+  await page.setViewportSize({ width: 1250, height: 900 });
+  await expect.poll(totalPages).toBeLessThan(total);
+  const resized = await totalPages();
+  await expect(percent).toContainText("本章 60%");
+  await view.evaluate((element) => (element.scrollTop = element.scrollHeight));
+  await expect(pages).toHaveText(`頁碼 ${resized} / ${resized}`);
+  await expect(percent).toContainText("本章 100%");
+  await button(page, "下一章").click();
+  await expect(pages).toHaveText(`頁碼 1 / ${resized}`);
+  await expect(percent).toContainText("本章 0%");
+  await expect(percent).toContainText("全書約 0.7%");
+});
+
+test("book links and nested contents target actual anchors without exposing untrusted markup", async ({
+  page,
+}) => {
+  await mock(page);
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  await page.route("**/api/books/meta?*", (route) =>
+    route.fulfill({
+      headers,
+      json: {
+        ok: true,
+        data: {
+          metadata: { title: "書名" },
+          chapterCount: 2,
+          toc: [
+            { chapter: 0, title: "卷一" },
+            { chapter: 0, title: "風", depth: 1, anchor: "wind" },
+            { chapter: 1, title: "卷二" },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/books/chapter?*", (route) =>
+    route.fulfill({
+      headers,
+      json: {
+        ok: true,
+        data: {
+          html:
+            '<a href="/reader/chapter/0#wind">風起</a><a href="https://example.com">網頁</a>' +
+            "<p>前文</p>".repeat(90) +
+            '<h2 id="wind">風</h2>' +
+            "<p>後文</p>".repeat(90),
+        },
+      },
+    }),
+  );
+  await button(page, "書庫").click();
+  await button(page, "書名").click();
+  const view = page.locator(".reader .prose");
+  await page.getByRole("link", { name: "風起" }).click();
+  await expect(view.locator("[data-book-anchor=wind]")).toBeInViewport();
+  await expect(view.locator("[id],a[href]")).toHaveCount(0);
+  await button(page, "目錄").click();
+  const active = page.locator('.readerContents [aria-current="location"]');
+  await expect(active).toHaveText("風");
+  const parent = (await button(page, "卷一").boundingBox())!;
+  expect((await button(page, "風").boundingBox())!.y).toBeGreaterThan(
+    parent.y + parent.height,
+  );
+  await button(page, "卷一").click();
+  await expect.poll(() => view.evaluate((el) => el.scrollLeft)).toBe(0);
+  await button(page, "目錄").click();
+  await expect(active).toHaveText("卷一");
+  await button(page, "風").click();
+  await expect(view.locator("[data-book-anchor=wind]")).toBeInViewport();
+});
+
+test("touch long press magnifies text, permits lookup and manages dictionaries", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mock(page);
+  await button(page, "書庫").click();
+  await button(page, "書名").click();
+  const view = page.locator(".reader .prose");
+  for (const vertical of [false, true]) {
+    if (vertical) await verticalReading(page);
+    await expect(view).toHaveAttribute("data-vertical", String(vertical));
+    await view.locator("h1").evaluate((title) => {
+      const range = document.createRange();
+      range.setStart(title.firstChild!, 0);
+      range.setEnd(title.firstChild!, 1);
+      const box = range.getBoundingClientRect();
+      const touch = new Touch({
+        identifier: 0,
+        target: title,
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      });
+      title.dispatchEvent(
+        new TouchEvent("touchstart", { touches: [touch], bubbles: true }),
+      );
+    });
+    await expect(page.locator(".readerLoupe")).toHaveText("第");
+    await view.evaluate((element) =>
+      element.dispatchEvent(new TouchEvent("touchend", { bubbles: true })),
+    );
+    await expect(page.locator(".readerLoupe")).toHaveCount(0);
+    await expect(button(page, "複製")).toBeVisible();
+    await button(page, "全選").click();
+    await button(page, "查詢").click();
+    await expect(page.locator("dialog .definitions")).toContainText("蘋果");
+    await button(page, "詞庫管理").click();
+    await expect(page.getByRole("dialog", { name: "詞庫管理" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog .definitions")).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("paginated and scrolling books resume in vertical writing", async ({
@@ -214,7 +599,7 @@ test("paginated and scrolling books resume in vertical writing", async ({
   await expect
     .poll(() => view.evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(0);
-  await button(page, "直排").click();
+  await verticalReading(page);
   await expect(view).toHaveCSS("writing-mode", "vertical-rl");
   await page.keyboard.press("ArrowLeft");
   await expect
@@ -224,9 +609,23 @@ test("paginated and scrolling books resume in vertical writing", async ({
   await page.getByLabel("翻頁方式").click();
   await page.getByRole("option", { name: "左右捲動" }).click();
   await expect(view).toHaveCSS("overflow-x", "auto");
+  await button(page, "閱讀設定").click();
+  const hint = page.locator(".readingProgress");
+  await expect(hint).toHaveCSS("opacity", "0");
+  const previous = Number(await hint.getAttribute("aria-valuenow"));
+  await view.hover();
+  await page.mouse.wheel(0, 170);
+  await expect(hint).toHaveCSS("opacity", "1");
+  await expect(hint).toHaveAttribute("data-vertical", "true");
+  expect(Number(await hint.getAttribute("aria-valuenow"))).toBeGreaterThan(
+    previous,
+  );
+  await expect(page.locator(".pageSteps span")).toHaveText(/^頁碼 \d+ \/ \d+$/);
+  await expect(hint).toHaveCSS("opacity", "0");
   await expect
     .poll(() => view.evaluate((element) => element.scrollLeft))
     .toBeLessThan(0);
+  const savedLeft = await view.evaluate((element) => element.scrollLeft);
   await button(page, "返回書庫").click();
   await expect(page.locator(".books")).toBeVisible();
   expect(
@@ -234,6 +633,9 @@ test("paginated and scrolling books resume in vertical writing", async ({
       .filter((call) => call.path === "books/progress" && call.method === "PUT")
       .at(-1)?.body.fraction,
   ).toBeGreaterThan(0);
+  await button(page, "書名").click();
+  await expect(view).toHaveAttribute("data-ready", "true");
+  expect(await view.evaluate((element) => element.scrollLeft)).toBe(savedLeft);
 });
 test("isolated sample, edit, preview, persistence, search and compact navigation", async ({
   page: p,
@@ -285,6 +687,7 @@ async function mock(p: Page) {
     id: string | null;
   }[] = [];
   let fail = true;
+  let progress = { chapter: 1, fraction: 0 };
   await p.route(server, async (r) => {
     const req = r.request(),
       url = new URL(req.url()),
@@ -298,6 +701,7 @@ async function mock(p: Page) {
     };
     if (method === "OPTIONS") return r.fulfill({ headers, status: 204 });
     calls.push({ path, method, body, id: url.searchParams.get("id") });
+    if (path === "books/progress" && method === "PUT") progress = body;
     const responses: Record<string, unknown> = {
       health: { version: "test", dataDir: "D:", notesDir: "E:" },
       settings: method === "PATCH" ? body : {},
@@ -316,7 +720,7 @@ async function mock(p: Page) {
         folders: [],
       },
       "books/meta": { metadata: { title: "書名" }, chapterCount: 2, toc: [] },
-      "books/progress": { progress: { chapter: 1, fraction: 0 } },
+      "books/progress": { progress },
       "books/chapter": {
         html:
           "<h1>第" +
@@ -407,6 +811,18 @@ test("reader resumes and records chapter, lookup and stats", async ({
   await button(p, "書庫").click();
   await button(p, "書名").click();
   await expect(p.locator(".prose")).toHaveText("第1章");
+  await expect(p.locator(".reader .prose")).toHaveCSS("animation-name", "fade");
+  await p.locator(".reader .prose").evaluate((view) => {
+    const range = document.createRange();
+    range.selectNodeContents(view.querySelector("h1")!);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    view.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+  await button(p, "查詢").click();
+  await expect(p.locator("dialog .definitions")).toContainText("蘋果");
+  await expect(p.locator("dialog")).toHaveCSS("animation-name", "fade");
+  await p.keyboard.press("Escape");
   await button(p, "上一章").click();
   await expect(p.locator(".prose")).toHaveText("第0章");
   await button(p, "返回書庫").click();

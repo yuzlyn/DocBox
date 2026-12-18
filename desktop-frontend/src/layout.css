@@ -43,14 +43,23 @@
 .print[data-vertical="true"][data-guide="grid"] {
   text-orientation: upright;
 }
-.layoutPanel {
-  overflow: hidden;
+.layoutAnchor {
+  position: relative;
   flex: none;
+  height: 0;
+  z-index: 3;
+}
+.layoutPanel {
+  position: absolute;
+  inset: 0 0 auto;
+  overflow: hidden;
   background: var(--main);
+  box-shadow: var(--shadow-sm);
 }
 .layoutPanel > div {
-  max-height: 28dvh;
+  max-height: min(46dvh, 320px);
   overflow: auto;
+  overscroll-behavior: contain;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 0 28px;
@@ -60,7 +69,10 @@
 .layoutPanel .setting {
   border: none;
 }
-.editor > .layoutPanel > div {
+.editor .layoutPanel {
+  inset: auto 0 0;
+}
+.editor .layoutPanel > div {
   border-top: 1px solid var(--stroke);
   border-bottom: none;
 }
@@ -352,8 +364,7 @@
   background-origin: padding-box;
   background-clip: padding-box;
 }
-.panes[data-guide="grid"] :is(textarea, .caretMirror, .prose > p),
-.print[data-guide="grid"] > div > p {
+.panes[data-guide="grid"] :is(textarea, .caretMirror, .prose > p) {
   padding-inline-start: calc((20px - 1em) / 2);
 }
 .panes[data-guide="grid"] .smoothCaret {
@@ -403,8 +414,179 @@
   max-block-size: 100%;
   object-fit: contain;
 }
+.reader {
+  position: relative;
+  min-height: 0;
+}
+#root:has(.reader[data-fullscreen="true"]) {
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+#root:has(.reader[data-fullscreen="true"]) > header,
+.shell:has(.reader[data-fullscreen="true"]) > aside {
+  display: none;
+}
+.shell:has(.reader[data-fullscreen="true"]) {
+  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+}
+main:has(.reader[data-fullscreen="true"]),
+.reader[data-fullscreen="true"] .readerPaper {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.readerTop,
+.readerBottom {
+  flex: none;
+  transition: opacity 150ms ease;
+}
+.readerTop {
+  position: relative;
+  z-index: 2;
+}
+.reader[data-fullscreen="true"] :is(.readerTop, .readerBottom) {
+  position: absolute;
+  inset-inline: 0;
+  background: var(--main);
+  z-index: 2;
+  padding: 8px 20px;
+}
+.reader[data-fullscreen="true"] .readerTop {
+  top: 0;
+  border-bottom: 1px solid var(--stroke);
+}
+.reader[data-fullscreen="true"] .readerBottom {
+  bottom: 0;
+  border-top: 1px solid var(--stroke);
+}
+.reader[data-chrome="false"]
+  :is(.readerTop, .readerBottom[data-visible="false"]) {
+  opacity: 0;
+  pointer-events: none;
+}
+.readerTop > .row h2 {
+  max-width: 34%;
+  flex: none;
+}
+.readerChapterTitle {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--line);
+  color: var(--muted);
+}
+.readerChapter {
+  flex: none;
+  margin-inline-end: 8px;
+}
+.readerContents {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-height: 65dvh;
+  overflow: auto;
+  margin-top: 10px;
+  padding: 3px;
+  overscroll-behavior: contain;
+}
+.readerContents button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  height: auto;
+  white-space: normal;
+  padding: 8px 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.readerContents button[aria-current] {
+  background: var(--tint);
+  color: var(--accentInk);
+  font-weight: 600;
+}
+.readerFont {
+  min-width: 0;
+  justify-content: space-between;
+}
+.readerFont [role="combobox"] {
+  min-width: 0;
+  max-width: 60%;
+}
+.readerSelection {
+  position: absolute;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 4px;
+  gap: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  animation: fade 120ms ease;
+  max-width: 100%;
+}
+.readerSelection button {
+  padding-inline: 9px;
+}
+.readerPaper .readerLoupe {
+  position: absolute;
+  pointer-events: none;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text, var(--ink));
+  background: var(--paper, var(--surface));
+  font:
+    36px ReaderFont,
+    "Microsoft JhengHei",
+    sans-serif;
+  box-shadow: var(--shadow-sm);
+  animation: fade 110ms ease;
+}
+.reader dialog:has(.readerContents) {
+  width: min(520px, 90vw);
+}
+.reader dialog:has(.definitions, .row.panel) {
+  width: min(580px, 92vw);
+}
+.reader .readerLoupe [data-slot="halo-card-surface"] {
+  display: contents;
+}
+.reader .definitions {
+  max-height: 54dvh;
+  overflow: auto;
+}
+.reader .prose a[role="link"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.reader .readingProgress {
+  position: absolute;
+  inset: -2px 0 auto;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+.reader .readingProgress[data-visible="true"] {
+  opacity: 1;
+  transition-duration: 110ms;
+}
+.reader .readingTrack {
+  height: 2px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.reader .readingFill {
+  background: color-mix(in srgb, var(--accent) 54%, currentColor 18%);
+}
+.readingProgress[data-vertical="true"] .readingFill {
+  transform-origin: right;
+}
 .readerPaper {
   flex: 1;
+  margin-bottom: 0;
   position: relative;
   isolation: isolate;
   min-height: 0;
@@ -423,8 +605,20 @@
   width: 100%;
   height: 100%;
   padding: 0;
-  animation: fade 150ms ease;
   overflow-anchor: none;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.readerLoading {
+  position: absolute;
+  color: var(--muted);
+}
+.reader .prose[data-ready="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.reader .prose[data-ready="true"] {
+  animation: fade 150ms ease;
 }
 .reader .prose[data-mode="scroll-v"] {
   max-width: 820px;
@@ -441,10 +635,47 @@
 .reader .prose[data-mode="scroll-h"] {
   overflow-y: hidden;
 }
-.pageSteps {
-  padding-left: 16px;
+.readerBottom {
+  position: relative;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  min-height: 44px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.readerBottom > .row {
+  gap: 4px;
+}
+.readerBottom .readerPercent {
+  gap: 16px;
+  color: var(--muted);
+}
+.readerPercent span:first-child {
+  min-width: 9ch;
+}
+.readerPercent span:last-child {
+  min-width: 13ch;
+}
+.pageSteps,
+.readerPercent {
+  padding-left: 8px;
   border-left: 1px solid var(--line);
-  margin-left: 8px;
+}
+.reader[data-chrome="false"] .readerBottom {
+  pointer-events: none;
+  gap: 16px;
+}
+.reader[data-chrome="false"] .readerBottom button {
+  display: none;
+}
+.reader[data-chrome="false"] :is(.pageSteps, .readerPercent) {
+  padding-left: 0;
+  border: 0;
+}
+.reader[data-fullscreen="true"][data-chrome="false"] .readerBottom {
+  min-height: 0;
+  padding-block: 5px;
 }
 .print[data-vertical="true"] {
   height: 1040px;
@@ -462,6 +693,30 @@
 }
 .print {
   background-clip: border-box;
+  background-color: var(--paper, var(--surface));
+  color: var(--text, var(--ink));
+  print-color-adjust: exact;
+  background-size: cover;
+  background-position: center;
+}
+.print .manuscript {
+  inline-size: round(down, 100%, 20px);
+  letter-spacing: normal;
+  line-height: 28px;
+  word-break: break-all;
+}
+.print .manuscript :is(p, h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  margin-block-end: 28px;
+  font-size: inherit;
+}
+.print .manuscript .glyph {
+  display: inline-block;
+  inline-size: 20px;
+  block-size: 28px;
+  text-align: center;
+  vertical-align: top;
+  white-space: pre;
 }
 .printStack {
   display: none;

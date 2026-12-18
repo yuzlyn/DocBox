@@ -6,7 +6,12 @@ import { useWindowFullScreen } from "./useWindowFullScreen";
 import { EditorMenu } from "./EditorMenu";
 import { SmoothCaret } from "./SmoothCaret";
 import { LayoutPanel, WritingOptions } from "./Layout";
-import { guidePattern, useHorizontalWheel, verticalPages } from "./flow";
+import {
+  guidePattern,
+  manuscriptHtml,
+  useHorizontalWheel,
+  verticalPages,
+} from "./flow";
 import { HaloInput, HaloTextarea } from "@/components/ui/halo-input";
 import { useStrings, format as interpolate } from "./i18n";
 import {
@@ -38,7 +43,6 @@ import {
   Highlight20Regular,
   TaskListLtr20Regular,
   Options20Regular,
-  TextDirectionVertical20Regular,
 } from "@fluentui/react-icons";
 import { renderMarkdown, typeset } from "./markdown";
 import DOMPurify from "dompurify";
@@ -81,13 +85,22 @@ export function sanitize(
       "style",
       "srcset",
       "class",
-      "name",
-      "id",
+      ...(markdown ? ["name", "id"] : []),
       "autofocus",
       "tabindex",
     ],
   });
   if (!fragment) return "";
+  if (!markdown) {
+    for (const item of fragment.querySelectorAll("[id],[name]")) {
+      item.setAttribute(
+        "data-book-anchor",
+        item.id || item.getAttribute("name") || "",
+      );
+      item.removeAttribute("id");
+      item.removeAttribute("name");
+    }
+  }
   for (const item of fragment.querySelectorAll("li")) {
     if (item.firstChild?.nodeName === "INPUT")
       (item.firstChild as HTMLInputElement).replaceWith(
@@ -103,6 +116,10 @@ export function sanitize(
   for (const a of fragment.querySelectorAll("a")) {
     a.title = a.getAttribute("href") || "";
     a.removeAttribute("href");
+    if (!markdown && /^(?:\/reader\/chapter\/\d+(?:#.*)?|#.+)$/.test(a.title)) {
+      a.setAttribute("role", "link");
+      a.tabIndex = 0;
+    }
   }
   if (markdown) typeset(fragment);
   const box = document.createElement("div");
@@ -151,34 +168,7 @@ export function Editor({
   const preview = useRef<HTMLDivElement>(null);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const reduced = useReducedMotion();
-  const windowMode = useWindowFullScreen(setFullScreen, reduced);
-  const entering = useRef<Promise<void> | null>(null);
-  useEffect(() => {
-    if (window.desktop) return;
-    const sync = () => setFullScreen(!!document.fullscreenElement);
-    sync();
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, [setFullScreen]);
-  async function toggleFullScreen() {
-    if (window.desktop) return windowMode.toggle();
-    try {
-      if (entering.current || document.fullscreenElement) {
-        await entering.current;
-        if (document.fullscreenElement) await document.exitFullscreen();
-      } else {
-        entering.current = document.documentElement.requestFullscreen({
-          navigationUI: "hide",
-        });
-        await entering.current;
-      }
-    } catch (error) {
-      notify(error instanceof Error ? error.message : String(error));
-    } finally {
-      entering.current = null;
-      setFullScreen(!!document.fullscreenElement);
-    }
-  }
+  const windowMode = useWindowFullScreen(setFullScreen, reduced, notify);
   const vertical = value.verticalLayout ?? settings.verticalLayout;
   const guide = value.writingGuide ?? settings.writingGuide;
   const preset = value.backgroundPreset ?? settings.noteBackgroundPreset;
@@ -362,14 +352,10 @@ export function Editor({
         return;
       if (e.key === "Escape") {
         if (e.repeat) return;
-        if (
-          fullScreen ||
-          windowMode.phase.current ||
-          entering.current ||
-          document.fullscreenElement
-        )
-          void toggleFullScreen();
-        else if (layoutOpen) setLayoutOpen(false);
+        if (document.querySelector('[role="combobox"][aria-expanded="true"]'))
+          return;
+        if (layoutOpen) setLayoutOpen(false);
+        else if (fullScreen || windowMode.active()) void windowMode.toggle();
         else back();
       }
       if (e.ctrlKey && e.key === "s") {
@@ -433,6 +419,10 @@ export function Editor({
     [deferred, mode, exporting],
   );
   useLayoutEffect(syncScroll, [html, vertical, mode]);
+  const printHtml = useMemo(
+    () => (exporting && guide === "grid" ? manuscriptHtml(html) : html),
+    [exporting, guide, html],
+  );
   const lines = useMemo(
     () =>
       vertical && settings.showLineNumbers
@@ -628,7 +618,11 @@ export function Editor({
           )}
         </div>
       </div>
-      <LayoutPanel open={layoutOpen}>
+      <LayoutPanel
+        id="note-layout"
+        open={layoutOpen}
+        close={() => setLayoutOpen(false)}
+      >
         <WritingOptions
           settings={settings}
           update={(changes) => run(() => patch(changes))}
@@ -676,14 +670,8 @@ export function Editor({
           )}
           <div className="grow" />
           <Icon
-            label={ui.vertical}
-            active={vertical}
-            onClick={() => changeLayout({ verticalLayout: !vertical })}
-          >
-            <TextDirectionVertical20Regular />
-          </Icon>
-          <Icon
             label={ui.layout}
+            controls="note-layout"
             active={layoutOpen}
             onClick={() => setLayoutOpen(!layoutOpen)}
           >
@@ -708,7 +696,7 @@ export function Editor({
         <Icon
           label={ui.focusMode}
           active={fullScreen}
-          onClick={toggleFullScreen}
+          onClick={windowMode.toggle}
         >
           {fullScreen ? (
             <FullScreenMinimize20Regular />
@@ -751,14 +739,18 @@ export function Editor({
           <div
             ref={paper}
             className="print prose"
+            data-paper={preset}
+            data-ink={ink}
+            style={{ backgroundImage: image ? `url("${image}")` : undefined }}
             data-vertical={vertical}
             data-guide={guide}
           >
             <h1>{value.title}</h1>
             {settings.cardPosition === "before" && cardView}
             <div
-              style={{ backgroundImage: guidePattern(guide, vertical, false) }}
-              dangerouslySetInnerHTML={{ __html: html }}
+              className={guide === "grid" ? "manuscript" : undefined}
+              style={{ backgroundImage: guides }}
+              dangerouslySetInnerHTML={{ __html: printHtml }}
             />
             {settings.cardPosition !== "before" && cardView}
           </div>

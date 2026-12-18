@@ -13,7 +13,9 @@ function viewport() {
 export function useWindowFullScreen(
   changed: (enabled: boolean) => void,
   reduced: boolean,
+  notify: (message: string) => void,
 ) {
+  const entering = useRef<Promise<void> | null>(null);
   const phase = useRef<"opening" | "full" | "closing" | "restoring" | null>(
     null,
   );
@@ -55,7 +57,12 @@ export function useWindowFullScreen(
   }
 
   useEffect(() => {
-    if (!window.desktop) return;
+    if (!window.desktop) {
+      const sync = () => changed(!!document.fullscreenElement);
+      sync();
+      document.addEventListener("fullscreenchange", sync);
+      return () => document.removeEventListener("fullscreenchange", sync);
+    }
     if (reduced && phase.current === "closing") {
       phase.current = "restoring";
       window.desktop.setFullScreen(false);
@@ -86,8 +93,26 @@ export function useWindowFullScreen(
     };
   }, [changed, reduced]);
 
-  function toggle() {
-    if (!window.desktop) return;
+  async function toggle() {
+    if (!window.desktop) {
+      try {
+        if (entering.current || document.fullscreenElement) {
+          await entering.current;
+          if (document.fullscreenElement) await document.exitFullscreen();
+        } else {
+          entering.current = document.documentElement.requestFullscreen({
+            navigationUI: "hide",
+          });
+          await entering.current;
+        }
+      } catch (error) {
+        notify(error instanceof Error ? error.message : String(error));
+      } finally {
+        entering.current = null;
+        changed(!!document.fullscreenElement);
+      }
+      return;
+    }
     if (phase.current === "full" || phase.current === "opening") {
       if (reduced || !windowed.current || phase.current === "opening") {
         phase.current = "restoring";
@@ -102,5 +127,8 @@ export function useWindowFullScreen(
       window.desktop.setFullScreen(true);
     }
   }
-  return { phase, toggle };
+  function active() {
+    return !!(phase.current || entering.current || document.fullscreenElement);
+  }
+  return { active, toggle };
 }

@@ -38,7 +38,31 @@ try {
       page.setDefaultTimeout(10000);
       if (phase === "open-with") {
         await page.locator(".reader .prose p").first().waitFor();
-        console.log("Open With: EPUB loaded");
+        await page.keyboard.press("F11");
+        await page
+          .locator('.reader[data-fullscreen="true"][data-chrome="false"]')
+          .waitFor();
+        await page.locator("header").waitFor({ state: "hidden" });
+        assert.ok(
+          await app.evaluate(({ BrowserWindow, screen }) => {
+            const win = BrowserWindow.getAllWindows()[0];
+            const bounds = win.getBounds();
+            const target = screen.getDisplayMatching(bounds);
+            return (
+              win.isFullScreen() &&
+              Math.abs(bounds.height - target.bounds.height) <= 1 &&
+              Math.abs(bounds.width - target.bounds.width) <= 1 &&
+              (!process.env.DOCBOX_INACTIVE_DISPLAY ||
+                String(target.id) === process.env.DOCBOX_INACTIVE_DISPLAY)
+            );
+          }),
+        );
+        await page.keyboard.press("Escape");
+        await page.locator('.reader[data-fullscreen="false"]').waitFor();
+        await page.locator("header").waitFor();
+        console.log(
+          "Open With: EPUB loaded, native reader fullscreen and restore passed",
+        );
         continue;
       }
       await page.locator("main h1").first().waitFor();

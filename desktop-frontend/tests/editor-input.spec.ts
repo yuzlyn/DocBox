@@ -5,11 +5,40 @@ test.use({ locale: "zh-TW", viewport: { width: 760, height: 540 } });
 const item = (page: Page, name: string) =>
   page.getByRole("menuitem", { name, exact: true });
 
+async function enableVertical(page: Page, alreadyOpen = false) {
+  const layout = page.getByRole("button", { name: "本篇排版" });
+  if (!alreadyOpen) await layout.click();
+  await page.getByLabel("書寫方向").click();
+  await page.getByRole("option", { name: "直排", exact: true }).click();
+  if (!alreadyOpen) await layout.click();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route("http://127.0.0.1:8765/api/**", (route) => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "本週待辦事項" }).click();
   await page.locator("textarea").fill("甲乙丙丁");
+});
+
+test("printed manuscript preserves graphemes, vertical flow and paper color", async ({ page }) => {
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await click("本篇排版");
+  await page.getByLabel("稿紙輔助線").click();
+  await page.getByRole("option", { name: "作文格" }).click();
+  await click("本篇排版");
+  await page.locator("textarea").fill("甲🌿abc乙");
+  for (const vertical of [false, true]) {
+    if (vertical) await enableVertical(page);
+    await click("匯出");
+    const paper = page.locator(".print");
+    await expect(paper).toHaveCSS("writing-mode", vertical ? "vertical-rl" : "horizontal-tb");
+    await expect(paper).toHaveCSS("background-color", await page.locator(".writing").evaluate(element => getComputedStyle(element).backgroundColor));
+    const glyphs = paper.locator(".manuscript .glyph");
+    await expect(glyphs).toHaveCount(6);
+    const steps = await glyphs.evaluateAll((elements, vertical) => elements.map(element => element.getBoundingClientRect()[vertical ? "y" : "x"]), vertical);
+    for (let index = 1; index < steps.length; index++) expect(steps[index] - steps[index - 1]).toBeCloseTo(20, 1);
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("manuscript grid keeps text, hit testing and caret on the same cells in both directions", async ({
@@ -28,7 +57,7 @@ test("manuscript grid keeps text, hit testing and caret on the same cells in bot
   await field.fill(text);
   await page.evaluate(() => document.fonts.ready);
   for (const vertical of [false, true]) {
-    if (vertical) await click("直排");
+    if (vertical) await enableVertical(page);
     await field.press("Control+Home");
     await expect(field).toHaveCSS("letter-spacing", "4px");
     await expect(field).toHaveCSS("padding-inline-start", "2px");
@@ -88,7 +117,7 @@ test("only manuscript mode changes typography and rules separate lines", async (
   };
   await page.getByRole("button", { name: "本篇排版" }).click();
   for (const vertical of [false, true]) {
-    if (vertical) await page.getByRole("button", { name: "直排" }).click();
+    if (vertical) await enableVertical(page, true);
     const original = await typography();
     await selectGuide("作文格");
     await expect(field).toHaveCSS("font-family", /DocBoxGrid/);
@@ -119,7 +148,7 @@ test("manuscript glyphs are centered on both axes", async ({ page }) => {
   await field.blur();
   await page.evaluate(() => document.fonts.ready);
   for (const vertical of [false, true]) {
-    if (vertical) await page.getByRole("button", { name: "直排" }).click();
+    if (vertical) await enableVertical(page);
     const bounds = (await field.boundingBox())!;
     const image = await page.screenshot({
       animations: "disabled",
@@ -250,7 +279,7 @@ test("caret animates between positions, handles empty lines and yields to IME an
 test("vertical writing tracks scrolled columns and supports quick inserts in split mode", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "直排", exact: true }).click();
+  await enableVertical(page);
   await page.getByRole("button", { name: "分欄預覽" }).click();
   const field = page.locator("textarea");
   const cursor = page.locator(".smoothCaret");

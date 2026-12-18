@@ -1,6 +1,6 @@
 # DocBox 桌面前端
 
-Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 shadcn 安裝 [Cult UI](https://www.cult-ui.com/docs/components) 的 Halo Card（含按鈕）、Input、Select、Base Select 和 Switch，使用 Tailwind CSS v4 和 Motion。設定 → 外觀與偏好可跟隨 Windows 深淺色及強調色，或選 Catppuccin Latte、Frappé、Macchiato、Mocha 及 14 種強調色。僅保留短暫淡入與色彩過渡，尊重系統減少動態效果偏好。
+Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 shadcn 安裝 [Cult UI](https://www.cult-ui.com/docs/components) 的 Halo Card（含按鈕）、Input、Select、Base Select、Switch 和 Progress，使用 Tailwind CSS v4 和 Motion。設定 → 外觀與偏好可跟隨 Windows 深淺色及強調色，或選 Catppuccin Latte、Frappé、Macchiato、Mocha 及 14 種強調色。動畫尊重系統減少動態效果偏好。
 
 ## Windows x64 安裝版
 
@@ -8,17 +8,21 @@ Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 sha
 
 作文格使用 20px 方格、28px 行距。`public/docbox-grid.woff2` 為 Noto Sans TC Regular 的子集，將 ASCII 對應到全形字形，並依英數字形的外框調整橫排與直排的置中位置。僅用於顯示，不會轉換儲存或複製的文字。授權見 `public/docbox-grid-OFL.txt`。
 
-編輯器頂欄可修改標題。底欄的直排按鈕切換單篇方向，旁邊的「本篇排版」可切換稿紙、底色和字體，選「跟隨設定」恢復預設。「設定 → 寫作預設」套用到沒有個別設定的筆記。右下角的「專注寫作」進入全螢幕，隱藏頂欄及 Windows 任務欄，保留底欄工具。再按一次或按 Esc 退出。Markdown 預覽支援腳註、定義列表、螢光筆、上下標、程式碼高亮及 KaTeX 公式。PDF 和 PNG 沿用書寫方向。
+在頂欄修改標題，在底欄開啟「本篇排版」切換橫排、直排、稿紙、底色和字體。面板覆蓋在正文上方，不改變編輯區大小。點正文或按 Esc 收起面板。選「跟隨設定」會沿用「設定 → 寫作預設」。右下角的「專注寫作」進入全螢幕，隱藏頂欄及 Windows 工作列，保留底欄工具。再按一次或按 Esc 退出。
+
+Markdown 預覽支援腳註、定義列表、螢光筆、上下標、程式碼高亮及 KaTeX 公式。PDF 和 PNG 適合保留固定版面；DOCX 可保留書寫方向、作文格與分隔線並繼續編輯，間距可能因文書軟體而異。
 
 點選側欄底部的「本機使用者」或目前暱稱開啟個人資料頁。編輯頭像、暱稱、電子郵件或 GitHub 後按「儲存資料」。清空暱稱後側欄恢復顯示「本機使用者」。
 
-閱讀設定提供分頁與連續捲動。分頁時可用 Page Up / Page Down、方向鍵、滑鼠滾輪或點頁面兩側翻頁；直排向左是下一頁。選取文字後按查詢圖示，可用內建詞典離線查詞。
+在「閱讀設定」切換方向、字級、分頁或連續捲動。分頁時可用 Page Up / Page Down、方向鍵、滑鼠滾輪或點頁面兩側翻頁；直排向左是下一頁。按 F11 切換全螢幕，滑鼠移到畫面上下邊緣可叫出工具列。選取文字後按查詢圖示，可用內建詞典離線查詞。
+
+底欄顯示章節、本章頁碼、章內百分比與全書估算進度。細進度條在翻頁或捲動時出現，表示章內位置。頁碼依視窗大小及排版計算，並非紙本頁碼。重新開書會先定位再顯示正文；分頁數或捲動範圍改變時，會依章內相對位置還原。
 
 安裝版將 DocBox 加到 Windows 的「開啟方式」候選項目，不取代原有預設。電子書會複製到書庫，其他支援格式會匯入為筆記；有筆記正在編輯時，返回筆記列表後才處理。書庫可多選後匯出原始檔案。
 
 Windows 打包會從本機 Git 物件 `1b4912e9bda27579422474bd0c9f921cc5d7bfa2` 取得手機版的六本詞典、繁簡對照與授權文件。淺層複製若缺少該版，先執行 `git fetch origin 1b4912e9bda27579422474bd0c9f921cc5d7bfa2`。使用者安裝或查詞不需 Git 或網路。
 
-從 [GitHub Releases](https://github.com/yuzlyn/DocBox/releases) 下載 `DocBox-Setup-0.1.1-x64.exe`。執行一次安裝程式即可在開始功能表搜尋 `DocBox` 或 `文書匣子`。僅下載不會註冊捷徑。此測試版使用自簽憑證，Windows 仍可能提示發行者不明。可用 `Get-FileHash .\DocBox-Setup-0.1.1-x64.exe` 與發布頁的 SHA-256 核對。
+下載 [DocBox-Setup-0.1.5-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-Setup-0.1.5-x64.exe)。執行一次安裝程式即可在開始功能表搜尋 `DocBox` 或 `文書匣子`。僅下載不會註冊捷徑。安裝程式使用自簽測試憑證，Windows 仍可能提示發行者不明。安裝前可用 `Get-FileHash .\DocBox-Setup-0.1.5-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/SHA256SUMS.txt) 核對。
 
 設定頁最下方的「關於」顯示 Windows 版本，點選專案連結會在預設瀏覽器開啟 [DocBox](https://github.com/yuzlyn/DocBox)。
 

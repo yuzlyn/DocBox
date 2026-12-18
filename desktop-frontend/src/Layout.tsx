@@ -7,31 +7,55 @@ import { useStrings } from "./i18n";
 import { Choice, Setting } from "./ui";
 
 export function LayoutPanel({
+  id,
   open,
+  close,
   children,
 }: {
+  id: string;
   open: boolean;
+  close: () => void;
   children: ReactNode;
 }) {
   const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: PointerEvent) {
+      if (
+        !(event.target instanceof Element) ||
+        document.querySelector('[role="combobox"][aria-expanded="true"]')
+      )
+        return;
+      if (
+        !event.target.closest(
+          `#${id}, [aria-controls="${id}"], [data-slot="select-content"]`,
+        )
+      )
+        close();
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open, id, close]);
   return (
-    <AnimatePresence initial={false}>
-      {open && (
-        <motion.div
-          className="layoutPanel"
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={
-            reduced
-              ? { duration: 0 }
-              : { height: layoutSpring, opacity: { duration: 0.15 } }
-          }
-        >
-          <div>{children}</div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div className="layoutAnchor" id={id} inert={!open}>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            className="layoutPanel"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={
+              reduced
+                ? { duration: 0 }
+                : { height: layoutSpring, opacity: { duration: 0.15 } }
+            }
+          >
+            <div>{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 

@@ -192,8 +192,15 @@ internal object DictionaryPack {
             input.seek(input.filePointer + kindLength + nameLength)
             val length = input.length()
             val offsets = LongArray(count)
+            val chunk = java.nio.ByteBuffer.allocate(minOf(count, 8192) * Long.SIZE_BYTES)
+            chunk.limit(0)
             for (index in 0 until count) {
-                val offset = input.readLong()
+                if (!chunk.hasRemaining()) {
+                    val bytes = minOf(chunk.capacity(), (count - index) * Long.SIZE_BYTES)
+                    input.readFully(chunk.array(), 0, bytes)
+                    chunk.position(0).limit(bytes)
+                }
+                val offset = chunk.long
                 if (offset < FIXED_HEADER || offset >= length) {
                     throw DictionaryException(DictionaryError.UNREADABLE, file.name)
                 }

@@ -274,7 +274,12 @@ class ApiServer(
                 val card = body.str("card")?.let {
                     ExportCard(it.lines(), null, CardPosition.fromId(body.str("cardPosition")))
                 }
-                val result = app.exporter.build(note.title, note.content, format, card)
+                val settings = app.settingsStore.load()
+                val result = app.exporter.build(
+                    note.title, note.content, format, card,
+                    WritingGuide.fromId(note.writingGuide ?: settings.writingGuide),
+                    note.verticalLayout ?: settings.verticalLayout
+                )
                 val target = app.exporter.save(note.title, result, format, config.exportsDir)
                 ok(
                     exchange,

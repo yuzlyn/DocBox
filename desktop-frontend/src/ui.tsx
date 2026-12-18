@@ -35,12 +35,14 @@ export function Icon({
   onClick,
   children,
   active,
+  controls,
   disabled,
 }: {
   label: string;
   onClick: () => void;
   children: ReactNode;
   active?: boolean;
+  controls?: string;
   disabled?: boolean;
 }) {
   return (
@@ -48,7 +50,9 @@ export function Icon({
       className={"icon flat " + (active ? "active" : "")}
       title={label}
       aria-label={label}
-      aria-pressed={active}
+      aria-controls={controls}
+      aria-expanded={controls ? active : undefined}
+      aria-pressed={controls ? undefined : active}
       disabled={disabled}
       onClick={onClick}
     >
