@@ -6,18 +6,35 @@
 [![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-DocBox is a Markdown notebook and book reader for Android and Windows. Write horizontally or vertically, preview Markdown and keep your notes as local `.md` files.
+DocBox is a local Markdown notebook and ebook reader for Android, Windows, ChromeOS and Linux. Write horizontally or vertically, preview Markdown and export notes to local files.
 
-[简体中文说明](README.zh-CN.md) · [Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.4) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/SHA256SUMS.txt)
+[简体中文说明](README.zh-CN.md) · [Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.4%2Bpwa.1) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/SHA256SUMS.txt)
 
 ## Install
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.4 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-2.4.4.apk) | Open the APK and choose **Update** to upgrade from 2.4.3 or 2.4.4-test.6. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.8 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-Setup-0.1.8-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.4 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.4 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-2.4.4.apk) | Open the APK and choose **Update** to upgrade from 2.4.3 or 2.4.4-test.6. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.8 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-Setup-0.1.8-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
 
 Android build 223 uses the same project debug certificate as 2.4.3. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.8-x64.exe` with `SHA256SUMS.txt` on the release page.
+
+## ChromeOS and Linux
+
+This release adds a prebuilt PWA. The Android APK and Windows installer are unchanged from 2.4.4. On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
+
+```sh
+tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.4-ChromeOS-Linux/install.sh
+~/.local/bin/docbox
+```
+
+Run `docbox` when `~/.local/bin` is on your PATH. ChromeOS opens Chrome and Linux opens the default browser. The local service listens on `127.0.0.1:4477`. Use the same browser profile and address to keep your notes and books available. Export important notes before clearing site data.
+
+The editor supports full-width writing, vertical line numbers that follow wrapped text and local Markdown, TXT, DOCX and PNG downloads. Use Print to save a PDF.
+
+[Guide](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/chromeos/README.md) · [Settings](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-tablet.png) · [Format panel](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-format.png)
 
 ## What's new in Android 2.4.4 and Windows 0.1.8
 
