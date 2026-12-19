@@ -73,7 +73,7 @@ export function HomeScreen() {
    * 把它拉成共用鉤子會讓兩個元件的可見性有機會不同步（例如 resize 事件
    * 只打到其中一個），所以寧可重複三行。
    */
-  const [sidebar, setSidebar] = useState(false);
+  const [sidebar, setSidebar] = useState(()=>useExpandedSideBar(innerWidth,innerHeight));
   useEffect(() => {
     const check = () => setSidebar(useExpandedSideBar(window.innerWidth, window.innerHeight));
     check();
@@ -87,7 +87,7 @@ export function HomeScreen() {
 
   // 進場動畫只在第一次顯示時播；切換版面不重播（否則看起來像整頁重新載入）。
   useEffect(() => {
-    const timer = window.setTimeout(() => setEntrance(false), 900);
+    const timer = window.setTimeout(() => setEntrance(false), 180);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -103,9 +103,11 @@ export function HomeScreen() {
     return () => window.removeEventListener('docbox:open-sort', onSort);
   }, []);
 
+  const previousSort = useRef(sortRequest);
   // 排序請求來自側欄：用序號觸發，所以「連按兩次」也會各開一次。
   useEffect(() => {
-    if (sortRequest > 0) setSortOpen(true);
+    if (sortRequest !== previousSort.current) setSortOpen(true);
+    previousSort.current = sortRequest;
   }, [sortRequest]);
 
   const tags = useMemo(() => {
@@ -146,7 +148,7 @@ export function HomeScreen() {
           {/* 側邊欄出現時整個頂欄拿掉，不留空殼。
               Android 版是這樣做的：側欄已經有一模一樣的搜尋、排版、排序，
               再留一條頂欄就是同一組控制項在畫面上出現兩次。 */}
-          {sidebar ? null : (
+          {sidebar && !selectionMode ? null : (
           <HomeTopBar
             selectionCount={selectedIds.size}
             onCloseSelection={() => setSelectedIds(new Set())}
@@ -328,7 +330,7 @@ function HomeTopBar({
           tabIndex={0}
           onClick={() => navigate('/search')}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') navigate('/search');
+            if (e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')) navigate('/search');
           }}
         >
           <span className="t-body-large search-pill-text">{s.searchNotes}</span>
@@ -336,9 +338,9 @@ function HomeTopBar({
             <IconButton
               icon={settings.noteLayout === 'masonry' ? 'list' : 'grid_on'}
               label={s.toggleLayout}
-              onClick={onToggleLayout}
+              onClick={event => { event.stopPropagation(); onToggleLayout(); }}
             />
-            <IconButton icon="sort" label={s.sort} onClick={onSort} />
+            <IconButton icon="sort" label={s.sort} onClick={event => {event.stopPropagation();onSort();}} />
           </span>
         </div>
         <button className="topbar-avatar" onClick={onOpenProfile} aria-label={s.profileTitle}>
@@ -497,14 +499,14 @@ function NoteGrid({
   const { settings } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(() =>
-    noteGridColumns(settings.noteLayout, Math.max(1, window.innerWidth - 24)),
+    noteGridColumns(settings.noteLayout, Math.max(1, window.innerWidth - 24 - (useExpandedSideBar(innerWidth,innerHeight)?SideBarWidth:0))),
   );
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const observer = new ResizeObserver(() => {
-      const width = el.clientWidth - 24; // 左右各 12dp 內距
+      const width = el.clientWidth;
       setColumns(noteGridColumns(settings.noteLayout, Math.max(1, width)));
     });
     observer.observe(el);

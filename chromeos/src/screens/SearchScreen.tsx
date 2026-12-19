@@ -12,11 +12,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { navigate } from '../shell';
+import {Icon} from '../ui/Icon';
+import { loadShelf } from '../data/books';
+import { navigate,goBack } from '../shell';
 import { notebookTags, type Note } from '../data/note';
-import { Icon } from '../ui/Icon';
-import { Constrained, IconButton, TopAppBar } from '../ui/components';
-import { ContentMaxWidthSettings } from '../theme/tokens';
+import { Constrained, IconButton } from '../ui/components';
 import { useApp } from '../state/app';
 import './misc.css';
 
@@ -85,6 +85,16 @@ function formatModified(note: Note): string {
 
 export function SearchScreen() {
   const { strings: s, notes, setSelectedTag, setSection, setHomeSection } = useApp();
+  const [global,setGlobal] = useState(false);
+  useEffect(()=>{
+    const media = matchMedia('(min-width:840px) and (min-height:480px),(min-width:600px) and (min-height:600px)');
+    const change = ()=>setGlobal(media.matches);
+    change();
+    media.addEventListener('change',change);
+    return ()=>media.removeEventListener('change',change);
+  },[]);
+  const books = useMemo(loadShelf,[]);
+  const placeholder = global?s.searchEverything:s.searchNotes;
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -113,10 +123,7 @@ export function SearchScreen() {
     return result;
   }, [notes, needle]);
 
-  const recent = useMemo(
-    () => [...notes].sort((a, b) => b.lastModified - a.lastModified).slice(0, RECENT_LIMIT),
-    [notes],
-  );
+  const matches = books.filter(book=>[book.title,book.author,book.fileName].some(value=>value?.toLowerCase().includes(needle)));
 
   /**
    * 筆記本（分類）命中的部分。
@@ -144,19 +151,15 @@ export function SearchScreen() {
 
   return (
     <div className="misc-page">
-      {/* 標題列與輸入框分兩排，跟 Android 的 `TopAppBar` ＋ `OutlinedTextField`
-          是同一個結構。硬塞進同一橫排時，法文的「Recherche」會把輸入框壓到
-          390px 以下——那一排只有一支輸入框，壓窄就等於打不完一個字。 */}
-      <TopAppBar title={s.searchPageTitle} onBack={() => navigate('/')} backLabel={s.back} />
-
       <header className="search-header">
+        <IconButton icon="arrow_back" label={s.back} onClick={goBack}/>
         <input
           ref={inputRef}
           className="search-input t-body-large"
           type="search"
           value={query}
-          placeholder={s.searchNotes}
-          aria-label={s.searchNotes}
+          placeholder={placeholder}
+          aria-label={placeholder}
           autoComplete="off"
           spellCheck={false}
           onChange={(event) => setQuery(event.target.value)}
@@ -173,16 +176,11 @@ export function SearchScreen() {
         ) : null}
       </header>
 
-      <div className="misc-scroll">
-        {/*
-          搜尋結果也套同一個 720 寬的容器。
-          原本用的是無限制的 `.search-column`，在 1400px 視窗上會撐到 1112px，
-          左緣落在 272——和其他頁（468）差半個螢幕。切頁時內容會大幅左右跳。
-          APK 的 SearchScreen 本來就是 720dp。
-        */}
-        <Constrained maxWidth={ContentMaxWidthSettings} className="search-column">
+      <div className="misc-scroll search-content">
+        <Constrained maxWidth={global?1120:720} className={global?'search-column global':'search-column'}>
           {needle ? (
             <>
+              <div className="search-pane">
               {/* 筆記本放在筆記前面：使用者打兩個字多半是想找「那一類」而不是
                   某一篇的內文，先給分類入口省一次點擊。整份筆記一份都沒有分類時
                   不畫這個區塊，否則上面會多一條永遠寫著「找不到」的空標題。
@@ -215,7 +213,7 @@ export function SearchScreen() {
                 </section>
               ) : null}
 
-              <div className="t-label-medium search-count">{s.resultsCount(hits.length)}</div>
+              <div className="t-label-medium search-count">{global?s.notesSection+' · '+hits.length:s.resultsCount(hits.length)}</div>
               {hits.length === 0 ? (
                 <div className="search-empty">
                   <div className="t-title-medium">{s.noMatchNotes}</div>
@@ -246,31 +244,21 @@ export function SearchScreen() {
                   ))}
                 </ul>
               )}
-            </>
-          ) : (
-            <>
-              {/* 空查詢不是「沒結果」，直接給最近 20 篇比一句提示有用。 */}
-              <div className="t-label-medium search-count">{s.notesCount(recent.length)}</div>
-              <ul className="search-results">
-                {recent.map((note) => (
-                  <li key={note.id}>
-                    <button
-                      type="button"
-                      className="search-result"
-                      onClick={() => navigate(`/note/${note.id}`)}
-                    >
-                      <span className="t-title-medium search-result-title">
-                        {note.title || s.untitled}
-                      </span>
-                      <span className="t-label-small search-result-date">
-                        {s.lastEdited(formatModified(note))}
-                      </span>
+              </div>
+              {global && <div className="search-pane">
+                <div className="t-label-medium search-count">{s.statsRankingBooks} · {matches.length}</div>
+                {matches.length===0 && <div className="search-empty-hint">{s.libraryNoMatch}</div>}
+                <ul className="search-results">
+                  {matches.map(book=><li key={book.id}>
+                    <button className="search-result" onClick={()=>navigate('/reader/'+book.id)}>
+                      <span className="t-title-medium">{book.title}</span>
+                      <span className="t-body-medium search-result-snippet">{book.author||book.fileName}</span>
                     </button>
-                  </li>
-                ))}
-              </ul>
+                  </li>)}
+                </ul>
+              </div>}
             </>
-          )}
+          ) : <div className="search-empty">{placeholder}</div>}
         </Constrained>
       </div>
     </div>

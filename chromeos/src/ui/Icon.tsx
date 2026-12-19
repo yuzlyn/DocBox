@@ -1,15 +1,161 @@
-/**
- * 圖示。
- *
- * 用 Material Symbols Rounded 的可變字型，不是 SVG 檔堆。理由：
- * Android 版是 `Icons.Rounded.*`（Material Icons），要對得上就得用同一套字形；
- * 而且字型是一個 5MB 的 WOFF2 檔案，快取一次就全部圖示都能用，
- * 比幾十個 SVG 檔各自往返省得多。
- *
- * 名字用官方 Material Symbol 名稱（`menu`、`sort`、`palette`），
- * 對照表在下方 `SYMBOL_ALIAS`，把 Compose 的圖示名轉過去。
- */
+import {
+  addOutline,
+  analyticsOutline,
+  appsOutline,
+  arrowRedoOutline,
+  arrowUndoOutline,
+  barChartOutline,
+  bookOutline,
+  bookmarkOutline,
+  calendarOutline,
+  checkmarkDoneOutline,
+  checkmarkOutline,
+  chevronBackOutline,
+  chevronForwardOutline,
+  closeOutline,
+  cloudDownloadOutline,
+  codeSlashOutline,
+  colorPaletteOutline,
+  contractOutline,
+  copyOutline,
+  createOutline,
+  documentAttachOutline,
+  documentTextOutline,
+  downloadOutline,
+  ellipsisVerticalOutline,
+  expandOutline,
+  eyeOffOutline,
+  eyeOutline,
+  folderOpenOutline,
+  folderOutline,
+  globeOutline,
+  gridOutline,
+  heartOutline,
+  helpCircleOutline,
+  imageOutline,
+  informationCircleOutline,
+  languageOutline,
+  linkOutline,
+  listOutline,
+  mailOutline,
+  menuOutline,
+  moonOutline,
+  openOutline,
+  optionsOutline,
+  pencilOutline,
+  personOutline,
+  pricetagOutline,
+  pushOutline,
+  refreshOutline,
+  removeOutline,
+  reorderThreeOutline,
+  sadOutline,
+  saveOutline,
+  searchOutline,
+  sendOutline,
+  settingsOutline,
+  shareSocialOutline,
+  squareOutline,
+  sunnyOutline,
+  swapHorizontalOutline,
+  swapVerticalOutline,
+  textOutline,
+  timeOutline,
+  trashOutline,
+} from 'ionicons/icons';
 
+// 與 Android AppIcons.kt 共用同一組輪廓圖示。
+const outlines: Record<string, string> = {
+  add: addOutline,
+  add_link: linkOutline,
+  arrow_back: chevronBackOutline,
+  check: checkmarkOutline,
+  check_box_outline_blank: squareOutline,
+  chevron_back: chevronBackOutline,
+  chevron_right: chevronForwardOutline,
+  close: closeOutline,
+  content_copy: copyOutline,
+  delete: trashOutline,
+  delete_outline: trashOutline,
+  download: downloadOutline,
+  edit: pencilOutline,
+  edit_note: createOutline,
+  fullscreen: expandOutline,
+  fullscreen_exit: contractOutline,
+  more_vert: ellipsisVerticalOutline,
+  refresh: refreshOutline,
+  save_alt: saveOutline,
+  search: searchOutline,
+  select_all: checkmarkDoneOutline,
+  sort: swapVerticalOutline,
+  swap_horiz: swapHorizontalOutline,
+  swap_vert: swapVerticalOutline,
+  undo: arrowUndoOutline,
+  redo: arrowRedoOutline,
+  visibility: eyeOutline,
+  description: documentTextOutline,
+  note: documentTextOutline,
+  note_add: documentTextOutline,
+  notes: documentTextOutline,
+  picture_as_pdf: documentTextOutline,
+  file_open: folderOpenOutline,
+  folder: folderOutline,
+  folder_open: folderOpenOutline,
+  create_new_folder: folderOpenOutline,
+  bookmark_border: bookmarkOutline,
+  favorite: heartOutline,
+  image: imageOutline,
+  wallpaper: imageOutline,
+  link: linkOutline,
+  menu_book: bookOutline,
+  code: codeSlashOutline,
+  html: codeSlashOutline,
+  format_line_spacing: reorderThreeOutline,
+  format_list_numbered: listOutline,
+  format_size: textOutline,
+  horizontal_rule: removeOutline,
+  text_fields: textOutline,
+  table_chart: gridOutline,
+  grid_on: gridOutline,
+  grid_view: gridOutline,
+  label: pricetagOutline,
+  bar_chart: barChartOutline,
+  insights: analyticsOutline,
+  date_range: calendarOutline,
+  schedule: timeOutline,
+  dark_mode: moonOutline,
+  palette: colorPaletteOutline,
+  person: personOutline,
+  settings: settingsOutline,
+  tune: optionsOutline,
+  translate: languageOutline,
+  help_outline: helpCircleOutline,
+  info: informationCircleOutline,
+  mail_outline: mailOutline,
+  menu: menuOutline,
+  share: shareSocialOutline,
+  list: listOutline,
+  view_list: listOutline,
+  sd_card: saveOutline,
+  system_update: cloudDownloadOutline,
+  chevron_left: chevronBackOutline,
+  help: helpCircleOutline,
+  mail: mailOutline,
+  light_mode: sunnyOutline,
+  dashboard: appsOutline,
+  file_upload: pushOutline,
+  upload_file: documentAttachOutline,
+  open_in_new: openOutline,
+  sentiment_dissatisfied: sadOutline,
+  language: globeOutline,
+  visibility_off: eyeOffOutline,
+  send: sendOutline,
+  remove: removeOutline,
+  folder_special: folderOutline,
+  search_off: searchOutline,
+  done: checkmarkOutline,
+  person_outline: personOutline,
+};
 import type { CSSProperties } from 'react';
 
 export type IconName =
@@ -159,6 +305,31 @@ interface IconProps {
  */
 export function Icon({ name, size = 24, className = '', filled = false, style, label }: IconProps) {
   const symbol = symbolOf(name);
+  const image = outlines[symbol];
+  if (image) {
+    const mask =
+      'url("data:image/svg+xml,' +
+      encodeURIComponent(
+        image
+          .slice(image.indexOf(',') + 1)
+          .replace('<svg ', "<svg stroke='currentColor' ")
+          .replace("class='ionicon'", '')
+          .replace(
+            '</svg>',
+            '<style>.ionicon-fill-none{fill:none}.ionicon-stroke-width{stroke-width:32px}</style></svg>',
+          ),
+      ) +
+      '") center/contain no-repeat';
+    return (
+      <span
+        className={'mi ion ' + className}
+        aria-label={label}
+        aria-hidden={!label}
+        role={label ? 'img' : undefined}
+        style={{ fontSize: size, mask, ...style }}
+      />
+    );
+  }
   return (
     <span
       className={`mi ${filled ? 'filled' : ''} ${className}`.trim()}

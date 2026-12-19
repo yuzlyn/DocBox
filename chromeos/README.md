@@ -32,3 +32,13 @@ npm test
 ```
 
 測試會建立隔離瀏覽器和臨時本機連接埠，使用專案內的 Android 測試書籍，不會載入日常使用的 Chrome 設定檔。
+
+## Android 版面與互動驗證
+
+視窗寬度至少 840 像素且高度至少 480 像素時，顯示 256 像素的側欄。縮小視窗後，點選筆記會從原卡片展開，返回時會復原清單位置。開啟系統「減少動態效果」後，設定列只變色，卡片直接切換頁面。
+
+共用元件位於 `src/ui/components.tsx`，版面與動效位於 `src/styles/mochi.css` 和 `src/ui/navigation.ts`。圖示使用 Ionicons，Roboto 字型隨應用程式安裝。ChromeOS 的鍵盤、輸入法和下載視窗沿用系統介面。
+
+在 `chromeos` 目錄完成建置後，執行 `DOCBOX_SCREENSHOTS=/tmp/docbox-ui npm test` 可重建測試截圖。下列截圖由 Chromium 使用測試資料產生。
+
+[寬窗設定](../docs/screenshots/chromeos-tablet.png) · [按住設定列](../docs/screenshots/chromeos-press.png) · [深色與減少動效](../docs/screenshots/chromeos-dark-reduced.png) · [格式面板](../docs/screenshots/chromeos-format.png)

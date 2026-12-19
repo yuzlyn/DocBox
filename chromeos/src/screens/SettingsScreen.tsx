@@ -110,45 +110,159 @@ const APP_VERSION = '2.4.4';
 const RELEASES_URL = 'https://github.com/yuzlyn/DocBox/releases/latest';
 
 // ---------------------------------------------------------------- 畫面
-function ReadingControls() {
-  const {settings, updateSettings, lang} = useApp();
-  const [panel,setPanel] = useState<'caret'|'cover'|null>(null);
-  const [caret,blink,speed,instant,cover,...labels] = {
-    'zh-TW':['游標','閃爍','移動速度','即時','書籍封面','細線','底線','實心方塊','空心方塊','完整顯示','只顯示大封面','裁切邊框','封面加字','隱藏封面'],
-    'zh-CN':['光标','闪烁','移动速度','即时','书籍封面','细线','下划线','实心方块','空心方块','完整显示','只显示大封面','裁切边框','封面加字','隐藏封面'],
-    'en-US':['Cursor','Blink','Movement','Instant','Book covers','Bar','Underline','Block','Outline','Fit','Cover only','Crop','Caption','Hide'],
-    'fr-FR':['Curseur','Clignoter','Mouvement','Immédiat','Couvertures','Barre','Souligné','Bloc','Contour','Entière','Image seule','Recadrer','Légende','Masquer']
+function useReadingControls() {
+  const { settings, updateSettings, lang, strings } = useApp();
+  const panel = location.hash.split('/').pop();
+  const [caret, blink, speed, instant, cover, ...labels] = {
+    'zh-TW': [
+      '游標',
+      '閃爍',
+      '移動速度',
+      '即時',
+      '書籍封面',
+      '細線',
+      '底線',
+      '實心方塊',
+      '空心方塊',
+      '完整顯示',
+      '只顯示大封面',
+      '裁切邊框',
+      '封面加字',
+      '隱藏封面',
+    ],
+    'zh-CN': [
+      '光标',
+      '闪烁',
+      '移动速度',
+      '即时',
+      '书籍封面',
+      '细线',
+      '下划线',
+      '实心方块',
+      '空心方块',
+      '完整显示',
+      '只显示大封面',
+      '裁切边框',
+      '封面加字',
+      '隐藏封面',
+    ],
+    'en-US': [
+      'Cursor',
+      'Blink',
+      'Movement',
+      'Instant',
+      'Book covers',
+      'Bar',
+      'Underline',
+      'Block',
+      'Outline',
+      'Fit',
+      'Cover only',
+      'Crop',
+      'Caption',
+      'Hide',
+    ],
+    'fr-FR': [
+      'Curseur',
+      'Clignoter',
+      'Mouvement',
+      'Immédiat',
+      'Couvertures',
+      'Barre',
+      'Souligné',
+      'Bloc',
+      'Contour',
+      'Entière',
+      'Image seule',
+      'Recadrer',
+      'Légende',
+      'Masquer',
+    ],
   }[lang];
-  const shapes = ['bar','underline','filled','outline'] as const;
-  const covers = ['fit','large','trim','caption','hidden'] as const;
-  return <>
-    <SegmentedListGroup rows={[
-      {icon:'edit',title:caret,subtitle:labels[shapes.indexOf(settings.caretShape)],onClick:()=>setPanel('caret')},
-      {icon:'menu_book',title:cover,subtitle:labels[4+covers.indexOf(settings.coverStyle)],onClick:()=>setPanel('cover')},
-    ]}/>
-    <BottomSheet open={!!panel} title={panel==='caret'?caret:cover} onClose={()=>setPanel(null)}>
-      <div className="settings-list">
-        {panel==='caret' ? <>
-          {shapes.map((shape,i)=><RadioRow key={shape} label={labels[i]} selected={shape===settings.caretShape}
-            onClick={()=>updateSettings({caretShape:shape})}/>)}
-          <SegmentedListGroup rows={[{title:blink,showChevron:false,trailing:<Switch label={blink} checked={settings.caretBlink} onChange={caretBlink=>updateSettings({caretBlink})}/>}]}/>
-          <div className="segmented-title">{speed}</div>
-          {[0,60,90,150].map(ms=><RadioRow key={ms} label={ms?ms+' ms':instant} selected={settings.caretDuration===ms}
-            onClick={()=>updateSettings({caretDuration:ms})}/>)}
-        </> : covers.map((style,i)=><RadioRow key={style} label={labels[i+4]} selected={style===settings.coverStyle}
-          onClick={()=>updateSettings({coverStyle:style})}/>)}
+  const shapes = ['bar', 'underline', 'filled', 'outline'] as const;
+  const covers = ['fit', 'large', 'trim', 'caption', 'hidden'] as const;
+  const title = panel === 'caret' ? caret : cover;
+  return {
+    caretRow: {
+      icon: 'edit',
+      title: caret,
+      subtitle:
+        labels[shapes.indexOf(settings.caretShape)] +
+        ' · ' +
+        (settings.caretDuration ? settings.caretDuration + ' ms' : instant),
+      onClick: () => navigate('/settings/caret'),
+    },
+    coverRow: {
+      icon: 'menu_book',
+      title: cover,
+      subtitle: labels[4 + covers.indexOf(settings.coverStyle)],
+      onClick: () => navigate('/settings/cover'),
+    },
+    detail: (
+      <div className="settings-page">
+        <TopAppBar title={title} onBack={goBack} backLabel={strings.back} />
+        <div className="settings-scroll">
+          <Constrained maxWidth={ContentMaxWidthSettings} className="settings-column">
+            <div className="settings-list">
+              {panel === 'caret' ? (
+                <>
+                  {shapes.map((shape, i) => (
+                    <RadioRow
+                      key={shape}
+                      label={labels[i]}
+                      selected={shape === settings.caretShape}
+                      onClick={() => updateSettings({ caretShape: shape })}
+                    />
+                  ))}
+                  <SegmentedListGroup
+                    rows={[
+                      {
+                        title: blink,
+                        showChevron: false,
+                        checked: settings.caretBlink,
+                        onClick: () => updateSettings({ caretBlink: !settings.caretBlink }),
+                      },
+                    ]}
+                  />
+                  <div className="segmented-title">{speed}</div>
+                  {[0, 60, 90, 150].map((ms) => (
+                    <RadioRow
+                      key={ms}
+                      label={ms ? ms + ' ms' : instant}
+                      selected={settings.caretDuration === ms}
+                      onClick={() => updateSettings({ caretDuration: ms })}
+                    />
+                  ))}
+                </>
+              ) : (
+                covers.map((style, i) => (
+                  <RadioRow
+                    key={style}
+                    label={labels[i + 4]}
+                    selected={style === settings.coverStyle}
+                    onClick={() => updateSettings({ coverStyle: style })}
+                  />
+                ))
+              )}
+            </div>
+          </Constrained>
+        </div>
       </div>
-    </BottomSheet>
-  </>;
+    ),
+  };
 }
-
 
 export function SettingsScreen() {
   // 提示條由外殼的 `AppShell` 統一提供，這裡直接渲染內容即可。
-  return <SettingsScreenBody />;
+  const controls = useReadingControls();
+  return /settings\/(caret|cover)$/.test(location.hash) ? (
+    controls.detail
+  ) : (
+    <SettingsScreenBody {...controls} />
+  );
 }
 
-function SettingsScreenBody() {
+function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReadingControls>) {
   const { settings, strings: s, notes, updateSettings, isDark } = useApp();
   const showSnackbar = useSnackbar();
 
@@ -197,18 +311,13 @@ function SettingsScreenBody() {
     try {
       const mod = await loadDataModule<BooksModule>('books');
       const added = await mod.rescanLibrary();
-      showSnackbar(
-        typeof added === 'number' && added > 0
-          ? s.librarySyncAdded(added)
-          : s.libraryScanNothing,
-      );
+      showSnackbar(typeof added === 'number' && added > 0 ? s.librarySyncAdded(added) : s.libraryScanNothing);
     } catch {
       showSnackbar(s.libraryScanFailed);
     } finally {
       setScanning(false);
     }
   };
-
 
   return (
     <div className="settings-page">
@@ -224,7 +333,12 @@ function SettingsScreenBody() {
                 {
                   icon: 'palette',
                   title: s.theme,
-                  subtitle: settings.themeMode === 'monet' ? s.monet : settings.themeMode==='custom-seed' ? s.customMonet : 'Catppuccin '+settings.themeMode,
+                  subtitle:
+                    settings.themeMode === 'monet'
+                      ? s.monet
+                      : settings.themeMode === 'custom-seed'
+                        ? s.customMonet
+                        : 'Catppuccin ' + settings.themeMode,
                   onClick: () => navigate('/settings/theme'),
                 },
                 {
@@ -245,23 +359,10 @@ function SettingsScreenBody() {
                   subtitle: presetLabel(s, settings.noteBackgroundPreset),
                   onClick: () => navigate('/settings/background'),
                 },
-                {
-                  icon: 'person',
-                  title: s.cardSectionTitle,
-                  // 副標只講「現在名片會不會附上、附在哪」；
-                  // 詳細欄位在子頁面，總覽頁不重複列出。
-                  subtitle: settings.cardEnabled
-                    ? settings.cardPosition === 'before'
-                      ? s.cardPositionBefore
-                      : s.cardPositionAfter
-                    : s.cardNotAttached,
-                  onClick: () => navigate('/settings/card'),
-                },
               ]}
             />
           </Appear>
 
-          <ReadingControls />
           {/* 2 ── 排版 */}
           <Appear index={1}>
             <SegmentedListGroup
@@ -278,17 +379,10 @@ function SettingsScreenBody() {
                   icon: 'format_list_numbered',
                   title: s.lineNumbersLabel,
                   subtitle: s.lineNumbersSummary,
-                  // 開關就在列尾，右邊不該再有一個指向空處的箭頭；整列也不可點，
-                  // 否則點開關會同時觸發列與開關，兩次切換等於沒切。
-                  showChevron: false,
-                  trailing: (
-                    <Switch
-                      checked={settings.showLineNumbers}
-                      onChange={(next) => updateSettings({ showLineNumbers: next })}
-                      label={s.lineNumbersLabel}
-                    />
-                  ),
+                  checked: settings.showLineNumbers,
+                  onClick: () => updateSettings({ showLineNumbers: !settings.showLineNumbers }),
                 },
+                caretRow,
               ]}
             />
           </Appear>
@@ -307,28 +401,14 @@ function SettingsScreenBody() {
                     // 舊的對話框內容已經被 /settings/folders 取代。
                     onClick: () => navigate('/settings/folders'),
                   },
+                  {
+                    icon: 'folder_open',
+                    title: s.libraryManageFolders,
+                    subtitle: s.libraryFolderHint,
+                    onClick: () => navigate('/library/folders'),
+                  },
                 ]}
               />
-              <div className="settings-subgroup">
-                <div className="t-label-large settings-group-title">{s.startPage}</div>
-                <div className="settings-list">
-                  {/* `RadioRow` 對已選中的列本來就不再觸發 onClick，所以「選中就不可點」是免費的。 */}
-                  {/* 圖示照 APK：Note / MenuBook。 */}
-                  <RadioRow
-                    selected={settings.homeTarget === 'notes'}
-                    onClick={() => updateSettings({ homeTarget: 'notes' })}
-                    label={s.startPageNotes}
-                    icon="notes"
-                  />
-                  <RadioRow
-                    selected={settings.homeTarget === 'library'}
-                    onClick={() => updateSettings({ homeTarget: 'library' })}
-                    label={s.startPageLibrary}
-                    icon="menu_book"
-                  />
-                </div>
-                <div className="t-body-small settings-note">{s.startPageHint}</div>
-              </div>
             </div>
           </Appear>
 
@@ -347,11 +427,35 @@ function SettingsScreenBody() {
             />
           </Appear>
 
+          <Appear index={3}>
+            <div className="settings-subgroup">
+              <div className="t-label-large settings-group-title">{s.startPage}</div>
+              <div className="settings-list">
+                {/* `RadioRow` 對已選中的列本來就不再觸發 onClick，所以「選中就不可點」是免費的。 */}
+                {/* 圖示照 APK：Note / MenuBook。 */}
+                <RadioRow
+                  selected={settings.homeTarget === 'notes'}
+                  onClick={() => updateSettings({ homeTarget: 'notes' })}
+                  label={s.startPageNotes}
+                  icon="notes"
+                />
+                <RadioRow
+                  selected={settings.homeTarget === 'library'}
+                  onClick={() => updateSettings({ homeTarget: 'library' })}
+                  label={s.startPageLibrary}
+                  icon="menu_book"
+                />
+              </div>
+              <div className="t-body-small settings-note">{s.startPageHint}</div>
+            </div>
+          </Appear>
+
           {/* 4 ── 書庫 */}
           <Appear index={4}>
             <SegmentedListGroup
               title={s.library}
               rows={[
+                coverRow,
                 {
                   icon: 'refresh',
                   title: s.libraryScan,
@@ -394,8 +498,7 @@ function SettingsScreenBody() {
                     selected={settings.writingGuide === row.value}
                     onClick={() =>
                       updateSettings({
-                        writingGuide:
-                          settings.writingGuide === row.value ? 'none' : row.value,
+                        writingGuide: settings.writingGuide === row.value ? 'none' : row.value,
                       })
                     }
                     label={s[row.labelKey]}
@@ -444,7 +547,6 @@ function SettingsScreenBody() {
           </Appear>
         </Constrained>
       </div>
-
     </div>
   );
 }

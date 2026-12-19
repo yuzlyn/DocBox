@@ -43,15 +43,16 @@ export function AppSidebar() {
 
   return (
     <aside className="app-sidebar" style={{ width: SideBarWidth }} aria-label={s.appName}>
+      <header className="sidebar-head">
       <div className="sidebar-brand t-title-large">{s.appName}</div>
 
       <div className="sidebar-actions">
-        <IconButton icon="search" label={s.searchNotes} onClick={() => navigate('/search')} />
+
         {/*
           排版與排序是「首頁」的動作：在設定、統計、說明頁按了沒有意義。
           Android 版用 `pageTools` 參數把它們藏起來，這裡照做。
         */}
-        {onNotes ? (
+        {onNotes || route.path==='/library' ? (
           <>
             <IconButton
               icon={settings.noteLayout === 'masonry' ? 'list' : 'grid_on'}
@@ -63,13 +64,15 @@ export function AppSidebar() {
             <IconButton
               icon="sort"
               label={s.sort}
-              onClick={requestSort}
+              onClick={onNotes ? requestSort : ()=>window.dispatchEvent(new Event('docbox:library-sort'))}
             />
           </>
         ) : null}
       </div>
 
+      </header>
       <nav className="sidebar-nav">
+        <SidebarEntry icon="search" label={s.searchPageTitle} active={route.path==='/search'} onClick={()=>navigate('/search')}/>
         <SidebarEntry
           icon="notes"
           label={s.allNotes}
@@ -94,7 +97,7 @@ export function AppSidebar() {
             navigate('/');
           }}
         />
-        <SidebarEntry icon="menu_book" label={s.library} active={route.path === '/library'} onClick={() => navigate('/library')} />
+        <SidebarEntry icon="menu_book" label={s.library} active={route.path.startsWith('/library')} onClick={() => navigate('/library')} />
         {settings.statsEnabled ? (
           <SidebarEntry icon="insights" label={s.stats} active={route.path === '/stats'} onClick={() => navigate('/stats')} />
         ) : null}

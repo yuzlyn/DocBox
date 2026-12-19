@@ -1,3 +1,4 @@
+import {changeScreen} from './ui/navigation';
 /**
  * 應用外殼：路由、錯誤邊界、全域提示。
  *
@@ -30,8 +31,11 @@ const listeners = new Set<(r: Route) => void>();
 let current = parsePath();
 
 function emit() {
-  current = parsePath();
-  listeners.forEach((fn) => fn(current));
+  const next = parsePath();
+  changeScreen(current,next,()=>{
+    current = next;
+    listeners.forEach(fn=>fn(next));
+  });
 }
 
 window.addEventListener('hashchange', emit);

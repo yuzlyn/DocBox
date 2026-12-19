@@ -13,8 +13,8 @@
 import { useId, useRef, useState } from 'react';
 
 import type { Lang } from '../i18n/strings';
-import { goBack } from '../shell';
-import { Avatar, Button, Constrained, TopAppBar } from '../ui/components';
+import { goBack, navigate } from '../shell';
+import { Avatar, Button, Constrained, SegmentedListGroup, TopAppBar } from '../ui/components';
 import { ContentMaxWidthProfile } from '../theme/tokens';
 import { useApp } from '../state/app';
 import './misc.css';
@@ -24,7 +24,7 @@ const AVATAR_ERROR: Record<Lang, string> = {
   'zh-TW': '讀不到這張圖片，換一張再試',
   'zh-CN': '读不到这张图片，换一张再试',
   'en-US': "Couldn't read that image. Try another one.",
-  'fr-FR': "Impossible de lire cette image. Essayez-en une autre.",
+  'fr-FR': 'Impossible de lire cette image. Essayez-en une autre.',
 };
 
 /**
@@ -59,7 +59,7 @@ export function parseGithubHandle(input: string): string | null {
 }
 
 export function ProfileScreen() {
-  const { strings: s, lang, profile, updateProfile } = useApp();
+  const { strings: s, lang, profile, settings, updateProfile } = useApp();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [avatarError, setAvatarError] = useState(false);
 
@@ -96,15 +96,11 @@ export function ProfileScreen() {
             <Avatar
               src={profile.avatarDataUrl || undefined}
               name={profile.nickname.trim()}
-              size={112}
+              size={144}
               onClick={() => fileRef.current?.click()}
               label={s.avatar}
             />
-            <Button
-              variant="text"
-              onClick={() => fileRef.current?.click()}
-              aria-label={s.uploadAvatar}
-            >
+            <Button variant="text" onClick={() => fileRef.current?.click()} aria-label={s.uploadAvatar}>
               {s.uploadAvatar}
             </Button>
             {avatarError ? (
@@ -140,6 +136,22 @@ export function ProfileScreen() {
             value={profile.github}
             supporting={handle ? s.githubPreview(handle) : s.githubHint}
             onChange={(value) => updateProfile({ github: value })}
+          />
+          <SegmentedListGroup
+            rows={[
+              {
+                icon: 'person',
+                title: s.cardSectionTitle,
+                // 副標只講「現在名片會不會附上、附在哪」；
+                // 詳細欄位在子頁面，總覽頁不重複列出。
+                subtitle: settings.cardEnabled
+                  ? settings.cardPosition === 'before'
+                    ? s.cardPositionBefore
+                    : s.cardPositionAfter
+                  : s.cardNotAttached,
+                onClick: () => navigate('/settings/card'),
+              },
+            ]}
           />
         </Constrained>
       </div>

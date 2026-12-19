@@ -17,10 +17,14 @@ import { schemeToCssVars } from './m3';
  */
 export function applyScheme(scheme: ColorScheme, isDark: boolean): void {
   const root = document.documentElement;
+  if (!isDark && scheme.primary.toLowerCase()==="#396471") {
+    scheme = {...scheme, surface:"#f6fafc",surfaceContainer:"#eef1f3"};
+  }
   const vars = schemeToCssVars(scheme);
   for (const [name, value] of Object.entries(vars)) {
     root.style.setProperty(name, value);
   }
+  root.toggleAttribute("data-cat",scheme.primaryContainer.startsWith("color-mix"));
   root.style.colorScheme = isDark ? 'dark' : 'light';
   root.dataset.theme = isDark ? 'dark' : 'light';
 }

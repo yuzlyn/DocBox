@@ -8,14 +8,16 @@
     "build": "tsc -b && vite build && node scripts/build-sw.mjs",
     "preview": "vite preview",
     "docbox": "node cli/bin.js",
-    "test": "node smoke.mjs"
+    "test": "node smoke.mjs && node ui-test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/roboto": "^5.3.1",
     "@lingo-reader/mobi-parser": "^0.4.7",
     "@material/material-color-utilities": "^0.3.0",
     "docx": "^9.18.0",
     "highlight.js": "^11.11.1",
     "html-to-image": "^1.11.13",
+    "ionicons": "^8.1.1",
     "mammoth": "^1.13.1",
     "markdown-it": "^14.1.0",
     "markdown-it-anchor": "^8.6.7",

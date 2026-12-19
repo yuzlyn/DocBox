@@ -1,3 +1,4 @@
+import "@fontsource-variable/roboto";
 /**
  * React 進入點。
  *
@@ -12,6 +13,7 @@ import { App } from './App';
 import { AppShell } from './shell';
 import './styles/tokens.css';
 import './preview/preview.css';
+import "./styles/mochi.css";
 
 const container = document.getElementById('root');
 if (!container) throw new Error('找不到 #root');

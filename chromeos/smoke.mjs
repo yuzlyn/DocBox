@@ -26,7 +26,7 @@ try {
   await at('[aria-label="格式"]').click();
   await page.getByText('粗體',{exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('textarea').value.startsWith('**'));
-  await at('.editor-toolbar [aria-label="匯出"]').click();
+  await at('.editor-toolbar [aria-label="更多"]').click();
   const waiting = page.waitForEvent('download');
   await at('.sheet-row').filter({hasText:'Markdown'}).click();
   const file = await waiting;
@@ -34,7 +34,7 @@ try {
   const pdf = await page.pdf();
   let word;
   for (const [label,extension] of [['Word','docx'],['圖片','png'],['純文字','txt']]) {
-    await at('.editor-toolbar [aria-label="匯出"]').click();
+    await at('.editor-toolbar [aria-label="更多"]').click();
     const pending = page.waitForEvent('download');
     await at('.sheet-row').filter({hasText:label}).click();
     const download = await pending;
@@ -69,7 +69,8 @@ try {
   await page.goto(url+'#/settings');
   await page.getByText('游標',{exact:true}).click();
   await page.getByText('空心方塊',{exact:true}).click();
-  await page.keyboard.press('Escape');
+  await at('.topbar-back').click();
+  await page.waitForURL('**/#/settings');
   await page.goto(url+'#/');
   await at(".note-card-title").filter({hasText:/^測試$/}).click();
   await edit.focus();

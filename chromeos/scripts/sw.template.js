@@ -26,7 +26,7 @@
  * 在 PWA 這邊只是沒有東西需要抓，所以快取規則自然不會命中。
  */
 
-const VERSION = 'docbox-chromeos-244';
+const VERSION = 'docbox-chromeos-244-mochi';
 
 /** 每次改動快取策略或必要資源清單，就改這個版本號。 */
 const SHELL_CACHE = `${VERSION}-shell`;

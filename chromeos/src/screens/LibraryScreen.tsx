@@ -143,7 +143,12 @@ function LibraryBody() {
   const [height, setHeight] = useState(() => window.innerHeight);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-  const [manageOpen, setManageOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(location.hash==='#/library/folders');
+  useEffect(()=>{
+    const openSort = () => setSortOpen(true);
+    window.addEventListener('docbox:library-sort',openSort);
+    return ()=>window.removeEventListener('docbox:library-sort',openSort);
+  },[]);
   /** 等待確認移除的資料夾（照 Android 的 AlertDialog 流程）。 */
   const [pendingRemove, setPendingRemove] = useState<ShelfFolder | null>(null);
   const [sort, setSort] = useState<SortKey>('recent');
@@ -595,7 +600,7 @@ function LibraryBody() {
 
       {/* 資料夾管理。標題用 `libraryManageFolders`——它跟「資料夾」是同一個字，
           所以這一層要靠本數與移除鈕才分得出來，不能只留一個標題。 */}
-      <BottomSheet open={manageOpen} onClose={() => setManageOpen(false)} title={s.libraryManageFolders}>
+      <BottomSheet open={manageOpen} onClose={() => location.hash==="#/library/folders" ? history.back() : setManageOpen(false)} title={s.libraryManageFolders}>
         <div className="library-folder-list">
           <div className="t-body-medium library-folder-hint">{s.libraryFolderHint}</div>
           {folders.length === 0 ? (
@@ -755,9 +760,10 @@ function BookCard({
   return (
     <Pressable
       type="button"
+      data-source={"book:"+book.id}
       aria-label={book.title}
       className={`book-card cover-${enabled && cover ? coverStyle : "none"} ${layout === 'list' ? 'list' : ''} ${selected ? 'selected' : ''}`.trim()}
-      style={{ borderRadius: radius, animationDelay: `${Math.min(index, 8) * 20}ms` }}
+      style={{ borderRadius: radius, animationDelay: "0ms" }}
       aria-pressed={selectionMode ? selected : undefined}
       /* Pressable 內部會用 {...handlers} 蓋掉 onPointerDown/Up，只有 capture 階段留得住，
          所以長按計時必須掛在 capture 版事件上，否則永遠不會觸發。 */
@@ -774,9 +780,7 @@ function BookCard({
       }}
     >
       {enabled && cover ? <img className="book-cover" alt="" src={cover} onError={()=>setCover("")}/> :
-      <span className="mi" style={{ fontSize: 20 }}>
-        menu_book
-      </span>}
+      <Icon name="menu_book" size={20}/>}
       <span className="t-title-large book-card-title">{book.title}</span>
       <span className="t-body-small book-card-meta">{`${book.format.toUpperCase()} · ${formatSize(book.size)}`}</span>
     </Pressable>

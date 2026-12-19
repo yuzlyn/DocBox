@@ -26,19 +26,8 @@
     --sp-900: 72px;
   }
 
+@scope (.preview-host, .reader-stage, .export-paper) {
   *, *::before, *::after { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background: var(--md-surface);
-    color: var(--md-on-surface);
-    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-    font-size: clamp(14px, var(--md-font-size), 24px);
-    line-height: var(--md-line-height);
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  }
   .content {
     max-width: var(--md-max-width);
     margin: 0 auto;
@@ -210,7 +199,7 @@
   /* ---- 直排（vertical-rl）：文字由上而下、行由右往左，容器改為水平捲動 ---- */
   /* 用 fixed 撐滿視窗，不要用 vh：部分 WebView 會把 100vh 算成 0，整個版面會塌掉。 */
   body.vertical { overflow: hidden; }
-  body.vertical #content.content {
+  :scope.vertical.content {
     position: fixed;
     top: 0;
     right: 0;
@@ -229,8 +218,8 @@
     -webkit-overflow-scrolling: touch;
   }
   /* 直排時標題的底線要立起來、而且緊貼這一行的漢字（行距收窄，去掉 padding） */
-  body.vertical #content h1,
-  body.vertical #content h2 {
+  .vertical h1,
+  .vertical h2 {
     height: max-content;
     max-height: 100%;
     line-height: 1.12;
@@ -244,7 +233,7 @@
     border-block-end: 1px solid var(--md-outline-variant);
   }
   /* 引用的色條與圓角：直排時色條要立著放（行起＝右側），四角都要圓，內外都要留白 */
-  body.vertical #content blockquote {
+  .vertical blockquote {
     border-inline-start: none;
     border-block-start: 3px solid var(--md-primary);
     border-radius: var(--sp-150);
@@ -252,13 +241,13 @@
     margin-block: var(--sp-200);
   }
   /* 螢光筆的左右 padding 在直排會把底色撐到隔壁欄，改成順著文字方向留白 */
-  body.vertical #content mark { padding: var(--sp-50) 0; }
+  .vertical mark { padding: var(--sp-50) 0; }
   /* 程式碼、公式、表格無法直排：各自獨立成一個橫排區塊，佔滿整頁高 */
   /* 程式碼、公式、表格無法直排：各自變成一張獨立卡片。
      寬高都貼齊內容，最寬不超過頁面的八成，避免每張卡片都吃掉整頁、旁邊留一大片空白。 */
-  body.vertical #content pre,
-  body.vertical #content .math-block,
-  body.vertical #content .table-wrap {
+  .vertical pre,
+  .vertical .math-block,
+  .vertical .table-wrap {
     writing-mode: horizontal-tb;
     text-orientation: mixed;
     width: max-content;
@@ -274,7 +263,7 @@
     -webkit-overflow-scrolling: touch;
   }
   /* 程式碼太長時換行，不要橫向捲動 */
-  body.vertical #content pre code {
+  .vertical pre code {
     display: block;
     width: auto;
     min-width: 0;
@@ -287,7 +276,7 @@
     word-break: break-word;
   }
   /* 公式塊像「一個字」一樣沿著行往下排：三個公式就是由上到下排成一豎，不會各自成欄 */
-  body.vertical #content .math-block {
+  .vertical .math-block {
     display: inline-block;
     width: max-content;
     max-width: 84vw;
@@ -297,7 +286,7 @@
     vertical-align: middle;
   }
   /* 表格也能直排：表格本身用 vertical-rl，欄由右往左、欄內文字直書 */
-  body.vertical #content .table-wrap {
+  .vertical .table-wrap {
     writing-mode: vertical-rl;
     text-orientation: mixed;
     width: max-content;
@@ -306,7 +295,7 @@
     max-height: 100%;
     background: var(--md-surface);
   }
-  body.vertical #content .table-wrap > table {
+  .vertical .table-wrap > table {
     writing-mode: inherit;
     width: auto;
     height: 100%;
@@ -315,12 +304,13 @@
     overflow: hidden;
   }
   /* 直排的分割線要立起來：貫穿一頁高的細直線 */
-  body.vertical #content hr {
+  .vertical hr {
     width: 1px;
     height: 100%;
     margin: 0 var(--sp-300);
     border: none;
     background: var(--md-outline-variant);
   }
-  body.vertical #content img,
-  body.vertical #content video { max-width: none; max-height: 100%; }
+  .vertical img,
+  .vertical video { max-width: none; max-height: 100%; }
+}

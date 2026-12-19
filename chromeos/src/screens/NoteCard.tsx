@@ -14,7 +14,7 @@
  *    再用 `outline` 描一圈極淡的線保住深色模式下的邊界感。
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { Note } from '../data/note';
 import { summaryOf } from '../data/note';
@@ -63,17 +63,15 @@ export function NoteCard({
 }) {
   const { strings: s, settings } = useApp();
   const radius = cardRadius(settings.cardShape);
-  const [pressed, setPressed] = useState(false);
-
-  // 長按用計時器自己算，不用 contextmenu：桌機右鍵、觸控長按、觸控筆
-  // 三者的 contextmenu 行為不一致，自己計時反而穩定。
-  const [holdTimer, setHoldTimer] = useState(0);
-
-  useEffect(() => {
-    return () => {
-      if (holdTimer) window.clearTimeout(holdTimer);
-    };
-  }, [holdTimer]);
+  const hold = useRef(0);
+  const consumed = useRef(false);
+  const cancel = () => window.clearTimeout(hold.current);
+  useEffect(()=>cancel,[]);
+  const select = () => {
+    cancel();
+    if (!consumed.current) onLongPress();
+    consumed.current = true;
+  };
 
   const badge = note.sourceFormat ? FORMAT_BADGE[note.sourceFormat] : undefined;
   const title = note.title.trim() || s.untitled;
@@ -81,30 +79,19 @@ export function NoteCard({
 
   return (
     <Pressable
-      className={`note-card ${selected ? 'selected' : ''} ${pressed ? 'pressed' : ''}`.trim()}
-      style={{
-        borderRadius: radius,
-        ...(appear !== null
-          ? { animationDelay: `${Math.min(appear, 10) * 45}ms` }
-          : {}),
+      className={`note-card ${selected?'selected':''}`}
+      style={{borderRadius:radius}}
+      data-source={"note:"+note.id}
+      data-appear={appear!==null?'':undefined}
+      onClick={event=>{if(!consumed.current || !event.detail) onClick();}}
+      onPointerDown={e=>{
+        consumed.current=false;
+        if(e.button===0) hold.current=window.setTimeout(select,500);
       }}
-      data-appear={appear !== null ? '' : undefined}
-      onClick={onClick}
-      onPointerDown={() => {
-        setHoldTimer(window.setTimeout(() => onLongPress(), 420));
-      }}
-      onPointerUp={() => {
-        if (holdTimer) window.clearTimeout(holdTimer);
-        setHoldTimer(0);
-      }}
-      onPointerLeave={() => {
-        if (holdTimer) window.clearTimeout(holdTimer);
-        setHoldTimer(0);
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        onLongPress();
-      }}
+      onPointerUp={cancel}
+      onPointerLeave={cancel}
+      onPointerCancel={cancel}
+      onContextMenu={e=>{e.preventDefault(); select();}}
     >
       {note.notebookTag ? (
         <div className="t-label-medium note-card-tag ellipsis-1">{note.notebookTag}</div>

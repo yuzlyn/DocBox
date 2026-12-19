@@ -79,6 +79,19 @@ export function EditorScreen() {
   const [body, setBody] = useState('');
   const [isPreview, setIsPreview] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [historyState,setHistoryState] = useState({undo:false,redo:false});
+  useEffect(()=>{
+    const escape = (event:KeyboardEvent)=>{
+      if(event.key==='Escape' && !sheet && !previewSettingsOpen && !insertOpen) setFullscreen(false);
+    };
+    document.addEventListener('keydown',escape);
+    return ()=>document.removeEventListener('keydown',escape);
+  });
+  function openPanel(next:Sheet) {
+    setSel(null);
+    setSheet(next);
+    if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
   const [sheet, setSheet] = useState<Sheet>(null);
   const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saved' | 'failed'>('idle');
   const [previewSettingsOpen, setPreviewSettingsOpen] = useState(false);
@@ -148,6 +161,7 @@ export function EditorScreen() {
   const save = useRef(flush);
   save.current = flush;
   const markDirty = () => {
+    queueMicrotask(()=>setHistoryState({undo:document.queryCommandEnabled('undo'),redo:document.queryCommandEnabled('redo')}));
     revision.current++;
     dirty.current = true;
     setSaveState('pending');
@@ -602,7 +616,7 @@ export function EditorScreen() {
           才有意義；而且手機鍵盤一彈出，貼著 caret 的浮層很容易被鍵盤蓋掉或頂出畫面。
           固定在頂端只要算一次位置，兩種排版都成立，也不會擋住正在選的那一行。
         */}
-        {!isPreview && sel ? (
+        {!isPreview && !sheet && sel ? (
           <div
             className="selection-menu"
             role="toolbar"
@@ -640,7 +654,7 @@ export function EditorScreen() {
           />
         ) : (
           <EditPane
-            onFormat={() => setSheet('format')}
+            onFormat={() => openPanel('format')}
             bodyRef={bodyRef}
             value={body}
             vertical={noteLayoutVertical}
@@ -657,19 +671,20 @@ export function EditorScreen() {
       </div>
       <div className="editor-toolbar" onMouseDown={e => e.preventDefault()}>
         <div className="editor-toolbar-group">
-          <IconButton icon="add" label={s.insert} onClick={() => setSheet('insert')} />
-          <IconButton icon="palette" label={s.insert} onClick={() => setSheet('style')} />
-          <IconButton icon="format_size" label={s.format} onClick={() => setSheet('format')} />
+          <IconButton icon="add" label={s.insert} onClick={() => openPanel('insert')} />
+          <IconButton icon="palette" label={s.style} onClick={() => openPanel('style')} />
+          <IconButton icon="format_size" label={s.format} onClick={() => openPanel('format')} />
         </div>
         <div className="editor-toolbar-group">
-          <IconButton icon="undo" label={s.editorUndo} onClick={undo} />
-          <IconButton icon="redo" label={s.editorRedo} onClick={redo} />
+          {(historyState.undo || historyState.redo) && <>
+          <IconButton disabled={!historyState.undo} icon="undo" label={s.editorUndo} onClick={undo} />
+          <IconButton disabled={!historyState.redo} icon="redo" label={s.editorRedo} onClick={redo} /></>}
           <IconButton
             icon={fullscreen ? 'fullscreen_exit' : 'fullscreen'}
             label={fullscreen ? s.editorExitFullscreen : s.editorEnterFullscreen}
             onClick={() => setFullscreen((v) => !v)}
           />
-          <IconButton icon="more_vert" label={s.export} onClick={() => setSheet('more')} />
+          <IconButton icon="more_vert" label={s.more} onClick={() => openPanel('more')} />
         </div>
       </div>
 
@@ -788,7 +803,7 @@ function EditPane({
 
   return (
     <div className={`edit-pane ${vertical ? 'vertical' : ''} guide-${guide}`.trim()}>
-      {showLineNumbers && !vertical ? (
+      {showLineNumbers && vertical ? (
         <div className="edit-gutter" aria-hidden>
           {Array.from({ length: lineCount }, (_, i) => (
             <div key={i} className="t-label-small">
@@ -806,7 +821,7 @@ function EditPane({
         ref={bodyRef}
         onScroll={event=>{
           const gutter = event.currentTarget.previousElementSibling;
-          if (gutter) gutter.scrollTop = event.currentTarget.scrollTop;
+          if (gutter) gutter.scrollLeft = event.currentTarget.scrollLeft;
         }}
         className={`edit-textarea t-body-large ${vertical ? 'vertical' : ''}`.trim()}
         value={value}
@@ -936,7 +951,7 @@ function SheetGrid({
  * 兩類混在一起排，是因為使用者是「找一個符號」而不是「找一個分類」；
  * 分兩區只會多一次捲動。片段的 `{}` 由 `insertMathSymbol` 負責把游標送進去。
  */
-const MATH_SYMBOLS: Array<{ snippet: string; glyph: string }> = [
+const ALL_SYMBOLS: Array<{ snippet: string; glyph: string }> = [
   { snippet: '\\alpha', glyph: 'α' },
   { snippet: '\\beta', glyph: 'β' },
   { snippet: '\\gamma', glyph: 'γ' },
@@ -965,6 +980,9 @@ const MATH_SYMBOLS: Array<{ snippet: string; glyph: string }> = [
   { snippet: '\\sum_{}^{}', glyph: '∑' },
   { snippet: '\\lim_{x \\to }', glyph: 'lim' },
 ];
+
+const MATH_SYMBOLS = ['α','β','θ','π','∞','×','≤','≥','≠','≈','→','∂','√','∑','∫','a/b'].map(glyph=>
+  ALL_SYMBOLS.find(item=>item.glyph===glyph) ?? {glyph,snippet:'\\partial'});
 
 function SelectionButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -1017,7 +1035,7 @@ function InsertSheet({
 
       <div className="t-label-large sheet-section">{s.editorMathSymbols}</div>
       <div className="math-symbol-grid">
-        {MATH_SYMBOLS.map((symbol) => (
+        {ALL_SYMBOLS.map((symbol) => (
           <Pressable
             key={symbol.snippet}
             className="math-symbol-chip"
@@ -1078,7 +1096,7 @@ function StyleSheet({
 }) {
   const { strings: s, settings } = useApp();
   return (
-    <BottomSheet open={open} onClose={onClose} title={s.format}>
+    <BottomSheet open={open} onClose={onClose} title={s.style}>
       <div className="sheet-list">
         <div className="t-label-large sheet-section">{s.layoutHint}</div>
         <RadioRow

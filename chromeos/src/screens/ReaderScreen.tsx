@@ -424,7 +424,7 @@ export function ReaderScreen() {
       aria-pressed={extended?.pressed}
       title={label}
     >
-      <span className="mi">{icon}</span>
+      <Icon name={icon}/>
       {extended?.sub ? <span className="reader-action-label">{extended.sub}</span> : null}
     </button>
   );

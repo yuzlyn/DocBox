@@ -151,6 +151,8 @@ function screenFor(route: Route) {
   switch (route.path) {
     case '/note':
       return <EditorScreen />;
+    case '/settings/caret':
+    case '/settings/cover':
     case '/settings':
       return <SettingsScreen />;
     case '/settings/theme':
@@ -175,6 +177,7 @@ function screenFor(route: Route) {
       return <StatsSettingsScreen />;
     case '/search':
       return <SearchScreen />;
+    case '/library/folders':
     case '/library':
       return <LibraryScreen />;
     case '/reader':

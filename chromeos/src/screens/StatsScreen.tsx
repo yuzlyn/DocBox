@@ -139,7 +139,7 @@ export function StatsScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   // 側欄在平板橫屏常駐時，這一頁的漢堡鈕沒有意義（再開一個抽屜只是多一層）。
-  const [sidebarVisible, setSidebarVisible] = useState(false);
+  const [sidebarVisible, setSidebarVisible] = useState(()=>useExpandedSideBar(innerWidth,innerHeight));
   useEffect(() => {
     const sync = () => setSidebarVisible(useExpandedSideBar(window.innerWidth, window.innerHeight));
     sync();

@@ -83,12 +83,11 @@ export function noteGridColumns(layout: 'masonry' | 'list', width: number): numb
   return layout === 'list' ? listColumns(width) : masonryColumns(width);
 }
 
-/** 側欄斷點：寬度 ≥ 840 **且** 橫向。 */
+/** 側欄斷點：寬度 ≥ 840 且高度 ≥ 480。 */
 export const SideBarWidth = 256;
 
 export function useExpandedSideBar(screenWidth: number, screenHeight: number): boolean {
-  // 只看寬度會吃掉一台直向平板；只看方向會吃掉橫向手機。兩個條件都要。
-  return screenWidth >= 840 && screenWidth > screenHeight;
+  return screenWidth >= 840 && screenHeight >= 480;
 }
 
 /** 內容最大寬度。 */
@@ -110,7 +109,7 @@ export function useExpandedSideBar(screenWidth: number, screenHeight: number): b
 export const ContentMaxWidthSettings = 720;
 export const ContentMaxWidthProfile = 560;
 /** 統計頁與其他設定頁同寬，避免切頁時內容左右跳。 */
-export const ContentMaxWidthStats = ContentMaxWidthSettings;
+export const ContentMaxWidthStats = 840;
 /** 統計停用時的說明卡；沿用同一個寬度，不再另立一種。 */
 export const ContentMaxWidthDisabledStats = ContentMaxWidthSettings;
 
