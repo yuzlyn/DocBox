@@ -88,12 +88,19 @@ try {
   const text = el('textarea');
   await text.fill('字體');
   await text.selectText();
+  const menu = el('.selection-menu');
+  await menu.waitFor();
+  await menu.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)));
+  const area = await text.boundingBox();
+  assert.ok((await menu.boundingBox()).y >= area.y + area.height);
   const format = el('.editor-toolbar [aria-label="Format"]');
   await format.tap({ position: { x: 1, y: 24 } });
   await el('dialog[open]').waitFor();
   assert.equal(await el('.selection-menu').count(), 0);
   await p.getByText('Bold', { exact: true }).tap();
   await p.waitForFunction(() => document.querySelector('textarea')?.value === '**字體**');
+  await p.waitForFunction(() => document.querySelector('textarea').selectionEnd === 4);
+  assert.equal(await menu.count(), 0);
   await el('.editor-toolbar [aria-label="Undo"]').tap();
   assert.equal(await text.inputValue(), '字體');
   await p.setViewportSize({ width: 412, height: 820 });
@@ -101,16 +108,38 @@ try {
   await p.waitForTimeout(450);
   await shot('editor');
   await format.tap();
-  await p.waitForTimeout(470);
+  const panel = el('dialog[open] .m3-sheet');
+  await panel.waitFor();
+  assert.equal(await panel.evaluate((node) => getComputedStyle(node).animationName), 'present');
+  await panel.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)));
+  assert.equal(await panel.locator('.sheet-body').evaluate((node) => node.scrollTop), 0);
   await shot('format');
   await p.keyboard.press('Escape');
   await p.setViewportSize({ width: 1280, height: 800 });
   await el('.app-sidebar').waitFor();
   const full = el('.editor-toolbar-group').last().locator('button').nth(-2);
+  assert.equal(await text.evaluate((node) => node.clientWidth), 840);
+  await p.evaluate(() => {
+    document.addEventListener('transitionrun', (event) => {
+      if (event.target.matches('.editor-header, .app-sidebar, .edit-pane')) {
+        event.target.dataset['motion' + event.propertyName.replaceAll('-', '')] = 'true';
+      }
+    });
+  });
   await full.click();
+  await p.waitForFunction(() => document.querySelector('.editor-header').getBoundingClientRect().height === 0);
   await el('.app-sidebar').waitFor({ state: 'hidden' });
+  await p.waitForFunction(() => document.querySelector('textarea').clientWidth === innerWidth);
+  const expanded = await text.boundingBox();
+  assert.equal(expanded.x, 0);
+  assert.equal(expanded.y, 0);
+  await el('.editor-header[data-motionheight]').waitFor({ state: 'attached' });
+  await el('.app-sidebar[data-motionmarginleft]').waitFor({ state: 'attached' });
+  await el('.edit-pane[data-motionmaxwidth]').waitFor();
+  await shot('fullscreen');
   await full.click();
   await el('.app-sidebar').waitFor();
+  await p.waitForFunction(() => document.querySelector('textarea').clientWidth === 840);
   assert.equal(await text.inputValue(), 'Hello');
   await p.goto(url + '#/search');
   await el('.search-input').fill('Motion');

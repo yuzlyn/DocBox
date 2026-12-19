@@ -97,7 +97,12 @@ export function EditorScreen() {
   const [previewSettingsOpen, setPreviewSettingsOpen] = useState(false);
   const [insertOpen, setInsertOpen] = useState(false);
   const [previewCfg, setPreviewCfg] = useState<PreviewConfig>(loadPreviewConfig);
-  /** 非空選取時顯示選取選單；`null` = 沒選東西。 */
+  // 格式命令選中的佔位文字仍可直接覆寫，但不需要再彈出選取選單。
+  const commandRange = useRef<[number, number] | null>(null);
+  function selectResult(el: HTMLTextAreaElement, start: number, end: number) {
+    commandRange.current = [start, end];
+    el.setSelectionRange(start, end);
+  }
   const [sel, setSel] = useState<SelectionState | null>(null);
   /** 已關聯的原始 PDF 檔名；`null` = 這篇沒有關聯。 */
   const [pdfName, setPdfName] = useState<string | null>(null);
@@ -206,7 +211,7 @@ export function EditorScreen() {
     const at = marker ? next.indexOf(marker, start) : -1;
     requestAnimationFrame(() => {
       el.focus();
-      if (at >= 0) el.setSelectionRange(at, at + marker.length);
+      if (at >= 0) selectResult(el, at, at + marker.length);
       else el.setSelectionRange(start + text.length, start + text.length);
     });
   };
@@ -222,7 +227,7 @@ export function EditorScreen() {
     const at = start + before.length;
     requestAnimationFrame(() => {
       el.focus();
-      el.setSelectionRange(at, at + selected.length);
+      selectResult(el, at, at + selected.length);
     });
   };
 
@@ -242,7 +247,7 @@ export function EditorScreen() {
     replaceRange(start, end, next, start + next.length);
     requestAnimationFrame(() => {
       el.focus();
-      el.setSelectionRange(start, start + next.length);
+      selectResult(el, start, start + next.length);
     });
   };
 
@@ -272,6 +277,12 @@ export function EditorScreen() {
     if (!el) return;
     const start = el.selectionStart;
     const end = el.selectionEnd;
+    const range = commandRange.current;
+    if (range && range[0] === start && range[1] === end) {
+      setSel(null);
+      return;
+    }
+    commandRange.current = null;
     if (end <= start) {
       setSel(null);
       return;
@@ -559,7 +570,7 @@ export function EditorScreen() {
 
   return (
     <div className={`editor-root ${fullscreen ? 'fullscreen' : ''}`.trim()}>
-      {!fullscreen ? (
+      <div className="editor-header" inert={fullscreen}>
         <div className="editor-topbar">
           <IconButton
             icon="arrow_back"
@@ -606,40 +617,9 @@ export function EditorScreen() {
             ) : null}
           </div>
         </div>
-      ) : null}
+      </div>
 
       <div className="editor-body">
-        {/*
-          選取選單固定在編輯區頂端，不跟著選取範圍跑。
-          理由跟 Android 版一致（那邊是 `align(Alignment.TopCenter)` 的固定橫列）：
-          直排模式下字是往左邊長，「caret 上方」到底是上還是右要先判斷 writing-mode
-          才有意義；而且手機鍵盤一彈出，貼著 caret 的浮層很容易被鍵盤蓋掉或頂出畫面。
-          固定在頂端只要算一次位置，兩種排版都成立，也不會擋住正在選的那一行。
-        */}
-        {!isPreview && !sheet && sel ? (
-          <div
-            className="selection-menu"
-            role="toolbar"
-            aria-label={s.selectionSummary(sel.chars, sel.lines)}
-            // 按下時不要搶焦點：textarea 一旦失焦，行動版會把選取整個收起來，
-            // 使用者點了「複製」就會拿到空的。
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <span className="selection-menu-summary t-label-small">
-              {s.selectionSummary(sel.chars, sel.lines)}
-            </span>
-            <SelectionButton label={s.cutSelection} onClick={() => runSelectionAction('cut')} />
-            <SelectionButton label={s.copySelection} onClick={() => runSelectionAction('copy')} />
-            <SelectionButton label={s.pasteSelection} onClick={() => runSelectionAction('paste')} />
-            <SelectionButton label={s.duplicate} onClick={() => runSelectionAction('duplicate')} />
-            <SelectionButton label={s.selectAll} onClick={() => runSelectionAction('selectAll')} />
-            {/* `navigator.share` 不存在時整顆收起來，不留一顆按了只會被 snackbar 打回票的鈕。 */}
-            {typeof navigator.share === 'function' ? (
-              <SelectionButton label={s.send} onClick={() => runSelectionAction('share')} />
-            ) : null}
-          </div>
-        ) : null}
-
         {isPreview ? (
           <PreviewPane
             title={title}
@@ -669,6 +649,30 @@ export function EditorScreen() {
           />
         )}
       </div>
+      {!isPreview && !sheet && sel ? (
+        <div
+          className="selection-menu"
+          role="toolbar"
+          aria-label={s.selectionSummary(sel.chars, sel.lines)}
+          // 按下時不要搶焦點：textarea 一旦失焦，行動版會把選取整個收起來，
+          // 使用者點了「複製」就會拿到空的。
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <span className="selection-menu-summary t-label-small">
+            {s.selectionSummary(sel.chars, sel.lines)}
+          </span>
+          <SelectionButton label={s.cutSelection} onClick={() => runSelectionAction('cut')} />
+          <SelectionButton label={s.copySelection} onClick={() => runSelectionAction('copy')} />
+          <SelectionButton label={s.pasteSelection} onClick={() => runSelectionAction('paste')} />
+          <SelectionButton label={s.duplicate} onClick={() => runSelectionAction('duplicate')} />
+          <SelectionButton label={s.selectAll} onClick={() => runSelectionAction('selectAll')} />
+          {/* `navigator.share` 不存在時整顆收起來，不留一顆按了只會被 snackbar 打回票的鈕。 */}
+          {typeof navigator.share === 'function' ? (
+            <SelectionButton label={s.send} onClick={() => runSelectionAction('share')} />
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="editor-toolbar" onMouseDown={e => e.preventDefault()}>
         <div className="editor-toolbar-group">
           <IconButton icon="add" label={s.insert} onClick={() => openPanel('insert')} />

@@ -113,9 +113,6 @@
   min-height: 0;
   display: flex;
   overflow: hidden;
-  /* 選取選單以這裡為定位錨點（不是整個 `editor-root`）：
-     它要「貼在正文頂端」而不是蓋住頂列，頂列上有返回與預覽切換，
-     被選單蓋住就點不到了。 */
   position: relative;
 }
 
@@ -157,8 +154,6 @@
 /* 寬螢幕把正文夾在中間，否則一行 120 個字沒人讀得下去。 */
 @media (min-width: 900px) {
   .edit-textarea {
-    max-width: 840px;
-    margin: 0 auto;
     padding-left: 32px;
     padding-right: 32px;
   }
@@ -473,32 +468,14 @@
 
 /* ------------------------------------------------------------ 選取選單 */
 
-/*
- * 固定在編輯區頂端，不跟著選取範圍浮動。
- *
- * 貼著 caret 的浮層在這個 App 有兩個死結：直排模式（`writing-mode: vertical-rl`）
- * 下「caret 上方」是螢幕右方而不是上方，量測要按 writing-mode 分岔；而且手機鍵盤
- * 一彈出，貼近底部 caret 的浮層會被鍵盤蓋住。固定頂端只要一次定位，兩種排版都對，
- * 也不會擋住正在選的那一行（選取範圍在它下面）。
- *
- * `right: 0` 而不是滿寬：它只是輔助列，留出右邊讓使用者看得到正文還在。
- */
+/* 在正文與工具列之間獨立佔位，避免蓋住第一行。 */
 .selection-menu {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 20;
-  /* `.editor-body` 是 row 方向的 flex：不退出流的話這條會被壓成一個窄柱。
-     `position: absolute` 本身已退出流，這裡只是把意圖寫明白。 */
-  width: auto;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
   overflow-x: auto;
-  /* 不透明而不是半透明：這條會蓋住正文第一行，留一點透明度就會看到
-     背後的字從隙縫透出來，反而更難讀（Android 版是實心 surface）。 */
   background: var(--md-surface-container-high);
   border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
@@ -508,7 +485,7 @@
 @keyframes selection-menu-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;

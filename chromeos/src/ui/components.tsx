@@ -14,6 +14,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -363,7 +364,7 @@ export function Dialog({
 
 function useModal(open:boolean) {
   const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if (!open) return;
     const dialog=ref.current!;
     dialog.showModal();

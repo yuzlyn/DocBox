@@ -296,6 +296,7 @@ dialog {
 /* 首頁與常駐導覽 */
 #root {
   .app-sidebar {
+    width: var(--sidebar-width);
     border: 0;
   }
   .sidebar-head {
@@ -474,13 +475,42 @@ dialog {
   .reader-action {
     min-height: 48px;
   }
+  .app-shell:has(.editor-root) .app-sidebar {
+    transition: margin-left var(--mochi-settle), opacity var(--mochi-quick), visibility 0s;
+  }
   .app-shell:has(.editor-root.fullscreen) .app-sidebar {
-    display: none;
+    margin-left: calc(-1 * var(--sidebar-width));
+    opacity: 0;
+    visibility: hidden;
+    transition: margin-left var(--mochi-settle), opacity var(--mochi-quick), visibility 0s 280ms;
+    @media (prefers-reduced-motion: reduce) {
+      transition-delay: 0s;
+    }
   }
 }
 
 /* 編輯區。按鈕的命中槽與可見圓分離，工具列不遮住編輯區。 */
 #root {
+  .editor-header {
+    flex: none;
+    overflow: clip;
+    height: 64px;
+    transition: height var(--mochi-settle), opacity var(--mochi-quick);
+  }
+  .fullscreen .editor-header {
+    height: 0;
+    opacity: 0;
+    transition-duration: 190ms, 120ms;
+  }
+  .editor-root :is(.edit-pane, .preview-host) {
+    transition: max-width var(--mochi-settle);
+  }
+  .editor-root.fullscreen :is(.edit-pane, .preview-host) {
+    max-width: max(840px, 100vw);
+  }
+  .editor-root.fullscreen .preview-host .content {
+    max-width: none;
+  }
   .editor-topbar {
     height: 64px;
     background: var(--md-surface-container);
@@ -584,7 +614,14 @@ dialog {
   background: transparent;
   color: var(--md-on-surface);
   padding: 8px;
+  animation: none;
+  &:not([open]) {
+    display: none;
+  }
   &::backdrop {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: mochi-fade 160ms ease-out;
+    }
     background: rgb(0 0 0/0.23);
   }
   .m3-sheet {
@@ -595,7 +632,8 @@ dialog {
     background: var(--md-surface-container);
     border-radius: 28px;
     overflow: hidden;
-    animation: present 420ms cubic-bezier(0.16, 0.94, 0.24, 1.025);
+    will-change: transform;
+    animation: present 280ms cubic-bezier(0.2, 0.72, 0.22, 1) both;
   }
   .m3-sheet:has(.sheet-row.danger) {
     height: 88dvh;
@@ -688,7 +726,7 @@ dialog {
 }
 @keyframes present {
   from {
-    transform: translateY(calc(100% + 8px));
+    transform: translate3d(0, calc(100% + 8px), 0);
   }
 }
 @keyframes reveal-drawer {

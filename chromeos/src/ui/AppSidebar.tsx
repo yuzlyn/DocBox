@@ -42,7 +42,7 @@ export function AppSidebar() {
   const nickname = profile.nickname.trim();
 
   return (
-    <aside className="app-sidebar" style={{ width: SideBarWidth }} aria-label={s.appName}>
+    <aside className="app-sidebar" style={{ "--sidebar-width": SideBarWidth + "px" } as React.CSSProperties} aria-label={s.appName}>
       <header className="sidebar-head">
       <div className="sidebar-brand t-title-large">{s.appName}</div>
 
