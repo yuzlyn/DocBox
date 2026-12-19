@@ -1028,12 +1028,16 @@ object ChapterHtml {
     stage.style.transform = '';
   }
 
+  function reduceMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   function glideScroll(target, ms) {
     stopGlide();
     target = clamp(target, 0, posMax());
     var from = readPos();
     ms = ms || 240;
-    if (document.hidden || Math.abs(target - from) < 1) { writePos(target); report(); return; }
+    if (document.hidden || reduceMotion() || Math.abs(target - from) < 1) { writePos(target); report(); return; }
     var t0 = 0, done = false;
     function finish() {
       if (done) return;
@@ -1060,7 +1064,7 @@ object ChapterHtml {
     target = clamp(target, 0, posMax());
     var from = readPos();
     var delta = target - from;
-    if (document.hidden || Math.abs(delta) < 1) { writePos(target); report(); return; }
+    if (document.hidden || reduceMotion() || Math.abs(delta) < 1) { writePos(target); report(); return; }
     ms = ms || 220;
     // 瞬間到位。這一刻畫面上看到的是「目標頁」，所以下一步要把它推回去。
     writePos(target);
@@ -1170,29 +1174,11 @@ object ChapterHtml {
    * 呼叫端拿到 false 必須**原地不動**。舊版沒有這個約定，換章失敗時
    * page 已經先被歸零，畫面就退回本章開頭。
    */
-  // ── 換章入場 ────────────────────────────────────────────────────────
-  //
-  // 換章是「同一本書裡往前走／往回走」，不是跳到另一個地方。給它一個方向，
-  // 讀者才知道自己剛剛跨過了一條線——不然章與章之間只是一次閃爍。
-  //
-  // 用 CSS transition 而不是 Web Animations：這裡要的是「一定收得回來」。
-  // transition 的終點寫在 inline style 上，動畫沒跑（後台、無頭、舊內核）
-  // 就是直接套終點，位置永遠是對的；WAAPI 的 keyframes 沒開播時，
-  // 元素反而會停在起始關鍵格（偏了 0.14 頁、還半透明）。
-  //
-  // 曲線取 M3 的 emphasized decelerate（cubic-bezier(0.05, 0.7, 0.1, 1)）：
-  // 起步快、尾巴長，像被吸進定位。位移與透明度分開算——位移帶方向感，
-  // 透明度只做單純的減速（M3 的 effects 曲線不 overshoot）；兩者擠在同一條
-  // 曲線會顯得拖泥帶水。時長是本專案的設計決定，不是 M3 規定值。
+  // 換章保留閱讀方向，限制大螢幕的移動距離。
   function animateEnter(el, dir) {
-    if (!el || !el.style) return;
-    // 系統設了「減少動態」就不演：這種整體位移對暈動症不友善。
-    try {
-      var mq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-      if (mq && mq.matches) return;
-    } catch (e) { /* 沒有 matchMedia 的 WebView：照常演 */ }
+    if (!el || !el.style || reduceMotion()) return;
     var span = AXIS_X ? vw() : vh();
-    var step = span * 0.14 * (dir >= 0 ? 1 : -1);
+    var step = Math.min(span * 0.04, 24) * (dir >= 0 ? 1 : -1);
     // 新內容從「還沒讀到的那一側」進來：
     //   直排（往左讀）→ 從左緣；橫排 → 從右緣；上下捲動 → 從下緣。
     // 版面前後各有一頁幻影頁，往任何一側偏都不會露出內容以外的東西。
@@ -1200,11 +1186,10 @@ object ChapterHtml {
     var dy = AXIS_X ? 0 : step;
     el.style.transition = 'none';
     el.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
-    el.style.opacity = '0.5';
+    el.style.opacity = '0.8';
     // 讀一次版面，把上面這組初值算進樣式，否則下一步會被合併成「沒變化」。
     void el.offsetWidth;
-    el.style.transition = 'transform 340ms cubic-bezier(0.05, 0.7, 0.1, 1),' +
-                          'opacity 220ms cubic-bezier(0.2, 0, 0, 1)';
+    el.style.transition = 'transform 180ms ease-out, opacity 150ms ease-out';
     el.style.transform = 'translate3d(0,0,0)';
     el.style.opacity = '1';
     // 收尾把 inline 樣式清乾淨：留著會讓這一大塊內容永遠是一個合成層。
@@ -1221,7 +1206,7 @@ object ChapterHtml {
       el.style.transition = '';
       el.style.transform = '';
       el.style.opacity = '';
-    }, 420);
+    }, 240);
   }
 
   function switchTo(abs, f) {

@@ -312,6 +312,23 @@ class AppStrings {
     lateinit var libraryNoFolderYet: String
     /** 一次同步新收進來的本數。 */
     lateinit var librarySyncAdded: (Int) -> String
+    lateinit var bookCovers: String
+    lateinit var coversHidden: String
+    lateinit var showBookCovers: String
+    lateinit var coverStyle: String
+    lateinit var coverFit: String
+    lateinit var coverLarge: String
+    lateinit var coverTrim: String
+    lateinit var coverCaption: String
+    lateinit var caretSection: String
+    lateinit var caretShape: String
+    lateinit var caretBlink: String
+    lateinit var caretMotion: String
+    lateinit var caretInstant: String
+    lateinit var caretBar: String
+    lateinit var caretUnderline: String
+    lateinit var caretFilled: String
+    lateinit var caretOutline: String
     /** 設定 → 書庫：手動掃描連結的資料夾。 */
     lateinit var libraryScan: String
     /** 掃描那一行的說明：書庫不會每次開啟都重掃。 */
@@ -839,6 +856,23 @@ val ZhTwStrings = AppStrings().apply {
     libraryLocalShelf = "本機書庫"
     libraryFolderBooks = { "$it 本" }
     librarySyncAdded = { "新收進 $it 本" }
+    bookCovers = "書籍封面"
+    coversHidden = "已隱藏"
+    showBookCovers = "顯示書籍封面"
+    coverStyle = "封面顯示樣式"
+    coverFit = "完整顯示"
+    coverLarge = "只顯示大封面"
+    coverTrim = "裁切邊框"
+    coverCaption = "封面加字"
+    caretSection = "遊標"
+    caretShape = "遊標形狀"
+    caretBlink = "遊標閃爍"
+    caretMotion = "平滑移動"
+    caretInstant = "即時"
+    caretBar = "細線"
+    caretUnderline = "底線"
+    caretFilled = "實心方塊"
+    caretOutline = "空心方塊"
     libraryScan = "掃描資料夾"
     libraryScanHint = "檢查連結的資料夾有沒有新書；書庫不會每次開啟都重掃。"
     libraryScanNothing = "沒有新書"
@@ -1317,6 +1351,23 @@ val ZhCnStrings = AppStrings().apply {
     libraryLocalShelf = "本机书库"
     libraryFolderBooks = { "$it 本" }
     librarySyncAdded = { "新收进 $it 本" }
+    bookCovers = "书籍封面"
+    coversHidden = "已隐藏"
+    showBookCovers = "显示书籍封面"
+    coverStyle = "封面显示样式"
+    coverFit = "完整显示"
+    coverLarge = "只显示大封面"
+    coverTrim = "裁切边框"
+    coverCaption = "封面加字"
+    caretSection = "光标"
+    caretShape = "光标形状"
+    caretBlink = "光标闪烁"
+    caretMotion = "平滑移动"
+    caretInstant = "即时"
+    caretBar = "细线"
+    caretUnderline = "下划线"
+    caretFilled = "实心方块"
+    caretOutline = "空心方块"
     libraryScan = "扫描文件夹"
     libraryScanHint = "检查链接的文件夹有没有新书；书库不会每次打开都重扫。"
     libraryScanNothing = "没有新书"
@@ -1794,6 +1845,23 @@ val EnUsStrings = AppStrings().apply {
     libraryLocalShelf = "On this device"
     libraryFolderBooks = { "$it books" }
     librarySyncAdded = { "$it books added" }
+    bookCovers = "Book covers"
+    coversHidden = "Hidden"
+    showBookCovers = "Show book covers"
+    coverStyle = "Cover style"
+    coverFit = "Fit entire cover"
+    coverLarge = "Large cover only"
+    coverTrim = "Trim borders"
+    coverCaption = "Cover and text"
+    caretSection = "Cursor"
+    caretShape = "Cursor shape"
+    caretBlink = "Blink cursor"
+    caretMotion = "Smooth cursor"
+    caretInstant = "Instant"
+    caretBar = "Bar"
+    caretUnderline = "Underscore"
+    caretFilled = "Filled box"
+    caretOutline = "Empty box"
     libraryScan = "Scan folders"
     libraryScanHint = "Look for new books in linked folders. The library no longer rescans every time you open it."
     libraryScanNothing = "No new books"
@@ -2272,6 +2340,23 @@ val FrFrStrings = AppStrings().apply {
     libraryLocalShelf = "Sur cet appareil"
     libraryFolderBooks = { "$it livres" }
     librarySyncAdded = { "$it livres ajoutés" }
+    bookCovers = "Couvertures des livres"
+    coversHidden = "Masquées"
+    showBookCovers = "Afficher les couvertures des livres"
+    coverStyle = "Style des couvertures"
+    coverFit = "Couverture entière"
+    coverLarge = "Grande couverture seule"
+    coverTrim = "Rogner les bordures"
+    coverCaption = "Couverture et texte"
+    caretSection = "Curseur"
+    caretShape = "Forme du curseur"
+    caretBlink = "Clignotement du curseur"
+    caretMotion = "Déplacement fluide"
+    caretInstant = "Instantané"
+    caretBar = "Barre"
+    caretUnderline = "Soulignement"
+    caretFilled = "Bloc plein"
+    caretOutline = "Bloc vide"
     libraryScan = "Analyser les dossiers"
     libraryScanHint = "Chercher les nouveaux livres dans les dossiers liés. La bibliothèque ne les analyse plus à chaque ouverture."
     libraryScanNothing = "Aucun nouveau livre"

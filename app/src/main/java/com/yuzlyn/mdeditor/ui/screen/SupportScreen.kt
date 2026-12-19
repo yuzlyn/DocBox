@@ -71,7 +71,7 @@ fun SupportScreen(onBack: () -> Unit) {
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Appear(index = 0) {
+                Appear {
                     // Mochi 的 `Text` 沒有 textAlign；置中的導語改走 AppText。
                     AppText(
                         text = strings.authorSupportLead,
@@ -83,7 +83,7 @@ fun SupportScreen(onBack: () -> Unit) {
                 }
 
                 Spacer(modifier = Modifier.height(Space.s400))
-                Appear(index = 1, stepMillis = 60L) {
+                Appear {
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center

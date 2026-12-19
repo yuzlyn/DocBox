@@ -18,17 +18,20 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -57,13 +60,13 @@ import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppSegmented
-import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiChip
 import com.yuzlyn.mdeditor.ui.theme.AppDivider
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetDetent
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
@@ -88,6 +91,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -146,6 +150,7 @@ import com.yuzlyn.mdeditor.ui.component.VerticalBodyEditor
 import com.yuzlyn.mdeditor.ui.component.RuledBackground
 import com.yuzlyn.mdeditor.ui.component.rememberGridInk
 import com.yuzlyn.mdeditor.ui.component.rememberSmoothCaret
+import com.yuzlyn.mdeditor.ui.component.drawEditorCaret
 import com.yuzlyn.mdeditor.ui.component.cellNavigation
 import com.yuzlyn.mdeditor.ui.component.moveCaret
 import com.yuzlyn.mdeditor.ui.component.editorRightClick
@@ -593,6 +598,7 @@ fun EditorScreen(
         ink = ink
     )
     val editorBackground = editorColors.background
+    val caretColor = MochiTheme.colorScheme.primary
 
     // 狀態列／導覽列圖標跟著「實際看到的底色」走：深底配白圖標、淺底配黑圖標。
     // 主題那邊的 SideEffect 會在其他設定變動時把圖標重設成主題值（例如剛選完背景色），
@@ -623,17 +629,16 @@ fun EditorScreen(
     val hardwareKeyboard = configuration.keyboard == Configuration.KEYBOARD_QWERTY &&
         configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
     val keyboardController = LocalSoftwareKeyboardController.current
-    // M3 的 `rememberBottomSheetState(initialValue = Hidden, enabledValues = …)` 換成 Mochi 的
-    // `rememberMochiSheetState()`：Mochi 的 detent 只有 Large（預設），面板內容本身就比較矮，
-    // 不需要「半開／全開」兩段；收合狀態由 `hide()`／`isVisible` 表達。
-    val sheetState = rememberMochiSheetState()
+    // 單一高度讓面板按實際可見範圍捲動，內容不會延伸到三鍵導覽列後方。
+    val shortPanel = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Medium))
+    val longPanel = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
+    var sheetState by remember { mutableStateOf(shortPanel) }
     var isExiting by remember { mutableStateOf(false) }
     var initialized by remember(noteId) { mutableStateOf(false) }
     var autoFocusDone by remember(noteId) { mutableStateOf(false) }
     var isPreview by remember(noteId) { mutableStateOf(false) }
     var showPreviewSettings by remember { mutableStateOf(false) }
     var activeSheet by remember { mutableStateOf<EditorSheet?>(null) }
-    var actionsEnabled by remember { mutableStateOf(true) }
     var titleOverflow by remember { mutableStateOf(false) }
 
     val saveStates by viewModel.saveStates.collectAsState()
@@ -725,10 +730,6 @@ fun EditorScreen(
     val editHistory = remember(noteId) { EditHistory() }
     var canUndo by remember(noteId) { mutableStateOf(false) }
     var canRedo by remember(noteId) { mutableStateOf(false) }
-    // 彈窗開啟期間不再訂閱 ime：鍵盤收合動畫的每一幀都會讓編輯區重新測量，
-    // 這裡改成一次性的高度切換，避免動畫期間反覆重排。
-    val editorImeInsets = if (activeSheet == null) WindowInsets.ime else WindowInsets(0)
-
     // 匯出：分享與存副本共用同一個格式面板；內容都在 IO 產生，不卡輸入。
     val context = LocalContext.current
     val profile by viewModel.profile.collectAsState()
@@ -911,16 +912,16 @@ fun EditorScreen(
     // 焦點一直留在輸入框上時，requestFocus() 不會重新叫出鍵盤（例如按返回收起鍵盤後再點頁面），
     // 所以要再明確 show 一次；等焦點落到輸入框後再叫，系統才不會忽略。
     fun requestEditing() {
+        if (activeSheet != null || isPreview) return
         focusRequester.requestFocus()
         if (hardwareKeyboard) return
         contentScope.launch {
             delay(60)
-            keyboardController?.show()
+            if (activeSheet == null && !isPreview) keyboardController?.show()
         }
     }
 
     LaunchedEffect(isPreview) {
-        actionsEnabled = false
         if (isPreview) {
             keyboardController?.hide()
         } else if (autoFocusDone) {
@@ -929,22 +930,34 @@ fun EditorScreen(
             requestEditing()
         }
         autoFocusDone = true
-        delay(400)
-        actionsEnabled = true
     }
 
     // hide() 只會送出請求，真正收合後由 onDismiss 執行一次後續操作。
     var afterSheet by remember { mutableStateOf<(() -> Unit)?>(null) }
-    fun closeSheet(afterClose: () -> Unit = {}) {
+    var queuedSheet by remember { mutableStateOf<EditorSheet?>(null) }
+    val textToolbar = LocalTextToolbar.current
+    val editorFocus = LocalFocusManager.current
+    fun closeSheet(afterClose: (() -> Unit)? = null) {
         if (activeSheet == null || !sheetState.isVisible) return
         afterSheet = afterClose
         sheetState.hide()
     }
 
     fun openSheet(sheet: EditorSheet) {
-        if (activeSheet != null && !sheetState.isVisible) return
-        keyboardController?.hide()
+        // 一般關閉可以直接反轉動畫。若有待執行的編輯動作，先讓 onDismiss 完成它。
+        if (afterSheet != null) {
+            queuedSheet = sheet
+            return
+        }
+        menuAnchor = null
         activeSheet = sheet
+        textToolbar.hide()
+        keyboardController?.hide()
+        editorFocus.clearFocus(force = true)
+        sheetState = when (sheet) {
+            EditorSheet.MORE, EditorSheet.EXPORT -> longPanel
+            else -> if (configuration.screenHeightDp < 600) longPanel else shortPanel
+        }
         sheetState.show()
     }
 
@@ -954,8 +967,8 @@ fun EditorScreen(
     BackHandler(enabled = immersive) { onImmersiveChange(false) }
     LaunchedEffect(isPreview) { if (isPreview) onImmersiveChange(false) }
 
-    LaunchedEffect(initialized, hardwareKeyboard, verticalLayout, isPreview) {
-        if (initialized && hardwareKeyboard && !isPreview && !titleFocused) {
+    LaunchedEffect(initialized, hardwareKeyboard, verticalLayout, isPreview, activeSheet) {
+        if (initialized && hardwareKeyboard && activeSheet == null && !isPreview && !titleFocused) {
             focusRequester.requestFocus()
         }
     }
@@ -1055,6 +1068,16 @@ fun EditorScreen(
         isExiting = true
         viewModel.deleteNote(noteId)
         onNavigateBack()
+    }
+
+    fun onBodyInput(next: TextFieldValue) {
+        val changed = next.text != bodyFieldValue.text
+        // 失焦會送來自動收合的選取範圍。保留面板要套用的原選取，同時接受輸入法提交的文字。
+        bodyFieldValue = if (activeSheet != null && !changed) next.copy(selection = bodyFieldValue.selection) else next
+        if (changed) {
+            noteEdited(body = next.text)
+            recordHistory()
+        }
     }
 
     fun updateBody(newText: String, selection: TextRange) {
@@ -1201,7 +1224,7 @@ fun EditorScreen(
         onDismiss = { showPreviewSettings = false }
     )
 
-    if (activeSheet != null) {
+    activeSheet?.let { sheet ->
         MochiSheet(
             state = sheetState,
             hideNavigationBar = false,
@@ -1209,10 +1232,13 @@ fun EditorScreen(
                 activeSheet = null
                 val action = afterSheet
                 afterSheet = null
+                val next = queuedSheet
+                queuedSheet = null
                 action?.invoke()
+                next?.let { openSheet(it) }
             }
         ) {
-            when (activeSheet) {
+            when (sheet) {
                 EditorSheet.INSERT -> {
                     AppSheetBody(title = strings.insert) {
                         InsertAction.entries.forEach { action ->
@@ -1570,7 +1596,6 @@ fun EditorScreen(
                     }
                 }
 
-                null -> Unit
             }
         }
     }
@@ -1651,7 +1676,6 @@ fun EditorScreen(
                                 else AppIcons.AddLink,
                                 description = if (linked) strings.editorOpenPdf
                                 else strings.editorLinkPdf,
-                                enabled = actionsEnabled,
                                 containerColor = editorColors.buttonContainer,
                                 contentColor = editorColors.buttonContent,
                                 onClick = {
@@ -1666,7 +1690,6 @@ fun EditorScreen(
                         EditorToolButton(
                             icon = if (isPreview) AppIcons.Edit else AppIcons.Visibility,
                             description = if (isPreview) strings.backToEdit else strings.preview,
-                            enabled = actionsEnabled,
                             containerColor = editorColors.buttonContainer,
                             contentColor = editorColors.buttonContent,
                             onClick = { isPreview = !isPreview }
@@ -1675,7 +1698,6 @@ fun EditorScreen(
                             EditorToolButton(
                                 icon = AppIcons.Settings,
                                 description = strings.previewSettings,
-                                enabled = actionsEnabled,
                                 containerColor = editorColors.buttonContainer,
                                 contentColor = editorColors.buttonContent,
                                 onClick = { showPreviewSettings = true }
@@ -1713,7 +1735,7 @@ fun EditorScreen(
                                         textStyle = MochiTheme.textStyles.titleLarge.copy(
                                             color = editorColors.onBackground
                                         ),
-                                        cursorBrush = SolidColor(editorColors.accent),
+                                        cursorBrush = SolidColor(caretColor),
                                         onTextLayout = { titleOverflow = it.didOverflowWidth },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1818,7 +1840,7 @@ fun EditorScreen(
                                 onHeading = ::changeHeading,
                                 onFormat = ::applyFormat
                             )
-                            .windowInsetsPadding(editorImeInsets)
+                            .windowInsetsPadding(WindowInsets.ime)
                             .onSizeChanged { if (bodyViewportPx != it.height) bodyViewportPx = it.height }
                             .pointerInput(Unit) {
                                 try {
@@ -1835,11 +1857,13 @@ fun EditorScreen(
                                     bringIntoViewSpec.gestureInProgress = false
                                 }
                             }
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() }
-                            ) { requestEditing() }
                     ) {
+                        // 只有正文留白能要求焦點，底欄與背景不共用點擊手勢。
+                        Box(Modifier.matchParentSize().clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                            onClick = ::requestEditing
+                        ))
                         if (backgroundBitmap != null) {
                             Image(
                                 bitmap = backgroundBitmap,
@@ -1862,17 +1886,7 @@ fun EditorScreen(
                         if (verticalLayout) {
                             VerticalBodyEditor(
                                 value = bodyFieldValue,
-                                onValueChange = { next ->
-                                    // 只有文字真的變了才進自動保存：直排的長按選取
-                                    // 每一帧都在改 selection，照樣送下去會讓存檔管線
-                                    // 一直被叫醒，卻沒有東西要存。
-                                    val textChanged = next.text != bodyFieldValue.text
-                                    bodyFieldValue = next
-                                    if (textChanged) {
-                                        noteEdited(body = next.text)
-                                        recordHistory()
-                                    }
-                                },
+                                onValueChange = ::onBodyInput,
                                 textStyle = bodyTextStyle,
                                 focusRequester = focusRequester,
                                 bottomReserve = editorBottomReserve,
@@ -1881,7 +1895,7 @@ fun EditorScreen(
                                 onContextMenu = ::openMenu,
                                 hardwareKeyboard = hardwareKeyboard,
                                 placeholder = strings.bodyPlaceholder,
-                                accentColor = editorColors.accent,
+                                accentColor = caretColor,
                                 variantColor = editorColors.onBackgroundVariant,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -1925,7 +1939,7 @@ fun EditorScreen(
                                             ?.getCursorRect(offset) ?: caretRect
                                     }
                                     LaunchedEffect(currentRect) { caretRect = currentRect }
-                                    val nativeCursor = !gridActive && (bodyFieldValue.composition != null || bodyLayout == null)
+                                    val nativeCursor = !gridActive && bodyLayout == null
                                     // 內層在 verticalScroll 裡，maxHeight 是無限大，拿不到可視高度，
                                     // 改用外層 Box 實測的高度，再扣掉上下內距與底部工具列的預留。
                                     val viewportPx = (bodyViewportPx -
@@ -1965,14 +1979,7 @@ fun EditorScreen(
                                     ) {
                                     BasicTextField(
                                         value = bodyFieldValue,
-                                        onValueChange = { next ->
-                                            val changed = next.text != bodyFieldValue.text
-                                            bodyFieldValue = next
-                                            if (changed) {
-                                                noteEdited(body = next.text)
-                                                recordHistory()
-                                            }
-                                        },
+                                        onValueChange = ::onBodyInput,
                                         // 作文格時文字由下面的 Canvas 自己畫，這裡只負責輸入，
                                         // 所以字與游標都設成透明，避免出現兩份。
                                         textStyle = if (gridActive) {
@@ -1987,7 +1994,7 @@ fun EditorScreen(
                                         } else {
                                             taskTransformation
                                         },
-                                        cursorBrush = SolidColor(if (nativeCursor) editorColors.accent else Color.Unspecified),
+                                        cursorBrush = SolidColor(if (nativeCursor) caretColor else Color.Unspecified),
                                         onTextLayout = { if (!gridActive) bodyLayout = it },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2042,14 +2049,17 @@ fun EditorScreen(
                                                 if (!gridActive) {
                                                     if (!nativeCursor && bodyFocused && bodyFieldValue.selection.collapsed) {
                                                         val point by rememberSmoothCaret(
-                                                            currentRect.topLeft, currentRect != Rect.Zero, bodyScroll.isScrollInProgress
+                                                            currentRect.topLeft, currentRect != Rect.Zero,
+                                                            bodyScroll.isScrollInProgress || bodyFieldValue.composition != null
                                                         )
+                                                        val glyphWidth = bodyLayout?.takeIf {
+                                                            it.layoutInput.text.text == bodyFieldValue.text &&
+                                                                offset < bodyFieldValue.text.length && bodyFieldValue.text[offset] != '\n'
+                                                        }?.getBoundingBox(offset)?.width?.takeIf { it > 0f } ?: fontPx
                                                         Canvas(Modifier.matchParentSize()) {
                                                             val start = point ?: return@Canvas
-                                                            val stroke = 2.dp.toPx()
-                                                            val left = start.x.coerceIn(0f, (size.width - stroke).coerceAtLeast(0f)) + stroke / 2f
-                                                            drawLine(editorColors.accent, Offset(left, start.y),
-                                                                Offset(left, start.y + currentRect.height), stroke)
+                                                            drawEditorCaret(start, Size(glyphWidth, currentRect.height),
+                                                                caretColor, appSettings.caret.shape)
                                                         }
                                                     }
                                                     TaskCheckboxOverlay(
@@ -2087,7 +2097,7 @@ fun EditorScreen(
                                             fontPx = fontPx,
                                             style = bodyTextStyle,
                                             textColor = editorColors.onBackground,
-                                            caretColor = editorColors.accent,
+                                            caretColor = caretColor,
                                             // 22% 在淺色紙上幾乎看不見；32% 才辨識得出範圍（見 HorizontalCellText）。
                                             selectionColor = editorColors.accent.copy(alpha = 0.32f),
                                             guideColor = editorColors.onBackgroundVariant
@@ -2142,26 +2152,18 @@ fun EditorScreen(
                             )
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
+                        BoxWithConstraints(
+                            Modifier.align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .background(editorColors.bottomBar)
-                                // 系統手勢列（小白條）：這條底欄是**貼著螢幕底緣**畫的，
-                                // 少了這個 inset，插入／樣式／格式／復原／全螢幕／更多
-                                // 整排 40dp 圓鈕會落在手勢區裡——三鍵導覽時幾乎被完全蓋住，
-                                // 手勢導覽時上滑會先觸發系統手勢而不是按到按鈕。
-                                // 外殼 `AppScaffold` 只吃狀態列 inset，底部一向由頁面自己補。
-                                //
-                                // 注意：`editorBottomReserve`（正文底部的預留高度）是給「捲動內容」
-                                // 用的，它只保證正文最後一行不會被底欄蓋住，**不會**把底欄本身抬起來。
                                 .navigationBarsPadding()
-                                .padding(horizontal = Space.s200, vertical = Space.s150),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(Space.s100)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
+                            // 保留七個固定的點擊區，復原／重做出現時不移動其他按鈕。
+                            val slot = Modifier.width(minOf(Space.s600, maxWidth / 7)).height(Space.s600)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 EditorToolButton(
+                                    modifier = slot,
                                     icon = AppIcons.Add,
                                     description = strings.insert,
                                     containerColor = editorColors.buttonContainer,
@@ -2169,6 +2171,7 @@ fun EditorScreen(
                                     onClick = { openSheet(EditorSheet.INSERT) }
                                 )
                                 EditorToolButton(
+                                    modifier = slot,
                                     icon = AppIcons.Palette,
                                     description = strings.style,
                                     containerColor = editorColors.buttonContainer,
@@ -2176,58 +2179,40 @@ fun EditorScreen(
                                     onClick = { openSheet(EditorSheet.STYLE) }
                                 )
                                 EditorToolButton(
+                                    modifier = slot,
                                     icon = AppIcons.FormatSize,
                                     description = strings.format,
                                     containerColor = editorColors.buttonContainer,
                                     contentColor = editorColors.buttonContent,
                                     onClick = { openSheet(EditorSheet.FORMAT) }
                                 )
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(Space.s100),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // 初始不顯示；開始編輯後才出現在「更多」左邊。
-                                // 右組本身貼右對齊，新按鈕只會往左長，不會推動左側工具組。
-                                AnimatedVisibility(
-                                    visible = canUndo || canRedo,
-                                    enter = fadeIn(AppMotion.fastSpatial<Float>()) + expandHorizontally(
-                                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntSize>(),
-                                        expandFrom = Alignment.End
-                                    ),
-                                    exit = fadeOut(AppMotion.fastSpatial<Float>()) + shrinkHorizontally(
-                                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntSize>(),
-                                        shrinkTowards = Alignment.End
+                                Spacer(Modifier.weight(1f))
+                                if (canUndo || canRedo) {
+                                    EditorToolButton(
+                                        modifier = slot,
+                                        icon = AppIcons.Undo,
+                                        description = strings.editorUndo,
+                                        enabled = canUndo,
+                                        containerColor = editorColors.buttonContainer,
+                                        contentColor = editorColors.buttonContent,
+                                        onClick = {
+                                            editHistory.undo()?.let { applyHistory(it) }
+                                        }
                                     )
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
-                                        EditorToolButton(
-                                            icon = AppIcons.Undo,
-                                            description = strings.editorUndo,
-                                            enabled = canUndo,
-                                            containerColor = editorColors.buttonContainer,
-                                            contentColor = editorColors.buttonContent,
-                                            onClick = {
-                                                editHistory.undo()?.let { applyHistory(it) }
-                                            }
-                                        )
-                                        EditorToolButton(
-                                            icon = AppIcons.Redo,
-                                            description = strings.editorRedo,
-                                            enabled = canRedo,
-                                            containerColor = editorColors.buttonContainer,
-                                            contentColor = editorColors.buttonContent,
-                                            onClick = {
-                                                editHistory.redo()?.let { applyHistory(it) }
-                                            }
-                                        )
-                                    }
+                                    EditorToolButton(
+                                        modifier = slot,
+                                        icon = AppIcons.Redo,
+                                        description = strings.editorRedo,
+                                        enabled = canRedo,
+                                        containerColor = editorColors.buttonContainer,
+                                        contentColor = editorColors.buttonContent,
+                                        onClick = {
+                                            editHistory.redo()?.let { applyHistory(it) }
+                                        }
+                                    )
                                 }
-                                // 全螢幕切換放在底欄右側（「更多」左邊）：
-                                // 它只改版面，不是內容動作，放這裡不會壓到正文；
-                                // 全螢幕時頂欄整條消失，這顆就是唯一的回來的入口，
-                                // 所以圖示換成 FullscreenExit 並染上強調色（作用中狀態）。
                                 EditorToolButton(
+                                    modifier = slot,
                                     icon = if (immersive) AppIcons.FullscreenExit
                                     else AppIcons.Fullscreen,
                                     description = if (immersive) strings.editorExitFullscreen
@@ -2238,6 +2223,7 @@ fun EditorScreen(
                                     onClick = { onImmersiveChange(!immersive) }
                                 )
                                 EditorToolButton(
+                                    modifier = slot,
                                     icon = AppIcons.MoreVert,
                                     description = strings.more,
                                     containerColor = editorColors.buttonContainer,
@@ -2265,22 +2251,26 @@ private fun EditorToolButton(
     contentColor: Color = MochiTheme.colorScheme.onSurfaceVariant,
     modifier: Modifier = Modifier
 ) {
-    // Mochi 的 `MochiIconButton` 沒有 `interactionSource`，也沒有 `shape` 參數
-    // （圓形由它自己的 = 尺寸撐出的正圓決定），所以只保留尺寸與風格：
-    // 40dp 的圓鈕、Tonal 底。相容性上與原本的 `FilledTonalIconButton(40dp)` 一致。
-    MochiIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.size(Space.s500),
-        style = MochiButtonStyle.Tonal,
-        colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
-            .copy(container = containerColor, content = contentColor),
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val background = if (enabled && pressed) contentColor.copy(alpha = 0.12f).compositeOver(containerColor)
+        else containerColor
+    Box(
+        modifier.size(Space.s600).clickable(
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick
+        ),
+        contentAlignment = Alignment.Center
     ) {
-        MochiIonicon(
-            name = icon,
-            contentDescription = description,
-            modifier = Modifier.size(Space.s250)
-        )
+        Box(
+            Modifier.size(Space.s500).alpha(if (enabled) 1f else 0.38f).background(background, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            MochiIonicon(name = icon, contentDescription = description, tint = contentColor, modifier = Modifier.size(Space.s250))
+        }
     }
 }
 

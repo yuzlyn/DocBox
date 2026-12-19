@@ -6,6 +6,8 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import ui.feice.mochi.navigation.mochiNavSource
 import com.yuzlyn.mdeditor.ui.navigation.Author
+import com.yuzlyn.mdeditor.ui.navigation.BookCoverSettings
+import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
 import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
 import com.yuzlyn.mdeditor.ui.navigation.FontSettings
@@ -50,6 +52,8 @@ object MochiRoutes {
     const val DARK_MODE = "dark-mode"
     const val LANGUAGE = "language"
     const val LAYOUT = "layout"
+    const val CURSOR = "cursor"
+    const val BOOK_COVERS = "book-covers"
     const val HELP = "help"
     const val STATS_SETTINGS = "stats-settings"
     const val AUTHOR = "author"
@@ -74,6 +78,8 @@ object MochiRoutes {
         is DarkModeSettings -> DARK_MODE
         is LanguageSettings -> LANGUAGE
         is LayoutSettings -> LAYOUT
+        is CursorSettings -> CURSOR
+        is BookCoverSettings -> BOOK_COVERS
         is Help -> HELP
         is StatsSettings -> STATS_SETTINGS
         is Author -> AUTHOR
@@ -99,6 +105,8 @@ object MochiRoutes {
         route == DARK_MODE -> DarkModeSettings
         route == LANGUAGE -> LanguageSettings
         route == LAYOUT -> LayoutSettings
+        route == CURSOR -> CursorSettings
+        route == BOOK_COVERS -> BookCoverSettings
         route == HELP -> Help
         route == STATS_SETTINGS -> StatsSettings
         route == AUTHOR -> Author

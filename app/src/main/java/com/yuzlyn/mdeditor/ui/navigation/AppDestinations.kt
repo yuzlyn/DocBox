@@ -40,6 +40,10 @@ data object LanguageSettings : NavKey
 
 data object LayoutSettings : NavKey
 
+data object CursorSettings : NavKey
+
+data object BookCoverSettings : NavKey
+
 data object Help : NavKey
 
 /** 統計的開關面板；從統計頁右上角或設定頁進來。 */

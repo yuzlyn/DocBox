@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -23,6 +24,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,6 +48,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
+import com.yuzlyn.mdeditor.data.settings.AppSettings
+import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences
+import com.yuzlyn.mdeditor.data.settings.CaretSettings
+import com.yuzlyn.mdeditor.data.settings.CaretShape
+import com.yuzlyn.mdeditor.ui.component.drawEditorCaret
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.yuzlyn.mdeditor.ui.component.GridInk
 import com.yuzlyn.mdeditor.ui.component.HomeGrid
 import com.yuzlyn.mdeditor.ui.component.RuledBackground
@@ -61,6 +72,51 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class EditorInputTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun caretPreferencesPersistAndDisableBlinking() {
+        val preferences = AppSettingsPreferences(ApplicationProvider.getApplicationContext())
+        val original = runBlocking { preferences.settings.first().caret }
+        val custom = CaretSettings(CaretShape.OUTLINE, false, 0)
+        try {
+            runBlocking { preferences.update { it.copy(caret = custom) } }
+            val loaded = runBlocking { preferences.settings.first().caret }
+            assertEquals(custom, loaded)
+            lateinit var cursor: State<Offset?>
+            compose.setContent {
+                MDEditorTheme(AppSettings(caret = loaded)) {
+                    cursor = rememberSmoothCaret(Offset.Zero, true, false)
+                }
+            }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(720)
+            assertEquals(Offset.Zero, cursor.value)
+        } finally {
+            runBlocking { preferences.update { it.copy(caret = original) } }
+        }
+    }
+
+    @Test fun caretShapesFollowWritingDirection() {
+        val shape = mutableStateOf(CaretShape.BAR)
+        val vertical = mutableStateOf(false)
+        compose.setContent {
+            Box(Modifier.size(24.dp).testTag("caret").background(Color.White).drawBehind {
+                drawEditorCaret(Offset.Zero, size, Color.Blue, shape.value, vertical.value)
+            })
+        }
+        for (direction in listOf(false, true)) {
+            for (style in CaretShape.entries) {
+                compose.runOnIdle { vertical.value = direction; shape.value = style }
+                val pixels = compose.onNodeWithTag("caret").captureToImage().toPixelMap()
+                val middle = pixels.width / 2
+                val edge = pixels.width - 1
+                val leading = if (direction) pixels[middle, 0] else pixels[0, middle]
+                val trailing = if (direction) pixels[edge, middle] else pixels[middle, edge]
+                assertEquals(style != CaretShape.UNDERLINE, leading.red < 0.9f)
+                assertEquals(style != CaretShape.BAR, trailing.red < 0.9f)
+                assertEquals(style == CaretShape.FILLED, pixels[middle, middle].red < 0.9f)
+            }
+        }
+    }
 
     @Test
     fun smoothCaretRetargetsAndHidesDuringSelection() {
@@ -123,6 +179,26 @@ class EditorInputTest {
         compose.waitForIdle()
         assertTrue("$initial -> $dragged", dragged < initial)
         assertEquals(initial.value, card.getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    @Test
+    fun oneTapOnFormatEdgeUsesCurrentSelection() {
+        val model = FileViewModel(ApplicationProvider.getApplicationContext())
+        var format = ""
+        var bold = ""
+        compose.setContent {
+            MDEditorTheme {
+                format = LocalAppStrings.current.format
+                bold = LocalAppStrings.current.editorFormatBold
+                EditorScreen("input-test", model, {}, false, {})
+            }
+        }
+        val body = compose.onAllNodes(hasSetTextAction()).onLast()
+        body.performTextInput("字體")
+        body.performTextInputSelection(TextRange(0, 2))
+        compose.onNodeWithContentDescription(format).performTouchInput { click(Offset(1f, center.y)) }
+        compose.onNodeWithText(bold).assertIsDisplayed().performClick()
+        body.assertTextEquals("**字體**")
     }
 
     @Test

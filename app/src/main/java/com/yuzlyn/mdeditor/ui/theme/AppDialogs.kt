@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -133,6 +134,7 @@ fun AppSheetBody(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .then(scrolling)
                 // 頂部留 48dp：面板圓角上限就是 48dp，抓握條佔掉最上面 11dp。
                 // 這個值不需要跟著半屏／全屏變——全屏那一檔圓角只會更小（貼到狀態列下方），

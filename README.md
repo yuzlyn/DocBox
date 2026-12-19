@@ -8,27 +8,35 @@
 
 DocBox is a Markdown notebook and book reader for Android and Windows. Write horizontally or vertically, preview Markdown and keep your notes as local `.md` files.
 
-[简体中文说明](README.zh-CN.md) · [Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.3) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/SHA256SUMS.txt)
+[简体中文说明](README.zh-CN.md) · [Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.4) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/SHA256SUMS.txt)
 
 ## Install
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.3 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-2.4.3.apk) | Open the APK and choose **Update**. You can upgrade from 2.4.2 or 2.4.3-test.2 without uninstalling. |
-| Windows x64 | [DocBox Desktop 0.1.5 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-Setup-0.1.5-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| Android 8.0+ | [DocBox 2.4.4 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-2.4.4.apk) | Open the APK and choose **Update** to upgrade from 2.4.3 or 2.4.4-test.6. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.8 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-Setup-0.1.8-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
 
-Android build 216 uses the project's existing debug certificate, not a Play Store key. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.5-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 223 uses the same project debug certificate as 2.4.3. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.8-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What's new in 2.4.3
+## What's new in Android 2.4.4 and Windows 0.1.8
 
-- **Read on Windows.** Press `F11` for fullscreen. The footer shows your page within the chapter, chapter progress and estimated book progress. Reopening a book restores the saved page before showing the text. If the layout changes, the reader uses your relative position instead.
-- **Write on Windows.** Open the layout panel in the bottom toolbar to change writing direction or paper guides. The panel overlays the text without resizing it. Press `Esc` to dismiss it.
-- **Read and write on Android.** A magnifier follows your finger as you select text horizontally or vertically. EPUB files open without waiting for the table of contents to finish loading. Choose from four Catppuccin palettes and 14 accent colours in Settings.
-- **Export on either platform.** Use PDF or PNG for a fixed layout, or DOCX for editable text with writing direction, manuscript cells or ruled lines. Word processors may render the spacing differently. Markdown and plain text do not store the paper layout.
+- **Format text with one tap on Android.** Select a word and tap [Format](docs/screenshots/android-format.png) in the bottom toolbar, even with the keyboard open. The panel keeps your selection so you can apply bold or another style immediately.
+- **See which setting you pressed.** Only the active row or control responds. Neighbouring rows stay in place. Both apps use shorter transitions and respect the system’s reduced motion preference.
+- **Customise the cursor on both platforms.** In **Settings → Cursor**, choose a bar, underscore, filled box or empty box. Toggle blinking independently and choose instant movement or a 60, 90 or 150 ms transition.
+- **Choose how books look on Android.** In **Settings → Book covers**, show the full cover, enlarge it, trim its borders, add a caption or hide covers altogether.
+
+<p align="center">
+  <img src="docs/screenshots/android-settings-press.png" width="24%" alt="Android settings with only the Dark mode row pressed">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop-dark.png">
+    <img src="docs/screenshots/desktop-settings.png" width="69%" alt="Windows settings grouped by appearance, writing defaults and cursor">
+  </picture>
+</p>
 
 ## Windows and tablet editing
 
-Right-click in the editor or press `Shift+F10` to insert a link, table, code block, formula or timestamp. Select text first to format it. Both writing directions support a smooth caret and centred manuscript cells. On Windows, **Settings → About** shows the desktop version and opens the project in your default browser.
+Right-click in the editor or press `Shift+F10` to insert a link, table, code block, formula or timestamp. Select text first to format it. Both writing directions support a smooth caret and centred manuscript cells. On Windows, press `F11` for fullscreen reading. When you reopen a book, DocBox restores your reading position. **Settings → About** shows the desktop version and opens the project in your default browser.
 
 The [Windows source and build instructions](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-frontend) and [local backend](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-backend) live on `desktop-port`. The rest of this README describes the Android app on `main`.
 
@@ -46,7 +54,7 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 - **Two layouts.** A masonry grid, or a single-column list. The list keeps a one-line excerpt and the date so a row is never just a title, and the source-format badge rides at the end of the title's last line in both.
 - **Three sorts that actually differ.** Title (the default), created date and modified date. Title ignores case and falls back to the note id so equal rows never swap places between rebuilds. A file system only reports a modification time, so the created date is the moment DocBox first saw the file — it is kept across rescans instead of tracking every save.
 - **Undo and redo** across edits, with the caret scrolled back into view.
-- **Fullscreen writing.** The toggle sits at the right of the bottom toolbar; the top bar collapses with a spring so the page fills the screen, and tapping it again or pressing Back brings the bar back.
+- **Fullscreen writing.** Tap the button on the right of the bottom toolbar to hide the top bar. Tap again or press Back to restore it.
 
 ### Import
 
@@ -61,11 +69,11 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 - Native reader with horizontal or vertical layout, paged or scrolled, adjustable font size, line height and margins, and a Monet-derived paper tint.
 - Imported fonts and note backgrounds apply to the reader as well.
 - **Long-press to select.** Hold a book to enter selection; the top bar becomes a count with share and delete. Sharing sends the original file itself — no re-encoding and no temporary copy — and works for several books at once. Deleting always goes through selection, so cards keep the same height when you press them.
-- **Two layouts** here as well, and the same staggered entrance as the note lists.
+- **Bookshelf layouts.** Switch between a grid and a list. Hiding covers preserves your chosen cover style for the next time you show them.
 
 ### Share and export
 
-- Markdown, plain text, Word (`.docx`), PDF and PNG.
+- Export Markdown or plain text, or choose Word (`.docx`) to keep the writing direction and manuscript guides editable. Spacing may vary between word processors.
 - PDF and PNG follow the note's direction: a vertical note exports vertical, with the same grid as the editor.
 - PNG export can carry a profile card. Horizontal notes get the avatar on the left with nickname, email and GitHub on three lines to its right, both centred on the same horizontal axis. Vertical notes get the avatar on top with the three data columns below it. Position (before or after the text), avatar and each field can be toggled in the share sheet and are remembered. Long vertical notes keep extending leftwards instead of being cut off.
 - Markdown and plain-text exports print the card as three lines of text; PDF prints the text without the avatar.
@@ -84,8 +92,8 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 - Four languages: 繁體中文, 简体中文, English, Français. Switch at runtime, or leave it on *Follow system* so the app matches whatever the device is set to. Every screen is covered, including error messages.
 - Navigation adapts to the window: in landscape at 840dp and wider a 256dp sidebar stays put on the left while pages change on the right — destinations, search, layout and sort, plus the profile card at the bottom — and it persists on Settings, Help, Author and Stats too. Portrait and phones keep the top bar and the drawer. Grids size their own columns: masonry fills the width, the list turns into two columns once there is room.
 - Opening a note never tears anything down: the grid and the sidebar stay put, so nothing re-flows behind the transition and text is never scaled. Phones grow the tapped card into the page; on tablets the editor slides in inside the detail pane, so a neighbouring card is never swept over.
-- Cards rise into place at 45 ms intervals with a spring; only the first screenful animates, so scrolling never replays it.
-- **Changing the sort re-enters the page.** The note grid (and the shelf) is rebuilt against the new order and scrolls back to the first row, replaying the same staggered entrance you see on arrival — so the two never look like different effects, and cards are never seen sliding over each other.
+- Notes and books fade in together on the first screen. Scrolling reveals items immediately. Changing the sort order returns you to the first row.
+- With reduced motion enabled, setting rows stay still when pressed and the cursor moves instantly without blinking.
 - The launcher icon is part of the theme: six glyphs over the active palette, chosen in Settings. The splash screen uses that same icon and follows light/dark and the colour scheme, so it never flashes the wrong colour.
 
 ## Build for Android

@@ -1,6 +1,7 @@
 package com.yuzlyn.mdeditor.ui.screen
 
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,12 +26,11 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -43,25 +43,23 @@ import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.settings.CardShape
+import com.yuzlyn.mdeditor.data.settings.CaretSettings
+import com.yuzlyn.mdeditor.data.settings.CaretShape
+import com.yuzlyn.mdeditor.data.settings.CoverStyle
 import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
 import com.yuzlyn.mdeditor.data.settings.SeedColor
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
 import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
-import com.yuzlyn.mdeditor.ui.component.pressRipple
+import com.yuzlyn.mdeditor.ui.component.drawEditorCaret
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
-import com.yuzlyn.mdeditor.ui.component.Appear
+import com.yuzlyn.mdeditor.ui.i18n.caretSpeed
+import com.yuzlyn.mdeditor.ui.i18n.label
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-
-/**
- * 設定子頁的「第幾段」計數器。
- *
- * 每個 [DetailSection] 依組合順序領一個序號，進場時錯開上浮——M3 有彈簧 token，
- * 但沒有規定列表怎麼錯開，所以步進是設計值（見 [Appear]）。用 CompositionLocal
- * 傳序號，是因為 content 是呼叫端寫的一串 DetailSection，外面沒辦法逐個包。
- */
-private val LocalDetailSectionIndex = compositionLocalOf { intArrayOf(0) }
+import ui.feice.mochi.effect.elastic.mochiPressDeform
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 
 /** 子頁面通用骨架：返回頂欄 + 可滾動內容。 */
 @Composable
@@ -73,26 +71,16 @@ internal fun SettingsDetailScaffold(
     AppScaffold(title = title,navigationIcon = {
                     BackNavigationIcon(onBack = onBack, description = LocalAppStrings.current.back)
                 },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
-        val counter = remember { intArrayOf(0) }
-        CompositionLocalProvider(LocalDetailSectionIndex provides counter) {
-            ConstrainedContent(
-                maxWidth = 720.dp,
-                modifier = Modifier.padding(innerPadding)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        // 系統手勢列：`AppScaffold` 只回報頂部內距（頂欄高度 + 狀態列），
-                        // 底部永遠是 0，所以每一頁捲到底時最後一組設定會壓在小白條上。
-                        // 這裡補 navigationBarsPadding，內容結尾才不會被手勢區蓋住。
-                        .navigationBarsPadding()
-                        .padding(horizontal = Space.s200, vertical = Space.s200),
-                    verticalArrangement = Arrangement.spacedBy(Space.s300)
-                ) {
-                    content()
-                }
-            }
+        ConstrainedContent(maxWidth = 720.dp, modifier = Modifier.padding(innerPadding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
+                    .navigationBarsPadding()
+                    .padding(Space.s200),
+                verticalArrangement = Arrangement.spacedBy(Space.s300),
+                content = content
+            )
         }
     }
 }
@@ -103,18 +91,82 @@ internal fun DetailSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val counter = LocalDetailSectionIndex.current
-    val index = remember { counter[0]++ }
-    Appear(index = index) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s100)) {
-            Text(
-                text = title,
-                style = MochiTheme.textStyles.labelLarge,
-                color = MochiTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = Space.s200)
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s100)) {
+        Text(
+            text = title,
+            style = MochiTheme.textStyles.labelLarge,
+            color = MochiTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = Space.s200)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s25), content = content)
+    }
+}
+
+@Composable
+internal fun CursorSettingsScreen(
+    settings: AppSettings,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val caret = settings.caret
+    val color = MochiTheme.colorScheme.primary
+    fun update(transform: (CaretSettings) -> CaretSettings) {
+        onChange { it.copy(caret = transform(it.caret)) }
+    }
+    SettingsDetailScaffold(title = strings.caretSection, onBack = onBack) {
+        SegmentedListGroup(null, listOf(
+            toggleRow(AppIcons.Visibility, strings.caretBlink, caret.blink) { blink ->
+                update { it.copy(blink = blink) }
+            }
+        ))
+        SegmentedListGroup(strings.caretShape, CaretShape.entries.map { shape ->
+            SettingsRow(
+                title = shape.label(strings),
+                preview = {
+                    Canvas(Modifier.size(Space.s200)) {
+                        drawEditorCaret(Offset.Zero, size, color, shape, settings.verticalLayout)
+                    }
+                },
+                showChevron = false,
+                checked = caret.shape == shape,
+                onClick = { update { it.copy(shape = shape) } }
             )
-            Column(content = content)
-        }
+        })
+        SegmentedListGroup(strings.caretMotion, CaretSettings.durations.map { duration ->
+            SettingsRow(
+                title = strings.caretSpeed(duration),
+                showChevron = false,
+                checked = caret.duration == duration,
+                onClick = { update { it.copy(duration = duration) } }
+            )
+        })
+    }
+}
+
+@Composable
+internal fun BookCoverSettingsScreen(
+    settings: AppSettings,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    SettingsDetailScaffold(title = strings.bookCovers, onBack = onBack) {
+        SegmentedListGroup(strings.coverStyle, buildList {
+            add(toggleRow(AppIcons.Image, strings.showBookCovers, settings.showBookCovers) { show ->
+                onChange { it.copy(showBookCovers = show) }
+            })
+            if (settings.showBookCovers) {
+                CoverStyle.entries.forEach { style ->
+                    add(SettingsRow(
+                        title = style.label(strings),
+                        showChevron = false,
+                        checked = settings.coverStyle == style,
+                        onClick = { onChange { it.copy(coverStyle = style) } }
+                    ))
+                }
+            }
+        })
     }
 }
 
@@ -154,8 +206,8 @@ private fun GlyphChoice(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.s75),
         modifier = Modifier
+            .mochiPressDeform(scale = 0.98f, follow = Space.s0)
             .clip(pill)
-            .pressRipple(interactionSource = interaction, shape = pill)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(Space.s75)
     ) {
@@ -214,9 +266,10 @@ fun ThemeSettingsScreen(
             (listOf(
                 ThemeMode.MONET to strings.monet,
                 ThemeMode.CUSTOM_SEED to strings.customMonet
-            ) + catPalettes.keys.map { it to "Catppuccin ${it.flavor}" }).forEach { (mode, label) ->
+            ) + catPalettes.keys.map { it to "Catppuccin ${it.flavor}" }).forEachSetting { position, (mode, label) ->
                 val selected = settings.themeMode == mode
                 SettingsRadioRow(
+                    position = position,
                     selected = selected,
                     onClick = { onChange(settings.copy(themeMode = mode)) }
                 ) {
@@ -240,9 +293,8 @@ fun ThemeSettingsScreen(
                         modifier = Modifier
                             .size(Space.s600)
                             .semantics { contentDescription = name }
+                            .mochiPressDeform(scale = 0.98f, follow = Space.s0)
                             .background(color, CircleShape)
-                            // 波紋自繪並裁成圓形，按住時才不會出現方形遮罩。
-                            .pressRipple(interactionSource = seedInteraction, shape = CircleShape)
                             .clickable(
                                 interactionSource = seedInteraction,
                                 indication = null,
@@ -293,9 +345,10 @@ fun ThemeSettingsScreen(
         }
 
         DetailSection(strings.cardShape) {
-            CardShape.entries.forEach { shape ->
+            CardShape.entries.forEachSetting { position, shape ->
                 val selected = settings.cardShape == shape
                 SettingsRadioRow(
+                    position = position,
                     selected = selected,
                     onClick = { onChange(settings.copy(cardShape = shape)) }
                 ) {
@@ -321,9 +374,10 @@ fun DarkModeSettingsScreen(
                 DarkModeOption.FOLLOW_SYSTEM to strings.followSystem,
                 DarkModeOption.DARK to strings.dark,
                 DarkModeOption.LIGHT to strings.light
-            ).forEach { (mode, label) ->
+            ).forEachSetting { position, (mode, label) ->
                 val selected = settings.darkMode == mode
                 SettingsRadioRow(
+                    position = position,
                     selected = selected,
                     onClick = { onChange(settings.copy(darkMode = mode)) }
                 ) {
@@ -347,9 +401,10 @@ fun LayoutSettingsScreen(
             listOf(
                 false to strings.horizontalLayout,
                 true to strings.verticalLayoutLabel
-            ).forEach { (vertical, label) ->
+            ).forEachSetting { position, (vertical, label) ->
                 val selected = settings.verticalLayout == vertical
                 SettingsRadioRow(
+                    position = position,
                     selected = selected,
                     onClick = { onChange(settings.copy(verticalLayout = vertical)) }
                 ) {
@@ -378,9 +433,10 @@ fun LanguageSettingsScreen(
         DetailSection(strings.language) {
             // 第一列是「跟隨系統」，底下用小字說明系統現在是哪一語——
             // 不然切到這一項之後清單上沒有任何一列被勾，看起來像設定壞了。
-            AppLanguage.selectable.forEach { language ->
+            AppLanguage.selectable.forEachSetting { position, language ->
                 val selected = settings.language == language
                 SettingsRadioRow(
+                    position = position,
                     selected = selected,
                     onClick = { onChange(settings.copy(language = language)) }
                 ) {

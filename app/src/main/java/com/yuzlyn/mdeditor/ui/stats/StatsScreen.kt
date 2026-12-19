@@ -174,7 +174,7 @@ fun StatsScreen(
                 NarrowColumn {
                     // 統計頁的數字是主角：和招呼卡一起用同一支 Appear 錯開進場，
                     // 整頁才不會只有最上面那張卡有動效、下面突然靜止。
-                    Appear(index = 1) {
+                    Appear {
                         HeroCard(
                             seconds = totals.readSeconds,
                             summary = buildString {
@@ -189,7 +189,7 @@ fun StatsScreen(
 
             item {
                 NarrowColumn {
-                    Appear(index = 2) {
+                    Appear {
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.s150)) {
                             StatTile(
                                 label = strings.statsBooks,
@@ -330,7 +330,7 @@ private fun StatsHeader(
 @Composable
 private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: () -> Unit) {
     val strings = LocalAppStrings.current
-    Appear(index = 0) {
+    Appear {
         AppSurface(shape = MochiTheme.shapes.extraLarge,color = MochiTheme.colorScheme.secondaryContainer,contentColor = MochiTheme.colorScheme.onSecondaryContainer,modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.padding(Space.s250),

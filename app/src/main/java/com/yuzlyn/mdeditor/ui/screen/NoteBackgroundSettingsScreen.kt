@@ -23,7 +23,7 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.yuzlyn.mdeditor.ui.component.pressRipple
+import ui.feice.mochi.effect.elastic.mochiPressDeform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,10 +112,11 @@ fun NoteBackgroundSettingsScreen(
         DetailSection(strings.noteBackgroundColor) {
             NoteBackground.entries
                 .filter { it != NoteBackground.DEFAULT }
-                .forEach { preset ->
+                .forEachSetting { position, preset ->
                     val selected = settings.noteBackground.isBlank() &&
                         settings.background == preset
                     SettingsRadioRow(
+                        position = position,
                         selected = selected,
                         onClick = {
                             onChange(
@@ -180,12 +181,7 @@ fun NoteBackgroundSettingsScreen(
                 Box(
                     modifier = Modifier
                         .size(96.dp)
-                        // 這是一顆「加號按鈕」：裸 clickable 的預設 indication 是不跟圓角的
-                        // 平黑矩形，按下去會看到方塊壓在圓角上。改用與外框同形狀的自繪波紋。
-                        .pressRipple(
-                            interactionSource = addTileInteraction,
-                            shape = addTileShape
-                        )
+                        .mochiPressDeform(scale = 0.98f, follow = Space.s0)
                         .clip(addTileShape)
                         .border(
                             width = 1.dp,
@@ -226,8 +222,9 @@ name = AppIcons.Add,
                     NoteBackgroundInk.AUTO to strings.noteBackgroundInkAuto,
                     NoteBackgroundInk.DARK to strings.noteBackgroundInkDark,
                     NoteBackgroundInk.LIGHT to strings.noteBackgroundInkLight
-                ).forEach { (option, label) ->
+                ).forEachSetting { position, (option, label) ->
                     SettingsRadioRow(
+                        position = position,
                         selected = ink == option,
                         onClick = { onChange(settings.copy(noteBackgroundInk = option.id)) }
                     ) {
@@ -324,9 +321,7 @@ private fun ImageThumb(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // 縮圖是一顆按鈕（選取這張背景）：波紋與外框同一個圓角，
-                // 而不是預設 indication 那塊不跟圓角的平黑矩形。
-                .pressRipple(interactionSource = thumbInteraction, shape = shape)
+                .mochiPressDeform(scale = 0.98f, follow = Space.s0)
                 .clip(shape)
                 .border(
                     width = if (selected) 2.dp else 1.dp,

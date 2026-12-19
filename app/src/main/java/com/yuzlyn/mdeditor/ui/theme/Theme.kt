@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.theme
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,12 +17,14 @@ import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
+import com.yuzlyn.mdeditor.ui.component.LocalCaretSettings
 import com.yuzlyn.mdeditor.ui.i18n.appStrings
-import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
+import ui.feice.mochi.effect.overscroll.MochiOverscrollFactory
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiShapes
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.theme.animateMochiColorScheme
 import ui.feice.mochi.theme.darkColorScheme
 import ui.feice.mochi.theme.lightColorScheme
@@ -138,25 +141,21 @@ fun MDEditorTheme(
     // 系統列圖示明暗由 MochiTheme 自己接管（systemBarAppearance 預設 true，
     // 走 MochiSystemBarsEffect）。原本這裡那段 WindowInsetsControllerCompat 必須拿掉，
     // 否則兩邊會互相覆蓋，而 Mochi 那份還會把「全螢幕深色浮層」的情況一起算進去。
-    CompositionLocalProvider(LocalAppStrings provides strings) {
-        // 全域換掉 Compose 預設的 overscroll（那個只在 API 31+ 才是拉伸，
-        // 其餘是藍色波紋；而拉伸本身也沒有回彈感）。
-        //
-        // `ProvideMochiOverscroll` 做的事就是把 `LocalOverscrollFactory` 換成
-        // `MochiOverscrollFactory`，所以**所有**滾動容器（`LazyColumn`、
-        // `LazyVerticalStaggeredGrid`、`verticalScroll`…）一次全部覆蓋——
-        // 不必在 30 幾個呼叫點各掛一次，也不會漏掉新加的頁面。
-        //
-        // spec 用 Mochi 的預設（rubberBand 0.65 / stiffness 150 / dampingRatio 1）：
-        // damping 1 是臨界阻尼，拉到底放手會滑回原位而不來回震盪，
-        // 這正是「彈簧」而不是「彈跳」的手感。要調手感只改這裡一處。
-        ProvideMochiOverscroll {
-            MochiTheme(
-                colors = animateMochiColorScheme(colorScheme),
-                textStyles = AppTypography,
-                shapes = AppShapes,
-                content = content
-            )
-        }
+    val reduce = mochiReduceMotion()
+    // 一般捲動以 Mochi 臨界阻尼歸位，減少動態效果時連邊緣拉伸也關閉。
+    val overscroll = remember(reduce) { if (reduce) null else MochiOverscrollFactory() }
+    CompositionLocalProvider(
+        LocalAppStrings provides strings,
+        LocalCaretSettings provides settings.caret,
+        LocalCatppuccin provides (settings.themeMode in catPalettes),
+        LocalOverscrollFactory provides overscroll
+    ) {
+        MochiTheme(
+            motionScheme = if (reduce) reducedMotion else standardMotion,
+            colors = animateMochiColorScheme(colorScheme, animate = !reduce),
+            textStyles = AppTypography,
+            shapes = AppShapes,
+            content = content
+        )
     }
 }

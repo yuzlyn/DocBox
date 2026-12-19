@@ -208,6 +208,7 @@ fun HorizontalCellText(
     val ink = rememberGridInk(style)
     val target = layout.caretPosition(selection.end, cellPx, rowPitchPx)
     val cursor by rememberSmoothCaret(target, caretVisible && selection.collapsed, composing)
+    val shape = LocalCaretSettings.current.shape
 
     val loupe = remember(layout) { SelectionLoupe() }
     val select by rememberUpdatedState(onSelect)
@@ -357,9 +358,7 @@ fun HorizontalCellText(
         val caret = cursor ?: return@Canvas
         val caretTop = caret.y + (cellPx - fontPx) / 2f
         val caretBottom = caretTop + fontPx
-        val stroke = 2.dp.toPx()
-        val caretX = caret.x.coerceIn(stroke / 2f, (size.width - stroke / 2f).coerceAtLeast(stroke / 2f))
-        drawLine(caretColor, Offset(caretX, caretTop), Offset(caretX, caretBottom), stroke, cap = StrokeCap.Round)
+        drawEditorCaret(Offset(caret.x, caret.y), Size(cellPx, cellPx), caretColor, shape)
 
         // 游標手柄：一滴完整的水滴——尖端收在游標下端，往下是整圓的肚子。
         // 用一條連續的曲線畫（切線 + 圓弧），不是三角拼膠囊，邊緣才是順的。

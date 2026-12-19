@@ -1,10 +1,33 @@
 package com.yuzlyn.mdeditor.ui.theme
 
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import ui.feice.mochi.anim.MochiMotion
+import ui.feice.mochi.anim.MochiMotionTokens
+import ui.feice.mochi.anim.MochiMotions
+import ui.feice.mochi.theme.MochiMotionScheme
 import ui.feice.mochi.theme.MochiTheme
+
+// 頻繁操作快速落定，導覽保留方向感。動效關閉時仍顯示最終的按壓、選取狀態。
+internal val standardMotion = MochiMotionScheme(
+    fastSpatial = MochiMotionTokens.QuickSettle,
+    defaultSpatial = MochiMotionTokens.Settle,
+    slowSpatial = MochiMotionTokens.Page,
+    fastEffects = MochiMotionTokens.FadeOut,
+    defaultEffects = MochiMotionTokens.Fade,
+    slowEffects = tween(180),
+    menu = MochiMotions.appleSpring("DocBox", 0.28f, 0f)
+)
+
+internal val reducedMotion = MochiMotionScheme(
+    fastSpatial = snap(), defaultSpatial = snap(), slowSpatial = snap(),
+    fastEffects = snap(), defaultEffects = snap(), slowEffects = snap(),
+    menu = MochiMotion("Reduced", snap(), snap(), snap(), snap())
+)
 
 /**
  * 把 Mochi 的動效 token 轉成任意型別。

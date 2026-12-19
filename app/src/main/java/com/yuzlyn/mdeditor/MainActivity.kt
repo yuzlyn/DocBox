@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import ui.feice.mochi.navigation.MochiSidebarLayout
 import ui.feice.mochi.navigation.MochiSidebarStyle
 import ui.feice.mochi.navigation.rememberMochiSidebarState
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurTransitions
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -65,6 +67,8 @@ import com.yuzlyn.mdeditor.ui.navigation.FontSettings
 import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
 import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
+import com.yuzlyn.mdeditor.ui.navigation.BookCoverSettings
+import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
 import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.Home
@@ -89,6 +93,8 @@ import com.yuzlyn.mdeditor.ui.screen.NoteBackgroundSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.SupportScreen
 import com.yuzlyn.mdeditor.ui.screen.LanguageSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.LayoutSettingsScreen
+import com.yuzlyn.mdeditor.ui.screen.BookCoverSettingsScreen
+import com.yuzlyn.mdeditor.ui.screen.CursorSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.MainScreen
 import com.yuzlyn.mdeditor.ui.screen.PdfViewerScreen
 import com.yuzlyn.mdeditor.data.book.BookLibrary
@@ -507,7 +513,8 @@ class MainActivity : ComponentActivity() {
                             currentKey is FontSettings || currentKey is Dictionaries ||
                             currentKey is NoteBackgroundSettings ||
                             currentKey is DarkModeSettings ||
-                            currentKey is LanguageSettings || currentKey is LayoutSettings
+                            currentKey is LanguageSettings || currentKey is LayoutSettings ||
+                            currentKey is CursorSettings || currentKey is BookCoverSettings
                     val onHelpPage = currentKey is Help
                     val onAuthorPage = currentKey is Author || currentKey is Support
                     val homeNav = HomeNav(
@@ -636,10 +643,17 @@ class MainActivity : ComponentActivity() {
                                     val importError = liveImportError.value
                                     // 讀到之前先按預設渲染：DataStore 正常是幾十毫秒，
                                     // 但就算它慢或卡住，畫面也已經在，不會是一片空白。
-                                    val target = homeTarget ?: HomeTarget.NOTES
+                                    val destination = homeTarget ?: HomeTarget.NOTES
+                                    val section = if (destination == HomeTarget.NOTES) homeSection else HomeSection.NOTES
                                     // 這一頁只負責右窗格的內容：側欄由上面那一層的 Row 持有，
                                     // 導航時它不會被卸載、也不會跟著轉場移動（見上方說明）。
-                                    homeStateHolder.SaveableStateProvider(target.id) {
+                                    MochiBlurCrossfade(
+                                        targetState = destination to section,
+                                        modifier = Modifier.fillMaxSize().clipToBounds(),
+                                        transition = MochiBlurTransitions.Depth
+                                    ) { (target, pageSection) ->
+                                        val pageKey = if (pageSection == HomeSection.NOTEBOOKS) "notebooks" else target.id
+                                        homeStateHolder.SaveableStateProvider(pageKey) {
                                             if (target.isStats) {
                                                 StatsScreen(
                                                     snapshot = stats,
@@ -671,6 +685,8 @@ class MainActivity : ComponentActivity() {
                                             } else if (target.isLibrary) {
                                                 LibraryScreen(
                                                     avatarPath = profile.avatarPath,
+                                                    showBookCovers = appSettings.showBookCovers,
+                                                    coverStyle = appSettings.coverStyle,
                                                     layout = appSettings.noteLayout,
                                                     shelf = libraryShelf,
                                                     onOpenSearch = {
@@ -714,7 +730,7 @@ class MainActivity : ComponentActivity() {
                                                     onSortRequestHandled = { sortSheetRequest = false },
                                                     // 段（全部筆記／筆記本）放在主頁之上，
                                                     // 抽屜才能從任何一頁切進來。
-                                                    section = homeSection,
+                                                    section = pageSection,
                                                     onSectionChange = { homeSection = it },
                                                     selectedTag = notesTag,
                                                     onSelectTag = { notesTag = it },
@@ -814,15 +830,14 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
                                         }
+                                    }
                                 }
 
                                 is Settings -> {
                                     val appSettings = liveSettings.value
                                     SettingsScreen(
                                         settings = appSettings,
-                                        onChange = { next ->
-                                            fileViewModel.updateAppSettings { next }
-                                        },
+                                        onChange = fileViewModel::updateAppSettings,
                                         onOpenTheme = { noteNavigator.push(MochiRoutes.encode(ThemeSettings), from = null) },
                                         onOpenDarkMode = { noteNavigator.push(MochiRoutes.encode(DarkModeSettings), from = null) },
                                         onOpenFont = { noteNavigator.push(MochiRoutes.encode(FontSettings), from = null) },
@@ -843,6 +858,8 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onOpenLanguage = { noteNavigator.push(MochiRoutes.encode(LanguageSettings), from = null) },
                                         onOpenLayout = { noteNavigator.push(MochiRoutes.encode(LayoutSettings), from = null) },
+                                        onOpenCursor = { noteNavigator.push(MochiRoutes.encode(CursorSettings), from = null) },
+                                        onOpenBookCovers = { noteNavigator.push(MochiRoutes.encode(BookCoverSettings), from = null) },
                                         onOpenStats = { noteNavigator.push(MochiRoutes.encode(StatsSettings), from = null) },
                                         onBack = { noteNavigator.pop() }
                                     )
@@ -920,6 +937,22 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                is CursorSettings -> {
+                                    CursorSettingsScreen(
+                                        settings = liveSettings.value,
+                                        onChange = fileViewModel::updateAppSettings,
+                                        onBack = { noteNavigator.pop() }
+                                    )
+                                }
+
+                                is BookCoverSettings -> {
+                                    BookCoverSettingsScreen(
+                                        settings = liveSettings.value,
+                                        onChange = fileViewModel::updateAppSettings,
+                                        onBack = { noteNavigator.pop() }
+                                    )
+                                }
+
                                 is Help -> {
                                     HelpScreen(
                                         language = liveSettings.value.language.resolved(),
@@ -964,9 +997,7 @@ class MainActivity : ComponentActivity() {
                                     val appSettings = liveSettings.value
                                     StatsSettingsScreen(
                                         settings = appSettings,
-                                        onChange = { next ->
-                                            fileViewModel.updateAppSettings { next }
-                                        },
+                                        onChange = fileViewModel::updateAppSettings,
                                         onClear = { fileViewModel.clearStats() },
                                         onBack = { noteNavigator.pop() }
                                     )

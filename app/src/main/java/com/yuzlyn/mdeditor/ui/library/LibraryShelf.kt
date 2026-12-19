@@ -19,6 +19,7 @@ internal fun ShelfBook.matchesSearch(keyword: String): Boolean =
 
 /** 書庫、側欄篩選與獨立搜尋頁共用同一份書目及排序。 */
 internal class LibraryShelf(val library: BookLibrary, sortState: MutableState<BookSort>) {
+    val covers = BookCoverCache(library)
     var sort by sortState
     private var entries by mutableStateOf<List<ShelfBook>>(emptyList())
     val books by derivedStateOf {

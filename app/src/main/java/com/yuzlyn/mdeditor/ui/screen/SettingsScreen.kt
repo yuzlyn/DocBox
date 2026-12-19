@@ -4,18 +4,18 @@ import ui.feice.mochi.basic.rememberMochiToastState
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.list.withMochiItemAnimation
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.basic.MochiSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,12 +37,12 @@ import com.yuzlyn.mdeditor.data.update.InstalledApp
 import com.yuzlyn.mdeditor.data.update.RemoteRelease
 import com.yuzlyn.mdeditor.data.update.UpdateChecker
 import com.yuzlyn.mdeditor.data.update.UpdateResult
-import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.data.settings.WritingGuide
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.PROJECT_RELEASES_URL
 import com.yuzlyn.mdeditor.ui.i18n.label
+import com.yuzlyn.mdeditor.ui.i18n.caretSpeed
 import com.yuzlyn.mdeditor.ui.i18n.updateError
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.launch
@@ -52,7 +52,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
     onOpenTheme: () -> Unit,
     onOpenDarkMode: () -> Unit,
     onOpenFont: () -> Unit,
@@ -70,6 +70,8 @@ fun SettingsScreen(
     onManageLibraryFolders: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenLayout: () -> Unit,
+    onOpenCursor: () -> Unit,
+    onOpenBookCovers: () -> Unit,
     onOpenStats: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -190,283 +192,267 @@ fun SettingsScreen(
             maxWidth = 720.dp,
             modifier = Modifier.padding(innerPadding)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    // 系統手勢列：AppScaffold 的 innerPadding 只有頂欄 + 狀態列，
-                    // 底部永遠是 0。少了這一條，捲到底時最後一組設定會壓在小白條下面。
-                    .navigationBarsPadding()
-                    .padding(horizontal = Space.s200, vertical = Space.s200),
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                contentPadding = PaddingValues(Space.s200),
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
                 verticalArrangement = Arrangement.spacedBy(Space.s400)
             ) {
-            Appear(index = 0) {
-SegmentedListGroup(
-                    title = strings.theme,
-                    rows = listOfNotNull(
-                        SettingsRow(
-                            icon = AppIcons.Palette,
-                            title = strings.theme,
-                            subtitle = themeSubtitle,
-                            onClick = onOpenTheme
-                        ),
-                        if (settings.themeMode.flavor != null) null else SettingsRow(
-                            icon = AppIcons.DarkMode,
-                            title = strings.darkMode,
-                            subtitle = darkSubtitle,
-                            onClick = onOpenDarkMode
-                        ),
-                        // 字型與筆記背景各有自己的子頁：一個管「字長什麼樣」，
-                        // 一個管「紙長什麼樣」，都不適合擠在主題頁裡當一段選項。
-                        SettingsRow(
-                            icon = AppIcons.TextFields,
-                            title = strings.font,
-                            subtitle = fontSubtitle,
-                            onClick = onOpenFont
-                        ),
-                        SettingsRow(
-                            icon = AppIcons.Wallpaper,
-                            title = strings.noteBackgroundPage,
-                            subtitle = backgroundSubtitle,
-                            onClick = onOpenNoteBackground
+                val sections = withMochiItemAnimation()
+                sections.item(key = "appearance") {
+                    SegmentedListGroup(
+                        title = strings.theme,
+                        rows = listOfNotNull(
+                            SettingsRow(
+                                icon = AppIcons.Palette,
+                                title = strings.theme,
+                                subtitle = themeSubtitle,
+                                onClick = onOpenTheme
+                            ),
+                            if (settings.themeMode.flavor != null) null else SettingsRow(
+                                icon = AppIcons.DarkMode,
+                                title = strings.darkMode,
+                                subtitle = darkSubtitle,
+                                onClick = onOpenDarkMode
+                            ),
+                            // 字型與筆記背景各有自己的子頁：一個管「字長什麼樣」，
+                            // 一個管「紙長什麼樣」，都不適合擠在主題頁裡當一段選項。
+                            SettingsRow(
+                                icon = AppIcons.TextFields,
+                                title = strings.font,
+                                subtitle = fontSubtitle,
+                                onClick = onOpenFont
+                            ),
+                            SettingsRow(
+                                icon = AppIcons.Wallpaper,
+                                title = strings.noteBackgroundPage,
+                                subtitle = backgroundSubtitle,
+                                onClick = onOpenNoteBackground
+                            )
                         )
                     )
-                )
-            }
+                }
 
-            Appear(index = 1) {
-SegmentedListGroup(
-                    title = strings.layout,
-                    rows = listOf(
-                        SettingsRow(
-                            icon = AppIcons.SwapVert,
-                            title = strings.defaultLayout,
-                            subtitle = if (settings.verticalLayout) {
-                                strings.verticalLayoutLabel
-                            } else {
-                                strings.horizontalLayout
-                            },
-                            onClick = onOpenLayout
-                        ),
-                        // 行號是直接切換的開關，不像排版那樣再開一層子頁面。
-                        SettingsRow(
-                            icon = AppIcons.FormatListNumbered,
-                            title = strings.lineNumbersLabel,
-                            subtitle = strings.lineNumbersSummary,
-                            showChevron = false,
-                            trailing = {
-                                // 整列是唯一操作入口，避免 Switch 與整列各播一次反饋；
-                                // onCheckedChange = null 表示唯讀，外觀仍是正常選中色。
-                                MochiSwitch(checked = settings.showLineNumbers,onCheckedChange = null)
-                            },
-                            onClick = {
-                                onChange(settings.copy(showLineNumbers = !settings.showLineNumbers))
-                            }
-                        ),
-                    )
-                )
-            }
-
-            // 存放位置：筆記與書庫放在同一組、上下兩張卡片。
-            //
-            // 這兩件事是同一類（「我的東西放在哪、怎麼分類」），分開放會讓人
-            // 在設定裡找兩次。順序固定「上筆記、下書庫」：筆記是本體，
-            // 書庫是後來加的，閱讀順序也該照這個優先級。
-            //
-            // 「書庫資料夾」原本是側欄導覽組的一列，但它那個位置不對——
-            // 點下去是「跳到書庫 + 彈出面板」的動作，跟上面幾個真正的目的地混在一起，
-            // 而且它永遠不帶選中狀態，在一排有膠囊高光的列之間看起來像壞掉了。
-            Appear(index = 2) {
-                SegmentedListGroup(
-                    title = strings.folderSection,
-                    rows = listOf(
-                        SettingsRow(
-                            icon = AppIcons.SdCard,
-                            title = strings.changeFolder,
-                            subtitle = strings.folderSectionHint,
-                            onClick = onChangeFolder
-                        ),
-                        // 同一組的第二張卡片：書庫的資料夾管理。
-                        // 用 `FolderOpen` 跟筆記那張的 `SdCard` 區分「存放位置」與「分類」。
-                        SettingsRow(
-                            icon = AppIcons.FolderOpen,
-                            title = strings.libraryManageFolders,
-                            subtitle = strings.libraryFolderHint,
-                            onClick = onManageLibraryFolders
+                sections.item(key = "layout") {
+                    SegmentedListGroup(
+                        title = strings.layout,
+                        rows = listOf(
+                            SettingsRow(
+                                icon = AppIcons.SwapVert,
+                                title = strings.defaultLayout,
+                                subtitle = if (settings.verticalLayout) {
+                                    strings.verticalLayoutLabel
+                                } else {
+                                    strings.horizontalLayout
+                                },
+                                onClick = onOpenLayout
+                            ),
+                            // 行號是直接切換的開關，不像排版那樣再開一層子頁面。
+                            toggleRow(
+                                icon = AppIcons.FormatListNumbered,
+                                title = strings.lineNumbersLabel,
+                                subtitle = strings.lineNumbersSummary,
+                                checked = settings.showLineNumbers,
+                                onCheckedChange = { checked -> onChange { it.copy(showLineNumbers = checked) } }
+                            ),
+                            SettingsRow(
+                                icon = AppIcons.Edit,
+                                title = strings.caretSection,
+                                subtitle = "${settings.caret.shape.label(strings)} · ${strings.caretSpeed(settings.caret.duration)}",
+                                onClick = onOpenCursor
+                            )
                         )
                     )
-                )
-            }
+                }
 
-            Appear(index = 2) {
-                SegmentedListGroup(
-                    title = strings.dictionaries,
-                    rows = listOf(
-                        SettingsRow(
-                            icon = AppIcons.MenuBook,
-                            title = strings.dictionaryManage,
-                            subtitle = strings.dictionarySubtitle,
-                            onClick = onOpenDictionaries
+                // 存放位置：筆記與書庫放在同一組、上下兩張卡片。
+                //
+                // 這兩件事是同一類（「我的東西放在哪、怎麼分類」），分開放會讓人
+                // 在設定裡找兩次。順序固定「上筆記、下書庫」：筆記是本體，
+                // 書庫是後來加的，閱讀順序也該照這個優先級。
+                //
+                // 「書庫資料夾」原本是側欄導覽組的一列，但它那個位置不對——
+                // 點下去是「跳到書庫 + 彈出面板」的動作，跟上面幾個真正的目的地混在一起，
+                // 而且它永遠不帶選中狀態，在一排有膠囊高光的列之間看起來像壞掉了。
+                sections.item(key = "folders") {
+                    SegmentedListGroup(
+                        title = strings.folderSection,
+                        rows = listOf(
+                            SettingsRow(
+                                icon = AppIcons.SdCard,
+                                title = strings.changeFolder,
+                                subtitle = strings.folderSectionHint,
+                                onClick = onChangeFolder
+                            ),
+                            // 同一組的第二張卡片：書庫的資料夾管理。
+                            // 用 `FolderOpen` 跟筆記那張的 `SdCard` 區分「存放位置」與「分類」。
+                            SettingsRow(
+                                icon = AppIcons.FolderOpen,
+                                title = strings.libraryManageFolders,
+                                subtitle = strings.libraryFolderHint,
+                                onClick = onManageLibraryFolders
+                            )
                         )
                     )
-                )
-            }
+                }
 
-            // 啟動頁：兩個主頁（筆記、書庫）平級，這裡只是決定開 app 時落在哪一個。
-            // 同樣是兩個值，直接列出來比再開一層子頁面快。
-            Appear(index = 2) {
-SegmentedListGroup(
-                    title = strings.startPage,
-                    rows = listOf(
-                        HomeTarget.NOTES to strings.startPageNotes,
-                        HomeTarget.LIBRARY to strings.startPageLibrary
-                    ).map { (target, label) ->
-                        val selected = settings.homeTarget == target
-                        SettingsRow(
-                            icon = when (target) {
-                                HomeTarget.NOTES -> AppIcons.Note
-                                else -> AppIcons.MenuBook
-                            },
-                            title = label,
-                            subtitle = if (selected) strings.startPageHint else "",
-                            showChevron = false,
-                            enabled = !selected,
-                            dimWhenDisabled = false,
-                            // 互斥的開關：打開一個，另一個自己關掉。
-                            // 關掉「正在用的那一個」不做任何事——啟動頁總得有一個，
-                            // 讓它真的可以關成空的，下次開 app 就不知道該去哪了。
-                            trailing = {
-                                MochiSwitch(checked = selected,onCheckedChange = null)
-                            },
-                            onClick = { if (!selected) onChange(settings.copy(homeTarget = target)) }
-                        )
-                    }
-                )
-            }
-
-            // 書庫掃描：連結的資料夾只在這裡掃。書庫頁每次開啟都重掃雲端資料夾太慢，
-            // 而且書目本來就存著，掃與不掃看到的幾乎一樣。
-            Appear(index = 3) {
-SegmentedListGroup(
-                    title = strings.library,
-                    rows = listOf(
-                        SettingsRow(
-                            icon = AppIcons.Refresh,
-                            title = strings.libraryScan,
-                            subtitle = strings.libraryScanHint,
-                            showChevron = false,
-                            trailing = scanTrailing,
-                            onClick = { scanLibrary() }
+                sections.item(key = "dictionaries") {
+                    SegmentedListGroup(
+                        title = strings.dictionaries,
+                        rows = listOf(
+                            SettingsRow(
+                                icon = AppIcons.MenuBook,
+                                title = strings.dictionaryManage,
+                                subtitle = strings.dictionarySubtitle,
+                                onClick = onOpenDictionaries
+                            )
                         )
                     )
-                )
-            }
+                }
 
-            // 書寫輔助線只有三個值，直接列出來比再開一層子頁面快；
-            // 這裡是「新筆記的預設」，單篇要改在編輯頁的「更多」裡。
-            Appear(index = 4) {
-SegmentedListGroup(
-                    title = strings.writingGuide,
-                    rows = listOf(
-                        WritingGuide.NONE to strings.guideNone,
-                        WritingGuide.RULED to strings.guideRuled,
-                        WritingGuide.GRID to strings.guideGrid
-                    ).map { (guide, label) ->
-                        val selected = settings.guide == guide
-                        SettingsRow(
-                            icon = when (guide) {
-                                WritingGuide.NONE -> AppIcons.CheckBoxOutlineBlank
-                                WritingGuide.RULED -> AppIcons.FormatLineSpacing
-                                WritingGuide.GRID -> AppIcons.GridOn
-                            },
-                            title = label,
-                            subtitle = if (selected) strings.guideHint else "",
-                            showChevron = false,
-                            // 三個值同樣互斥；「無」也是其中一檔，所以每個開關都能被關掉，
-                            // 關掉任何一個就等於回到「無」。
-                            trailing = {
-                                MochiSwitch(checked = selected,onCheckedChange = null)
-                            },
-                            onClick = {
-                                onChange(
-                                    settings.copy(
-                                        writingGuide = when {
-                                            selected -> WritingGuide.NONE.id
-                                            else -> guide.id
-                                        }
+                // 啟動頁：兩個主頁（筆記、書庫）平級，這裡只是決定開 app 時落在哪一個。
+                // 同樣是兩個值，直接列出來比再開一層子頁面快。
+                sections.item(key = "start") {
+                    SegmentedListGroup(
+                        title = strings.startPage,
+                        rows = listOf(
+                            HomeTarget.NOTES to strings.startPageNotes,
+                            HomeTarget.LIBRARY to strings.startPageLibrary
+                        ).map { (target, label) ->
+                            val selected = settings.homeTarget == target
+                            toggleRow(
+                                icon = when (target) {
+                                    HomeTarget.NOTES -> AppIcons.Note
+                                    else -> AppIcons.MenuBook
+                                },
+                                title = label,
+                                subtitle = if (selected) strings.startPageHint else "",
+                                checked = selected,
+                                allowOff = false,
+                                onCheckedChange = { checked -> if (checked) onChange { it.copy(homeTarget = target) } }
+                            )
+                        }
+                    )
+                }
+
+                // 書庫掃描：連結的資料夾只在這裡掃。書庫頁每次開啟都重掃雲端資料夾太慢，
+                // 而且書目本來就存著，掃與不掃看到的幾乎一樣。
+                sections.item(key = "library") {
+                    SegmentedListGroup(
+                        title = strings.library,
+                        rows = listOf(
+                            SettingsRow(
+                                icon = AppIcons.Image,
+                                title = strings.bookCovers,
+                                subtitle = if (settings.showBookCovers) settings.coverStyle.label(strings) else strings.coversHidden,
+                                onClick = onOpenBookCovers
+                            ),
+                            SettingsRow(
+                                icon = AppIcons.Refresh,
+                                title = strings.libraryScan,
+                                subtitle = strings.libraryScanHint,
+                                showChevron = false,
+                                trailing = scanTrailing,
+                                onClick = { scanLibrary() }
+                            )
+                        )
+                    )
+                }
+
+                // 書寫輔助線只有三個值，直接列出來比再開一層子頁面快；
+                // 這裡是「新筆記的預設」，單篇要改在編輯頁的「更多」裡。
+                sections.item(key = "guides") {
+                    SegmentedListGroup(
+                        title = strings.writingGuide,
+                        rows = listOf(
+                            WritingGuide.NONE to strings.guideNone,
+                            WritingGuide.RULED to strings.guideRuled,
+                            WritingGuide.GRID to strings.guideGrid
+                        ).map { (guide, label) ->
+                            val selected = settings.guide == guide
+                            toggleRow(
+                                icon = when (guide) {
+                                    WritingGuide.NONE -> AppIcons.CheckBoxOutlineBlank
+                                    WritingGuide.RULED -> AppIcons.FormatLineSpacing
+                                    WritingGuide.GRID -> AppIcons.GridOn
+                                },
+                                title = label,
+                                subtitle = if (selected) strings.guideHint else "",
+                                checked = selected,
+                                allowOff = guide != WritingGuide.NONE,
+                                onCheckedChange = { checked ->
+                                    onChange { it.copy(writingGuide = if (checked) guide.id else WritingGuide.NONE.id) }
+                                }
+                            )
+                        }
+                    )
+                }
+
+                // 統計：主開關在子頁面裡，這裡只顯示狀態，不重複一個開關——
+                // 兩個地方都能關的東西，遲早會出現「這裡是開、那裡是關」。
+                sections.item(key = "stats") {
+                    SegmentedListGroup(
+                        title = strings.stats,
+                        rows = listOf(
+                            SettingsRow(
+                                icon = AppIcons.Insights,
+                                title = strings.statsTitle,
+                                subtitle = if (settings.statsEnabled) {
+                                    strings.statsEnabledLabel
+                                } else {
+                                    strings.statsDisabled
+                                },
+                                onClick = onOpenStats
+                            )
+                        )
+                    )
+                }
+
+                sections.item(key = "language") {
+                    SegmentedListGroup(
+                        title = strings.language,
+                        rows = listOf(
+                            SettingsRow(
+                                icon = AppIcons.Translate,
+                                title = strings.language,
+                                // 跟隨系統時直接寫出系統目前是哪一語，不必再點進去確認。
+                                subtitle = if (settings.language == AppLanguage.SYSTEM) {
+                                    strings.languageFollowSystemHint(
+                                        AppLanguage.systemDefault().nativeName
                                     )
-                                )
-                            }
-                        )
-                    }
-                )
-            }
-
-            // 統計：主開關在子頁面裡，這裡只顯示狀態，不重複一個開關——
-            // 兩個地方都能關的東西，遲早會出現「這裡是開、那裡是關」。
-            Appear(index = 5) {
-SegmentedListGroup(
-                    title = strings.stats,
-                    rows = listOf(
-                        SettingsRow(
-                            icon = AppIcons.Insights,
-                            title = strings.statsTitle,
-                            subtitle = if (settings.statsEnabled) {
-                                strings.statsEnabledLabel
-                            } else {
-                                strings.statsDisabled
-                            },
-                            onClick = onOpenStats
+                                } else {
+                                    settings.language.nativeName
+                                },
+                                onClick = onOpenLanguage
+                            )
                         )
                     )
-                )
-            }
+                }
 
-            Appear(index = 6) {
-SegmentedListGroup(
-                    title = strings.language,
-                    rows = listOf(
-                        SettingsRow(
-                            icon = AppIcons.Translate,
-                            title = strings.language,
-                            // 跟隨系統時直接寫出系統目前是哪一語，不必再點進去確認。
-                            subtitle = if (settings.language == AppLanguage.SYSTEM) {
-                                strings.languageFollowSystemHint(
-                                    AppLanguage.systemDefault().nativeName
-                                )
-                            } else {
-                                settings.language.nativeName
-                            },
-                            onClick = onOpenLanguage
+                // 關於：只有一列，卻刻意獨立成一組。它不改變任何行為，只是把
+                // 「你現在裝的是哪一版」和「有沒有一版更新的」放在同一個位置；
+                // 混進上面的語言或主題分組，會讓人以為點下去會改介面。
+                sections.item(key = "about") {
+                    SegmentedListGroup(
+                        title = strings.about,
+                        rows = listOf(
+                            SettingsRow(
+                                icon = AppIcons.SystemUpdate,
+                                title = strings.checkUpdate,
+                                subtitle = if (checkingUpdate) {
+                                    strings.checkingUpdate
+                                } else {
+                                    strings.currentVersion(versionName.ifBlank { "—" })
+                                },
+                                showChevron = false,
+                                // 與書庫掃描同一套回饋：整列仍是唯一入口，忙碌時右邊換成
+                                // LoadingIndicator，而不是另外長出一顆按鈕。
+                                trailing = updateTrailing,
+                                onClick = { checkForUpdates() }
+                            )
                         )
                     )
-                )
-            }
-
-            // 關於：只有一列，卻刻意獨立成一組。它不改變任何行為，只是把
-            // 「你現在裝的是哪一版」和「有沒有一版更新的」放在同一個位置；
-            // 混進上面的語言或主題分組，會讓人以為點下去會改介面。
-            Appear(index = 7) {
-SegmentedListGroup(
-                    title = strings.about,
-                    rows = listOf(
-                        SettingsRow(
-                            icon = AppIcons.SystemUpdate,
-                            title = strings.checkUpdate,
-                            subtitle = if (checkingUpdate) {
-                                strings.checkingUpdate
-                            } else {
-                                strings.currentVersion(versionName.ifBlank { "—" })
-                            },
-                            showChevron = false,
-                            // 與書庫掃描同一套回饋：整列仍是唯一入口，忙碌時右邊換成
-                            // LoadingIndicator，而不是另外長出一顆按鈕。
-                            trailing = updateTrailing,
-                            onClick = { checkForUpdates() }
-                        )
-                    )
-                )
-            }
+                }
             }
         }
     }

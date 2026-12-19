@@ -86,7 +86,7 @@ fun HelpScreen(
                     verticalArrangement = Arrangement.spacedBy(Space.s200)
                 ) {
                     doc.paragraphs.forEachIndexed { index, paragraph ->
-                        Appear(index = index) {
+                        Appear {
                             Text(
                                 text = paragraph,
                                 style = MochiTheme.textStyles.bodyMedium,

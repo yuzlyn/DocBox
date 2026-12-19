@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.theme
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -10,6 +11,8 @@ import ui.feice.mochi.theme.darkColorScheme
 import ui.feice.mochi.theme.lightColorScheme
 
 internal fun Color.contrastInk() = if (luminance() > 0.179f) Color.Black else Color.White
+
+internal val LocalCatppuccin = compositionLocalOf { false }
 
 internal class CatPalette(
     private val text: Int, private val muted: Int, private val line: Int, private val stroke: Int,
@@ -28,11 +31,12 @@ internal class CatPalette(
             primary = primary, onPrimary = onPrimary, primaryContainer = container, onPrimaryContainer = text.color(),
             secondary = primary, onSecondary = onPrimary, secondaryContainer = container, onSecondaryContainer = text.color(),
             tertiary = primary, onTertiary = onPrimary, tertiaryContainer = container, onTertiaryContainer = text.color(),
-            background = mantle.color(), onBackground = text.color(), surface = base.color(), onSurface = text.color(),
+            background = mantle.color(), onBackground = text.color(), surface = mantle.color(), onSurface = text.color(),
             surfaceVariant = stroke.color(), onSurfaceVariant = muted.color(), surfaceTint = primary,
             outline = muted.color(), outlineVariant = line.color(), surfaceDim = crust.color(),
-            surfaceBright = base.color(), surfaceContainerLowest = crust.color(), surfaceContainerLow = mantle.color(),
-            surfaceContainer = base.color(), surfaceContainerHigh = stroke.color(), surfaceContainerHighest = line.color()
+            surfaceBright = base.color(), surfaceContainerLowest = crust.color(), surfaceContainerLow = base.color(),
+            surfaceContainer = lerp(base.color(), stroke.color(), 0.5f),
+            surfaceContainerHigh = stroke.color(), surfaceContainerHighest = line.color()
         )
     }
 }

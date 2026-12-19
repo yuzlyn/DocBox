@@ -29,6 +29,8 @@ private object Keys {
     val LAUNCHER_GLYPH = stringPreferencesKey("launcher_glyph")
     val DARK_MODE = stringPreferencesKey("dark_mode")
     val NOTE_LAYOUT = stringPreferencesKey("note_layout")
+    val SHOW_BOOK_COVERS = booleanPreferencesKey("show_book_covers")
+    val COVER_STYLE = stringPreferencesKey("cover_style")
     val NOTE_SORT = stringPreferencesKey("note_sort")
     val CARD_SHAPE = stringPreferencesKey("card_shape")
     val NOTE_FONT = stringPreferencesKey("note_font")
@@ -38,6 +40,9 @@ private object Keys {
     val NOTE_BACKGROUND_INK = stringPreferencesKey("note_background_ink")
     val VERTICAL_LAYOUT = booleanPreferencesKey("vertical_layout")
     val SHOW_LINE_NUMBERS = booleanPreferencesKey("show_line_numbers")
+    val CARET_SHAPE = stringPreferencesKey("caret_shape")
+    val CARET_BLINK = booleanPreferencesKey("caret_blink")
+    val CARET_DURATION = intPreferencesKey("caret_duration")
     val WRITING_GUIDE = stringPreferencesKey("writing_guide")
     val READER_THEME = stringPreferencesKey("reader_theme")
     val READER_VERTICAL = booleanPreferencesKey("reader_vertical")
@@ -124,6 +129,13 @@ class AppSettingsPreferences(context: Context) {
                 noteBackgroundInk = NoteBackgroundInk.fromId(preferences[Keys.NOTE_BACKGROUND_INK]).id,
                 verticalLayout = preferences[Keys.VERTICAL_LAYOUT] ?: false,
                 showLineNumbers = preferences[Keys.SHOW_LINE_NUMBERS] ?: true,
+                caret = CaretSettings(
+                    shape = CaretShape.entries.find { it.name == preferences[Keys.CARET_SHAPE] } ?: CaretShape.BAR,
+                    blink = preferences[Keys.CARET_BLINK] ?: true,
+                    duration = preferences[Keys.CARET_DURATION]?.takeIf { it in CaretSettings.durations } ?: 90
+                ),
+                showBookCovers = preferences[Keys.SHOW_BOOK_COVERS] ?: true,
+                coverStyle = CoverStyle.entries.find { it.name == preferences[Keys.COVER_STYLE] } ?: CoverStyle.FIT,
                 writingGuide = WritingGuide.fromId(preferences[Keys.WRITING_GUIDE]).id,
                 readerTheme = ReadingTheme.fromId(preferences[Keys.READER_THEME]).id,
                 readerVertical = preferences[Keys.READER_VERTICAL] ?: false,
@@ -163,6 +175,8 @@ class AppSettingsPreferences(context: Context) {
                 preferences[Keys.LAUNCHER_GLYPH] = next.launcherGlyph.id
                 preferences[Keys.DARK_MODE] = next.darkMode.name
                 preferences[Keys.NOTE_LAYOUT] = next.noteLayout.name
+                preferences[Keys.SHOW_BOOK_COVERS] = next.showBookCovers
+                preferences[Keys.COVER_STYLE] = next.coverStyle.name
                 preferences[Keys.NOTE_SORT] = next.noteSort.name
                 preferences[Keys.CARD_SHAPE] = next.cardShape.name
                 preferences[Keys.NOTE_FONT] = next.noteFont
@@ -172,6 +186,9 @@ class AppSettingsPreferences(context: Context) {
                 preferences[Keys.NOTE_BACKGROUND_INK] = next.noteBackgroundInk
                 preferences[Keys.VERTICAL_LAYOUT] = next.verticalLayout
                 preferences[Keys.SHOW_LINE_NUMBERS] = next.showLineNumbers
+                preferences[Keys.CARET_SHAPE] = next.caret.shape.name
+                preferences[Keys.CARET_BLINK] = next.caret.blink
+                preferences[Keys.CARET_DURATION] = next.caret.duration
                 preferences[Keys.WRITING_GUIDE] = next.writingGuide
                 preferences[Keys.READER_THEME] = next.readerTheme
                 preferences[Keys.READER_VERTICAL] = next.readerVertical

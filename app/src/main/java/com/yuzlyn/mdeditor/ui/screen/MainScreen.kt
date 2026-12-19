@@ -106,7 +106,6 @@ import com.yuzlyn.mdeditor.ui.component.APPEAR_WINDOW_MS
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
-import com.yuzlyn.mdeditor.ui.component.MIN_PRESS_HOLD_MS
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
@@ -213,8 +212,6 @@ fun MainScreen(
     // 換排版（瀑布流／列表）與頂欄切換共用的那幾條 spec：在組合範圍內先讀好，
     // 再讓 `transitionSpec { }` 與 `AnimatedVisibility` 捕獲。
     val motionDefaultEffects = AppMotion.defaultEffects<Float>()
-    val motionFloatDefault = AppMotion.defaultSpatial<Float>()
-    val motionFloatFast = AppMotion.fastSpatial<Float>()
     val motionOffsetDefault = AppMotion.defaultSpatial<IntOffset>()
     val motionOffsetFast = AppMotion.fastSpatial<IntOffset>()
     val motionOffsetSlow = AppMotion.slowSpatial<IntOffset>()
@@ -237,7 +234,7 @@ fun MainScreen(
     // **換排序＝把筆記內容整塊重建，等同「重新進這一頁」。**
     //
     // 這是這個世代計數器的唯一用途：+1 之後 `key(notesGeneration)` 換掉
-    // `HomeContent.NOTES` 那一整塊（連同 `notesEntrance` 與 900ms 觀察窗、
+    // `HomeContent.NOTES` 那一整塊（連同 `notesEntrance` 與 180ms 觀察窗、
     // 以及兩顆 `LazyStaggeredGridState`），卡片於是再播一次進場、
     // 捲動位置也回到第一排——與進頁走的是完全同一條路徑。
     //
@@ -435,25 +432,7 @@ fun MainScreen(
                         }
                         AnimatedContent(
                             targetState = settings.noteLayout,
-                            // 與「全部筆記」同一段過渡：換排版是淡出＋微幅放大，不是位移。
-                            transitionSpec = {
-                                (
-                                    fadeIn(motionDefaultEffects) +
-                                        scaleIn(
-                                            // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
-                                            // 整块内容像被吸了一下；横向越宽，缩放要越克制。
-                                            // 手机仍是原来的 0.96（这一条不改手机）。
-                                            initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motionFloatDefault
-                                        )
-                                    ).togetherWith(
-                                    fadeOut(motionFastEffects) +
-                                        scaleOut(
-                                            targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motionFloatFast
-                                        )
-                                )
-                            },
+                            transitionSpec = { fadeIn(motionDefaultEffects).togetherWith(fadeOut(motionFastEffects)) },
                             label = "notebooks-layout"
                         ) { layout ->
                         HomeGrid(
@@ -473,12 +452,11 @@ fun MainScreen(
                                 key = { _, tag -> tag }
                             ) { index, tag ->
                                 Appear(
-                                    index = index,
                                     enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
                                     modifier = Modifier.homeScrollTransition().animateItem(
-                                        fadeInSpec = MochiLazyItemDefaults.FadeIn,
+                                        fadeInSpec = motionDefaultEffects,
                                         placementSpec = MochiLazyItemDefaults.Placement,
-                                        fadeOutSpec = MochiLazyItemDefaults.FadeOut
+                                        fadeOutSpec = motionFastEffects
                                     )
                                 ) {
                                     NotebookCard(
@@ -521,22 +499,7 @@ fun MainScreen(
                         // 列表模式才不會又退回單列、左右留白。
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val contentWidth = maxWidth - Space.s150 * 2
-                        // **換排序＝把這整塊重建，等同「重新進這一頁」。**
-                        //
-                        // `key(notesGeneration)` 的範圍刻意包住 `notesEntrance`
-                        // 與那個 900ms 觀察窗：排序時世代 +1，`notesEntrance`
-                        // 重新回到 true、`Appear` 的 `remember` 也全部重來，
-                        // 卡片於是再播一次進場——**與進頁走的是同一條路徑**，
-                        // 不是另外拼一套「排序專用」的動效。
-                        //
-                        // 這樣為什麼就不會「上下連成一塊」：這套進場裡沒有任何
-                        // 卡片在移動。每一張都待在自己的最終位置，只往格子內側長
-                        // （+24dp → 0、0.94 → 1），兩張卡之間只會變寬、不會變窄。
-                        // 真正讓兩張卡重疊的是「各自飛到新位置」的位移
-                        // （`animateItem(placementSpec = …)`），那條路已經封死。
-                        //
-                        // **只包這一塊、不包外面的 `BoxWithConstraints` 與頂欄**：
-                        // 它們有自己的狀態（捲動、頂欄偏移），重建會一起被清掉。
+                        // 換排序時首屏在新位置同步淡入，保留上層頂欄狀態。
                         key(notesGeneration) {
                         var notesEntrance by remember { mutableStateOf(true) }
                         LaunchedEffect(Unit) {
@@ -545,27 +508,7 @@ fun MainScreen(
                         }
                         AnimatedContent(
                             targetState = settings.noteLayout,
-                            // 換排版不是換頁，所以不用位移：舊的一次淡出（fast），
-                            // 新的一邊淡入一邊從 0.96 放大（default）。
-                            // 只有 scale 沒有位移，819 個項目也不會整頁飛起來。
-                            transitionSpec = {
-                                (
-                                    fadeIn(motionDefaultEffects) +
-                                        scaleIn(
-                                            // 平板右窗格有 900dp 宽，0.96 一次缩掉 40dp，
-                                            // 整块内容像被吸了一下；横向越宽，缩放要越克制。
-                                            // 手机仍是原来的 0.96（这一条不改手机）。
-                                            initialScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motionFloatDefault
-                                        )
-                                    ).togetherWith(
-                                    fadeOut(motionFastEffects) +
-                                        scaleOut(
-                                            targetScale = if (expanded) 0.985f else 0.96f,
-                                            animationSpec = motionFloatFast
-                                        )
-                                )
-                            },
+                            transitionSpec = { fadeIn(motionDefaultEffects).togetherWith(fadeOut(motionFastEffects)) },
                             label = "notes-layout"
                         ) { layout ->
                         HomeGrid(
@@ -595,8 +538,7 @@ fun MainScreen(
                                 // 多包一層會多出一個組，`animateItem` 追蹤的是
                                 // lazy item 的 key，兩層並存時它的對應關係容易錯位。
                                 Appear(
-                                    index = index,
-                                    // 與書庫頁完全一致：只有「進頁 900ms」這一個條件。
+                                    // 與書庫頁完全一致：只有「進頁 180ms」這一個條件。
                                     // 換排序時 `key(notesGeneration)` 會把這整塊重建、
                                     // 觀察窗重新計時，所以這裡不必再掛任何重播旗標。
                                     enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
@@ -621,9 +563,9 @@ fun MainScreen(
                                     // 佈局位置一步到位，卡片永遠照最終位置排。
                                     // 新增時淡入，移除時立即釋放舊卡片，避免和下一批內容重疊。
                                     modifier = Modifier.homeScrollTransition().animateItem(
-                                        fadeInSpec = MochiLazyItemDefaults.FadeIn,
+                                        fadeInSpec = motionDefaultEffects,
                                         placementSpec = null,
-                                        fadeOutSpec = MochiLazyItemDefaults.FadeOut
+                                        fadeOutSpec = motionFastEffects
                                     )
                                 ) {
                                         NoteCard(
@@ -955,14 +897,13 @@ fun NoteCard(
             .noteSource(key = note.id, cornerRadius = cardShape.radiusDp.dp)
             // 官方 ripple 由原生 RippleDrawable 繪製，外層 clip 裁不到它，
             // 按住時四角會冒出方形遮罩；改用自繪且依 shape 裁切的波紋。
-            // `animateScale` 交給 pressRipple：卡片的面積大，0.94 的回縮本身就看得出來，
+            // `animateScale` 交給 pressRipple：卡片的面積大，輕微回縮本身就看得出來，
             // 不需要 `pressScale` 再補一層（那就是兩套彈簧）。
             .pressRipple(
                 interactionSource = interactionSource,
                 shape = shape,
                 pressedAlpha = CARD_RIPPLE_ALPHA,
                 pressedScale = CARD_PRESSED_SCALE,
-                minPressHoldMs = MIN_PRESS_HOLD_MS
             )
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -1157,7 +1098,6 @@ private fun NotebookCard(
                 shape = shape,
                 pressedAlpha = CARD_RIPPLE_ALPHA,
                 pressedScale = CARD_PRESSED_SCALE,
-                minPressHoldMs = MIN_PRESS_HOLD_MS
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -1351,14 +1291,8 @@ private fun FabOverlay(
                         FabMenuEntry(AppIcons.FileOpen, strings.importDocument) { onImport() },
                         FabMenuEntry(AppIcons.Edit, strings.newNote) { onNewNote() }
                     )
-                    entries.forEachIndexed { index, entry ->
-                        FabMenuRow(
-                            entry = entry,
-                            // 0 是最靠近加號的那一列；延遲以它為基準。
-                            order = entries.lastIndex - index,
-                            total = entries.size,
-                            expanded = expanded
-                        )
+                    entries.forEach { entry ->
+                        FabMenuRow(entry, expanded = expanded)
                     }
                 }
                 AddMenuButton(expanded, strings.newNote, onToggle)

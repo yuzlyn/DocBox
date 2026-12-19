@@ -3,14 +3,8 @@ package com.yuzlyn.mdeditor.ui.component
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,17 +40,17 @@ import com.yuzlyn.mdeditor.ui.theme.AppDivider
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.navigation.MochiSidebarItem
+import ui.feice.mochi.effect.elastic.mochiPressDeform
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
 import ui.feice.mochi.basic.Text
 import com.yuzlyn.mdeditor.ui.theme.AppVerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,7 +63,6 @@ import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.screen.Avatar
 import com.yuzlyn.mdeditor.ui.theme.Space
-import kotlinx.coroutines.delay
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
@@ -79,52 +72,9 @@ import com.yuzlyn.mdeditor.ui.theme.AppMotion
  * 左側抽屜、加號展開的膠囊選單。放在一起才不會兩頁各寫一套、久了走形。
  */
 
-// ── 頂欄兩側的小圓鈕（展開側欄、頭像）────────────────────────────────────
-//
-// 使用者要的是「平常同比例縮小、按住放大回原本大小」：頂欄那條搜尋膠囊兩端
-// 各站一顆 48dp 的圓鈕，平常太搶眼。改成靜止時**與頭像原本的回縮同一個比例**
-// （48dp × 0.88 = 42.24dp），按住時用同一個倍率的倒數放大回 48dp，鬆手再縮回。
-//
-// 為什麼不把縮小做成「版面變小、按下去版面再變大」：
-//   1. 頂欄是 `Row` + `weight(1f)` 的搜尋膠囊，兩側版面一變，膠囊寬度就跟著跳，
-//      按一下整條搜尋欄都會抖一下。
-//   2. Mochi 的按壓回饋本來就是 `graphicsLayer` 縮放（`MochiButtonBehavior.pressScale`），
-//      只動繪製不動版面。沿用同一個機制，App 裡仍然只有**一套**按壓語義。
+val TopBarButtonSize = 44.dp
+val TopBarButtonIconSize = 22.dp
 
-/**
- * 頂欄小圓鈕的靜止直徑：和頭像原本按下去的回縮比例相同（48dp × [PRESSED_SCALE]）。
- *
- * 取同一個數字，兩顆按鈕的「小」才是同一種小——不是各自挑一個順眼的尺寸。
- */
-val TopBarButtonSize = Space.s600 * PRESSED_SCALE
-
-/** 靜止時的圖示直徑：24dp 跟著同比例縮小，按下去放大時也不會撐出圓形。 */
-val TopBarButtonIconSize = Space.s300 * PRESSED_SCALE
-
-/**
- * 頂欄小圓鈕的按壓縮放：靜止尺寸 × 1/0.88 = 原本的 48dp。
- *
- * 這裡刻意的不是「Mochi 預設 1.08」而是 `1 / PRESSED_SCALE`：使用者要的是
- * 「按住回到**未修改**的大小」。用倒數才能讓放大後的直徑精準落在 48dp，
- * 換一個好看的常數（例如 1.2）就會多放大到 50.7dp。
- */
-val TopBarPressScale = 1f / PRESSED_SCALE
-
-/**
- * 頂欄小圓鈕允許的每邊放大上限。
- *
- * Mochi 的 `ButtonVisual` 會把按壓縮放鉗在 `1 + 2 × maxGrow / 按鈕寬度`：
- * 42.24dp 的鈕要放大到 1.136 倍，每邊至少得留 `0.136 × 42.24 / 2 ≈ 2.9dp`。
- * 取 4dp（Mochi `behavior()` 自己的預設值）兩顆都一定過得了這道鉗位。
- */
-val TopBarButtonMaxGrow = 4.dp
-
-/**
- * 側欄裡的一顆圓形按鈕：統一的 48dp 容器 + 24dp 圖示。
- *
- * 預設值就是側欄與統計頁用的尺寸；頂欄（搜尋態與多選態）改用 [TopBarCircleButton]，
- * 由它把尺寸與按壓倍率換成「靜止 42.24dp、按住放大回 48dp」。
- */
 @Composable
 fun RailButton(
     icon: String,
@@ -135,10 +85,6 @@ fun RailButton(
     size: Dp = Space.s600,
     /** 圖示直徑。 */
     iconSize: Dp = Space.s300,
-    /** 按壓縮放；`null` 表示用 Mochi 預設的 1.08（按住放大）。 */
-    pressScale: Float? = null,
-    /** 每邊最多長出多少：Mochi 用它把 [pressScale] 鉗在合理範圍。 */
-    maxGrow: Dp = 2.dp,
     colors: MochiButtonColors? = null
 ) {
     // 選中／取消選中走 effects spring：顏色不能彈，換頁的那一下才不會「啪」地跳色。
@@ -167,47 +113,18 @@ fun RailButton(
         animationSpec = AppMotion.defaultEffects<Color>(),
         label = "rail-content"
     )
-    // 這裡**不再**疊自繪的 `pressScale`，也不傳 `interactionSource`。
-    //
-    // 原因有二，兩者都跟「版面不變」有關：
-    //  1. Mochi 的 `MochiIconButton` 沒有 `interactionSource` 參數，它自己用
-    //     `MochiButtonBehavior.pressScale` 做按壓回縮；若再疊一層自繪縮放，
-    //     就會變成兩套按壓回饋（本專案禁止嵌套雙回饋）。
-    //  2. 沒有共用的 `InteractionSource`，`pressScale` 收不到事件，等於失效；
-    //     留著只會讓下一個讀到這裡的人以為它有效。
-    //
-    // 側欄與統計頁維持 48dp / 24dp，按下去放大（Mochi 預設 pressScale = 1.08）：
-    // 它代表「把東西打開／推出去」，和頭像「按下去縮小」（見 ProfileScreen.Avatar）
-    // 刻意相反。不要為了「統一」把這裡改成縮小——那會讓展開鈕看起來像在收起來。
-    //
-    // 頂欄那兩顆走 [TopBarCircleButton]：靜止更小、按壓倍率大於 1（按住回到原本大小）。
-    // 那是「尺寸」和「手感」兩個獨立參數，不是第二套按壓語義——機制仍是同一個
-    // `MochiButtonBehavior.pressScale`，只是倍率不同。
     MochiIconButton(
         onClick = onClick,
         modifier = Modifier.size(size),
         style = MochiButtonStyle.Tonal,
         colors = colors ?: MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
             .copy(container = container, content = content),
-        // 圓鈕放大不該長出邊角：每邊最多 maxGrow（預設 2dp）。
-        // pressScale 傳 null 時走 Mochi 預設（1.08，按住放大）——側欄與統計頁就是這個。
-        behavior = if (pressScale == null) {
-            MochiButtonDefaults.behavior(maxGrow = maxGrow)
-        } else {
-            MochiButtonDefaults.behavior(pressScale = pressScale, maxGrow = maxGrow)
-        },
+        behavior = MochiButtonDefaults.behavior(pressScale = PRESSED_SCALE, follow = Space.s0),
     ) {
         AnimatedIcon(icon = icon, description = description, iconSize = iconSize)
     }
 }
 
-/**
- * 頂欄兩側的小圓鈕：**靜止 42.24dp，按住放大回 48dp，鬆手縮回**。
- *
- * 展開側欄與返回鍵共用這個函式，尺寸與手感就不會各寫一份而走形。
- * 只有「按住回到原本大小」這一種行為：`MochiIconButton` 的 `pressScale`
- * 由 Mochi 自己的 spatial spring 帶，App 不另外寫縮放曲線。
- */
 @Composable
 fun TopBarCircleButton(
     icon: String,
@@ -221,8 +138,6 @@ fun TopBarCircleButton(
         onClick = onClick,
         size = TopBarButtonSize,
         iconSize = TopBarButtonIconSize,
-        pressScale = TopBarPressScale,
-        maxGrow = TopBarButtonMaxGrow,
         colors = colors
     )
 }
@@ -282,7 +197,6 @@ internal fun HomeTopBar(
                     .height(Space.s700),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 左右按鈕：平常 42.24dp、按住放大回 48dp（見 TopBarCircleButton）。
                 // 外框仍是 56dp 的正方形熱區，搜尋膠囊寬度不會隨手勢變動。
                 Box(
                     modifier = Modifier.size(Space.s700),
@@ -339,13 +253,8 @@ internal fun HomeTopBar(
                 ) {
                     Avatar(
                         avatarPath = avatarPath,
-                        // 與左側那顆圓鈕同一個尺寸：頂欄兩端才是一對，
-                        // 不會一邊大一邊小（見 TopBarCircleButton：兩顆都是
-                        // 48dp × 0.88，按住放大回 48dp）。
                         size = TopBarButtonSize,
                         touchSize = TopBarButtonSize,
-                        pressScale = TopBarPressScale,
-                        maxGrow = TopBarButtonMaxGrow,
                         contentDescription = strings.profileTitle,
                         onClick = onOpenProfile
                     )
@@ -366,7 +275,7 @@ internal fun HomeTopBar(
  *  - 刪除鈕的圖示是 `error` 色。顏色必須留在呼叫端（那是語義、不是尺寸），
  *    所以這裡只收一個已經畫好的 [content]，不自作主張決定 tint。
  *
- * 尺寸、按壓倍率與 `maxGrow` 仍讀同一組 `TopBar*` 常數：多選態與平常態的頂欄
+ * 尺寸與按壓倍率 仍讀同一組 `TopBar*` 常數：多選態與平常態的頂欄
  * 是同一條欄的兩種面貌，兩邊的小鈕大小不一致，切換時會像換了一個 App。
  */
 @Composable
@@ -379,10 +288,7 @@ fun TopBarTextButton(
         modifier = Modifier.size(TopBarButtonSize),
         style = MochiButtonStyle.Text,
         size = TopBarButtonSize,
-        behavior = MochiButtonDefaults.behavior(
-            pressScale = TopBarPressScale,
-            maxGrow = TopBarButtonMaxGrow
-        ),
+        behavior = MochiButtonDefaults.behavior(pressScale = PRESSED_SCALE, follow = Space.s0),
         content = { content() }
     )
 }
@@ -405,38 +311,19 @@ fun CircleIconButton(
         style = MochiButtonStyle.Tonal,
         colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal)
             .copy(container = container, content = content),
-        behavior = MochiButtonDefaults.behavior(maxGrow = 2.dp),
+        behavior = MochiButtonDefaults.behavior(pressScale = PRESSED_SCALE, follow = Space.s0),
     ) {
         AnimatedIcon(icon = icon, description = description, iconSize = Space.s200)
     }
 }
 
-/**
- * 圖示換相：排版鈕在「瀑布流／列表」之間切換時，兩個 Icon 交叉淡入淡出並略微縮放，
- * 取代原本瞬間換圖的硬切。
- *
- * 出場用 fast effects（先清掉），入場用 default effects + default spatial；
- * 不用 tween，速度差就是節奏。`SizeTransform(clip = false)` 讓 24dp/16dp 的
- * 圖示在縮放過程不會被按鈕的內容槽裁掉。
- *
- * 入場／出場的 spec 先在組合範圍內讀成 val：`transitionSpec` 是轉場當下才呼叫的
- * 普通 lambda，而 Mochi 的動效 token 是 @Composable getter，在裡面讀會編不過。
- */
 @Composable
 private fun AnimatedIcon(icon: String, description: String, iconSize: Dp) {
-    val enterSpec = AppMotion.defaultSpatial<Float>()
-    val exitSpec = AppMotion.fastSpatial<Float>()
+    val enterSpec = AppMotion.defaultEffects<Float>()
+    val exitSpec = AppMotion.fastEffects<Float>()
     AnimatedContent(
         targetState = icon,
-        transitionSpec = {
-            (
-                fadeIn(enterSpec) +
-                    scaleIn(initialScale = 0.72f, animationSpec = enterSpec)
-                ).togetherWith(
-                fadeOut(exitSpec) +
-                    scaleOut(targetScale = 0.72f, animationSpec = exitSpec)
-                ).using(SizeTransform(clip = false))
-        },
+        transitionSpec = { fadeIn(enterSpec).togetherWith(fadeOut(exitSpec)) },
         label = "rail-icon"
     ) { name ->
         MochiIonicon(
@@ -666,7 +553,7 @@ fun HomeSideBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior()),
                     verticalArrangement = Arrangement.spacedBy(Space.s50)
                 ) {
                     nav.primaryEntries(strings).forEach { entry ->
@@ -729,6 +616,7 @@ private fun SideBarDivider() {
 private fun SideBarRow(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
     MochiSidebarItem(
         title = label,
+        modifier = Modifier.mochiPressDeform(scale = PRESSED_SCALE, follow = Space.s0),
         selected = selected,
         onClick = onClick,
         leading = { MochiIonicon(name = icon, contentDescription = null) }
@@ -736,33 +624,11 @@ private fun SideBarRow(icon: String, label: String, selected: Boolean, onClick: 
 }
 
 @Composable
-fun FabMenuRow(
-    entry: FabMenuEntry,
-    order: Int,
-    total: Int,
-    expanded: Boolean
-) {
-    val visibility = remember { MutableTransitionState(false) }
-
-    // 靠近加號的選項先展開，收合時順序相反。
-    val stagger = if (expanded) order else total - 1 - order
-    LaunchedEffect(expanded) {
-        delay(stagger * 34L)
-        visibility.targetState = expanded
-    }
-
-    // 先量出完整膠囊，再移動和縮放。尺寸動畫會裁切超出量測寬度的彈簧回彈，
-    // 尤其支點靠右時，左端的圓弧會在展開途中變成直邊。
-    val origin = TransformOrigin(0.86f, 0.5f)
-    val scale = AppMotion.fastSpatial<Float>()
+fun FabMenuRow(entry: FabMenuEntry, expanded: Boolean) {
     AnimatedVisibility(
-        visibleState = visibility,
-        enter = fadeIn(AppMotion.defaultEffects()) +
-            slideInVertically(AppMotion.defaultSpatial()) { it / 5 } +
-            scaleIn(scale, initialScale = 0.76f, transformOrigin = origin),
-        exit = fadeOut(AppMotion.fastEffects()) +
-            slideOutVertically(AppMotion.fastSpatial()) { it / 5 } +
-            scaleOut(scale, targetScale = 0.76f, transformOrigin = origin)
+        visible = expanded,
+        enter = fadeIn(AppMotion.defaultEffects()),
+        exit = fadeOut(AppMotion.fastEffects())
     ) {
         FabMenuItem(
             icon = entry.icon,
@@ -833,7 +699,7 @@ fun HomeDrawer(nav: HomeNav) {
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
             .padding(horizontal = Space.s150, vertical = Space.s200),
         verticalArrangement = Arrangement.spacedBy(Space.s50)
     ) {

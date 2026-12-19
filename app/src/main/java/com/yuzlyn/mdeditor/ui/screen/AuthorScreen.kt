@@ -99,7 +99,7 @@ fun AuthorScreen(
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Appear(index = 0) {
+                Appear {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         if (avatarId != 0) {
                             Image(
@@ -129,7 +129,7 @@ fun AuthorScreen(
                 }
 
                 Spacer(modifier = Modifier.height(Space.s200))
-                Appear(index = 1) {
+                Appear {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         // emphasized：同字級、更重的字重，用來標記「這是誰」。
                         // Mochi 的 `Text` 沒有 fontWeight，改走 AppText（併進 TextStyle）。
@@ -148,7 +148,7 @@ fun AuthorScreen(
                 }
 
                 Spacer(modifier = Modifier.height(Space.s300))
-                Appear(index = 2) {
+                Appear {
                     // 簡介做成帶主色豎條的容器：M3 的「以容器聚內容」＋一點色彩層次。
                     AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -176,7 +176,7 @@ fun AuthorScreen(
                 }
 
                 Spacer(modifier = Modifier.height(Space.s300))
-                Appear(index = 3) {
+                Appear {
                     SegmentedListGroup(
                         title = strings.authorTitle,
                         rows = listOf(
@@ -216,7 +216,7 @@ fun AuthorScreen(
                 }
 
                 Spacer(modifier = Modifier.height(Space.s400))
-                Appear(index = 4) {
+                Appear {
                     AppText(
                         text = listOf(strings.appName, versionName)
                             .filter { it.isNotBlank() }

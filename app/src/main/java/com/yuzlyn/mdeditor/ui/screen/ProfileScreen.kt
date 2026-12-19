@@ -67,40 +67,13 @@ fun rememberAvatarBitmap(avatarPath: String): ImageBitmap? = remember(avatarPath
     }
 }
 
-/**
- * 頭像按下去是**縮小**，和其他按鈕相反。
- *
- * 這是刻意的區分，不是漏改：
- *  - 側欄／頂欄那些「展開、前往」的圓鈕走 Mochi 的預設手感（`pressScale = 1.08`，按住放大）；
- *  - 頭像是「我這個人」的形象，按下去是**縮進來**（`pressScale = 0.88`），
- *    和「點開一份內容」的語義一致，也跟本專案的 `PRESSED_SCALE` 同一個數字。
- *
- * 實作一律走 Mochi 原件：`MochiIconButton` 提供 48dp 的圓形熱區、指尖發光、
- * 跟手形變與回彈（`MochiButtonDefaults.behavior(pressScale = …)` 只換縮放方向），
- * `MochiAvatar` 負責「圓形 + 裁切 + 內容置中」。不要再用 `AppSurface` + 自繪波紋，
- * 那會變成 App 裡第二套按壓語義。
- *
- * **頂欄那顆是例外**：它靜止時就縮到 `48dp × PRESSED_SCALE`，按住才放大回 48dp
- * （倍率 `1 / PRESSED_SCALE`）。縮小比例、回彈曲線都跟其他地方的頭像同一個數字，
- * 差的只有「哪一邊是常態」。這不是第二套按壓語義，是同一套手感的另一種起點。
- *
- * @param size 圓形直徑。注意 Mochi 的按鈕**視覺尺寸就是熱區**（它只做 `size()`，
- *   沒有 M3 那種 `minimumInteractiveComponentSize` 外擴），所以這裡同時決定命中範圍。
- * @param touchSize 熱區下限。頭像預設抬到 48dp（側欄的 40dp 圓形也因此有 48dp 熱區）；
- *   頂欄把它降到跟圓形一樣大，兩顆小鈕才會一起縮小。
- * @param pressScale 按壓縮放倍率。頭像預設 0.88（縮進來）；
- *   頂欄傳 `1 / 0.88`，按住就回到原本的 48dp。
- * @param maxGrow 每邊最多長出多少；Mochi 用它把 [pressScale] 鉗在 `1 + 2 × maxGrow / 鈕寬`。
- */
 @Composable
 fun Avatar(
     avatarPath: String,
     size: Dp,
     contentDescription: String?,
     onClick: () -> Unit,
-    touchSize: Dp = Space.s600,
-    pressScale: Float = PRESSED_SCALE,
-    maxGrow: Dp = 2.dp
+    touchSize: Dp = Space.s600
 ) {
     val bitmap = rememberAvatarBitmap(avatarPath)
     // 熱區下限只作用在按鈕容器；圓形本身照呼叫端給的 size 畫。
@@ -121,11 +94,7 @@ fun Avatar(
             ),
         colors = MochiButtonDefaults.barColors(),
         size = buttonSize,
-        behavior = MochiButtonDefaults.behavior(
-            pressScale = pressScale,
-            // 圓形按鈕按下放大時不該長出邊角，限制每邊最多 maxGrow（預設 2dp）。
-            maxGrow = maxGrow,
-        ),
+        behavior = MochiButtonDefaults.behavior(pressScale = PRESSED_SCALE, follow = Space.s0),
     ) {
         MochiAvatar(size = size) {
             if (bitmap != null) {

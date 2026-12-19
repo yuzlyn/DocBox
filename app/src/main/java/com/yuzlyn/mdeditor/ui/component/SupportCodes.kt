@@ -3,7 +3,6 @@
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -155,8 +154,6 @@ internal fun QrCard(
 internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
     // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter）；
     // AnimatedVisibility 的 enter/exit 是普通 lambda，先取成 val 才用得到。
-    val motionSpecDefaultSpatial = AppMotion.defaultSpatial<Float>()
-    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
 
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
@@ -177,12 +174,8 @@ internal fun QrZoomDialog(code: SupportCode, onDismiss: () -> Unit) {
         ) {
             AnimatedVisibility(
                 visible = entered,
-                enter = fadeIn(motionSpecDefaultSpatial) +
-                    scaleIn(
-                        animationSpec = motionSpecDefaultSpatial,
-                        initialScale = 0.86f
-                    ),
-                exit = fadeOut(motionSpecFastSpatial)
+                enter = fadeIn(AppMotion.defaultEffects()),
+                exit = fadeOut(AppMotion.fastEffects())
             ) {
                 Image(
                     painter = painterResource(code.drawableId),

@@ -92,6 +92,9 @@ class BookLibrary(context: Context) {
     /** 交給閱讀器用的 `file://` Uri。 */
     fun uriOf(book: ShelfBook): Uri = Uri.fromFile(fileOf(book))
 
+    internal suspend fun coverOf(book: ShelfBook): ByteArray? =
+        BookOpener.open(appContext, uriOf(book), book.displayName).use { it.cover() }
+
     fun books(): List<ShelfBook> {
         val raw = prefs.getString(KEY_BOOKS, null) ?: return emptyList()
         return runCatching {

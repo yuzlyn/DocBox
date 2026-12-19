@@ -6,6 +6,8 @@ import com.yuzlyn.mdeditor.data.dictionary.DictionaryInfo
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryKind
 import com.yuzlyn.mdeditor.data.dictionary.DictionarySource
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
+import com.yuzlyn.mdeditor.data.settings.CaretShape
+import com.yuzlyn.mdeditor.data.settings.CoverStyle
 import com.yuzlyn.mdeditor.data.book.BookError
 import com.yuzlyn.mdeditor.data.book.BookException
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
@@ -31,6 +33,22 @@ fun NoteBackground.label(strings: AppStrings): String = when (this) {
     NoteBackground.GRAPHITE -> strings.backdropGraphite
     NoteBackground.INK -> strings.backdropInk
 }
+
+fun CaretShape.label(strings: AppStrings): String = when (this) {
+    CaretShape.BAR -> strings.caretBar
+    CaretShape.UNDERLINE -> strings.caretUnderline
+    CaretShape.FILLED -> strings.caretFilled
+    CaretShape.OUTLINE -> strings.caretOutline
+}
+
+fun CoverStyle.label(strings: AppStrings): String = when (this) {
+    CoverStyle.FIT -> strings.coverFit
+    CoverStyle.LARGE -> strings.coverLarge
+    CoverStyle.TRIM -> strings.coverTrim
+    CoverStyle.CAPTION -> strings.coverCaption
+}
+
+fun AppStrings.caretSpeed(duration: Int): String = if (duration == 0) caretInstant else "$duration ms"
 
 fun WritingGuide.label(strings: AppStrings): String = when (this) {
     WritingGuide.NONE -> strings.guideNone

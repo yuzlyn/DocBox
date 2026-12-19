@@ -2,7 +2,6 @@ package com.yuzlyn.mdeditor.ui.screen
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.Text
@@ -114,60 +112,34 @@ name = AppIcons.DeleteOutline,
                     }
                 }
             }
-            // 「匯入字型」是一列按鈕：走 MochiListRow，不要自繪 Row + 裸 clickable
-            // （預設 indication 是不跟圓角的平黑矩形，跟同頁其他列完全不同語義）。
-            MochiListRow(
+            val importRow = SettingsRow(
+                icon = AppIcons.Add,
                 title = strings.fontImport,
                 subtitle = strings.fontImportHint,
-                onClick = {
-                    importLauncher.launch(
-                        arrayOf(
-                            "font/ttf",
-                            "font/otf",
-                            "application/x-font-ttf",
-                            "application/x-font-opentype",
-                            "application/octet-stream"
-                        )
-                    )
-                },
-                leading = {
-                    MochiIonicon(
-                        name = AppIcons.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(Space.s250),
-                        tint = MochiTheme.colorScheme.primary,
-                    )
-                },
-            )
+                showChevron = false
+            ) {
+                importLauncher.launch(arrayOf(
+                    "font/ttf", "font/otf", "application/x-font-ttf", "application/x-font-opentype", "application/octet-stream"
+                ))
+            }
+            SegmentedListGroup(null, listOf(importRow))
         }
 
+        val options = listOf(strings.systemFont to FontStore.SYSTEM) + fonts.map { it.displayName to it.fileName }
         DetailSection(strings.fontDefaultEdit) {
-            FontChoiceRow(
-                label = strings.systemFont,
-                selected = settings.noteFont == FontStore.SYSTEM || settings.noteFont.isBlank(),
-                onClick = { onChange(settings.copy(noteFont = FontStore.SYSTEM)) }
-            )
-            fonts.forEach { font ->
-                FontChoiceRow(
-                    label = font.displayName,
-                    selected = settings.noteFont == font.fileName,
-                    onClick = { onChange(settings.copy(noteFont = font.fileName)) }
-                )
+            options.forEachSetting { position, (label, id) ->
+                val selected = settings.noteFont.ifBlank { FontStore.SYSTEM } == id
+                SettingsRadioRow(selected, { onChange(settings.copy(noteFont = id)) }, position) {
+                    RadioLabel(label, selected)
+                }
             }
         }
-
         DetailSection(strings.fontDefaultReader) {
-            FontChoiceRow(
-                label = strings.systemFont,
-                selected = settings.readerFont == FontStore.SYSTEM || settings.readerFont.isBlank(),
-                onClick = { onChange(settings.copy(readerFont = FontStore.SYSTEM)) }
-            )
-            fonts.forEach { font ->
-                FontChoiceRow(
-                    label = font.displayName,
-                    selected = settings.readerFont == font.fileName,
-                    onClick = { onChange(settings.copy(readerFont = font.fileName)) }
-                )
+            options.forEachSetting { position, (label, id) ->
+                val selected = settings.readerFont.ifBlank { FontStore.SYSTEM } == id
+                SettingsRadioRow(selected, { onChange(settings.copy(readerFont = id)) }, position) {
+                    RadioLabel(label, selected)
+                }
             }
         }
     }
@@ -208,11 +180,4 @@ name = AppIcons.DeleteOutline,
         title = strings.fontImportFailed,
         confirmLabel = strings.done
     )
-}
-
-@Composable
-private fun FontChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    SettingsRadioRow(selected = selected, onClick = onClick) {
-        RadioLabel(label, selected)
-    }
 }

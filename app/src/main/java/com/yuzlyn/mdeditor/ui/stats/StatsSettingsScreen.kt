@@ -10,7 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +23,7 @@ import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.screen.SegmentedListGroup
 import com.yuzlyn.mdeditor.ui.screen.SettingsRow
+import com.yuzlyn.mdeditor.ui.screen.toggleRow
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
@@ -37,7 +38,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 @Composable
 fun StatsSettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -55,7 +56,7 @@ fun StatsSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
                     // 系統手勢列：innerPadding 不含底部，補上才不會讓最後一組開關壓在小白條下。
                     .navigationBarsPadding()
                     .padding(horizontal = Space.s200, vertical = Space.s200),
@@ -70,7 +71,7 @@ fun StatsSettingsScreen(
                         subtitle = strings.statsEnabledSummary,
                         checked = enabled,
                         enabled = true,
-                        onCheckedChange = { onChange(settings.copy(statsEnabled = it)) }
+                        onCheckedChange = { checked -> onChange { it.copy(statsEnabled = checked) } }
                     ),
                     toggleRow(
                         icon = AppIcons.Schedule,
@@ -78,7 +79,7 @@ fun StatsSettingsScreen(
                         subtitle = strings.statsTrackReadingSummary,
                         checked = settings.statsTrackReading,
                         enabled = enabled,
-                        onCheckedChange = { onChange(settings.copy(statsTrackReading = it)) }
+                        onCheckedChange = { checked -> onChange { it.copy(statsTrackReading = checked) } }
                     ),
                     toggleRow(
                         icon = AppIcons.EditNote,
@@ -86,7 +87,7 @@ fun StatsSettingsScreen(
                         subtitle = strings.statsTrackDocumentsSummary,
                         checked = settings.statsTrackDocuments,
                         enabled = enabled,
-                        onCheckedChange = { onChange(settings.copy(statsTrackDocuments = it)) }
+                        onCheckedChange = { checked -> onChange { it.copy(statsTrackDocuments = checked) } }
                     ),
                     toggleRow(
                         icon = AppIcons.DateRange,
@@ -94,7 +95,7 @@ fun StatsSettingsScreen(
                         subtitle = "",
                         checked = settings.statsShowHeatmap,
                         enabled = enabled,
-                        onCheckedChange = { onChange(settings.copy(statsShowHeatmap = it)) }
+                        onCheckedChange = { checked -> onChange { it.copy(statsShowHeatmap = checked) } }
                     ),
                     toggleRow(
                         icon = AppIcons.MenuBook,
@@ -102,7 +103,7 @@ fun StatsSettingsScreen(
                         subtitle = "",
                         checked = settings.statsShowRanking,
                         enabled = enabled,
-                        onCheckedChange = { onChange(settings.copy(statsShowRanking = it)) }
+                        onCheckedChange = { checked -> onChange { it.copy(statsShowRanking = checked) } }
                     )
                 )
             )
@@ -134,26 +135,3 @@ fun StatsSettingsScreen(
         onConfirm = onClear
     )
 }
-
-/** 一行開關：整列可點，行為與右邊的 Switch 一致。 */
-@Composable
-private fun toggleRow(
-    icon: String,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-): SettingsRow = SettingsRow(
-    icon = icon,
-    title = title,
-    subtitle = subtitle,
-    showChevron = false,
-    enabled = enabled,
-    trailing = {
-        // 整列統一處理 enabled 與 onCheckedChange，Switch 只顯示目前狀態
-        //（onCheckedChange = null 即唯讀，Mochi 與 M3 同語義）。
-        MochiSwitch(checked = checked,enabled = enabled,onCheckedChange = null)
-    },
-    onClick = { if (enabled) onCheckedChange(!checked) }
-)

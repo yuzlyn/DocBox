@@ -833,6 +833,7 @@ fun VerticalBodyEditor(
     // 所以每次點擊都遞增這個計數，由 LaunchedEffect 重新聚焦並明確把鍵盤叫出來。
     var focusTick by remember { mutableIntStateOf(0) }
     val caretColor = accentColor
+    val caretShape = LocalCaretSettings.current.shape
     // 22% 在米色紙上幾乎看不出來；32% 才是「一眼看到範圍」又不會蓋住字。
     val selectionColor = accentColor.copy(alpha = 0.32f)
     // 頭尾把手用實色強調色，和橫排的 handleColor 同一個值：
@@ -1587,19 +1588,11 @@ fun VerticalBodyEditor(
                             // 再畫一條閃爍的線會讓人以為還能從那裡打字（橫排也是這樣）。
                             if (caretRow >= 0 && !hasSelection) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
-                                    // 1.5dp：字格 1.2em 時，字與字之間只剩約 0.2em 的空隙，
-                                    // 2dp 的線會把空隙填滿、看起來就像貼在字上。
-                                    val stroke = 1.5.dp.toPx()
-                                    // 游標要落在「字與字之間」的格線上，而不是字格中央。
                                     val point = cursor ?: return@Canvas
-                                    val y = point.y.coerceIn(stroke / 2f, max(stroke / 2f, size.height - stroke / 2f))
                                     val shift = point.x + index * cellWidthPx
-                                    drawLine(
-                                        color = caretColor,
-                                        start = Offset(size.width * 0.2f + shift, y),
-                                        end = Offset(size.width * 0.8f + shift, y),
-                                        strokeWidth = stroke,
-                                        cap = StrokeCap.Round
+                                    drawEditorCaret(
+                                        Offset((size.width - cellHeightPx) / 2 + shift, point.y),
+                                        Size(cellHeightPx, cellHeightPx), caretColor, caretShape, vertical = true
                                     )
                                     // 重排後短暫出現的「光標柄」（原生那種水滴氣泡）：
                                     // 豎排的光標是一條橫線，重排時它會換到別的列去，
@@ -1609,8 +1602,8 @@ fun VerticalBodyEditor(
                                         // 同一滴水，轉 90 度：尖端抵住光標線右端，肚子往右。
                                         // （用 teardropPath 的切線+圓弧，邊緣才順。）
                                         val radius = 8.dp.toPx()
-                                        val tipX = size.width * 0.8f + shift
-                                        val centerY = y.coerceIn(
+                                        val tipX = (size.width + cellHeightPx) / 2 + shift
+                                        val centerY = point.y.coerceIn(
                                             radius * 2f,
                                             size.height - radius * 2f
                                         )

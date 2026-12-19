@@ -268,6 +268,19 @@ enum class NoteBackgroundInk(val id: String, val label: String) {
     }
 }
 
+enum class CaretShape { BAR, UNDERLINE, FILLED, OUTLINE }
+enum class CoverStyle { FIT, LARGE, TRIM, CAPTION }
+
+data class CaretSettings(
+    val shape: CaretShape = CaretShape.BAR,
+    val blink: Boolean = true,
+    val duration: Int = 90
+) {
+    companion object {
+        val durations = listOf(0, 60, 90, 150)
+    }
+}
+
 data class AppSettings(
     /** 預設跟隨系統：使用者沒挑過語言，就不該被釘在某一個語種上。 */
     val language: AppLanguage = AppLanguage.SYSTEM,
@@ -279,6 +292,8 @@ data class AppSettings(
     val launcherGlyph: LauncherGlyph = LauncherGlyph.XIA,
     val darkMode: DarkModeOption = DarkModeOption.FOLLOW_SYSTEM,
     val noteLayout: NoteLayout = NoteLayout.MASONRY,
+    val showBookCovers: Boolean = true,
+    val coverStyle: CoverStyle = CoverStyle.FIT,
     val noteSort: NoteSort = NoteSort.CUSTOM,
     val cardShape: CardShape = CardShape.DEFAULT,
     /** 編輯區預設字型：`system` 或使用者匯入的字型檔名（見 data.fonts.FontStore）。 */
@@ -295,6 +310,7 @@ data class AppSettings(
     val verticalLayout: Boolean = false,
     /** 直排編輯區在每欄頂端顯示行號；同一行折到下一欄的續欄不編號。 */
     val showLineNumbers: Boolean = true,
+    val caret: CaretSettings = CaretSettings(),
     /** 新建筆記預設的書寫輔助線；單篇筆記可以蓋掉（見 NoteEntity.writingGuide）。 */
     val writingGuide: String = WritingGuide.NONE.id,
     /** 閱讀器的底紙（見 [ReadingTheme]）；只影響看書，不影響筆記編輯頁。 */

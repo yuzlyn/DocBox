@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import android.graphics.drawable.Drawable
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
-import kotlinx.coroutines.launch
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 
 /**
@@ -36,20 +35,12 @@ import com.yuzlyn.mdeditor.ui.theme.AppMotion
  */
 private val LOGO_SIZE = 160.dp
 
-/** 退場時標誌微放大，和背板一起淡出。 */
-private const val LOGO_GROW = 0.08f
-
 /**
  * App 自繪的開屏。
  *
  * 系統起始視窗只能用編譯期資源：底色跟不上莫奈取色，圖示也只能是打包時那一顆。
  * 所以真正的開屏由這裡畫——底色是當前 `colorScheme.surface`，標誌是**桌面上那顆圖示**
  * （[LauncherIcon.currentIconBitmap]，字形與配色都跟使用者選的一致）。
- *
- * 退場不再寫死 240ms 的 tween：背板淡出走 fast effects、標誌放大走 fast spatial，
- * 放大只放在子協程，淡出結束就交棒——已經全透明的那一層不該再攔著觸控等彈簧落位。
- * 這對應 designbookmark 的 Loading to success：不是「等動畫播完」，而是
- * 「內容先到位，裝飾自然收掉」。期間吞掉觸控，避免使用者在淡出途中誤點到下面的頁面。
  *
  * @param icon 別名圖示的點陣；取不到時退回用 [glyph] 畫在主題 primary 上。
  * @param finish 設為 true 後開始退場，動畫結束回呼 [onFinished]。
@@ -64,7 +55,6 @@ fun SplashOverlay(
 ) {
 
     val density = LocalDensity.current
-    val motion = MochiTheme.motionScheme
     // 別名圖示是自適應圖示（會自帶遮罩），點陣化之後就和桌面上那顆一模一樣。
     // 換算只做一次；取不到就留 null，走下面的退回畫法。
     val bitmap = remember(icon, density) {
@@ -76,21 +66,18 @@ fun SplashOverlay(
         }
     }
     val fade = remember { Animatable(0f) }
-    val grow = remember { Animatable(0f) }
-    // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter）。
-    val motionSpecFastSpatial = AppMotion.fastSpatial<Float>()
+    val fadeOut = AppMotion.fastEffects<Float>()
     LaunchedEffect(finish) {
         if (!finish) return@LaunchedEffect
-        launch { grow.animateTo(targetValue = 1f, animationSpec = motionSpecFastSpatial) }
-        fade.animateTo(targetValue = 1f, animationSpec = motionSpecFastSpatial)
+        fade.animateTo(1f, fadeOut)
         onFinished()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(surface)
             .graphicsLayer { alpha = 1f - fade.value }
+            .background(surface)
             // 開屏期間不讓點擊穿透到下層：淡出的那幾幀也不該誤觸。
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -104,11 +91,6 @@ fun SplashOverlay(
             modifier = Modifier
                 .align(Alignment.Center)
                 .size(LOGO_SIZE)
-                .graphicsLayer {
-                    val scale = 1f + LOGO_GROW * grow.value
-                    scaleX = scale
-                    scaleY = scale
-                }
                 // 自適應圖示通常已自帶遮罩；再裁一次圓角是為了在沒遮罩的機型上
                 // 也不會露出一塊方形底色。
                 .clip(RoundedCornerShape(LOGO_SIZE * 0.22f))

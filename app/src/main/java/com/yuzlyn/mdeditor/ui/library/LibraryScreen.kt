@@ -13,8 +13,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -33,6 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,7 +53,6 @@ import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressRing
-import ui.feice.mochi.list.MochiLazyItemDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.rememberMochiSheetState
@@ -82,6 +80,9 @@ import com.yuzlyn.mdeditor.data.book.BookFormat
 import com.yuzlyn.mdeditor.data.book.BookOpener
 import com.yuzlyn.mdeditor.data.book.BookShare
 import com.yuzlyn.mdeditor.data.book.ShelfBook
+import com.yuzlyn.mdeditor.data.settings.CoverStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import com.yuzlyn.mdeditor.data.book.ShelfFolder
 import com.yuzlyn.mdeditor.data.settings.CardShape
 import com.yuzlyn.mdeditor.data.settings.NoteLayout
@@ -90,7 +91,6 @@ import com.yuzlyn.mdeditor.ui.component.APPEAR_WINDOW_MS
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
-import com.yuzlyn.mdeditor.ui.component.MIN_PRESS_HOLD_MS
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuRow
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
@@ -138,6 +138,8 @@ import com.yuzlyn.mdeditor.ui.component.HomeTopBar
 internal fun LibraryScreen(
     shelf: LibraryShelf,
     avatarPath: String,
+    showBookCovers: Boolean,
+    coverStyle: CoverStyle,
     layout: NoteLayout,
     cardShape: CardShape,
     onOpenSearch: () -> Unit,
@@ -509,18 +511,7 @@ name = AppIcons.CreateNewFolder,
                     // 側欄已經被 Row 減掉了，這裡量到的就是內容區實寬；
                     // 瀑布流按 168dp 基準加欄，列表模式在寬螢幕上兩列並排。
                     val contentWidth = maxWidth - Space.s150 * 2
-                    // **換排序＝把書庫內容整塊重建，等同「重新進這一頁」。**
-                    //
-                    // `key(sortGeneration)` 的範圍刻意包住 `booksEntrance` 與那個
-                    // 900ms 觀察窗：排序時世代 +1，`booksEntrance` 重新回到 true、
-                    // `Appear` 的 `remember` 也全部重來，卡片於是再播一次進場
-                    // ——與筆記頁、與進頁都是同一條路徑。
-                    //
-                    // 這樣為什麼不會「上下連成一塊」：這套進場裡沒有任何卡片在移動。
-                    // 每一張都待在自己的最終位置，只往格子內側長（+24dp → 0、
-                    // 0.94 → 1），兩張卡之間只會變寬、不會變窄。
-                    // 真正讓兩張卡重疊的是「各自飛到新位置」的位移
-                    // （`animateItem(placementSpec = …)`），那條路已經封死。
+                    // 換排序時只重建內容區，首屏在新位置同步淡入，捲動狀態與頂欄保持不變。
                     key(sortGeneration) {
                     // 進場動效只播第一屏；之後捲進來的書不再浮一次（與筆記頁同一段節奏）。
                     var booksEntrance by remember { mutableStateOf(true) }
@@ -533,28 +524,11 @@ name = AppIcons.CreateNewFolder,
                     // 排版切換的四個 spec（transitionSpec 同樣是普通 lambda）。
                     val layoutFadeIn = AppMotion.defaultEffects<Float>()
                     val layoutFadeOut = AppMotion.fastEffects<Float>()
-                    val layoutScaleIn = AppMotion.defaultSpatial<Float>()
-                    val layoutScaleOut = AppMotion.fastSpatial<Float>()
                     // 切換排版同樣要有過渡：以前這裡換完 columns 就直接重排，
                     // 卡片像被「啪」地重擺一次，看起來就是沒有動畫。
                     AnimatedContent(
                         targetState = layout,
-                        transitionSpec = {
-                            (
-                                fadeIn(layoutFadeIn) +
-                                    scaleIn(
-                                        // 平板右窗格更宽，缩放要比手机克制（手机仍是 0.96）。
-                                        initialScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = layoutScaleIn
-                                    )
-                                ).togetherWith(
-                                fadeOut(layoutFadeOut) +
-                                    scaleOut(
-                                        targetScale = if (expanded) 0.985f else 0.96f,
-                                        animationSpec = layoutScaleOut
-                                    )
-                            )
-                        },
+                        transitionSpec = { fadeIn(layoutFadeIn).togetherWith(fadeOut(layoutFadeOut)) },
                         label = "library-layout"
                     ) { bookLayout ->
                     HomeGrid(
@@ -576,7 +550,6 @@ name = AppIcons.CreateNewFolder,
                             key = { _, book -> book.id }
                         ) { index, book ->
                             Appear(
-                                index = index,
                                 enabled = booksEntrance && index < APPEAR_ITEM_LIMIT,
                                 // **`placementSpec = null` 必須顯式寫出來，不能只省略。**
                                 //
@@ -594,13 +567,15 @@ name = AppIcons.CreateNewFolder,
                                 // 顯式設成 null，佈局位置一步到位，卡片永遠照最終位置排。
                                 // 新增時淡入，移除時立即釋放舊卡片，避免和下一批內容重疊。
                                 modifier = Modifier.homeScrollTransition().animateItem(
-                                    fadeInSpec = MochiLazyItemDefaults.FadeIn,
+                                    fadeInSpec = layoutFadeIn,
                                     placementSpec = null,
-                                    fadeOutSpec = MochiLazyItemDefaults.FadeOut
+                                    fadeOutSpec = layoutFadeOut
                                 )
                             ) {
                                 BookCard(
                                     book = book,
+                                    covers = if (showBookCovers) shelf.covers else null,
+                                    coverStyle = coverStyle,
                                     folderName = book.folderId?.let { folderNames[it] },
                                     sizeBytes = remember(book.id) {
                                         library.fileOf(book).length()
@@ -756,14 +731,8 @@ name = AppIcons.CreateNewFolder,
                                 pickFile.launch(BookFormat.pickerMimeTypes)
                             }
                         )
-                        entries.forEachIndexed { index, entry ->
-                            FabMenuRow(
-                                entry = entry,
-                                // 0 是最靠近加號的那一列。
-                                order = entries.lastIndex - index,
-                                total = entries.size,
-                                expanded = fabMenuOpen
-                            )
+                        entries.forEach { entry ->
+                            FabMenuRow(entry, expanded = fabMenuOpen)
                         }
                     }
                     AddMenuButton(fabMenuOpen, strings.libraryImport) {
@@ -835,6 +804,8 @@ name = AppIcons.DeleteOutline,
 @Composable
 private fun BookCard(
     book: ShelfBook,
+    covers: BookCoverCache?,
+    coverStyle: CoverStyle,
     folderName: String?,
     sizeBytes: Long,
     cardShape: CardShape,
@@ -861,8 +832,14 @@ private fun BookCard(
         animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
         label = "book-container"
     )
+    val entry = covers?.rememberCover(book, coverStyle == CoverStyle.TRIM)?.value
+    val image = entry?.image
+    val caption = coverStyle == CoverStyle.CAPTION
+    val large = coverStyle == CoverStyle.LARGE
+    val aspect = if (image == null || large) 2f / 3 else image.width.toFloat() / image.height
     AppSurface(shape = shape,color = container,modifier = modifier
             .fillMaxWidth()
+            .semantics { this.selected = selected }
             // 登記成 Mochi 的源元素，和筆記卡片**完全相同**的機制：
             // `MochiNavHost` 拿這張卡活的 `LayoutCoordinates` 與 `GraphicsLayer`
             // 去做形變，所以打開書本時是「這張卡長大了」，而不是從右邊推進來。
@@ -876,7 +853,6 @@ private fun BookCard(
                 shape = shape,
                 pressedAlpha = CARD_RIPPLE_ALPHA,
                 pressedScale = CARD_PRESSED_SCALE,
-                minPressHoldMs = MIN_PRESS_HOLD_MS
             )
             .combinedClickable(
                 interactionSource = interaction,
@@ -887,16 +863,7 @@ private fun BookCard(
         // 內距四邊都是 16dp，跟 NoteCard 的 `padding(Space.s200)` 完全一致。
         // 先前只包了 start/top/end，最後一行元資料（EPUB · 24.9 MB…）直接貼在卡片下緣，
         // 標題一換行就更明顯——看起來像「正文和下面的資訊黏在一起」。
-        Column(
-            modifier = Modifier.padding(Space.s200),
-            verticalArrangement = Arrangement.spacedBy(Space.s100)
-        ) {
-            MochiIonicon(
-name = AppIcons.MenuBook,
-                contentDescription = null,
-                modifier = Modifier.size(Space.s250),
-                tint = MochiTheme.colorScheme.primary
-)
+        val details: @Composable () -> Unit = {
             Text(
                 text = book.title,
                 style = MochiTheme.textStyles.titleLarge,
@@ -924,6 +891,50 @@ name = AppIcons.MenuBook,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+        if (covers != null && !caption && (entry == null || image != null)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(aspect)) {
+                if (image != null) {
+                    BookCover(image, Modifier.fillMaxSize(), book.title, crop = large)
+                }
+                if (selected) {
+                    Box(Modifier.matchParentSize().background(container.copy(alpha = 0.55f)))
+                    MochiIonicon(
+                        name = AppIcons.Check,
+                        contentDescription = null,
+                        modifier = Modifier.align(Alignment.Center).size(Space.s400),
+                        tint = MochiTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        } else if (compact && image != null) {
+            Row(
+                modifier = Modifier.padding(Space.s200),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.s200)
+            ) {
+                BookCover(image, Modifier.size(56.dp, 80.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s100)) {
+                    details()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.padding(Space.s200),
+                verticalArrangement = Arrangement.spacedBy(Space.s100)
+            ) {
+                if (image != null) {
+                    BookCover(image, Modifier.fillMaxWidth().aspectRatio(aspect))
+                } else {
+                    MochiIonicon(
+                        name = AppIcons.MenuBook,
+                        contentDescription = null,
+                        modifier = Modifier.size(Space.s250),
+                        tint = MochiTheme.colorScheme.primary
+                    )
+                }
+                details()
+            }
         }
     }
 }
