@@ -107,18 +107,29 @@ try {
   await text.fill('Hello');
   await p.waitForTimeout(450);
   await shot('editor');
+  await p.evaluate(() => {
+    document.addEventListener('animationstart', function sample(event) {
+      if (event.animationName !== 'present') return;
+      document.removeEventListener('animationstart', sample);
+      const sheet = event.target;
+      sheet.dataset.start = sheet.getBoundingClientRect().y;
+      sheet.dataset.scroll = sheet.parentElement.scrollTop;
+    });
+  });
   await format.tap();
   const panel = el('dialog[open] .m3-sheet');
   await panel.waitFor();
   assert.equal(await panel.evaluate((node) => getComputedStyle(node).animationName), 'present');
   await panel.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)));
   assert.equal(await panel.locator('.sheet-body').evaluate((node) => node.scrollTop), 0);
+  assert.equal(await panel.getAttribute('data-scroll'), '0');
+  assert.ok(Number(await panel.getAttribute('data-start')) > (await panel.boundingBox()).y + 100);
   await shot('format');
   await p.keyboard.press('Escape');
   await p.setViewportSize({ width: 1280, height: 800 });
   await el('.app-sidebar').waitFor();
   const full = el('.editor-toolbar-group').last().locator('button').nth(-2);
-  assert.equal(await text.evaluate((node) => node.clientWidth), 840);
+  assert.equal(await text.evaluate((node) => node.clientWidth), 1024);
   await p.evaluate(() => {
     document.addEventListener('transitionrun', (event) => {
       if (event.target.matches('.editor-header, .app-sidebar, .edit-pane')) {
@@ -127,7 +138,9 @@ try {
     });
   });
   await full.click();
-  await p.waitForFunction(() => document.querySelector('.editor-header').getBoundingClientRect().height === 0);
+  await p.waitForFunction(
+    () => document.querySelector('.editor-header').getBoundingClientRect().height === 0,
+  );
   await el('.app-sidebar').waitFor({ state: 'hidden' });
   await p.waitForFunction(() => document.querySelector('textarea').clientWidth === innerWidth);
   const expanded = await text.boundingBox();
@@ -135,11 +148,54 @@ try {
   assert.equal(expanded.y, 0);
   await el('.editor-header[data-motionheight]').waitFor({ state: 'attached' });
   await el('.app-sidebar[data-motionmarginleft]').waitFor({ state: 'attached' });
-  await el('.edit-pane[data-motionmaxwidth]').waitFor();
+  await p.waitForFunction(() => document.fullscreenElement === document.documentElement);
+  await text.fill('A'.repeat(160));
+  for (const x of [24, 1180]) {
+    await p.mouse.click(x, 18);
+    const index = await text.evaluate((node) => node.selectionStart);
+    assert.ok(x === 24 ? index < 4 : index > 100);
+    await p.waitForFunction((px) => {
+      const cursor = document.querySelector('.editor-caret');
+      return !cursor.hidden && Math.abs(cursor.getBoundingClientRect().x - px) < 10;
+    }, x);
+    await p.keyboard.type('Z');
+    assert.equal((await text.inputValue())[index], 'Z');
+  }
   await shot('fullscreen');
   await full.click();
   await el('.app-sidebar').waitFor();
-  await p.waitForFunction(() => document.querySelector('textarea').clientWidth === 840);
+  await p.waitForFunction(
+    () => !document.fullscreenElement && document.querySelector('textarea').clientWidth === 1024,
+  );
+  await text.fill(('天'.repeat(51) + '\n地\n\n人\n').repeat(17));
+  await el('[aria-label="Style"]').click();
+  await p.getByText('Vertical', { exact: true }).click();
+  await p.keyboard.press('Escape');
+  const ruler = el('.line-ruler');
+  await p.waitForFunction(() => document.querySelector('.line-ruler')?.clientHeight > 0);
+  for (const height of [800, 580]) {
+    await p.setViewportSize({ width: 1280, height });
+    await p.waitForFunction(
+      () =>
+        document.querySelector('.line-ruler').clientHeight ===
+        document.querySelector('textarea').clientHeight - 32,
+    );
+    assert.equal(await ruler.evaluate((n) => n.clientWidth), await text.evaluate((n) => n.scrollWidth - 32));
+    assert.ok((await ruler.locator('[data-line="1"]').boundingBox()).width > 28);
+    assert.equal((await ruler.locator('[data-line="3"]').boundingBox()).width, 28);
+    await text.evaluate((n) => (n.scrollLeft = -294));
+    await p.waitForFunction(
+      () => document.querySelector('.line-ruler').style.transform === 'translateX(294px)',
+    );
+    await shot('vertical-' + height);
+  }
+  console.log(
+    'OK native fullscreen, typing at both edges, sheet travel, wrapped and scrolled vertical numbering',
+  );
+  await el('[aria-label="Style"]').click();
+  await p.getByText('Horizontal', { exact: true }).click();
+  await p.keyboard.press('Escape');
+  await text.fill('Hello');
   assert.equal(await text.inputValue(), 'Hello');
   await p.goto(url + '#/search');
   await el('.search-input').fill('Motion');

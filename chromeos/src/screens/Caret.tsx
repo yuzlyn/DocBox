@@ -28,7 +28,13 @@ export function Caret({target}: {target: RefObject<HTMLTextAreaElement | null>})
       const style = getComputedStyle(el);
       const vertical = style.writingMode === 'vertical-rl';
       mirror.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;box-sizing:border-box';
-      for (const key of ['font','line-height','letter-spacing','word-spacing','padding','writing-mode','text-orientation','tab-size','text-align','direction']) {
+      // 啟用直排字形時 Chromium 可能回傳空白的 font 簡寫，逐項複製才能跟正文同欄換行。
+      for (const key of [
+        'font-family', 'font-size', 'font-style', 'font-weight', 'font-stretch',
+        'font-feature-settings', 'font-variation-settings', 'font-kerning', 'font-variant-ligatures',
+        'line-height', 'letter-spacing', 'word-spacing', 'padding', 'writing-mode', 'text-orientation',
+        'tab-size', 'text-align', 'direction', 'white-space', 'word-break', 'overflow-wrap', 'line-break',
+      ]) {
         mirror.style.setProperty(key,style.getPropertyValue(key));
       }
       mirror.style.width = el.clientWidth+'px';

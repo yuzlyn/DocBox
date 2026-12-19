@@ -42,3 +42,9 @@ npm test
 在 `chromeos` 目錄完成建置後，執行 `DOCBOX_SCREENSHOTS=/tmp/docbox-ui npm test` 可重建測試截圖。下列截圖由 Chromium 使用測試資料產生。
 
 [寬窗設定](../docs/screenshots/chromeos-tablet.png) · [按住設定列](../docs/screenshots/chromeos-press.png) · [深色與減少動效](../docs/screenshots/chromeos-dark-reduced.png) · [格式面板](../docs/screenshots/chromeos-format.png)
+
+## 編輯器
+
+編輯區會用滿可用寬度。工具列的全螢幕按鈕會要求 Chrome 隱藏瀏覽器介面，按 Esc 或再按一次按鈕即可退出。若瀏覽器拒絕要求，仍會收起側欄和頂欄。
+
+直排行號移植自 [desktop-port 的 Editor](https://github.com/yuzlyn/DocBox/blob/desktop-port/desktop-frontend/src/Editor.tsx) 和[排版樣式](https://github.com/yuzlyn/DocBox/blob/desktop-port/desktop-frontend/src/layout.css)。每個段落只在第一欄編號，換行時保留續欄空位。全螢幕沿用 [useWindowFullScreen](https://github.com/yuzlyn/DocBox/blob/desktop-port/desktop-frontend/src/useWindowFullScreen.ts) 的瀏覽器處理方式。底部面板參考 [Vaul 的位移曲線](https://github.com/emilkowalski/vaul/blob/main/src/style.css)，外層禁止捲動以免開啟時焦點造成反向位移。

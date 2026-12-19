@@ -16,8 +16,9 @@
  * 停手 1.2 秒再補一次，背景每 5 秒兜底。
  */
 
+import { useEditorFullscreen } from './useEditorFullscreen';
 import { Caret } from './Caret';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 
 import { navigate, goBack, useRoute } from '../shell';
 import { useApp } from '../state/app';
@@ -78,11 +79,11 @@ export function EditorScreen() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [isPreview, setIsPreview] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
+  const { fullscreen, toggle, leave } = useEditorFullscreen();
   const [historyState,setHistoryState] = useState({undo:false,redo:false});
   useEffect(()=>{
     const escape = (event:KeyboardEvent)=>{
-      if(event.key==='Escape' && !sheet && !previewSettingsOpen && !insertOpen) setFullscreen(false);
+      if (event.key === 'Escape' && fullscreen && !document.querySelector('dialog[open]')) void leave();
     };
     document.addEventListener('keydown',escape);
     return ()=>document.removeEventListener('keydown',escape);
@@ -686,7 +687,7 @@ export function EditorScreen() {
           <IconButton
             icon={fullscreen ? 'fullscreen_exit' : 'fullscreen'}
             label={fullscreen ? s.editorExitFullscreen : s.editorEnterFullscreen}
-            onClick={() => setFullscreen((v) => !v)}
+            onClick={toggle}
           />
           <IconButton icon="more_vert" label={s.more} onClick={() => openPanel('more')} />
         </div>
@@ -803,19 +804,37 @@ function EditPane({
   onChange: (value: string) => void;
   onBlur: () => void;
 }) {
-  const lineCount = useMemo(() => value.split('\n').length, [value]);
+  // desktop-port 的直排尺規。每段只標一次號，折行的欄位由瀏覽器排版留空。
+  const ruler = useRef<HTMLDivElement>(null);
+  const numbered = vertical && showLineNumbers;
+  const lines = useMemo(() => numbered && value.split('\n').map((line, i) => (
+    <div key={i} data-line={i + 1}>{line || '\u200b'}</div>
+  )), [numbered, value]);
+
+  const syncScroll = useCallback(() => {
+    if (ruler.current && bodyRef.current) {
+      ruler.current.style.transform = `translateX(${-bodyRef.current.scrollLeft}px)`;
+    }
+  }, [bodyRef]);
+  useLayoutEffect(() => {
+    const area = bodyRef.current;
+    const mirror = ruler.current;
+    if (!numbered || !area || !mirror) return;
+    const observer = new ResizeObserver(([entry]) => {
+      mirror.style.height = entry.contentRect.height + 'px';
+      syncScroll();
+    });
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [numbered, bodyRef, syncScroll]);
 
   return (
     <div className={`edit-pane ${vertical ? 'vertical' : ''} guide-${guide}`.trim()}>
-      {showLineNumbers && vertical ? (
+      {numbered && (
         <div className="edit-gutter" aria-hidden>
-          {Array.from({ length: lineCount }, (_, i) => (
-            <div key={i} className="t-label-small">
-              {i + 1}
-            </div>
-          ))}
+          <div className="line-ruler t-body-large" ref={ruler}>{lines}</div>
         </div>
-      ) : null}
+      )}
       <textarea
         onContextMenu={event => {
           if (event.shiftKey) return;
@@ -823,10 +842,7 @@ function EditPane({
           onFormat();
         }}
         ref={bodyRef}
-        onScroll={event=>{
-          const gutter = event.currentTarget.previousElementSibling;
-          if (gutter) gutter.scrollLeft = event.currentTarget.scrollLeft;
-        }}
+        onScroll={syncScroll}
         className={`edit-textarea t-body-large ${vertical ? 'vertical' : ''}`.trim()}
         value={value}
         placeholder={placeholder}

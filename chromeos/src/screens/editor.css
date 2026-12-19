@@ -124,18 +124,6 @@
   background: var(--md-surface);
 }
 
-/* 行號欄：不隨水平捲動移動，只跟著垂直捲。 */
-.edit-gutter {
-  flex: none;
-  padding: 16px 8px 88px 16px;
-  text-align: right;
-  color: var(--md-on-surface-variant);
-  opacity: 0.45;
-  user-select: none;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.65;
-}
-
 .edit-textarea {
   flex: 1;
   min-width: 0;
@@ -151,40 +139,9 @@
   /* 底部留白 = 工具列高度 + 邊距，否則最後一行永遠被工具列蓋住。 */
 }
 
-/* 寬螢幕把正文夾在中間，否則一行 120 個字沒人讀得下去。 */
-@media (min-width: 900px) {
-  .edit-textarea {
-    padding-left: 32px;
-    padding-right: 32px;
-  }
-  .edit-gutter {
-    padding-left: 24px;
-  }
-}
-
 .edit-textarea::placeholder {
   color: var(--md-on-surface-variant);
   opacity: 0.6;
-}
-
-/* 直排：`writing-mode` 交給瀏覽器，捲動方向會自動變成左右。
-   注意 `height` 要在 `auto` 之外再撐開，否則文字只會排一行。 */
-.edit-textarea.vertical {
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  height: 100%;
-  width: auto;
-  min-width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 16px 88px 16px 16px;
-  line-height: 1.9;
-  font-feature-settings: 'vert' 1, 'vrt2' 1;
-}
-
-.edit-pane.vertical {
-  overflow-x: auto;
-  overflow-y: hidden;
 }
 
 /* ------------------------------------------------------------ 書寫輔助線 */
@@ -207,17 +164,17 @@
 /* 直排時分隔線要變成垂直線，方向跟著 `writing-mode` 換。 */
 .edit-pane.vertical.guide-ruled .edit-textarea {
   background-image: repeating-linear-gradient(
-    to right,
+    to left,
     transparent 0,
-    transparent calc(1.72em - 1px),
-    color-mix(in srgb, var(--md-on-surface) 20%, transparent) calc(1.72em - 1px),
-    color-mix(in srgb, var(--md-on-surface) 20%, transparent) 1.72em
+    transparent calc(var(--column) - 1px),
+    color-mix(in srgb, var(--md-on-surface) 20%, transparent) calc(var(--column) - 1px),
+    color-mix(in srgb, var(--md-on-surface) 20%, transparent) var(--column)
   );
-  background-position: 16px 0;
+  background-position: right var(--edge) top var(--edge);
 }
 
 /* 作文格：水平線 + 垂直線疊在一起。
-   直排時格子寬 1.2em（一個漢字寬）、高 1.72em（行高）。 */
+   直排時格子寬度跟隨欄距，高度為一個漢字加字距。 */
 .edit-pane.guide-grid .edit-textarea,
 .preview-pane.guide-grid .preview-host {
   background-image:
@@ -242,11 +199,11 @@
 .edit-pane.vertical.guide-grid .edit-textarea {
   background-image:
     repeating-linear-gradient(
-      to right,
+      to left,
       transparent 0,
-      transparent calc(1.72em - 1px),
-      color-mix(in srgb, var(--md-on-surface) 16%, transparent) calc(1.72em - 1px),
-      color-mix(in srgb, var(--md-on-surface) 16%, transparent) 1.72em
+      transparent calc(var(--column) - 1px),
+      color-mix(in srgb, var(--md-on-surface) 16%, transparent) calc(var(--column) - 1px),
+      color-mix(in srgb, var(--md-on-surface) 16%, transparent) var(--column)
     ),
     repeating-linear-gradient(
       to bottom,
@@ -255,7 +212,7 @@
       color-mix(in srgb, var(--md-on-surface) 16%, transparent) calc(1.2em - 1px),
       color-mix(in srgb, var(--md-on-surface) 16%, transparent) 1.2em
     );
-  background-position: 16px 0;
+  background-position: right var(--edge) top var(--edge);
 }
 
 /* ------------------------------------------------------------ 預覽 */
@@ -592,12 +549,10 @@
 @keyframes blink { to { opacity:0; } }
 .format-chip { min-height:34px; min-width:0; padding:6px 13px; }
 .format-chip-badge { display:none; }
-.edit-textarea.vertical { line-height:1.72; letter-spacing:.2em; }
 .edit-pane.guide-grid .edit-textarea { letter-spacing:.2em; background-position:16px 16px; }
 @media(min-width:900px) {
   .edit-pane.guide-grid .edit-textarea:not(.vertical) { background-position:32px 16px; }
 }
-.edit-pane.vertical.guide-grid .edit-textarea { background-position:right 88px top 16px; }
 .export-paper {
   position:absolute; left:-100000px; top:0;
   box-sizing:border-box; inline-size:760px; padding:44px;
@@ -610,5 +565,3 @@
   body:has(.export-paper) > :not(.export-paper) { display:none; }
   .export-paper { position:static; inline-size:auto; padding:0; }
 }
-.edit-gutter { overflow:hidden; font-size:inherit; }
-.edit-gutter > div { line-height:calc(1.65 * 1rem); }
