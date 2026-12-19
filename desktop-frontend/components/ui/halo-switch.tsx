@@ -2,7 +2,7 @@ import { type ComponentProps } from "react";
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 import { motion } from "motion/react";
 
-import { cn, layoutSpring, useReducedMotion } from "@/src/cult/utils";
+import { cn, layoutTransition, useReducedMotion } from "@/src/cult/utils";
 
 export interface HaloSwitchProps extends SwitchPrimitive.Root.Props {
   size?: "sm" | "default";
@@ -46,7 +46,7 @@ export function HaloSwitch({
               className={cn("block rounded-sm bg-current", thumbSize)}
               layout={reduceMotion ? false : "position"}
               layoutDependency={checked}
-              transition={reduceMotion ? { duration: 0 } : layoutSpring}
+              transition={reduceMotion ? { duration: 0 } : layoutTransition}
             />
           </span>
         )}

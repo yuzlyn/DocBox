@@ -13,6 +13,40 @@ async function verticalReading(page: Page) {
   await settings.click();
   await expect(page.locator(".layoutPanel")).toHaveCount(0);
 }
+test("profile indicator stays centered and clear of the avatar in both sidebar sizes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route(server, (route) => route.abort());
+  await page.goto("/");
+  const profile = button(page, "本機使用者");
+  await profile.click();
+  await expect(profile).toHaveAttribute("aria-current", "page");
+  for (const compact of [false, true]) {
+    if (compact) await page.locator(".navToggle button").click();
+    await expect(page.locator(".shell.compact")).toHaveCount(compact ? 1 : 0);
+    const position = await profile.evaluate((item) => {
+      const bar = getComputedStyle(item, "::before");
+      const offset = new DOMMatrix(bar.transform);
+      const avatar = item.querySelector("b")!.getBoundingClientRect();
+      const bounds = item.getBoundingClientRect();
+      const right =
+        item.clientLeft + parseFloat(bar.left) + parseFloat(bar.width);
+      const center =
+        item.clientTop +
+        parseFloat(bar.top) +
+        offset.m42 +
+        parseFloat(bar.height) / 2;
+      return {
+        gap: avatar.left - bounds.left - right,
+        delta: center - bounds.height / 2,
+      };
+    });
+    expect(position.gap).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(position.delta)).toBeLessThan(0.5);
+  }
+});
+
 test("the sidebar profile opens separately and saves changes across restarts", async ({
   page,
 }) => {
@@ -759,7 +793,9 @@ async function mock(p: Page) {
     },
   };
 }
-test("switch thumb springs across a stationary track", async ({ page }) => {
+test("switch thumb travels inside a stationary track without overshoot", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await mock(page);
   await button(page, "設定").click();
@@ -779,7 +815,14 @@ test("switch thumb springs across a stationary track", async ({ page }) => {
   });
   await expect(toggle).not.toBeChecked();
   expect(positions[0]).toBeGreaterThan(positions.at(-1)!);
-  expect(Math.min(...positions)).toBeLessThan(positions.at(-1)!);
+  const end = positions.at(-1)!;
+  expect(positions.some((x) => x < positions[0] && x > end)).toBe(true);
+  expect(
+    positions.every(
+      (x, i) =>
+        x <= (positions[i - 1] ?? positions[0]) + 0.01 && x >= end - 0.01,
+    ),
+  ).toBe(true);
   expect(await toggle.boundingBox()).toEqual(track);
 });
 test("health first, encoded id, draft recovery, failed write blocks navigation, retry", async ({

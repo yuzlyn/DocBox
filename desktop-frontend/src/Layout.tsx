@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { HaloSwitch } from "@/components/ui/halo-switch";
-import { layoutSpring, useReducedMotion } from "./cult/utils";
+import { layoutTransition, useReducedMotion } from "./cult/utils";
 import { api, type Layout, type Settings } from "./api";
 import { useStrings } from "./i18n";
 import { Choice, Setting } from "./ui";
@@ -48,7 +48,7 @@ export function LayoutPanel({
             transition={
               reduced
                 ? { duration: 0 }
-                : { height: layoutSpring, opacity: { duration: 0.15 } }
+                : { height: layoutTransition, opacity: { duration: 0.15 } }
             }
           >
             <div>{children}</div>

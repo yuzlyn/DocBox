@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("sidebar springs and notes expand from and return to the selected card", async ({
+test("sidebar stays within its bounds and notes expand from and return to the selected card", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -25,10 +25,15 @@ test("sidebar springs and notes expand from and return to the selected card", as
     );
   const toggle = ".navToggle button";
   const close = await widths(toggle, "aside");
-  expect(Math.min(...close)).toBeLessThan(60);
+  const between = (width: number) => width > 60 && width < 228;
+  expect(close.some(between)).toBe(true);
+  expect(close.every((w, i) => w >= 60 && w <= (close[i - 1] ?? 228))).toBe(
+    true,
+  );
   expect(close.at(-1)).toBe(60);
   const open = await widths(toggle, "aside");
-  expect(Math.max(...open)).toBeGreaterThan(228);
+  expect(open.some(between)).toBe(true);
+  expect(open.every((w, i) => w <= 228 && w >= (open[i - 1] ?? 60))).toBe(true);
   expect(open.at(-1)).toBe(228);
   const surface = '[data-slot="expandable-screen-surface"]';
   const full = page.viewportSize()!.width;
@@ -50,56 +55,44 @@ test("sidebar springs and notes expand from and return to the selected card", as
   await expect(page.locator("textarea")).toHaveValue("Draft");
 });
 
-test("Cult UI staggers cards and select text, then respects reduced motion live", async ({
+test("settings have separate surfaces, local feedback and immediately readable options", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("http://127.0.0.1:8765/**", (route) => route.abort());
   await page.goto("/");
-  const card = page.locator('[data-slot="halo-card-surface"]').first();
-  await card.waitFor();
-  await page.evaluate(() => {
-    const observed = new Set<string>();
-    const selectors = {
-      cards: '.notes [data-slot="halo-card-surface"]',
-      options: '[data-slot="halo-select-item"] > div',
-      label: '[data-slot="halo-select-value"] > span > span',
-    };
-    function sample() {
-      for (const [name, selector] of Object.entries(selectors)) {
-        const elements = document.querySelectorAll(selector);
-        if (elements.length < 2) continue;
-        const first = Number(getComputedStyle(elements[0]).opacity);
-        const last = Number(
-          getComputedStyle(elements[elements.length - 1]).opacity,
-        );
-        if (first > last) observed.add(name);
-      }
-      document.body.dataset.stagger = [...observed].join(" ");
-      if (observed.size < 3) requestAnimationFrame(sample);
-    }
-    requestAnimationFrame(sample);
-  });
-  await page.getByRole("button", { name: "List view" }).click();
-  const body = page.locator("body");
-  await expect(body).toHaveAttribute("data-stagger", /cards/);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const group = page
+    .locator('.prefs .panel [data-slot="halo-card-surface"]')
+    .first();
+  await expect(group).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const rows = group.locator(".setting");
+  await expect(rows.first()).toHaveCSS("border-top-left-radius", "12px");
+  await expect(rows.nth(1)).toHaveCSS("border-radius", "4px");
+  await expect(rows.last()).toHaveCSS("border-bottom-right-radius", "12px");
   const palette = page.getByLabel("Color scheme");
-  await palette.click();
-  await expect(body).toHaveAttribute("data-stagger", /options/);
-  await page.getByRole("option", { name: /Mocha/ }).click();
-  await expect(body).toHaveAttribute("data-stagger", /label/);
-  await expect(palette).toHaveText("Catppuccin Mocha");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await palette.click();
+  const background = (el: Element) => getComputedStyle(el).backgroundColor;
+  await palette.hover();
+  const neighbor = await rows.first().evaluate(background);
+  const initial = await palette.evaluate(background);
+  await page.mouse.down();
+  await expect(palette).not.toHaveCSS("background-color", initial);
+  await expect(rows.first()).toHaveCSS("background-color", neighbor);
+  await expect(group).toHaveCSS("transform", "none");
+  await page.mouse.up();
   await expect(
-    page.locator('[data-slot="halo-select-item"] > div').last(),
+    page.getByRole("option").last().locator(":scope > div"),
   ).toHaveCSS("opacity", "1");
-  await page.getByRole("option", { name: /Latte/ }).click();
-  await expect(palette).toHaveText("Catppuccin Latte");
+  await page.getByRole("option", { name: /Mocha/ }).click();
+  await expect(palette).toHaveText("Catppuccin Mocha");
   await expect(
     palette.locator('[data-slot="halo-select-value"] > span'),
   ).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(rows.first()).toHaveCSS("transition-duration", "0s");
+  await palette.click();
+  await page.getByRole("option", { name: /Latte/ }).click();
+  await expect(palette).toHaveText("Catppuccin Latte");
 });
 
 for (const deviceScaleFactor of [1, 1.25, 1.5, 2]) {

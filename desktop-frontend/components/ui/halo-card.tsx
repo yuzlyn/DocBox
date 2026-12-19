@@ -7,7 +7,7 @@ import {
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { motion } from "motion/react";
 
-import { cn, layoutSpring, useReducedMotion } from "@/src/cult/utils";
+import { cn, layoutTransition, useReducedMotion } from "@/src/cult/utils";
 
 const paddingClass = {
   none: "",
@@ -20,7 +20,7 @@ export interface HaloCardProps extends ComponentProps<"div"> {
   children: ReactNode;
 
   interactive?: boolean;
-  entryIndex?: number;
+  fadeIn?: boolean;
 
   padding?: keyof typeof paddingClass;
 }
@@ -30,7 +30,7 @@ const HaloCard = forwardRef<HTMLDivElement, HaloCardProps>(function HaloCard(
     children,
     className,
     interactive = true,
-    entryIndex,
+    fadeIn = false,
     padding = "md",
     ...props
   },
@@ -46,19 +46,9 @@ const HaloCard = forwardRef<HTMLDivElement, HaloCardProps>(function HaloCard(
       {...props}
     >
       <motion.div
-        initial={
-          reduceMotion || entryIndex === undefined ? false : { opacity: 0 }
-        }
+        initial={reduceMotion || !fadeIn ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={
-          reduceMotion
-            ? { duration: 0 }
-            : {
-                duration: 0.18,
-                delay: Math.min(entryIndex ?? 0, 6) * 0.03,
-                ease: "easeOut",
-              }
-        }
+        transition={reduceMotion ? { duration: 0 } : layoutTransition}
         className={cn(
           "relative flex flex-col rounded-[10px] border border-border bg-background transition-colors duration-150",
           interactive && "hover:border-ring/50 focus-within:border-ring",
@@ -185,17 +175,8 @@ const HaloCardButton = forwardRef<HTMLButtonElement, HaloCardButtonProps>(
     },
     ref,
   ) {
-    const reduceMotion = useReducedMotion();
     return (
       <ButtonPrimitive
-        render={
-          <motion.button
-            whileTap={
-              reduceMotion || props.disabled ? undefined : { scale: 0.96 }
-            }
-            transition={reduceMotion ? { duration: 0 } : layoutSpring}
-          />
-        }
         className={cn(
           "relative min-w-0 rounded-lg transition-colors duration-150 disabled:opacity-50",
           size === "icon" && "size-11 p-0",

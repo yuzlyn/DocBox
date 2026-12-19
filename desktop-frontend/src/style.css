@@ -320,8 +320,9 @@ aside {
 .nav:before {
   content: "";
   position: absolute;
-  left: -1px;
-  top: 10px;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 3px;
   height: 18px;
   background: var(--accent);
@@ -351,14 +352,18 @@ hr {
 }
 .person b {
   border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  margin-left: -6px;
+  width: 26px;
+  height: 26px;
+  margin-inline: -2px -4px;
   background: var(--accent);
   display: grid;
   place-items: center;
   color: var(--accentText);
   flex-shrink: 0;
+}
+.person b .avatar {
+  width: 100%;
+  height: 100%;
 }
 main,
 .editor {
@@ -378,13 +383,6 @@ main > :not(.notes, .prefs),
 .search > kbd,
 .search > button {
   animation: fade 180ms ease;
-}
-.prefs > .panel {
-  animation-delay: 40ms;
-  animation-fill-mode: backwards;
-}
-.prefs > .panel ~ .panel {
-  animation-delay: 90ms;
 }
 .pageHeading {
   gap: 10px;

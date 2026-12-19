@@ -22,6 +22,8 @@ import com.yuzlyn.mdeditor.data.fonts.FontStore
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.CardShape
+import com.yuzlyn.mdeditor.data.settings.CaretShape
+import com.yuzlyn.mdeditor.data.settings.caretDurations
 import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.HomeTarget
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
@@ -625,6 +627,14 @@ class ApiServer(
         }
         body["verticalLayout"]?.let { next = next.copy(verticalLayout = body.bool("verticalLayout")) }
         body["showLineNumbers"]?.let { next = next.copy(showLineNumbers = body.bool("showLineNumbers")) }
+        body.str("caretShape")?.let { name ->
+            CaretShape.entries.find { it.name == name }?.let { next = next.copy(caretShape = it) }
+        }
+        body["caretBlink"]?.let { next = next.copy(caretBlink = body.bool("caretBlink")) }
+        body["caretDuration"]?.let {
+            val duration = body.int("caretDuration", -1)
+            if (duration in caretDurations) next = next.copy(caretDuration = duration)
+        }
         body.str("writingGuide")?.let {
             next = next.copy(writingGuide = WritingGuide.fromId(it).id)
         }

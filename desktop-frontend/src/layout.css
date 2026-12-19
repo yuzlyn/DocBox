@@ -177,6 +177,7 @@
 }
 .panes textarea {
   color: inherit;
+  caret-color: var(--accent);
 }
 .print {
   font-family: NoteFont, "Segoe UI", sans-serif;
@@ -250,12 +251,37 @@
   left: 0;
   width: 2px;
   height: 20px;
+  color: var(--accent);
   background-color: currentColor;
+}
+.smoothCaret[data-blink="true"] {
   animation: caretBlink 1.1s ease-in-out infinite;
 }
 [data-vertical="true"] .smoothCaret {
   width: 20px;
   height: 2px;
+}
+.smoothCaret:not([data-shape="BAR"]) {
+  width: var(--advance);
+  box-sizing: border-box;
+  background-color: transparent;
+}
+[data-vertical="true"] .smoothCaret:not([data-shape="BAR"]) {
+  width: 20px;
+  height: var(--advance);
+}
+.smoothCaret[data-shape="UNDERLINE"] {
+  border-bottom: 2px solid;
+}
+[data-vertical="true"] .smoothCaret[data-shape="UNDERLINE"] {
+  border-bottom: 0;
+  border-right: 2px solid;
+}
+.smoothCaret[data-shape="OUTLINE"] {
+  border: 1.5px solid;
+}
+.smoothCaret[data-shape="FILLED"]:not([hidden]) {
+  background-color: color-mix(in srgb, currentColor 42%, transparent);
 }
 @keyframes caretBlink {
   0%,

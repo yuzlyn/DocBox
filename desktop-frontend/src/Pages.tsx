@@ -5,7 +5,14 @@ import { HaloSwitch } from "@/components/ui/halo-switch";
 import { Choice, Setting } from "./ui";
 import { HaloInput } from "@/components/ui/halo-input";
 import { useStrings, format, preference, languages } from "./i18n";
-import { useEffect, useState, useRef, useLayoutEffect, useMemo } from "react";
+import {
+  Fragment,
+  useEffect,
+  useState,
+  useRef,
+  useLayoutEffect,
+  useMemo,
+} from "react";
 import {
   cachePosition,
   measurePosition,
@@ -1700,6 +1707,32 @@ export function Preferences({
           update={(changes) => run(() => patch(changes))}
         />
       </HaloCard>
+      <h3>{ui.caretSection}</h3>
+      <HaloCard padding="none" interactive={false} className="panel">
+        <Options
+          name={ui.caretMotion}
+          value={s.caretDuration}
+          items={{
+            0: ui.caretInstant,
+            60: "60 ms",
+            90: "90 ms",
+            150: "150 ms",
+          }}
+          change={(value) => run(() => patch({ caretDuration: Number(value) }))}
+        />
+        <Options
+          name={ui.caretShape}
+          value={s.caretShape}
+          items={{
+            BAR: `${ui.caretBar}  │`,
+            UNDERLINE: `${ui.caretUnderline}  _`,
+            FILLED: `${ui.caretFilled}  ■`,
+            OUTLINE: `${ui.caretOutline}  □`,
+          }}
+          change={(value) => update("caretShape", value)}
+        />
+        {toggle("caretBlink", ui.caretBlink)}
+      </HaloCard>
       <h3>{ui.reader}</h3>
       <HaloCard padding="none" interactive={false} className="panel">
         <ReadingOptions
@@ -1744,7 +1777,7 @@ export function Preferences({
             {["fonts", "backgrounds"].map((kind, i) => {
               const reload = i ? refreshImages : refreshFonts;
               return (
-                <div key={kind}>
+                <Fragment key={kind}>
                   <Setting name={i ? ui.backgrounds : ui.fonts}>
                     <Button
                       onClick={() =>
@@ -1791,7 +1824,7 @@ export function Preferences({
                       </Setting>
                     ),
                   )}
-                </div>
+                </Fragment>
               );
             })}
           </HaloCard>

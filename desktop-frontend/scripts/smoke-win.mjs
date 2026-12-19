@@ -128,8 +128,12 @@ try {
             await request("settings", "PATCH", {
               themeMode: "MOCHA",
               seedColor: "TEAL",
+              caretShape: "OUTLINE",
+              caretBlink: false,
+              caretDuration: 0,
             });
           }
+          const settings = await request("settings");
           const notes = await request("notes");
           const library = await request("books");
           const bookId = encodeURIComponent(library.books[0].id);
@@ -153,7 +157,8 @@ try {
               })
             ).hits.length,
             content: notes[0]?.content,
-            color: (await request("settings")).seedColor,
+            color: settings.seedColor,
+            caret: [settings.caretShape, settings.caretBlink, settings.caretDuration],
           };
         },
         { create: first, sample },
@@ -170,6 +175,7 @@ try {
       assert.equal(result.dictionaries, 6);
       assert.ok(result.matches > 0);
       assert.equal(result.color, "TEAL");
+      assert.deepEqual(result.caret, ["OUTLINE", false, 0]);
       assert.equal(result.database, "H2");
       assert.equal((await fetch(result.base + "health")).status, 403);
       if (!first) {

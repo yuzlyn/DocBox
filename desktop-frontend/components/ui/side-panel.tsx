@@ -1,7 +1,7 @@
 import { forwardRef, type ReactNode } from "react";
 import { motion } from "motion/react";
 
-import { layoutSpring, useReducedMotion } from "@/src/cult/utils";
+import { layoutTransition, useReducedMotion } from "@/src/cult/utils";
 
 type PanelContainerProps = {
   panelOpen: boolean;
@@ -23,7 +23,7 @@ export const SidePanel = forwardRef<HTMLElement, PanelContainerProps>(
         initial={false}
         animate={panelOpen ? "open" : "closed"}
         variants={sectionVariants}
-        transition={reduceMotion ? { duration: 0 } : layoutSpring}
+        transition={reduceMotion ? { duration: 0 } : layoutTransition}
       >
         {children}
       </motion.aside>

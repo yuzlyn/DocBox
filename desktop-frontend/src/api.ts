@@ -45,6 +45,9 @@ export type Settings = {
   verticalLayout: boolean;
   writingGuide: string;
   showLineNumbers: boolean;
+  caretShape: "BAR" | "UNDERLINE" | "FILLED" | "OUTLINE";
+  caretBlink: boolean;
+  caretDuration: number;
   noteBackgroundPreset: string;
   noteBackgroundInk: string;
   readerVertical: boolean;
@@ -115,6 +118,9 @@ export const defaults: Settings = {
   verticalLayout: false,
   writingGuide: "none",
   showLineNumbers: true,
+  caretShape: "BAR",
+  caretBlink: true,
+  caretDuration: 90,
   noteBackgroundPreset: "default",
   noteBackgroundInk: "auto",
   readerVertical: false,

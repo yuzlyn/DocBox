@@ -2,7 +2,7 @@ import { Button } from "./ui";
 import { HaloCard } from "@/components/ui/halo-card";
 import { HaloInput } from "@/components/ui/halo-input";
 import { motion } from "motion/react";
-import { layoutSpring, useReducedMotion } from "./cult/utils";
+import { layoutTransition, useReducedMotion } from "./cult/utils";
 import { SidePanel } from "@/components/ui/side-panel";
 import {
   ExpandableScreen,
@@ -450,7 +450,7 @@ function App() {
           reduceMotion
             ? { duration: 0 }
             : {
-                height: { ...layoutSpring, bounce: 0.16 },
+                height: layoutTransition,
                 opacity: { duration: 0.16, ease: "easeOut" },
               }
         }
@@ -467,7 +467,7 @@ function App() {
           transition={
             reduceMotion
               ? { duration: 0 }
-              : { ...layoutSpring, opacity: { duration: 0.15 } }
+              : { ...layoutTransition, opacity: { duration: 0.15 } }
           }
         >
           <Icon label={ui.toggleNav} onClick={() => setCompact(!compact)}>
@@ -660,7 +660,7 @@ function App() {
                       key={settings.noteLayout + settings.noteSort}
                       className={list ? "notes list" : "notes"}
                     >
-                      {visible.map((n, index) => {
+                      {visible.map((n) => {
                         const star = stars.includes(n.id);
                         const image = attachment(
                           health,
@@ -671,7 +671,7 @@ function App() {
                         );
                         return (
                           <HaloCard
-                            entryIndex={index}
+                            fadeIn
                             padding="none"
                             role="article"
                             className={

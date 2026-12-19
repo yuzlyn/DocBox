@@ -18,7 +18,7 @@ function Popup({ children, area }: { children: ReactNode; area?: Field }) {
     <Menu.Portal>
       <Menu.Positioner className="editorMenu" collisionPadding={8}>
         <Menu.Popup finalFocus={area} className="shadow-sm">
-          <HaloCard padding="none" interactive={false} entryIndex={0}>
+          <HaloCard padding="none" interactive={false} fadeIn>
             {children}
           </HaloCard>
         </Menu.Popup>

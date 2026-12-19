@@ -274,6 +274,10 @@ enum class NoteBackgroundInk(val id: String, val label: String) {
     }
 }
 
+enum class CaretShape { BAR, UNDERLINE, FILLED, OUTLINE }
+
+val caretDurations = setOf(0, 60, 90, 150)
+
 data class AppSettings(
     /** 默认跟随系统：用户没挑过语言，就不该被钉在某一个语种上。 */
     val language: AppLanguage = AppLanguage.SYSTEM,
@@ -300,6 +304,9 @@ data class AppSettings(
     val verticalLayout: Boolean = false,
     /** 直排编辑区在每栏顶端显示行号；同一行折到下一栏的续栏不编号。 */
     val showLineNumbers: Boolean = true,
+    val caretShape: CaretShape = CaretShape.BAR,
+    val caretBlink: Boolean = true,
+    val caretDuration: Int = 90,
     /** 新建笔记默认的书写辅助线；单篇笔记可以盖掉（见 NoteEntity.writingGuide）。 */
     val writingGuide: String = WritingGuide.NONE.id,
     /** 阅读器的底纸（见 [ReadingTheme]）；只影响看书，不影响笔记编辑页。 */

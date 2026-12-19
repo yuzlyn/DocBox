@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { layoutSpring, useReducedMotion } from "@/src/cult/utils";
+import { layoutTransition, useReducedMotion } from "@/src/cult/utils";
 
 interface ExpandableScreenContextValue {
   expandedId?: string;
@@ -55,7 +55,7 @@ export function ExpandableScreenTrigger({ layoutId }: { layoutId: string }) {
       layoutId={layoutId}
       layoutDependency={expandedId}
       className="pointer-events-none absolute inset-0 rounded-[10px]"
-      transition={layoutSpring}
+      transition={layoutTransition}
     />
   );
 }
@@ -75,7 +75,7 @@ function ExpandedView({
         aria-hidden
         data-slot="expandable-screen-surface"
         layoutId={animationDuration ? layoutId : undefined}
-        transition={animationDuration ? layoutSpring : { duration: 0 }}
+        transition={animationDuration ? layoutTransition : { duration: 0 }}
         className="absolute inset-0 bg-background"
       />
       <motion.div

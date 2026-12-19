@@ -76,6 +76,20 @@ class Database(config: DatabaseConfig) : Closeable {
                 ps.executeQuery().use(ResultSet::next)
             }
             if (!applied) {
+                connection.createStatement().use { statement ->
+                    val existing = statement.executeQuery("SELECT * FROM app_settings WHERE 1 = 0").use { rows ->
+                        val metadata = rows.metaData
+                        (1..metadata.columnCount).map { metadata.getColumnName(it).lowercase() }.toSet()
+                    }
+                    val columns = mapOf(
+                        "caret_shape" to "VARCHAR(16) NOT NULL DEFAULT 'BAR'",
+                        "caret_blink" to "TINYINT(1) NOT NULL DEFAULT 1",
+                        "caret_duration" to "INT NOT NULL DEFAULT 90"
+                    )
+                    for ((name, type) in columns) {
+                        if (name !in existing) statement.execute("ALTER TABLE app_settings ADD COLUMN $name $type")
+                    }
+                }
                 connection.prepareStatement(
                     "INSERT INTO schema_version (version, applied_at) VALUES (?, ?)"
                 ).use { ps ->
@@ -90,7 +104,7 @@ class Database(config: DatabaseConfig) : Closeable {
     override fun close() = dataSource.close()
 
     companion object {
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 3
     }
 }
 

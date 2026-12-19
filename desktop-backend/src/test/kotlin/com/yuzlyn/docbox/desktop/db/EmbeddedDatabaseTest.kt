@@ -5,6 +5,7 @@ import com.yuzlyn.mdeditor.data.dictionary.DictionaryInfo
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryKind
 import com.yuzlyn.mdeditor.data.local.NoteEntity
 import com.yuzlyn.mdeditor.data.settings.SeedColor
+import com.yuzlyn.mdeditor.data.settings.CaretShape
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
 import com.yuzlyn.mdeditor.data.stats.StatKind
 import org.junit.Assert.assertEquals
@@ -14,6 +15,37 @@ import org.junit.rules.TemporaryFolder
 
 class EmbeddedDatabaseTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test fun upgradesExistingSettingsAndKeepsCursorChoices() {
+        val config = DatabaseConfig.embedded(folder.newFolder().toPath())
+        Database(config).use { database ->
+            database.migrate()
+            SettingsStore(database).update { it.copy(themeMode = ThemeMode.MOCHA) }
+            database.withConnection { connection ->
+                connection.createStatement().use { statement ->
+                    statement.execute("DELETE FROM schema_version WHERE version = 3")
+                    for (column in listOf("caret_shape", "caret_blink", "caret_duration")) {
+                        statement.execute("ALTER TABLE app_settings DROP COLUMN $column")
+                    }
+                }
+            }
+            database.migrate()
+            val store = SettingsStore(database)
+            val defaults = store.load()
+            assertEquals(ThemeMode.MOCHA, defaults.themeMode)
+            assertEquals(CaretShape.BAR, defaults.caretShape)
+            assertEquals(true, defaults.caretBlink)
+            assertEquals(90, defaults.caretDuration)
+            store.update { it.copy(caretShape = CaretShape.FILLED, caretBlink = false, caretDuration = 0) }
+        }
+        Database(config).use { database ->
+            database.migrate()
+            val loaded = SettingsStore(database).load()
+            assertEquals(CaretShape.FILLED, loaded.caretShape)
+            assertEquals(false, loaded.caretBlink)
+            assertEquals(0, loaded.caretDuration)
+        }
+    }
 
     @Test fun builtInDictionariesMayUseLocalizedNames() {
         Database(DatabaseConfig.embedded(folder.newFolder().toPath())).use { database ->

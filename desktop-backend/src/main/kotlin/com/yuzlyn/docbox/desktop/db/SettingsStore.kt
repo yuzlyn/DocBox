@@ -6,6 +6,8 @@ import com.yuzlyn.mdeditor.data.export.CardPosition
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.CardShape
+import com.yuzlyn.mdeditor.data.settings.CaretShape
+import com.yuzlyn.mdeditor.data.settings.caretDurations
 import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.HomeTarget
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
@@ -51,6 +53,9 @@ class SettingsStore(private val database: Database) {
                     noteBackgroundInk = NoteBackgroundInk.fromId(rs.getString("note_background_ink")).id,
                     verticalLayout = rs.getBoolean("vertical_layout"),
                     showLineNumbers = rs.getBoolean("show_line_numbers"),
+                    caretShape = CaretShape.entries.find { it.name == rs.getString("caret_shape") } ?: CaretShape.BAR,
+                    caretBlink = rs.getBoolean("caret_blink"),
+                    caretDuration = rs.getInt("caret_duration").takeIf { it in caretDurations } ?: 90,
                     writingGuide = WritingGuide.fromId(rs.getString("writing_guide")).id,
                     readerTheme = ReadingTheme.fromId(rs.getString("reader_theme")).id,
                     readerVertical = rs.getBoolean("reader_vertical"),
@@ -117,6 +122,9 @@ class SettingsStore(private val database: Database) {
             ps.setBoolean(33, next.cardShowNickname)
             ps.setBoolean(34, next.cardShowEmail)
             ps.setBoolean(35, next.cardShowGithub)
+            ps.setString(36, next.caretShape.name)
+            ps.setBoolean(37, next.caretBlink)
+            ps.setInt(38, next.caretDuration)
             ps.executeUpdate()
         }
         next
@@ -148,7 +156,8 @@ class SettingsStore(private val database: Database) {
                 reader_margin = ?, reader_corner_quotes = ?, home_target = ?, stats_enabled = ?,
                 stats_track_reading = ?, stats_track_documents = ?, stats_show_heatmap = ?,
                 stats_show_ranking = ?, card_enabled = ?, card_position = ?, card_show_avatar = ?,
-                card_show_nickname = ?, card_show_email = ?, card_show_github = ?
+                card_show_nickname = ?, card_show_email = ?, card_show_github = ?,
+                caret_shape = ?, caret_blink = ?, caret_duration = ?
             WHERE id = 1
         """.trimIndent()
     }

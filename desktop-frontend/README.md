@@ -2,9 +2,15 @@
 
 Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 shadcn 安裝 [Cult UI](https://www.cult-ui.com/docs/components) 的 Halo Card（含按鈕）、Input、Select、Base Select、Switch 和 Progress，使用 Tailwind CSS v4 和 Motion。設定 → 外觀與偏好可跟隨 Windows 深淺色及強調色，或選 Catppuccin Latte、Frappé、Macchiato、Mocha 及 14 種強調色。動畫尊重系統減少動態效果偏好。
 
-## Windows x64 安裝版
+## Windows 0.1.8 x64 安裝版
 
-在筆記正文按右鍵或 Shift + F10 可快捷插入表格、連結、圖片、程式碼區塊、公式、分隔線、摺疊區塊及日期時間。先選取文字再套用格式；標題與清單依整行處理。Esc 先收起選單。橫排與直排都有平滑文字游標，使用輸入法組字或系統偏好減少動態效果時改用原生游標。
+下載 [DocBox-Setup-0.1.8-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-Setup-0.1.8-x64.exe)，執行後可在開始功能表搜尋 `DocBox` 或 `文書匣子`。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。安裝前請用 `Get-FileHash .\DocBox-Setup-0.1.8-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/SHA256SUMS.txt) 核對。
+
+在「設定 → 遊標」選擇細線、底線、實心方塊或空心方塊。可單獨開關閃爍，並將平滑移動設為即時、60、90 或 150 毫秒。開啟系統的減少動態效果選項後，遊標會即時移動並停止閃爍。
+
+設定頁按功能分組，只有操作中的按鈕或選項會亮起。側欄和開關直接移至目標位置，選單中的選項同時顯示。
+
+在筆記正文按右鍵或 Shift + F10 可快捷插入表格、連結、圖片、程式碼區塊、公式、分隔線、摺疊區塊及日期時間。先選取文字再套用格式；標題與清單依整行處理。Esc 先收起選單。橫排與直排都支援自訂遊標，輸入法組字期間改用原生遊標。
 
 作文格使用 20px 方格、28px 行距。`public/docbox-grid.woff2` 為 Noto Sans TC Regular 的子集，將 ASCII 對應到全形字形，並依英數字形的外框調整橫排與直排的置中位置。僅用於顯示，不會轉換儲存或複製的文字。授權見 `public/docbox-grid-OFL.txt`。
 
@@ -21,8 +27,6 @@ Markdown 預覽支援腳註、定義列表、螢光筆、上下標、程式碼�
 安裝版將 DocBox 加到 Windows 的「開啟方式」候選項目，不取代原有預設。電子書會複製到書庫，其他支援格式會匯入為筆記；有筆記正在編輯時，返回筆記列表後才處理。書庫可多選後匯出原始檔案。
 
 Windows 打包會從本機 Git 物件 `1b4912e9bda27579422474bd0c9f921cc5d7bfa2` 取得手機版的六本詞典、繁簡對照與授權文件。淺層複製若缺少該版，先執行 `git fetch origin 1b4912e9bda27579422474bd0c9f921cc5d7bfa2`。使用者安裝或查詞不需 Git 或網路。
-
-下載 [DocBox-Setup-0.1.5-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/DocBox-Setup-0.1.5-x64.exe)。執行一次安裝程式即可在開始功能表搜尋 `DocBox` 或 `文書匣子`。僅下載不會註冊捷徑。安裝程式使用自簽測試憑證，Windows 仍可能提示發行者不明。安裝前可用 `Get-FileHash .\DocBox-Setup-0.1.5-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.3/SHA256SUMS.txt) 核對。
 
 設定頁最下方的「關於」顯示 Windows 版本，點選專案連結會在預設瀏覽器開啟 [DocBox](https://github.com/yuzlyn/DocBox)。
 

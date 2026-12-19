@@ -146,8 +146,8 @@ export function Choice(props: {
         <HaloSelectTrailingIndicator />
       </HaloSelectTrigger>
       <HaloSelectContent>
-        {items.map(({ value, label }, index) => (
-          <HaloSelectItem key={value} value={value} label={label} index={index}>
+        {items.map(({ value, label }) => (
+          <HaloSelectItem key={value} value={value} label={label}>
             {label}
           </HaloSelectItem>
         ))}

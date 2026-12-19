@@ -228,7 +228,7 @@ test("context menu preserves selection, formats lines, fits the viewport and tra
   await expect(field).toHaveValue("```\n1. 甲乙\n2. 丙丁\n後文\n```");
 });
 
-test("caret animates between positions, handles empty lines and yields to IME and reduced motion", async ({
+test("caret animates between positions, handles empty lines, yields to IME and stops for reduced motion", async ({
   page,
 }) => {
   const field = page.locator("textarea");
@@ -272,8 +272,51 @@ test("caret animates between positions, handles empty lines and yields to IME an
   await field.press("End");
   await expect(cursor).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(cursor).toHaveCount(0);
-  await expect(field).not.toHaveAttribute("data-smooth");
+  await expect(cursor).toBeVisible();
+  await expect(cursor).toHaveCSS("animation-name", "none");
+  await expect(field).toHaveAttribute("data-smooth");
+});
+
+test("cursor preferences survive restart and follow accent, text direction and grid", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const choose = async (label: string, name: string) => {
+    await page.getByLabel(label).click();
+    await page.getByRole("option", { name }).click();
+  };
+  for (const [name, shape] of [["底線", "UNDERLINE"], ["實心方塊", "FILLED"], ["空心方塊", "OUTLINE"]]) {
+    await click("返回筆記");
+    await click("設定");
+    if (shape === "UNDERLINE") {
+      await choose("平滑移動", "即時");
+      await page.getByRole("switch", { name: "遊標閃爍" }).click();
+      await choose("稿紙輔助線", "作文格");
+    }
+    await choose("遊標形狀", name);
+    await page.reload();
+    await click("本週待辦事項");
+    const field = page.locator("textarea");
+    const cursor = page.locator(".smoothCaret");
+    await field.fill("甲乙");
+    await field.press("Control+Home");
+    await expect(cursor).toHaveAttribute("data-shape", shape);
+    await expect(cursor).toHaveCSS("animation-name", "none");
+    await expect(cursor).toHaveCSS("width", "20px");
+    await expect(cursor).toHaveCSS("height", "20px");
+    await page.evaluate(() => document.documentElement.style.setProperty("--accent", "rgb(20, 140, 110)"));
+    await expect(cursor).toHaveCSS("color", "rgb(20, 140, 110)");
+    if (shape === "UNDERLINE") {
+      await expect(cursor).toHaveCSS("border-bottom-width", "2px");
+      await enableVertical(page);
+      await field.focus();
+      await expect(cursor).toHaveCSS("border-right-width", "2px");
+      await expect(cursor).toHaveCSS("border-bottom-width", "0px");
+    } else if (shape === "FILLED") {
+      await expect(cursor).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    } else {
+      await expect(cursor).toHaveCSS("border-left-style", "solid");
+    }
+  }
 });
 
 test("vertical writing tracks scrolled columns and supports quick inserts in split mode", async ({

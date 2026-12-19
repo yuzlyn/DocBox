@@ -604,8 +604,15 @@ export function Editor({
               value={value.content}
               onChange={(e) => change({ ...value, content: e.target.value })}
             />
-            {!reduced && mode !== 2 && present && (
-              <SmoothCaret area={area} vertical={vertical} guide={guide} />
+            {mode !== 2 && present && (
+              <SmoothCaret
+                area={area}
+                vertical={vertical}
+                guide={guide}
+                shape={settings.caretShape}
+                blink={!reduced && settings.caretBlink}
+                duration={reduced ? 0 : settings.caretDuration}
+              />
             )}
           </EditorMenu>
           {mode !== 0 && (

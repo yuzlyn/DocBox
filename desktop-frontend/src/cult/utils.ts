@@ -8,10 +8,10 @@ export function cn(...values: ClassValue[]) {
 
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 
-export const layoutSpring = {
-  type: "spring",
-  duration: 0.38,
-  bounce: 0.3,
+export const layoutTransition = {
+  type: "tween",
+  duration: 0.18,
+  ease: "easeOut",
 } as const;
 
 function subscribeMotionPreference(update: () => void) {

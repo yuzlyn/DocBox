@@ -39,9 +39,6 @@ img {
   color: var(--accentInk);
   background: var(--tint);
 }
-.nav:before {
-  left: 3px;
-}
 [data-slot="halo-card"] {
   padding: 0;
   border: none;
@@ -61,6 +58,43 @@ img {
 .panel [data-slot="halo-card-surface"] {
   display: block;
   padding: 16px 20px;
+}
+/* 同組設定各自繪製底色與圓角，按下控制項時相鄰列保持原樣。 */
+.prefs > .panel > [data-slot="halo-card-surface"],
+.prefs > .panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.prefs .panel .setting {
+  min-height: 56px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.prefs .setting:first-child {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+.prefs .setting:not(:has(+ .setting)) {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+.prefs .setting button:active:not(:disabled, [data-slot="halo-switch"]) {
+  background-color: var(--tint);
+  border-color: var(--accentInk);
+  opacity: 1;
+}
+.prefs .setting [data-slot="halo-switch"]:active:not(:disabled) {
+  outline: 2px solid var(--accentInk);
+  outline-offset: 2px;
 }
 .panel.row [data-slot="halo-card-surface"],
 .toast [data-slot="halo-card-surface"] {
@@ -104,7 +138,7 @@ img {
 .profilePage {
   max-width: 720px;
 }
-.profilePage .setting {
+.prefs.profilePage .setting {
   min-height: 62px;
 }
 .profilePage .setting [data-slot="halo-input-shell"] {

@@ -2,15 +2,7 @@ import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
 import { motion } from "motion/react";
 
-import { cn, useReducedMotion } from "@/src/cult/utils";
-
-/** Matches `layoutSpring` in `halo-button.tsx` / `halo-segmented.tsx`. */
-const layoutSpring = {
-  type: "spring" as const,
-  bounce: 0.12,
-  damping: 34,
-  stiffness: 420,
-};
+import { cn, layoutTransition, useReducedMotion } from "@/src/cult/utils";
 
 function IndeterminateBar({
   className,
@@ -127,7 +119,7 @@ export function HaloProgress({
               )}
               initial={false}
               style={{ willChange: reduceMotion ? undefined : "transform" }}
-              transition={reduceMotion ? { duration: 0 } : { ...layoutSpring }}
+              transition={reduceMotion ? { duration: 0 } : layoutTransition}
             />
           )}
         </ProgressPrimitive.Track>

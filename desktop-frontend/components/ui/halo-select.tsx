@@ -17,7 +17,7 @@ import {
 import { Check, ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
-import { cn, layoutSpring, useReducedMotion } from "@/src/cult/utils";
+import { cn, layoutTransition, useReducedMotion } from "@/src/cult/utils";
 import {
   Select,
   SelectGroup,
@@ -29,11 +29,8 @@ import {
 } from "@/components/ui/base-select";
 
 const TRAILING_ACTION_DURATION_SEC = 0.15;
-const SELECTION_FLASH_MS = 560;
-const LABEL_STAGGER_SEC = 0.018;
-const LIST_STAGGER_STEP_SEC = 0.03;
-const LIST_STAGGER_CAP = 6;
-const glyphs = new Intl.Segmenter();
+const SELECTION_FLASH_MS = 300;
+
 export interface PolishedSelectItem {
   value: string;
   label: string;
@@ -63,34 +60,6 @@ function useHaloSelect() {
     );
   }
   return ctx;
-}
-
-function SelectStaggeredGlyphLine({ text }: { text: string }) {
-  const chars = Array.from(glyphs.segment(text));
-  return (
-    <motion.span
-      initial="hidden"
-      animate="visible"
-      variants={{
-        hidden: {},
-        visible: {
-          transition: {
-            staggerChildren: Math.min(LABEL_STAGGER_SEC, 0.3 / chars.length),
-          },
-        },
-      }}
-    >
-      {chars.map(({ index, segment }) => (
-        <motion.span
-          key={index}
-          transition={{ duration: 0.16, ease: "easeOut" }}
-          variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}
-        >
-          {segment}
-        </motion.span>
-      ))}
-    </motion.span>
-  );
 }
 
 function TrailingSpinner({
@@ -315,7 +284,7 @@ export function HaloSelectValue({
   placeholder: placeholderProp,
   ...props
 }: SelectPrimitive.Value.Props) {
-  const { placeholder: contextPlaceholder, trailingMode } = useHaloSelect();
+  const { placeholder: contextPlaceholder } = useHaloSelect();
 
   return (
     <div className="relative min-w-0 flex-1 text-sm/relaxed">
@@ -325,18 +294,6 @@ export function HaloSelectValue({
           className,
         )}
         data-slot="halo-select-value"
-        render={({ children, ...valueProps }) => (
-          <span {...valueProps}>
-            {trailingMode === "check" &&
-            typeof children === "string" &&
-            children.length > 0 &&
-            children.length <= 64 ? (
-              <SelectStaggeredGlyphLine key={children} text={children} />
-            ) : (
-              children
-            )}
-          </span>
-        )}
         placeholder={placeholderProp ?? contextPlaceholder}
         {...props}
       />
@@ -397,7 +354,7 @@ export function HaloSelectTrailingIndicator({
                 className="inline-flex"
                 initial={false}
                 animate={{ rotate: open && !reduceMotion ? 180 : 0 }}
-                transition={reduceMotion ? { duration: 0 } : layoutSpring}
+                transition={reduceMotion ? { duration: 0 } : layoutTransition}
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </motion.span>
@@ -435,13 +392,10 @@ export function HaloSelectContent({
 export function HaloSelectItem({
   className,
   children,
-  index = 0,
   label,
   value,
   ...props
-}: SelectPrimitive.Item.Props & { index?: number }) {
-  const { reduceMotion } = useHaloSelect();
-  const delay = Math.min(index, LIST_STAGGER_CAP) * LIST_STAGGER_STEP_SEC;
+}: SelectPrimitive.Item.Props) {
   return (
     <SelectPrimitive.Item
       className={cn(
@@ -457,16 +411,7 @@ export function HaloSelectItem({
       value={value}
       {...props}
     >
-      <motion.div
-        animate={{ opacity: 1 }}
-        className="flex w-full min-w-0 items-center gap-2"
-        initial={reduceMotion ? false : { opacity: 0 }}
-        transition={
-          reduceMotion
-            ? { duration: 0 }
-            : { delay, duration: 0.16, ease: "easeOut" }
-        }
-      >
+      <div className="flex w-full min-w-0 items-center gap-2">
         <SelectPrimitive.ItemText className="min-w-0 flex-1 truncate text-pretty">
           {children}
         </SelectPrimitive.ItemText>
@@ -477,7 +422,7 @@ export function HaloSelectItem({
             strokeWidth={2.5}
           />
         </SelectPrimitive.ItemIndicator>
-      </motion.div>
+      </div>
     </SelectPrimitive.Item>
   );
 }
