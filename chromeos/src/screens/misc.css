@@ -1,0 +1,1040 @@
+/*
+ * 統計、名片、作者、說明、搜尋五頁的樣式。
+ *
+ * 只補 `components.css` 沒有的東西。M3 原語（`.m3-*`、`.segmented-*`、
+ * `.avatar`、`.constrained`、`.t-*`）一律不覆寫全域版本 —— 需要局部調整時
+ * 用「自己的類別 + 後代選擇器」把特異性拉高，這樣即使 misc.css 比
+ * tokens.css 先注入，調整也一定生效。
+ *
+ * 顏色只准用 `--md-*` 與 `--sp-*`／`--shape-*`。主題層會在執行時改寫
+ * `--md-*`，所以這裡不需要、也不准寫深色模式變體。
+ */
+
+/* ------------------------------------------------------------ 共用骨架 */
+
+/* 與設定頁同一套骨架：頁面本身不捲動，捲動交給內容區。
+   body 是 overflow:hidden，所以每一頁都得自己管高度。 */
+.misc-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+
+.misc-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 底部多留安全區，最後一列才不會貼在 home indicator 上點不到。 */
+  padding: var(--sp-200);
+  padding-bottom: calc(var(--sp-400) + env(safe-area-inset-bottom, 0px));
+}
+
+/* ------------------------------------------------------------ 統計頁 */
+
+.stats-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+
+.stats-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-150);
+  padding: var(--sp-100) var(--sp-150);
+}
+
+.stats-header-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.stats-header-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-header-range {
+  color: var(--md-on-surface-variant);
+}
+
+.stats-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-100) var(--sp-200) 0;
+}
+
+.stats-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+  padding-bottom: calc(var(--sp-500) + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---- 統計關閉 ---- */
+
+.stats-disabled-host {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: var(--sp-300);
+}
+
+.stats-disabled-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--sp-150);
+  padding: var(--sp-400) var(--sp-300);
+  border-radius: var(--list-outer-radius);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+}
+
+.stats-disabled-hint {
+  color: var(--md-on-surface-variant);
+}
+
+/* ---- 招呼卡 ---- */
+
+.stats-greeting {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-200);
+  width: 100%;
+  padding: var(--sp-250);
+  border: 0;
+  border-radius: var(--list-outer-radius);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+}
+
+.stats-greeting-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-50);
+  flex: 1;
+  min-width: 0;
+}
+
+/* 招呼語只准一行：名字長到換行時，整張卡的高度會跟著跳。 */
+.stats-greeting-text .stats-greeting-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-greeting-text .stats-greeting-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  opacity: 0.8;
+}
+
+/* ---- 範圍切換 ---- */
+
+.stats-range {
+  display: flex;
+  gap: var(--sp-50);
+  padding: var(--sp-50);
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-high);
+}
+
+/* 分段按鈕同樣要 44 的最小高度：36px 在觸控裝置上偏小。 */
+.stats-range-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--sp-100) var(--sp-150);
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color var(--dur-fast) var(--ease-spatial-fast);
+}
+
+.stats-range-btn[data-selected='true'] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* ---- 主數字 ---- */
+
+/* 整頁唯一一塊填色，所以它必須比其他卡片重；圓角用大一點才撐得住 36px 的字。 */
+.stats-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-50);
+  padding: var(--sp-300);
+  border-radius: var(--list-outer-radius);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.stats-hero .stats-hero-label {
+  opacity: 0.78;
+}
+
+/* 36px 的數字遇到「12 小時 34 分」這種值會爆版，所以只准一行並省略。 */
+.stats-hero .stats-hero-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-hero .stats-hero-summary {
+  opacity: 0.86;
+}
+
+/* ---- 四宮格 ---- */
+
+/*
+ * 四宮格。
+ *
+ * 四個數字是「一組」，所以四個角要依位置給外角／內角，而不是
+ * 四張各自獨立的小卡——四張 4px 的方塊在寬螢幕上看起來像被切開的
+ * 表格，而不是一組統計。這裡用 `:first-child` 等結構選擇器套用
+ * 與清單同一套規則（外角 28、內角 4）。
+ */
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--list-row-gap);
+}
+
+.stats-tiles > :first-child {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-inner-radius);
+}
+.stats-tiles > :nth-child(2) {
+  border-start-start-radius: var(--list-inner-radius);
+  border-start-end-radius: var(--list-outer-radius);
+}
+.stats-tiles > :nth-child(3) {
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-inner-radius);
+}
+.stats-tiles > :last-child {
+  border-end-start-radius: var(--list-inner-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+
+.stats-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-25);
+  padding: var(--sp-200);
+  /* 預設內角；四個角的外角由 `.stats-tiles > :first-child` 那組規則給。 */
+  border-radius: var(--list-inner-radius);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  min-width: 0;
+}
+
+.stats-tile .stats-tile-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-tile .stats-tile-label {
+  color: var(--md-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- 通用卡片 ---- */
+
+.stats-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-150);
+  padding: var(--sp-250);
+  /* 統計區塊是一整塊容器，用外角。 */
+  border-radius: var(--list-outer-radius);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+}
+
+.stats-card-title {
+  margin: 0;
+  color: var(--md-on-surface-variant);
+}
+
+.stats-empty-text {
+  color: var(--md-on-surface-variant);
+}
+
+/* ---- 分佈條 ---- */
+
+/* 56px 是「看得出高低、又不會把一屏撐爆」的高度。 */
+.stats-bars {
+  display: flex;
+  align-items: flex-end;
+  height: 56px;
+}
+
+.stats-bar {
+  flex: 1 1 0;
+  /* 365 根柱子擠在手機寬度時，這裡就是最後一道防線。 */
+  min-width: 2px;
+  border-radius: 3px;
+}
+
+.stats-bars-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--md-on-surface-variant);
+}
+
+/* ---- 熱力圖 ---- */
+
+.stats-heat {
+  display: flex;
+  gap: var(--sp-50);
+  align-items: flex-start;
+}
+
+/* 星期欄固定 18px：再寬就吃掉格子，再窄「一」「三」「五」會擠在一起。 */
+.stats-heat-gutter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 18px;
+  flex: none;
+}
+
+.stats-heat-gutter-spacer {
+  height: 11px;
+}
+
+.stats-heat-gutter .stats-heat-weekday {
+  height: 11px;
+  line-height: 11px;
+  font-size: 9px;
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+
+.stats-heat-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* 捲軸會把 7 列格子往下推，所以直接藏起來；右邊緣的截斷本身就是提示。 */
+  scrollbar-width: none;
+}
+
+.stats-heat-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.stats-heat-grid-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stats-heat-months {
+  position: relative;
+  height: 11px;
+  overflow: hidden;
+}
+
+.stats-heat-months span {
+  position: absolute;
+  top: 0;
+  height: 11px;
+  line-height: 11px;
+  font-size: 9px;
+  white-space: nowrap;
+  color: var(--md-on-surface-variant);
+}
+
+/* 資料是「一欄一週」的順序排進 DOM 的，所以用 column 流向直接攤成 53 欄。 */
+.stats-heat-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 11px);
+  gap: 3px;
+}
+
+.stats-heat-cell {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+
+/* 未來的格子不畫底色：留白比淺灰更誠實地表示「還沒到」。 */
+.stats-heat-cell-blank {
+  background: transparent;
+}
+
+.stats-heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-100);
+  color: var(--md-on-surface-variant);
+}
+
+.stats-heat-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.stats-heat-hint {
+  margin: 0;
+  color: var(--md-on-surface-variant);
+}
+
+/* ---- 排行榜 ---- */
+
+.stats-chips {
+  display: flex;
+  gap: var(--sp-100);
+}
+
+.stats-chip {
+  padding: var(--sp-50) var(--sp-150);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-spatial-fast);
+}
+
+.stats-chip[data-selected='true'] {
+  border-color: transparent;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.stats-ranking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--list-row-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stats-rank-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-150);
+  width: 100%;
+  padding: var(--sp-150);
+  border: 0;
+  border-radius: var(--list-inner-radius);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+}
+
+/*
+ * 群組首尾外角。
+ *
+ * DOM 是 `<ol class="stats-ranking"><li><button class="stats-rank-row">`，
+ * 所以圓角要挑「第一個 li 裡的 button」「最後一個 li 裡的 button」——
+ * 如果直接寫 `.stats-rank-row:first-child`，每個 button 都是自己 li 的
+ * 第一個子節點，會全部命中（那就變成每列都大圓角）。
+ */
+.stats-ranking > li:first-child > .stats-rank-row {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-outer-radius);
+}
+.stats-ranking > li:last-child > .stats-rank-row {
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+.stats-ranking > li:only-child > .stats-rank-row {
+  border-radius: var(--list-outer-radius);
+}
+
+.stats-rank-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--shape-full);
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+  color: var(--md-on-surface-variant);
+}
+
+/* 前三名用主色容器標出來；再往下每一名都上色就等於沒標。 */
+.stats-rank-badge[data-top='true'] {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.stats-rank-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-25);
+  flex: 1;
+  min-width: 0;
+}
+
+.stats-rank-body .stats-rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-rank-body .stats-rank-meta {
+  color: var(--md-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-rank-track {
+  display: block;
+  height: 4px;
+  margin-top: var(--sp-25);
+  border-radius: var(--shape-full);
+  background: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
+  overflow: hidden;
+}
+
+.stats-rank-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--shape-full);
+  background: var(--md-primary);
+}
+
+.stats-rank-value {
+  flex: none;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ 名片頁 */
+
+/* 底部多留一段：鍵盤彈起來時頁面會縮，最後一格不會正好貼在鍵盤上緣。 */
+.profile-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+  padding-bottom: calc(var(--sp-600) + env(safe-area-inset-bottom, 0px));
+}
+
+.profile-avatar-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-50);
+  padding-top: var(--sp-200);
+}
+
+.profile-avatar-error {
+  color: var(--md-error);
+  text-align: center;
+}
+
+/* 外框文字方塊：M3 outlined 的 56px 高、1px 外框、聚焦換主色。
+   components.tsx 沒有文字輸入原語，所以自己刻一個。 */
+.misc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-50);
+}
+
+.misc-field .misc-field-label {
+  color: var(--md-on-surface-variant);
+}
+
+.misc-field .misc-field-input {
+  height: 56px;
+  padding: 0 var(--sp-150);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-sm);
+  background: transparent;
+  color: var(--md-on-surface);
+  font: inherit;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease-effects);
+}
+
+.misc-field .misc-field-input:focus {
+  border-color: var(--md-primary);
+  /* 用 box-shadow 而不是加粗邊框：加粗會讓整個輸入框位移 1px。 */
+  box-shadow: 0 0 0 1px var(--md-primary);
+}
+
+.misc-field .misc-field-supporting {
+  color: var(--md-on-surface-variant);
+}
+
+/* ------------------------------------------------------------ 作者頁 */
+
+.author-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+  align-items: stretch;
+  padding-bottom: calc(var(--sp-500) + env(safe-area-inset-bottom, 0px));
+}
+
+.author-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-50);
+  padding: var(--sp-300) 0 var(--sp-100);
+}
+
+.author-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  border-radius: var(--shape-full);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  font-weight: 600;
+  line-height: 1;
+  flex: none;
+}
+
+.author-name {
+  font-weight: 600;
+}
+
+.author-role {
+  color: var(--md-primary);
+}
+
+/* 引言用左側豎條而不是整塊填色：長文填色會壓迫，豎條只要 3px 就夠。 */
+.author-bio {
+  margin: 0;
+  padding: var(--sp-200);
+  border-inline-start: 3px solid var(--md-primary);
+  border-radius: 0 var(--list-outer-radius) var(--list-outer-radius) 0;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+}
+
+.author-footer {
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+
+/* ------------------------------------------------------------ 說明頁 */
+
+.help-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+  padding-bottom: calc(var(--sp-500) + env(safe-area-inset-bottom, 0px));
+}
+
+/*
+ * 說明頁的每一段是一個可展開的容器。
+ *
+ * 它是「含括內容的容器」而不是清單的一列，所以用外角
+ * `--list-outer-radius`——與設定頁的群組同一個形狀語彙。
+ * 底色降到 container-low：原本用 container-high，和設定頁的列
+ * 不同色階，切頁時像兩個 App。
+ */
+.help-section {
+  border-radius: var(--list-outer-radius);
+  background: var(--md-surface-container-low);
+  overflow: hidden;
+  /*
+   * 清掉 UA 樣式。
+   * `<details>` 出廠帶 `margin-block: 16px`，而這裡是 flex 欄
+   * （父層靠 gap 排版），margin 不會被吃掉，於是 section 之間
+   * 變成 32 + 16 = 48——實測就是這一頁比別頁鬆一截。
+   */
+  margin: 0;
+}
+
+.help-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-100);
+  min-height: var(--sp-800);
+  padding: var(--sp-150) var(--sp-250);
+  cursor: pointer;
+  list-style: none;
+}
+
+/* Safari 的預設三角形各版本長得不一樣，所以一律拿掉、自己畫箭頭。 */
+.help-summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-summary-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.help-chevron {
+  flex: none;
+  color: var(--md-on-surface-variant);
+  transition: transform var(--dur-fast) var(--ease-spatial-fast);
+}
+
+.help-chevron[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+.help-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-150);
+  padding: 0 var(--sp-200) var(--sp-200);
+}
+
+.help-body .help-lead {
+  margin: 0;
+  color: var(--md-on-surface-variant);
+}
+
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.help-table th,
+.help-table td {
+  padding: var(--sp-75) var(--sp-100);
+  text-align: start;
+  border-bottom: 1px solid var(--md-outline-variant);
+  vertical-align: top;
+}
+
+.help-table th {
+  color: var(--md-on-surface-variant);
+  font-weight: 500;
+}
+
+.help-code {
+  font-family: var(--font-mono);
+  color: var(--md-primary);
+  white-space: nowrap;
+}
+
+.help-kbd {
+  padding: 2px var(--sp-75);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-xs);
+  background: var(--md-surface);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.help-list {
+  margin: 0;
+  padding-inline-start: var(--sp-300);
+  color: var(--md-on-surface-variant);
+}
+
+.help-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-150);
+}
+
+/*
+ * 說明頁的外鏈。
+ * 原本只有 34px 高（padding 75 + 行高），低於 44 的觸控下限。
+ * 最小高度直接鎖 44：這是文字按鈕，不是圖示按鈕，
+ * 撐高反而更好按，視覺上也不會顯得擁擠。
+ */
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-50);
+  min-height: 44px;
+  padding: 0 var(--sp-200);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-full);
+  color: var(--md-primary);
+  text-decoration: none;
+}
+.help-link:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.help-link:hover {
+  background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+}
+
+/* ------------------------------------------------------------ 搜尋頁 */
+
+/* 注意：`.search-root` 已經被 home.css 佔用（首頁的搜尋面板），
+   這裡一律用 `.search-header` 起頭，避免跨檔覆蓋。 */
+.search-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-100);
+  padding: var(--sp-100) var(--sp-150);
+  padding-top: calc(var(--sp-100) + env(safe-area-inset-top, 0px));
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 var(--sp-200);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  font: inherit;
+  outline: none;
+}
+
+.search-input::placeholder {
+  color: var(--md-on-surface-variant);
+}
+
+.search-input:focus {
+  border-color: var(--md-primary);
+  box-shadow: 0 0 0 1px var(--md-primary);
+}
+
+/* Safari 的搜尋框自帶放大鏡與清除鈕，跟我們自己的圖示會打架。 */
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+  padding-bottom: calc(var(--sp-400) + env(safe-area-inset-bottom, 0px));
+}
+
+.search-count {
+  color: var(--md-on-surface-variant);
+}
+
+.search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-50);
+  padding: var(--sp-600) var(--sp-200);
+  text-align: center;
+}
+
+.search-empty-hint {
+  color: var(--md-on-surface-variant);
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--list-row-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-50);
+  width: 100%;
+  padding: var(--sp-200);
+  border: 0;
+  border-radius: var(--list-inner-radius);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+/*
+ * 群組首尾外角。
+ *
+ * 這裡同樣不能寫 `.search-result:first-child`：DOM 是
+ * `<ul class="search-results"><li><button class="search-result">`，
+ * button 是 li 的唯一子節點，每個都會被 `:first-child` 命中，
+ * 結果就是每一列都大圓角、看起來像一疊獨立卡片。
+ * 必須往上挑 li。
+ */
+.search-results > li:first-child > .search-result {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-outer-radius);
+}
+.search-results > li:last-child > .search-result {
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+.search-results > li:only-child > .search-result {
+  border-radius: var(--list-outer-radius);
+}
+
+.search-result .search-result-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 摘要固定兩行：有一筆是三行、另一筆一行，清單看起來就像壞掉。 */
+.search-result .search-result-snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--md-on-surface-variant);
+}
+
+.search-result .search-result-date {
+  color: var(--md-on-surface-variant);
+}
+
+.search-mark {
+  padding: 0 1px;
+  border-radius: var(--shape-xs);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+/* ------------------------------------------------------------ 小螢幕 */
+
+/* 320px 寬時四宮格與排行榜的數字會擠在一起，寧可少顯示幾位也不要換行。 */
+@media (max-width: 380px) {
+  .stats-tile {
+    padding: var(--sp-150);
+  }
+
+  .stats-hero {
+    padding: var(--sp-250);
+  }
+}
+
+/* ------------------------------------------------------------ 支持作者頁 */
+
+.support-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+  align-items: center;
+  padding-bottom: calc(var(--sp-500) + env(safe-area-inset-bottom, 0px));
+}
+
+/* 說明置中：Android 這一頁的引言也是 textAlign = Center，
+   它是一句招呼而不是一段要從左讀到右的內文。 */
+.support-lead {
+  margin: 0;
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+
+.support-codes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-400);
+  width: 100%;
+  align-items: center;
+}
+
+/* 卡片寬度對齊 Android 的 qrWidth = min(maxWidth × 0.78, 320dp)，
+   320 是「掃得動」的下限，不是排版偏好。 */
+.support-code-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-150);
+  width: 100%;
+  max-width: 320px;
+  padding: var(--sp-250);
+  border-radius: var(--list-outer-radius);
+  background: var(--md-surface-container-low);
+}
+
+/* 佔位框維持 Android 收款碼的長寬比（碼本身接近 0.7），
+   形狀還在，讀者才認得出缺的是圖而不是版面。 */
+.support-code-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 0.7;
+  border-radius: var(--list-inner-radius);
+  /* 虛線圈出「這裡該有東西」；實線會讓它看起來像一張已經載入的圖。 */
+  border: 1px dashed var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+}
+
+.support-code-glyph {
+  opacity: 0.45;
+}
+
+.support-code-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-100);
+  color: var(--md-on-surface);
+  font-weight: 600;
+}
+
+/* 微信綠／支付寶藍，只當識別用的圓點，不參與文字對比。 */
+.support-code-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--shape-full);
+  flex: none;
+}
+
+.support-code-card[data-code='wechat'] .support-code-dot {
+  background: #07c160;
+}
+
+.support-code-card[data-code='alipay'] .support-code-dot {
+  background: #1677ff;
+}
+
+.support-code-note {
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+
+/* 回作者頁那一列要撐滿寬度，說明與卡片才是居中的。 */
+.support-back {
+  width: 100%;
+}

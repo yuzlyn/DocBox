@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <title>文書匣子 DocBox</title>
+
+    <!--
+      先套主題再畫第一幀。
+      這段 inline script 必須在 CSS 之前執行，否則會出現「淺色閃一下才變深色」，
+      在 OLED 上非常刺眼。資料來源與 src/settings/store.ts 同一個 key。
+    -->
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('docbox.appSettings');
+          var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (raw) {
+            var s = JSON.parse(raw);
+            if (s.darkMode === 'dark') dark = true;
+            else if (s.darkMode === 'light') dark = false;
+          }
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+          document.documentElement.style.background = dark ? '#13181a' : '#f7fafb';
+        } catch (e) {}
+      })();
+    </script>
+
+    <meta name="theme-color" content="#f7fafb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#13181a" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Markdown 筆記本與書籍閱讀器" />
+    <meta name="application-name" content="文書匣子" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="文書匣子" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>這個應用需要 JavaScript 才能執行。</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

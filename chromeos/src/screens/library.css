@@ -1,0 +1,1187 @@
+/**
+ * 書櫃與閱讀器樣式。
+ *
+ * 這兩個畫面共用一支 CSS：它們的節奏（56px 頂欄、84px FAB、132px 底部留白）
+ * 完全一樣，拆成兩支只會讓同一個數字要改兩個地方。
+ *
+ * 紙張顏色**不寫在這裡**：閱讀器的底紙、字色、強調色由
+ * `READING_PALETTES[settings.readerTheme]` 以行內 CSS 變數注入，
+ * 這樣切換主題不必多一支 CSS 檔、也不會跟 M3 的角色色打架。
+ */
+
+/* ------------------------------------------------------------ 書櫃版面 */
+
+.library-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+
+.library-topbar {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 8px 0;
+  background: var(--md-surface);
+}
+
+/* 搜尋藥丸：整塊可點，右邊三顆圓形動作「就在牌子裡」。
+   圖示間距 16px 而不是 8px —— 48px 的觸控目標用 8px 間距會互相吃掉點擊範圍。 */
+.library-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 2px 0 20px;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
+}
+
+.library-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--md-on-surface);
+  font: inherit;
+  font-size: 16px; /* 手機上小於 16px 會讓 Safari 自動放大版面 */
+  outline: none;
+}
+
+.library-search input::placeholder {
+  color: var(--md-on-surface-variant);
+}
+
+.library-search-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.library-search-actions .m3-icon-button {
+  width: 48px;
+  height: 48px;
+}
+
+/* 匯入中的進度條：釘在頂欄下緣，高度 3px。
+   不用 M3 的 LinearProgress 元件是因為它會撐出一個 4px 的內距，
+   在「匯入 3 秒」這種短暫狀態下反而讓版面跳一下。 */
+.library-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--md-primary) 18%, transparent);
+}
+
+.library-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--md-primary);
+  animation: library-indeterminate 1.1s var(--ease-spatial) infinite;
+}
+
+@keyframes library-indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(350%); }
+}
+
+.library-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px;
+  padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+
+.library-section-title {
+  display: block;
+  padding: 8px 4px 8px;
+  color: var(--md-on-surface-variant);
+}
+
+/* 瀑布流：用 flex 分欄而不是 CSS columns。
+   CSS columns 會把閱讀順序變成由上而下再換欄，按 Tab 時焦點會跳到畫面外。 */
+.library-grid {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.library-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.library-list.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+
+/* ------------------------------------------------------------ 書卡 */
+
+.book-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--card-radius, 16px);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* 選中只換容器色、不加邊框：邊框在瀑布流裡會變成一格一格的噪音。 */
+  transition: background var(--dur-medium) var(--ease-spatial);
+}
+
+.book-card:hover {
+  background: var(--md-surface-container);
+}
+
+.book-card.selected {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.book-card .mi {
+  color: var(--md-primary);
+}
+
+.book-card.selected .mi {
+  color: var(--md-on-secondary-container);
+}
+
+.book-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* 清單模式一行就好：標題被截斷總比整張卡高矮不一好掃視。 */
+.book-card.list .book-card-title {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.book-card-meta {
+  color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.book-card.selected .book-card-meta {
+  color: var(--md-on-secondary-container);
+}
+
+/* ------------------------------------------------------------ 選取列 / 抽屜 / FAB */
+
+.library-selection-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 8px 0;
+  background: var(--md-surface-container-low);
+}
+
+.library-selection-count {
+  flex: 1;
+  min-width: 0;
+  padding-left: 4px;
+}
+
+.library-selection-bar .m3-icon-button {
+  width: 48px;
+  height: 48px;
+}
+
+.library-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 16px;
+}
+
+.library-drawer-head {
+  padding: 8px 16px 16px;
+}
+
+.library-drawer-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.library-drawer-entry:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.library-drawer-entry.active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.library-fab-dock {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+}
+
+/* FAB 展開時的遮罩：32% 黑，跟 M3 的 scrim 同一個值。
+   它比 BottomSheet 的遮罩淺一階——展開 FAB 只是選單，不是模態對話框。 */
+.library-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.32);
+  animation: fade-in var(--dur-fast) var(--ease-effects);
+}
+
+.library-fab-menu {
+  position: absolute;
+  right: 16px;
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.library-fab-menu .fab-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  font: inherit;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
+}
+
+.library-fab-menu .fab-entry:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.library-fab-menu .fab-hint {
+  max-width: 240px;
+  padding: 0 16px 4px;
+  color: var(--md-on-surface-variant);
+  text-align: right;
+}
+
+.library-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 60vh;
+  color: var(--md-on-surface-variant);
+  text-align: center;
+}
+
+.library-empty .mi {
+  color: var(--md-outline-variant);
+  font-size: 64px !important;
+}
+
+/* ------------------------------------------------------------ 閱讀器 */
+
+.reader-root {
+  /* preview.css 的閱讀排版全部靠 M3 角色色（--md-on-surface、--md-primary…）。
+     閱讀器的底紙是 READING_PALETTES 給的、不是 M3 的角色色；若不在這棵子樹裡
+     把角色色改寫成紙張色，切到「墨黑」主題時就會出現深字壓在深紙上——看不見。
+     寫在 .reader-root 上（而不是 body）是為了不影響畫面以外的元件。 */
+  --md-on-surface: var(--reader-on-surface, CanvasText);
+  --md-on-surface-variant: var(--reader-on-surface-variant, GrayText);
+  --md-primary: var(--reader-accent, LinkText);
+  --md-surface: var(--reader-surface, Canvas);
+  --md-surface-container-low: var(--reader-surface, Canvas);
+  --md-surface-container-high: var(--reader-surface, Canvas);
+  --md-secondary-container: var(--reader-surface, Canvas);
+  --md-on-secondary-container: var(--reader-on-surface, CanvasText);
+  --md-tertiary: var(--reader-accent, LinkText);
+  --md-tertiary-container: var(--reader-surface, Canvas);
+  --md-on-tertiary-container: var(--reader-on-surface, CanvasText);
+  --md-error: var(--reader-accent, CanvasText);
+  --md-outline-variant: color-mix(in srgb, var(--reader-on-surface, currentColor) 20%, transparent);
+  --md-max-width: 840px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  /* 底紙四色由 ReaderScreen 以行內變數注入；這裡只給後備值。 */
+  background: var(--reader-surface, var(--md-surface));
+  color: var(--reader-on-surface, var(--md-on-surface));
+  --reader-font-size: 17px;
+  --reader-margin: 20px;
+  transition: background var(--dur-medium) var(--ease-spatial);
+}
+
+/* 內容滿版、最寬 840px 居中。
+   840 不是隨便挑的：再寬一行字就超過 40 個字，眼睛回頭找下一行會吃力。 */
+.reader-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* 捲動模式沒有分欄，左右留白只能靠這裡；
+   翻頁模式的留白由引擎用 column-gap 做，再加一層 padding 會吃掉欄寬。 */
+.reader-viewport.is-scroll {
+  padding-inline: var(--reader-margin, 20px);
+}
+
+.reader-viewport.is-paged {
+  touch-action: none; /* 翻頁模式不讓瀏覽器自己捲動，否則會跟手勢打架 */
+}
+
+.reader-viewport.is-vertical {
+  touch-action: pan-x;
+}
+
+.reader-viewport.is-vertical.is-paged {
+  touch-action: none;
+}
+
+.reader-scroller {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+.reader-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.reader-wrap {
+  position: relative;
+  will-change: transform;
+  /* 這兩個屬性缺一不可：
+     - content-box：preview.css 全域設了 border-box，幻影頁的 padding 會被寬度吃掉；
+     - max-content：width:auto 的區塊寬度是「容器寬度扣掉 padding」，
+       左右各補一頁之後內容盒會被夾成 0，舞台只能用溢出撐開，
+       scrollWidth 就少了內容那一段，幻影頁也就等於沒作用。 */
+  box-sizing: content-box;
+  width: max-content;
+}
+
+/* 舞台：一頁 = 一欄。寬度／欄數由 ReaderEngine 量測後寫入行內樣式，
+   這裡只負責「不要讓內容溢出時把版面撐開」。 */
+.reader-stage {
+  min-height: 0;
+  max-width: none !important;
+  margin: 0;
+  color: var(--reader-on-surface, var(--md-on-surface));
+  font-family: var(--reader-font, inherit);
+  /* 只覆寫 preview.css 給 `.content` 的上下內距與 720px 上限。
+     左右內距由引擎依「頁邊留白」設定寫進行內樣式（分頁時必須算進欄寬），
+     這裡如果用 !important 的簡寫會把它蓋掉，第一欄就會貼著螢幕邊。 */
+  padding-block: 24px 32px !important;
+  max-width: none !important;
+  /* preview.css 的 .content 有 min-height: 100vh，而且是在這個畫面才注入的 <style>，
+     排在 library.css 之後；不覆寫的話直排時高度撐到整個視窗，
+     欄永遠不會斷，整本書會變成一行 9000px 的長條。 */
+  min-height: 0 !important;
+}
+
+.reader-stage.is-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.reader-stage img {
+  max-width: 100%;
+  height: auto;
+}
+
+.reader-stage a[data-chapter] {
+  color: var(--reader-accent, var(--md-primary));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* FB2 沒有 CSS，排版全靠這幾條。刻意用元素本身而不是 class 判斷，
+   因為 FB2 的標題會巢狀在 section 裡，class 掛不到每個子節點。 */
+.reader-stage .fb2-title {
+  margin: 1.2em 0 0.6em;
+  font-weight: 600;
+}
+
+.reader-stage .fb2-p {
+  margin: 0 0 0.75em;
+  text-indent: 2em;
+}
+
+.reader-stage .fb2-epigraph {
+  margin: 1em 1.5em;
+  color: var(--reader-on-surface-variant, var(--md-on-surface-variant));
+  font-style: italic;
+}
+
+.reader-stage .fb2-image {
+  display: block;
+  max-width: 100%;
+  margin: 1em auto;
+}
+
+/* 閱讀器裡不需要「複製程式碼」這種編輯器才有的東西。 */
+.reader-stage .copy-btn {
+  display: none;
+}
+
+/* ------------------------------------------------------------ 閱讀器介面 */
+
+.reader-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 8px 0;
+  background: color-mix(in srgb, var(--reader-topbar, var(--md-surface)) 97%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--reader-on-surface, var(--md-on-surface));
+  transition: transform var(--dur-medium) var(--ease-spatial), opacity var(--dur-medium) linear;
+}
+
+.reader-topbar.hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-title-wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.reader-title {
+  color: var(--reader-on-surface, var(--md-on-surface));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-subtitle {
+  color: var(--reader-on-surface-variant, var(--md-on-surface-variant));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-bottombar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--reader-bottombar, var(--md-surface)) 98%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--reader-on-surface, var(--md-on-surface));
+  transition: transform var(--dur-medium) var(--ease-spatial), opacity var(--dur-medium) linear;
+}
+
+.reader-bottombar.hidden {
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-meta-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--reader-on-surface-variant, var(--md-on-surface-variant));
+}
+
+.reader-meta-row .spacer {
+  flex: 1;
+}
+
+/* 3px 的進度線。細到不會擋住字，又足以讓人知道「還有多厚」。 */
+.reader-progressline {
+  position: relative;
+  height: 3px;
+  margin: 8px 0 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--reader-on-surface, currentColor) 16%, transparent);
+  overflow: hidden;
+}
+
+.reader-progressline i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--reader-accent, var(--md-primary));
+  border-radius: 2px;
+  transition: width var(--dur-medium) var(--ease-spatial);
+}
+
+.reader-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+/* 6 個格位，每格至少 48×48。
+   CJK 的兩字標籤（「字號」）只有 32px 寬，沒有下限就會縮成一排小按鈕，
+   在觸控上等於點不到；48 是 M3 的最小觸控目標。 */
+.reader-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--reader-on-surface-variant, var(--md-on-surface-variant));
+  font: inherit;
+  cursor: pointer;
+}
+
+.reader-action:hover {
+  background: color-mix(in srgb, var(--reader-on-surface, currentColor) 8%, transparent);
+}
+
+.reader-action:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.reader-action .mi {
+  font-size: 22px !important;
+}
+
+.reader-action .reader-action-label {
+  font-size: 10px;
+  line-height: 12px;
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 目錄抽屜 */
+
+.toc-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.toc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--shape-sm);
+  background: transparent;
+  color: var(--md-on-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toc-row:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.toc-row.current {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.toc-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 主題色票：一排圓形，選中的加一圈外框而不是換色，
+   因為每個色票本身就是「紙張顏色」，換色會讓人以為選中的是別的主題。 */
+.theme-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 12px;
+}
+
+.theme-swatch {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--shape-full);
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-swatch span {
+  font-size: 11px;
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--md-on-surface-variant);
+}
+
+.theme-swatch.selected {
+  box-shadow: 0 0 0 2px var(--md-surface), 0 0 0 4px var(--md-primary);
+}
+
+.theme-swatches-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 28px;
+}
+
+/* 步進器：− 數值 + 的一橫排。 */
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.stepper-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--md-on-surface);
+}
+
+.stepper-value {
+  min-width: 64px;
+  text-align: center;
+  color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.reader-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--reader-on-surface-variant, var(--md-on-surface-variant));
+  pointer-events: none;
+}
+
+/* A− / 倍率 / A+ 合成一格。
+   分開放三格的話，最窄的手機六格只剩 40px，低於 M3 的 48px 觸控下限；
+   合成一格之後左右兩顆各 24px、中間是純文字，不會互相蓋到。 */
+.reader-scale-slot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 48px;
+  padding: 0;
+}
+
+.reader-scale-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--reader-on-surface-variant, var(--md-on-surface-variant));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reader-scale-button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.reader-scale-slot .reader-action-label {
+  min-width: 34px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ 查詞 */
+
+/* 浮動「查詞」鈕。
+   與 Android 的 `ReaderSelectionMenu` 同一個位置策略：貼著選取的上方，
+   放不下才翻到下方。差別只在這裡只有查詞一個動作——複製與全選由瀏覽器
+   自己的選取選單提供，再畫一份只會兩組按鈕打架。 */
+.reader-lookup-fab {
+  position: fixed;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-50);
+  height: 40px;
+  padding: 0 var(--sp-200) 0 var(--sp-150);
+  border-radius: var(--shape-full);
+  background: var(--reader-accent, var(--md-primary));
+  color: var(--reader-surface, var(--md-surface));
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.24), 0 6px 16px rgb(0 0 0 / 0.16);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  /* translate(-50%) 是自己置中在選取上，不是靠 left 算；寬度會隨語系變（查詞／Look up／Rechercher）。 */
+  transform: translateX(-50%);
+  animation: lookup-fab-in var(--dur-fast) var(--ease-spatial);
+}
+
+.reader-lookup-fab:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+.reader-lookup-fab .mi {
+  /* 圖示本身是字型，顏色要跟著按鈕走，不要被 .mi 的灰階蓋掉。 */
+  color: inherit;
+}
+
+@keyframes lookup-fab-in {
+  from { opacity: 0; transform: translateX(-50%) scale(0.8); }
+  to   { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+.dict-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-150);
+  padding: 0 var(--sp-300) var(--sp-200);
+}
+
+.dict-headword {
+  color: var(--md-on-surface);
+  /* 選取選到的可能是很長的詞；寧可換行也不要撐破彈層。 */
+  overflow-wrap: anywhere;
+}
+
+.dict-status {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+}
+
+.dict-hits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-200);
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.dict-hit-source {
+  color: var(--md-primary);
+  margin-bottom: var(--sp-25);
+}
+
+.dict-hit-entry {
+  color: var(--md-on-surface);
+  /* 釋義常帶原文換行與例句縮排，保留它們；不保留的話整段會被壓成一坨。 */
+  white-space: pre-wrap;
+  /* 釋義要能選取複製：查到的例句、譯名常被拿去做筆記。 */
+  user-select: text;
+}
+
+.dict-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-100);
+  color: var(--md-on-surface);
+}
+
+.dict-subhead {
+  color: var(--md-on-surface-variant);
+  margin-top: var(--sp-50);
+}
+
+.dict-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-100);
+}
+
+.dict-chip {
+  min-height: 32px;
+  padding: 0 var(--sp-150);
+  border-radius: var(--shape-full);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dict-chip:hover {
+  background: color-mix(in srgb, var(--md-secondary-container) 86%, var(--md-on-secondary-container));
+}
+
+.dict-hint {
+  color: var(--md-on-surface-variant);
+}
+
+.dict-footer {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: var(--sp-100);
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+/* ------------------------------------------------------------ PDF 檢視器 */
+
+.pdf-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+
+.pdf-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--md-surface-container-low);
+}
+
+/* iframe 要明確給高度：它是 replaced element，flex 拉伸對它不一定生效，
+   沒給的話在部分瀏覽器上會塌成 150px 的預設高度。 */
+.pdf-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.pdf-status {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-150);
+  padding: var(--sp-400);
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+
+.pdf-status-text {
+  color: var(--md-on-surface);
+}
+
+/* ------------------------------------------------------------ 查詞：選取 */
+
+/* 原本整個書頁是 `user-select: none`（.reader-viewport），那是為了讓拖曳翻頁
+   的指標事件不被瀏覽器搶走。但沒有選取就不可能有「查詞」——查詞的前提是
+   使用者圈得到字。所以只把**文字層**打開，容器維持不可選：
+   選取範圍因此限縮在正文，工具列與彈層不受影響。
+
+   `-webkit-user-select` 不能省：Safari 到現在仍然只認前綴版。 */
+.reader-stage {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* 直排時選取的hitbox是整欄，長按很容易一次圈到一大段；放開限制讓它
+   至少能選一個詞就好——長度上限由 ReaderScreen 的 LOOKUP_MAX_CHARS 把關。 */
+.reader-stage.is-vertical {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* 圖片不該被圈進選取：拖曳圖片會變成瀏覽器的「拖曳圖片」手勢，
+   把選取整個取消掉，查詞鈕因此一閃就消失。 */
+.reader-stage img {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ------------------------------------------------------------ 書架（資料夾） */
+
+/* 書架列：一橫排標籤，選中的換容器色而不是加邊框。
+   橫向捲動而不是換行 —— 資料夾多的時候換行會把書往下推掉一整個螢幕，
+   而這一列是「過濾器」，不是內容。 */
+.library-shelves {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 12px;
+}
+
+/* 只有標籤會捲；管理鈕固定在外側，資料夾再多也看得到。 */
+.library-shelf-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.library-shelf-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.library-shelf-chip {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* 40px 而不是 32px：這是每天都會按的過濾器，縮太小在行動端很難命中。 */
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-medium) var(--ease-spatial),
+    color var(--dur-medium) var(--ease-spatial);
+}
+
+/* 觸控區撐到 48（視覺仍 40），做法與 .m3-icon-button 相同。 */
+.library-shelf-chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: var(--shape-full);
+}
+.library-shelf-chip:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.library-shelf-chip:hover {
+  background-color: var(--md-surface-container);
+}
+
+.library-shelf-chip.active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.library-shelf-chip.active .mi {
+  color: var(--md-on-secondary-container);
+}
+
+/* 本數用等寬數字：一排標籤的數字寬度一致，標籤才不會因為「1」與「23」而左右跳。 */
+.library-shelf-count {
+  color: inherit;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 管理入口：與過濾標籤同高但用外框區分，避免被當成另一個書架。
+   手機上只留圖示（文字標籤在 390px 會把可捲的標籤區壓到只剩兩顆）。 */
+.library-shelf-chip.manage {
+  flex: none;
+  background: transparent;
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  padding: 0 10px;
+}
+
+.library-shelf-manage-label {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .library-shelf-chip.manage {
+    padding: 0 14px;
+  }
+
+  .library-shelf-manage-label {
+    display: inline;
+  }
+}
+
+.library-shelf-chip.manage:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+/* ------------------------------------------------------------ 資料夾管理面板 */
+
+/* 資料夾可能很多（雲端硬碟一層層選下來）；上限留給新增與移除操作，
+   短橫屏或大字級時整份面板仍然捲得到。 */
+.library-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 0 8px;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+}
+
+.library-folder-hint {
+  padding: 0 4px 8px;
+  color: var(--md-on-surface-variant);
+}
+
+.library-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 4px 4px 4px 8px;
+  border-radius: var(--shape-sm);
+  color: var(--md-on-surface-variant);
+}
+
+.library-folder-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 資料夾名稱只給一行：兩行的長名稱會把「幾本」推下去，一列就變成一塊。 */
+.library-folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--md-on-surface);
+}
+
+.library-folder-count {
+  color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 授權失效用 error 色：它跟「0 本」長得一樣，只能靠顏色與句子區分。 */
+.library-folder-denied {
+  color: var(--md-error);
+}
+
+.library-folder-empty {
+  padding: 8px 4px 12px;
+  color: var(--md-on-surface-variant);
+}
+
+.library-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.book-cover { width:100%; aspect-ratio: 2/3; object-fit:contain; border-radius:10px; }
+.cover-trim .book-cover { object-fit:cover; }
+.cover-large { padding:0; overflow:hidden; }
+.cover-large .book-card-title, .cover-large .book-card-meta { display:none; }
+.cover-caption { position:relative; overflow:hidden; padding:0; }
+.cover-caption .book-card-title {
+  position:absolute; inset:auto 0 0; padding:36px 14px 14px;
+  background:linear-gradient(transparent,#000d); color:white;
+}
+.cover-caption .book-card-meta { display:none; }
+.book-card.list .book-cover { width:88px; }
+.book-card.list:has(.book-cover) { flex-direction:row; align-items:center; }
+.book-card.list.cover-large .book-cover { margin:auto; }

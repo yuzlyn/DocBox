@@ -1,0 +1,574 @@
+/*
+ * 設定頁的樣式。
+ *
+ * 只補 `components.css` 沒有的東西：總覽頁的欄位容器、色票、統計開關列、
+ * 字型列、底紙色塊。M3 原語（`.segmented-*`、`.m3-radio-row`、`.m3-switch`、
+ * `.m3-topbar`、`.m3-dialog`）一律不覆寫 —— 覆寫會讓設定頁跟其他頁走鐘。
+ *
+ * 顏色只准用 `--md-*`：主題系統會在執行時把這些變數換掉，任何寫死的色碼
+ * 都會在深色模式或多語言主題下壞掉。
+ */
+
+/* ------------------------------------------------------------ 頁面骨架 */
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+
+.settings-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-200);
+  /* 底部多留一段，最後一列才不會貼在安全區邊緣上點不到。 */
+  padding-bottom: calc(var(--sp-400) + env(safe-area-inset-bottom, 0px));
+}
+
+/*
+ * 總覽與所有子頁共用的欄容器。
+ *
+ * 只有一種節奏：區塊之間 `--rhythm-section`（32）。之前總覽頁是 32、
+ * 子頁面卻是 8／32 混用（`settings-section` 自己的 gap 吃掉了 8/16），
+ * 所以「同一個 App 的兩頁」看起來寬窄不一。
+ */
+.settings-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+}
+
+/* 一組「分段列表 + 額外的單選區」；統計頁也用它包兩段列表。 */
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-section);
+}
+
+/*
+ * 群組內的子區塊（例如「資料夾」那組底下的「啟動頁」）。
+ *
+ * `gap` 必須是 `--rhythm-section` 而不是 `--rhythm-inline`：子區塊
+ * 自己是「標題 + 一組列」，它與上面的群組是**並列**關係，不是
+ * 「標題的補充說明」。用 8px 會讓兩個群組擠在一起，看起來像一坨。
+ */
+.settings-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-label);
+}
+
+.settings-group-title {
+  color: var(--md-primary);
+  padding-inline-start: var(--sp-200);
+}
+
+/* 沒有 `.segmented-items` 外框時的單選清單（子頁面、統計頁共用）。 */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--list-row-gap);
+}
+
+.settings-list-padded {
+  padding-block: var(--sp-50);
+}
+
+/* ------------------------------------------------------------ 子頁面段落 */
+
+/*
+ * 子頁面的一組設定。
+ *
+ * `gap` 與 `.segmented-group` 對齊：標題與列之間只有 `--rhythm-label`，
+ * 列與列之間是 `--list-row-gap`。原本這裡的 body 是 `sp-100`（8px），
+ * 於是子頁面的列間距 8px、總覽頁 2px——切頁時群組的「密度」會變。
+ */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-label);
+}
+
+.settings-section-title {
+  color: var(--md-primary);
+  padding-inline-start: var(--sp-200);
+}
+
+/*
+ * 段落內容：清單、標籤、說明文字都可能並排出現。
+ *
+ * `gap` 用 `--rhythm-inline`（8px）而不是列的 `--list-row-gap`（2px）：
+ * 這裡放的是**不同種類**的東西（一組列、一行標籤、一段說明），
+ * 2px 會讓「Position」這種小標題看起來像上一組清單的一列。
+ * 真正的接縫 2px 由清單自己（`.settings-list` / `.segmented-items`）負責。
+ */
+.settings-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-inline);
+}
+
+/*
+ * 防呆：列若直接放在 body 裡，接縫仍要是 2px。
+ *
+ * 正常寫法是包進 `.settings-list`（那裡 gap 就是 `--list-row-gap`）。
+ * 但只要有人漏包，列就會吃到 body 的 8px——實測 theme 頁的
+ * 「卡片圓角」四個選項就是這樣，間距硬是比其他頁大一倍。
+ * 與其只修那一處、等下次再漏，這裡用相鄰選擇器把「直接相鄰的兩列」
+ * 拉回 2px：負 margin 剛好抵掉 body 的 8px 差值。
+ *
+ * 用 `>` 限定直接子元素，所以清單內部的列（gap 已經是 2px）不受影響；
+ * 中間夾了說明文字也不會命中，那本來就該是 8px。
+ */
+.settings-section-body > .m3-radio-row + .m3-radio-row,
+.settings-section-body > .settings-toggle-row + .settings-toggle-row,
+.settings-section-body > .settings-toggle-row + .m3-radio-row,
+.settings-section-body > .m3-radio-row + .settings-toggle-row {
+  margin-block-start: calc(var(--list-row-gap) - var(--rhythm-inline));
+}
+
+
+/* 說明文字：每一段設定的「為什麼」，用次要色才不會跟標題搶注意力。 */
+.settings-note {
+  color: var(--md-on-surface-variant);
+  padding-inline: var(--sp-200);
+  line-height: 1.5;
+}
+
+/* 兩行式單選（語言頁的「跟隨系統」）：標題與說明疊在一起。 */
+.settings-two-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-25);
+}
+
+.settings-two-line .settings-note {
+  padding-inline: 0;
+}
+
+/* ------------------------------------------------------------ 色票 */
+
+.settings-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-200);
+  padding: var(--sp-100) var(--sp-200);
+}
+
+/* 48px 是單指好按、七個又剛好兩排在 360px 寬的手機上塞得下的尺寸。 */
+.settings-swatch {
+  width: var(--sp-600);
+  height: var(--sp-600);
+  border: none;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  transition: transform var(--dur-fast) var(--ease-spatial);
+}
+
+.settings-swatch:hover {
+  transform: scale(1.06);
+}
+
+.settings-swatch:active {
+  transform: scale(0.94);
+}
+
+.settings-swatch:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+/* 勾勾本身不隨色票縮放，靠 `.settings-swatch.selected` 決定要不要出現。 */
+.settings-swatch.selected {
+  cursor: default;
+}
+
+/* ------------------------------------------------------------ 底紙色塊 */
+
+.settings-paper-swatch {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: calc(var(--sp-900) + var(--sp-400));
+  height: calc(var(--sp-900) + var(--sp-100));
+  padding: var(--sp-75);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-md);
+  cursor: pointer;
+  background: var(--md-surface-container-low);
+  transition:
+    border-color var(--dur-fast) var(--ease-effects),
+    transform var(--dur-fast) var(--ease-spatial);
+}
+
+.settings-paper-swatch:hover {
+  transform: translateY(-2px);
+}
+
+.settings-paper-swatch.selected {
+  border-color: var(--md-primary);
+  outline: 2px solid var(--md-primary);
+  outline-offset: -2px;
+  cursor: default;
+}
+
+.settings-paper-label {
+  color: var(--md-on-surface-variant);
+}
+
+/*
+ * 底紙顏色刻意寫死在這裡而不是用 `--md-*`：這八個是「紙」的顏色，使用者
+ * 選的是實際的紙色，深色主題下也該維持紙的樣子。文字色跟著紙走。
+ */
+.settings-paper-swatch[data-paper='rice'] {
+  background: #f3efe4;
+}
+.settings-paper-swatch[data-paper='cream'] {
+  background: #faf1dc;
+}
+.settings-paper-swatch[data-paper='mint'] {
+  background: #e4f2e8;
+}
+.settings-paper-swatch[data-paper='sky'] {
+  background: #e3eef7;
+}
+.settings-paper-swatch[data-paper='rose'] {
+  background: #f7e6ea;
+}
+.settings-paper-swatch[data-paper='graphite'] {
+  background: #3a3a3a;
+}
+.settings-paper-swatch[data-paper='ink'] {
+  background: #1b1b1b;
+}
+
+.settings-paper-swatch[data-paper='graphite'] .settings-paper-label,
+.settings-paper-swatch[data-paper='ink'] .settings-paper-label {
+  color: #e6e1e5;
+}
+
+/* ------------------------------------------------------------ 圖片底紙 */
+
+.settings-image-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-200);
+  padding: var(--sp-100) var(--sp-200);
+}
+
+.settings-image-cell {
+  position: relative;
+  display: flex;
+}
+
+.settings-image-pick {
+  width: var(--sp-900);
+  height: var(--sp-900);
+  padding: 0;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-md);
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--md-surface-container-low);
+}
+
+.settings-image-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.settings-image-cell.selected .settings-image-pick {
+  border-color: var(--md-primary);
+  outline: 2px solid var(--md-primary);
+  outline-offset: -2px;
+}
+
+/* 刪除鈕疊在縮圖右上角，不佔走縮圖本身的空間。 */
+.settings-image-cell > button:last-child {
+  position: absolute;
+  top: calc(-1 * var(--sp-75));
+  inset-inline-end: calc(-1 * var(--sp-75));
+  background: var(--md-surface-container-high);
+  border-radius: 50%;
+}
+
+/* ------------------------------------------------------------ 統計開關列 */
+
+/*
+ * 自訂的「整列可切的開關列」。
+ *
+ * 它和 `.segmented-item`／`.m3-radio-row` 是同一種東西（一列設定），
+ * 所以高度、內距、底色都必須一致；差別只在尾端固定是開關。
+ * 圓角走同一套「群組外大、接縫小」規則，並且用結構選擇器，
+ * 不綁外層類別——之前這裡固定 `--shape-sm`（8px），
+ * 於是同一頁裡出現 8 / 20 / 4 三種圓角。
+ */
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-200);
+  min-height: var(--list-row-height);
+  padding: var(--sp-150) var(--sp-200);
+  background: var(--md-surface-container-low);
+  border-radius: var(--list-inner-radius);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-effects);
+}
+.settings-toggle-row:first-child {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-outer-radius);
+}
+.settings-toggle-row:last-child {
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+.settings-toggle-row:only-child {
+  border-radius: var(--list-outer-radius);
+}
+
+.settings-toggle-row:hover {
+  background-color: var(--md-surface-container);
+}
+
+.settings-toggle-row:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+
+/* 子開關停用時整列變淡 —— 是「現在不能改」而不是「這個選項不存在」，
+   所以留著、變灰，而不是從畫面上拿掉。 */
+.settings-toggle-row.disabled {
+  opacity: 0.38;
+  pointer-events: none;
+  cursor: default;
+}
+
+.settings-toggle-icon {
+  color: var(--md-on-surface-variant);
+  flex: none;
+}
+
+.settings-toggle-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-25);
+}
+
+.settings-toggle-text .settings-note {
+  padding-inline: 0;
+}
+
+.settings-danger-row .settings-toggle-icon,
+.settings-danger-text {
+  color: var(--md-error);
+}
+
+/* ------------------------------------------------------------ 字型 */
+
+/*
+ * 字型清單的一列。
+ *
+ * 與 `.settings-toggle-row` 同一套尺寸與形狀（它就是一列設定），
+ * 只是尾端是操作按鈕而不是開關。原本用 `--shape-sm`（8px）且內距
+ * 不同，所以字型頁的列比設定頁的列矮 4px、圓角少 12px。
+ */
+.settings-font-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-200);
+  min-height: var(--list-row-height);
+  padding: var(--sp-150) var(--sp-200);
+  background: var(--md-surface-container-low);
+  border-radius: var(--list-inner-radius);
+}
+
+/*
+ * 群組首尾要外角。
+ *
+ * `.settings-font-row` 原本只寫了內角 4px，沒有任何外角規則——
+ * 而 `.m3-radio-row` / `.settings-toggle-row` / `.segmented-item`
+ * 三者都有。結果字型清單的每一列都是直角小卡，跟同頁的其他列
+ * 不同形狀。這裡補上，並且同樣只依賴結構、不綁外層類別。
+ */
+.settings-font-row:first-child {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-outer-radius);
+}
+.settings-font-row:last-child {
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+.settings-font-row:only-child {
+  border-radius: var(--list-outer-radius);
+}
+
+.settings-font-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-font-meta {
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+}
+
+.settings-font-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-150);
+  padding: var(--sp-100) var(--sp-200);
+}
+
+.settings-font-actions .settings-note {
+  padding-inline: 0;
+}
+
+/* 原生 file input 不能 display:none —— 那樣在部分瀏覽器上 .click() 會失效；
+   移到畫面外、尺寸歸零最保險。 */
+.settings-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ 雜項 */
+
+.settings-external-icon {
+  color: var(--md-on-surface-variant);
+}
+
+/* 減少動態偏好：關掉裝飾性動畫，但保留狀態變化本身。 */
+@media (prefers-reduced-motion: reduce) {
+  .settings-swatch,
+  .settings-paper-swatch,
+  .settings-toggle-row {
+    transition: none;
+  }
+
+  .settings-swatch:hover,
+  .settings-swatch:active,
+  .settings-paper-swatch:hover {
+    transform: none;
+  }
+}
+
+/* ── 筆記資料夾 ───────────────────────────────────────────────────────
+   檔案清單用等寬的列而不是卡片：這是一份「這裡有什麼」的盤點，
+   卡片會讓每一列都像可以再點進去，但它們只是唯讀的檔名。
+   檔名可能很長（上限 96 字），所以用 ellipsis 而不是換行——
+   換行會讓清單高度不一致，反而更難掃視。
+
+   尺寸對齊 `.settings-toggle-row`：同一頁裡不該出現 44px 與 72px
+   兩種列高，也不該出現 8px 與 28px 兩種外角。 */
+.settings-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--list-row-gap);
+}
+.settings-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-150);
+  min-height: var(--sp-700);
+  padding: var(--sp-100) var(--sp-200);
+  border-radius: var(--list-inner-radius);
+  background: var(--md-surface-container-low);
+}
+.settings-file-list > .settings-file-row:first-child {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-outer-radius);
+}
+.settings-file-list > .settings-file-row:last-child {
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+.settings-file-list > .settings-file-row:only-child {
+  border-radius: var(--list-outer-radius);
+}
+
+.settings-file-row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-file-row > span:first-of-type { flex: 1; }
+.settings-file-size { color: var(--md-on-surface-variant); }
+
+/* ── 名片設定 ─────────────────────────────────────────────────────────
+   名片那四列（頭像／暱稱／信箱／GitHub）沿用統計頁的 `.settings-toggle-row`，
+   只補「關掉時整列仍看得見」與摘要句的排版。Android 的 CardOptionRow 也是
+   這樣：停用時字色變成 onSurfaceVariant、而不是把整列藏起來。 */
+
+/* 沒有個人資料時，主開關那一列要明顯不能按，但不該從畫面上消失：
+   消失會讓使用者找不到入口，也不知道該先去填資料。 */
+.settings-toggle-row.disabled .settings-toggle-text .t-title-medium {
+  color: var(--md-on-surface-variant);
+}
+
+/* 摘要句可能很長（暱稱 · 信箱 · GitHub 串起來），窄螢幕上要能換行，
+   否則會把右邊的開關擠出畫面。
+   掛在 `.settings-card` 底下而不是直接改 `.settings-toggle-text`：
+   統計頁也用同一個列元件，那邊的說明短，不需要這條。 */
+.settings-card .settings-toggle-text .settings-note {
+  overflow-wrap: anywhere;
+}
+
+/* 「位置」這一行是那組單選列的標題，不是一條可以點的選項，
+   所以不加底色、也不吃內距，只跟下面的兩列靠左對齊。 */
+/*
+ * 「位置」這一行是那組單選列的標題，不是一條可以點的選項，
+ * 所以不加底色、也不吃上方內距——它與上面的名片卡是**兩件事**，
+ * 間距交給 `.settings-section-body` 的 `--rhythm-inline`。
+ * 左緣對齊列的內文（padding sp-200），與群組標題同一條軸線。
+ */
+.card-position-label {
+  color: var(--md-on-surface);
+  padding-inline: var(--sp-200);
+}
+
+/* ── 詞庫管理 ─────────────────────────────────────────────────────────
+   「已匯入」清單的每一列右邊是刪除鈕，左邊是書名 + 「分類 · N 條」。
+   下面兩條都掛在 `.settings-dict-list` 底下而不是直接改 `.segmented-item`：
+   那個類別是全域共用元件，改它會連帶動到書庫與說明頁的清單。 */
+
+/* 刪除鈕用 error 色（`.settings-danger-text` 已定義顏色），
+   這裡只把它的圓形背景收斂成跟列同高，免得比列本身還高。 */
+.settings-dict-list .m3-icon-button {
+  width: 36px;
+  height: 36px;
+  margin-inline-end: calc(-1 * var(--sp-50));
+}
+
+/* 詞庫列表的書名可能很長（沒寫 name 時用檔名當書名），截斷而不是換行：
+   換行會讓每一列高度不一致，反而更難掃視。 */
+.settings-dict-list .segmented-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 匯入中：按鈕變灰但不縮小，否則文字從「匯入辭書」換成「匯入中…」時
+   整顆按鈕會跳一下。 */
+.settings-font-actions .m3-button:disabled {
+  opacity: 0.38;
+}

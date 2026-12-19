@@ -1,0 +1,75 @@
+{
+  "name": "文書匣子 DocBox — Markdown 筆記與書籍閱讀器",
+  "short_name": "文書匣子",
+  "description": "離線優先的 Markdown 筆記本與書籍閱讀器，資料全部留在這台裝置上。",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f7fafb",
+  "theme_color": "#f7fafb",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "categories": ["productivity", "books", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/icons/wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "筆記總覽"
+    },
+    {
+      "src": "/icons/narrow.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "筆記總覽"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "新增筆記",
+      "short_name": "新增",
+      "url": "/#/",
+      "description": "開一條新的空白筆記",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "書櫃",
+      "short_name": "書櫃",
+      "url": "/#/library",
+      "description": "打開已匯入的書籍",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "prefer_related_applications": false
+}

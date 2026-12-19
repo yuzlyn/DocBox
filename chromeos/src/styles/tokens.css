@@ -1,0 +1,535 @@
+/**
+ * 設計代幣與全域樣式。
+ *
+ * 這一層刻意只放「Android 版也有同樣定義」的東西：間距、圓角、字階、動畫時長。
+ * 每個值都能在 `ui/theme/*.kt` 找到對應行，改動時兩邊要一起改，否則
+ * 「功能和 ui 要一致」這句話就破了。
+ *
+ * 顏色**不在這裡**。顏色由 Material Dynamic Colors 依種子色算出來，
+ * 執行時以 CSS 變數（`--md-primary` 等）注入 `<html>`，跟 App 的
+ * `ColorScheme` 一樣是執行期產物而不是靜態表。
+ */
+
+/*
+ * 圖示字型 —— 這是整包最大的一個檔案，所以做了子集化。
+ *
+ * 完整的可變字型（wght 100–700、opsz 20–48、FILL 0–1）是 5.2 MB，
+ * 但這個 App 只用到 59 個 symbol（由 `tools/build-icons.mjs` 從原始碼
+ * 掃出來，不是手動列的）。砍成 59 個之後是 17.9 KB —— 296 倍。
+ *
+ * 代價：**新增圖示時必須重跑 `npm run icons`**，否則新圖示會顯示成
+ * 文字（font 沒有那個 ligature）。這是刻意選的取捨：
+ * 一個 5.2 MB 的字型換來「永遠不會忘記」，對手機流量來說不值得。
+ *
+ * 只保留 weight 400（不是可變字型），因為設計上只用到 400 與 FILL 切換。
+ * `font-display: block` 而不是 swap：圖示用文字回退會顯示成
+ * 「menu_book」這種字串，比空白更難看。
+ */
+@font-face {
+  font-family: 'Material Symbols Rounded';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('/fonts/material-symbols-rounded.woff2') format('woff2');
+}
+
+:root {
+  /* 間距：Space.sN = N/100 × 8dp，與 ui/theme/Spacing.kt 同源 */
+  --sp-0: 0px;
+  --sp-25: 2px;
+  --sp-50: 4px;
+  --sp-75: 6px;
+  --sp-100: 8px;
+  --sp-125: 10px;
+  --sp-150: 12px;
+  --sp-175: 14px;
+  --sp-200: 16px;
+  --sp-250: 20px;
+  --sp-300: 24px;
+  --sp-400: 32px;
+  --sp-450: 36px;
+  --sp-500: 40px;
+  --sp-600: 48px;
+  --sp-700: 56px;
+  --sp-800: 64px;
+  --sp-900: 72px;
+
+  /* 圓角：AppShapes */
+  --shape-xs: 4px;
+  --shape-sm: 8px;
+  --shape-md: 16px;
+  --shape-lg: 20px;
+  --shape-xl: 32px;
+  --shape-full: 999px;
+
+  /*
+   * ── 清單容器的形狀（M3 Expressive：外大內小） ──────────────────────
+   *
+   * 一組清單 = 一個外層容器 + 裡面的列。規則只有一條：
+   *
+   *   群組的「外角」大（28）、列與列之間的「內角」小（4）。
+   *
+   * 這正是 M3E 的 shape morph 語彙：容器本身是一張大圓角卡，
+   * 裡面的列彼此貼合、只在交界處露出小圓角，所以整體讀起來是
+   * **一組**，而不是一疊獨立的長方形卡片。
+   *
+   * 為什麼不是每列一張 20px 的獨立卡：在 720px 寬的內容欄裡，
+   * 一列 72px 高、720px 寬、四角 20px，比例是 10:1，
+   * 那就是「長方形」——使用者說的就是這個。外 28／內 4 讓
+   * 圓角差異 >2 倍，形狀才會被讀成「容器」而不是「卡片」。
+   *
+   * APK 用的是 outer 20／inner 4。這裡放大 outer 到 28 是因為
+   * web 的內容欄更寬（720 對比手機的 ≤600），同一個 20px 在
+   * 更寬的盒子裡看起來更方。內角維持 4 不變——它是「接縫」，
+   * 放大反而會讓列與列之間裂開。
+   */
+  --list-outer-radius: 28px;
+  --list-inner-radius: 4px;
+
+  /*
+   * ── 列高與接縫：為什麼是 78 + 2，而不是 72 + 2 ────────────────────
+   *
+   * 症狀：同一組清單裡，某些相鄰的列之間看起來比別的窄。
+   * 只在部分機器出現，換縮放、重開 PWA 後「變窄的那幾對」還會換位置。
+   *
+   * 根因不在 CSS 的值，而在物理像素的取整：
+   *
+   *   節距 = 列高 + 接縫（原本 72 + 2 = 74 CSS px）
+   *   DPR 1.6  →  74 × 1.6 = 118.4 物理 px
+   *   DPR 1.25 →  74 × 1.25 = 92.5 物理 px
+   *
+   * 節距不是整數，瀏覽器只能把每條邊界各自四捨五入，誤差逐列累積，
+   * 於是接縫一條佔 3 個物理像素、下一條佔 4 個。
+   *
+   * 關鍵在於：**只有當節距是整數個物理像素時，每條接縫的相位才會
+   * 完全相同**，抗鋸齒結果才會一致。而節距要對所有常見縮放都是整數，
+   * 它必須是 20 的倍數（因為 0.05 倍的 DPR 對應分母 20）：
+   *
+   *   80 × 1.0  = 80       80 × 1.25 = 100      80 × 1.6 = 128
+   *   80 × 1.05 = 84       80 × 1.375= 110      80 × 1.75= 140
+   *   80 × 1.1  = 88       80 × 1.5  = 120      80 × 2.25= 180
+   *
+   * 全部整除。實測 DPR 1 / 1.05 / 1.1 / 1.2 / 1.25 / 1.3 / 1.375 /
+   * 1.5 / 1.6 / 1.75 / 1.8 / 2 / 2.25 / 2.5 / 3 共 15 種縮放下，
+   * 每一組的接縫厚度全部一致。
+   *
+   * 所以列高從 72 改成 **78**（節距 78 + 2 = 80），接縫維持 2px 不變。
+   * 78 比 APK 的 72 高 6px —— 這是「接縫在任何縮放下都一樣寬」的
+   * 代價。72 / 73 / 75 / 79 等值都試過，節距不是 20 的倍數，
+   * 一定會在某些 DPR 上失效。
+   */
+  --list-row-height: 78px;
+  --list-row-gap: 2px;
+
+  /*
+   * ── 垂直節奏 ────────────────────────────────────────────────────────
+   *
+   * 只有兩級，全站共用：
+   *   --rhythm-section  區塊與區塊之間（標題 + 一組列算一個區塊）
+   *   --rhythm-inline   區塊內的說明文字、色票、按鈕列
+   *
+   * 之前是 16 / 24 / 32 / 33 / 45 / 46 / 48 七種混用，大多不是
+   * 設計決定，而是「某個容器順手寫了自己的 gap」。收斂成兩級之後，
+   * 換頁時內容不會忽寬忽窄。
+   *
+   * 32 對齊 APK 的 Space.s400（SettingsScreen/HelpScreen/StatsSettingsScreen
+   * 的 verticalArrangement 都是 s400）。
+   */
+  --rhythm-section: var(--sp-400);
+  --rhythm-inline: var(--sp-100);
+  /* 區塊標題與它底下那組列的距離：APK 是 Space.s100。 */
+  --rhythm-label: var(--sp-100);
+
+  /* 動效：MotionScheme.expressive() 的等效值 */
+  --ease-spatial: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spatial-fast: cubic-bezier(0.27, 1.06, 0.18, 1);
+  --ease-effects: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-medium: 300ms;
+  --dur-expressive: 450ms;
+
+  /* 字族：Android 用 system-ui；這裡對齊 Noto Sans TC 後備鏈 */
+  --font-body: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* 安全區 */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* 使用者自訂字型（字型設定頁注入），預設繼承 */
+  --note-font: inherit;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: var(--font-body);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#root {
+  height: 100%;
+  isolation: isolate;
+}
+
+/* ------------------------------------------------------------ 圖示 */
+
+.mi {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  flex: none;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+.mi.filled {
+  /*
+   * `.filled` 目前沒有任何地方在用，而且子集字型只帶 400 一個字重，
+   * 沒有 FILL 軸可調。保留規則本身（未來要換回可變字型時不必重找），
+   * 但加註說明它現在不會生效。
+   */
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+.mi.s20 { font-size: 20px; }
+.mi.s18 { font-size: 18px; }
+.mi.s16 { font-size: 16px; }
+
+/* ------------------------------------------------------------ 字階 */
+
+/* Typography：與 ui/theme/Type.kt 的 15 個 M3 樣式逐一對應 */
+.t-display-large { font-size: 57px; line-height: 64px; letter-spacing: -0.5px; font-weight: 400; }
+.t-display-medium { font-size: 45px; line-height: 52px; letter-spacing: -0.25px; font-weight: 400; }
+.t-display-small { font-size: 36px; line-height: 44px; letter-spacing: 0; font-weight: 400; }
+.t-headline-large { font-size: 32px; line-height: 40px; letter-spacing: 0; font-weight: 700; }
+.t-headline-medium { font-size: 28px; line-height: 36px; letter-spacing: 0; font-weight: 600; }
+.t-headline-small { font-size: 24px; line-height: 32px; letter-spacing: 0; font-weight: 600; }
+.t-title-large { font-size: 22px; line-height: 28px; letter-spacing: 0; font-weight: 600; }
+.t-title-medium { font-size: 16px; line-height: 24px; letter-spacing: 0.15px; font-weight: 500; }
+.t-title-small { font-size: 14px; line-height: 20px; letter-spacing: 0.1px; font-weight: 500; }
+.t-body-large { font-size: 16px; line-height: 24px; letter-spacing: 0.5px; font-weight: 400; }
+.t-body-medium { font-size: 14px; line-height: 20px; letter-spacing: 0.25px; font-weight: 400; }
+.t-body-small { font-size: 12px; line-height: 16px; letter-spacing: 0.4px; font-weight: 400; }
+.t-label-large { font-size: 14px; line-height: 20px; letter-spacing: 0.1px; font-weight: 500; }
+.t-label-medium { font-size: 12px; line-height: 16px; letter-spacing: 0.5px; font-weight: 500; }
+.t-label-small { font-size: 11px; line-height: 16px; letter-spacing: 0.5px; font-weight: 500; }
+
+/* 中文沒有字重時不要假粗體；上面已用 system-ui 的 400/500/600/700 */
+
+/* ------------------------------------------------------------ 通用 */
+
+button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  outline: none;
+}
+
+a {
+  color: var(--md-primary);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--md-on-surface) 18%, transparent);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 30%, transparent);
+  background-clip: padding-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--md-primary) 32%, transparent);
+}
+
+/* 螢幕報讀器 / 無障礙 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------ 顏色工具 */
+
+.bg-surface { background: var(--md-surface); }
+.bg-surface-low { background: var(--md-surface-container-low); }
+.bg-surface-high { background: var(--md-surface-container-high); }
+.fg-primary { color: var(--md-primary); }
+.fg-variant { color: var(--md-on-surface-variant); }
+
+/* ------------------------------------------------------------ 文字省略 */
+
+.ellipsis-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.ellipsis-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ellipsis-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ------------------------------------------------------------ 漣漪 */
+
+/*
+ * Compose 的 ripple 在 Android 上是「按下即出現、放開淡出」的圓形擴散。
+ * 這裡用一個 ::after 疊層做等效效果，由元件的 press 狀態驅動。
+ * 刻意不用 CSS transition 的 scale 起始點——那會在快速點擊時留下殘影。
+ */
+.ripple {
+  position: relative;
+  overflow: hidden;
+}
+.ripple > .ripple-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--rx, 50%) var(--ry, 50%),
+    color-mix(in srgb, var(--md-on-surface) 12%, transparent) 0%,
+    transparent 65%
+  );
+  transition: opacity var(--dur-fast) var(--ease-effects);
+}
+.ripple:active > .ripple-host {
+  opacity: 1;
+  transition-duration: 40ms;
+}
+
+/* ------------------------------------------------------------ 行數裁切 */
+
+/*
+ * 用 `-webkit-line-clamp` 而不是 `max-height`。
+ * max-height 會在行高中間切斷，露出半個字的底部；
+ * clamp 會讓瀏覽器自己找行尾，最後一行還自動補省略號。
+ */
+.clamp-1,
+.clamp-2,
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clamp-1 {
+  -webkit-line-clamp: 1;
+}
+.clamp-2 {
+  -webkit-line-clamp: 2;
+}
+.clamp-3 {
+  -webkit-line-clamp: 3;
+}
+
+/* 減少動效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── M3 Expressive 動效 ────────────────────────────────────────────────
+   Android 版用的是 `MotionScheme.expressive()`，它的彈性曲線是
+   cubic-bezier(0.42, 1.67, 0.21, 0.90)（overshoot 1.67）。
+   標準的 `ease-out` 是單調的，按下去不會「彈」，這正是
+   「動畫少了很多」體感的主要來源之一：不是缺 keyframe，
+   是每個轉場都太乖。
+   下面這組曲線直接對齊 M3 Expressive 的空間／效果兩套 spec。 */
+:root {
+  --motion-expressive-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --motion-expressive-effects: cubic-bezier(0.31, 0.94, 0.34, 1);
+  --motion-spatial-fast: cubic-bezier(0.27, 1.06, 0.18, 1);
+  --motion-spatial-default: cubic-bezier(0.2, 0, 0, 1);
+  --motion-dur-xs: 100ms;
+  --motion-dur-s: 150ms;
+  --motion-dur-m: 250ms;
+  --motion-dur-l: 350ms;
+  --motion-dur-xl: 500ms;
+}
+
+/* 卡片按下的彈性回饋：Android 用 `animateFloatAsState(0.94f)` +
+   spring(dampingRatio=0.6)，web 用同一條 overshoot 曲線近似。 */
+.note-card {
+  transition:
+    transform var(--motion-dur-s) var(--motion-spatial-fast),
+    background-color var(--motion-dur-m) var(--motion-expressive-effects),
+    border-radius var(--motion-dur-m) var(--motion-spatial-default);
+  will-change: transform;
+}
+.note-card:active { transform: scale(0.94); }
+.note-card.selected { background: var(--md-secondary-container); }
+
+/* 側欄項目：Android 的 NavigationRail 選中時有 300ms 的
+   容器色轉場 + 圖示 fill 切換。純 CSS 就夠，不需要 JS。 */
+.sidebar-entry {
+  transition:
+    background-color var(--motion-dur-m) var(--motion-expressive-effects),
+    color var(--motion-dur-s) var(--motion-spatial-default),
+    padding-inline-start var(--motion-dur-m) var(--motion-spatial-fast);
+}
+.sidebar-entry .mi {
+  transition: font-variation-settings var(--motion-dur-s) var(--motion-spatial-default);
+}
+
+/* 版面切換（masonry ⇄ list）：Android 用
+   fadeIn + scaleIn(0.985 expanded / 0.96 phone) togetherWith fadeOut + scaleOut。
+   CSS 只能對「進場」做，出場要靠 React 的 key 切換觸發重新掛載。 */
+@keyframes layout-in {
+  from { opacity: 0; transform: scale(0.985); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.layout-switching { animation: layout-in var(--motion-dur-m) var(--motion-expressive-effects); }
+
+/* 對話框與面板：M3 的 container transform 起點是「從觸發元件長出來」，
+   web 端用 scale + translateY 近似（真實的 container transform 需要
+   量測來源元素的 rect，成本高於收益）。 */
+@keyframes dialog-in-expressive {
+  from { opacity: 0; transform: scale(0.9) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes sheet-in-expressive {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* FAB 展開：Android 的每一列有 delay(order * 34ms)，
+   這裡用 CSS 變數 --fab-index 由 React 傳入。 */
+@keyframes fab-item-in-expressive {
+  from { opacity: 0; transform: translateY(12px) scale(0.9); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fab-menu-item {
+  animation: fab-item-in-expressive var(--motion-dur-m) var(--motion-expressive-spatial) both;
+  animation-delay: calc(var(--fab-index, 0) * 34ms);
+}
+
+/* 頁面轉場：Android 每個目的地之間是 fade-through（舊頁淡出 30%，
+   新頁淡入並上移 8dp）。React Router 換頁時掛在容器上。 */
+@keyframes page-fade-through {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.page-enter { animation: page-fade-through var(--motion-dur-m) var(--motion-expressive-effects); }
+
+/* 開關：Android 的 Switch 有 thumb 拖尾與軌道變色。 */
+.switch-track, .switch-thumb {
+  transition:
+    background-color var(--motion-dur-m) var(--motion-expressive-effects),
+    transform var(--motion-dur-m) var(--motion-expressive-spatial);
+}
+
+/* 編輯器儲存提示：Android 用 Crossfade，這裡用 opacity + translateY。 */
+@keyframes hint-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 減少動態偏好：不是「關掉一切」，而是把位移與縮放拿掉、只留淡入淡出。
+   完全關閉會讓使用者失去「東西跑到哪裡去了」的方向感。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .note-card:active { transform: none; }
+}
+
+/* 路由轉場容器：撐滿父層，否則 flex 子項會依內容高度縮水。 */
+.app-shell-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .with-sidebar .app-shell-page:is([data-path="/note"],[data-path="/reader"]) {
+    animation: pane-in 220ms cubic-bezier(.2,0,0,1);
+  }
+  .settings-page :is(.segmented-item,.m3-radio-row) {
+    transition: scale 125ms, background-color 125ms;
+  }
+  .settings-page :is(.segmented-item,.m3-radio-row):active {
+    scale: .982;
+    background: var(--md-surface-container-highest);
+  }
+}
+@keyframes pane-in {
+  from { transform: translateX(12%); opacity: .2; }
+}
+.app-shell-content { contain: layout; }

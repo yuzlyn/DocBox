@@ -1,0 +1,830 @@
+/**
+ * 首頁樣式。
+ *
+ * 版面規則全部對應 `ui/screen/MainScreen.kt`：
+ * 頂欄 56px + 8px 間距、瀑布流左右 12px、卡片間距 8px、
+ * FAB 84px 且離邊 16px、底部留 132px 給導覽列。
+ *
+ * 這裡刻意不用 CSS Grid 的 `gap` 來排瀑布流——瀑布流要靠 JS 分桶
+ * （見 `NoteGrid`），CSS 的 column 排版會把閱讀順序打亂成由上而下、
+ * 再從第二欄接續，使用者按 Tab 會跳到畫面外。
+ */
+
+.home-root {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  background: var(--md-surface);
+}
+
+.home-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------ 外殼 */
+
+/* 側欄 + 內容。外殼自己不做捲動，讓每個畫面管自己的捲動容器，
+   這跟 Compose 每個 LazyColumn 各自捲動是同一個模型。 */
+.app-shell {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+.app-shell-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell-content > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------ 側邊欄 */
+
+/* 只在「寬 ≥ 840 且橫向」出現。這兩個條件缺一不可：
+   只看寬度會讓 1024dp 的直向平板少掉 256px；只看橫向會讓橫放手機剩不到 600px。 */
+.app-sidebar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 12px;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  background: var(--md-surface-container);
+  border-right: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
+  overflow: hidden;
+}
+
+.sidebar-brand {
+  padding: 0 8px 12px;
+  color: var(--md-on-surface);
+}
+
+.sidebar-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 4px 12px;
+}
+
+.sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sidebar-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-spatial),
+    color var(--dur-fast) var(--ease-spatial);
+}
+
+.sidebar-entry:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+/* 選中列是這一欄唯一有狀態的顏色。搜尋、排版、排序、設定都不帶色，
+   否則整條欄會有四五個東西同時在喊「選我」。 */
+.sidebar-entry.active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.sidebar-entry.small {
+  min-height: 40px;
+  padding-left: 40px;
+}
+
+.sidebar-entry-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-profile-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 4px;
+}
+
+.sidebar-hint {
+  padding: 4px 12px 8px 40px;
+  color: var(--md-on-surface-variant);
+  opacity: 0.7;
+}
+
+.sidebar-divider {
+  height: 1px;
+  margin: 8px 12px;
+  background: var(--md-outline-variant);
+  opacity: 0.6;
+}
+
+.sidebar-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sidebar-profile:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.sidebar-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--shape-full);
+  overflow: hidden;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.sidebar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ------------------------------------------------------------ 頂欄 */
+
+/* 頂欄是覆蓋層，不是文件流的一塊。
+   內容區用 `--top-inset` 跟著它移動，這樣它收起時內容會貼上去，
+   而不是留下一條白（Scaffold 的靜態 innerPadding 就是會留白）。 */
+.home-topbar {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 8px;
+  padding-top: env(safe-area-inset-top, 0px);
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  background: var(--md-surface);
+  transition: transform var(--dur-medium) var(--ease-spatial), opacity var(--dur-medium) linear;
+}
+
+.home-topbar.collapsed {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 搜尋藥丸：56px 高的一整塊可點區域，右邊三個圖示是「就在牌子裡」的動作。
+   圖示間距 16px 而不是 8px——M3 的觸控目標 48px，8px 間距會讓兩顆互相吃掉。 */
+.search-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 4px 0 20px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  cursor: text;
+  text-align: left;
+}
+
+.search-pill:hover {
+  background: var(--md-surface-container);
+}
+
+.search-pill-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.search-pill-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.topbar-avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border: 0;
+  border-radius: var(--shape-full);
+  overflow: hidden;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  cursor: pointer;
+}
+
+.topbar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ------------------------------------------------------------ 多選列 */
+
+/* 64px 高，比一般頂欄高一階：多選是「進行中的動作」，值得多一點份量。 */
+.selection-bar {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 64px;
+  padding: 0 8px;
+  background: var(--md-surface);
+}
+
+.selection-count {
+  flex: 1;
+  min-width: 0;
+  color: var(--md-on-surface);
+}
+
+/* ------------------------------------------------------------ 內容區 */
+
+/* 捲動容器。頂欄是覆蓋層，所以內容的 padding-top 要自己算，
+   否則第一張卡片會被蓋住。 */
+.home-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 12px 0;
+}
+
+/* 瀑布流：外層用 flex 直欄，欄內用 flex 直排。
+   左右 12px 由容器給，欄與欄之間 8px。 */
+.masonry {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.masonry-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 清單：單欄或雙欄（≥500px 時兩欄，這是 Android 版的規則）。 */
+.list-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list-grid.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+
+/* 底部留白：FAB 84px + 邊距 16px + 一點呼吸空間。
+   不留的話最後一張卡永遠被 FAB 蓋住，而 FAB 是浮動的，捲不到它下面。 */
+.home-content::after {
+  content: '';
+  display: block;
+  height: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ------------------------------------------------------------ 卡片 */
+
+.note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--card-radius, 16px);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  cursor: pointer;
+  text-align: left;
+  /* 選中與否用容器色表達，不加邊框：邊框會在瀑布流裡變成一格一格的噪音。 */
+  transition: background var(--dur-fast) var(--ease-spatial), transform var(--dur-fast) var(--ease-spatial);
+  will-change: transform;
+}
+
+.note-card:hover {
+  background: var(--md-surface-container);
+}
+
+.note-card.selected {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* 卡片被按住時縮小。140ms 的延遲在按壓手感那支 hook 裡，
+   這裡只負責縮放本身——沒有 transition，靠 pointer 事件直接切 class 才會跟手。 */
+.note-card.pressed {
+  transform: scale(0.94);
+}
+
+.note-card-tag {
+  color: var(--md-on-surface-variant);
+  opacity: 0.9;
+}
+
+.note-card-title {
+  color: inherit;
+  word-break: break-word;
+}
+
+.note-card-excerpt {
+  color: var(--md-on-surface-variant);
+  opacity: 0.9;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.note-card.selected .note-card-excerpt,
+.note-card.selected .note-card-tag,
+.note-card.selected .note-card-date {
+  color: var(--md-on-secondary-container);
+}
+
+.note-card-date {
+  color: var(--md-on-surface-variant);
+  opacity: 0.7;
+}
+
+/* 格式徽章浮在標題最後一行的結尾。
+   做成獨立一行會在 168px 寬的卡片上吃掉整整一行標題——
+   那個寬度一行只放得下 6 個字。所以跟文字同流，靠 float 讓它貼在右上。 */
+.note-card-badge {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: var(--shape-full);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.5px;
+}
+
+.note-card-badge .mi {
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------ 筆記本卡片 */
+
+.notebook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--card-radius, 16px);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.notebook-card:hover {
+  background: var(--md-surface-container);
+}
+
+.notebook-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-primary);
+}
+
+/* ------------------------------------------------------------ 空狀態 */
+
+.empty {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+
+/* 72px 的圓角方塊：Material Shaped 的 Cookie9Sided 在網頁上沒有對應形狀，
+   用超橢圓（32px 圓角）近似，遠看是同一種「被捏過的圓」。 */
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 32px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.empty-title {
+  color: var(--md-on-surface);
+}
+
+.empty-hint {
+  max-width: 320px;
+}
+
+/* ------------------------------------------------------------ FAB */
+
+.fab-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: color-mix(in srgb, var(--md-scrim) 32%, transparent);
+  animation: fab-scrim-in var(--dur-fast) linear both;
+}
+
+@keyframes fab-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fab-dock {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* FAB 展開選單：從下往上長出來，最近的那一項先出現。 */
+.fab-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.fab-menu-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 144px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--md-shadow) 24%, transparent);
+  animation: fab-item-in var(--dur-medium) var(--ease-spatial) both;
+}
+
+@keyframes fab-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------ 抽屜 */
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 16px;
+}
+
+.drawer-head {
+  padding: 8px 16px 16px;
+  color: var(--md-on-surface);
+}
+
+.drawer-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drawer-entry:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.drawer-entry.active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.drawer-divider {
+  height: 1px;
+  margin: 8px 16px;
+  background: var(--md-outline-variant);
+  opacity: 0.6;
+}
+
+.drawer-section-title {
+  padding: 4px 16px 8px;
+  color: var(--md-primary);
+}
+
+.drawer-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------ 排序彈層 */
+
+.sort-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+}
+
+.sort-title {
+  padding: 8px 24px 12px;
+  color: var(--md-on-surface);
+}
+
+.sort-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 24px;
+  border: 0;
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sort-row:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+/* ------------------------------------------------------------ 新筆記對話框 */
+
+.new-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: min(360px, 78vw);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  color: var(--md-on-surface-variant);
+}
+
+.field input {
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--shape-sm);
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.field input:focus {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag-chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tag-chip.selected {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border-color: transparent;
+}
+
+/* ------------------------------------------------------------ 搜尋頁 */
+
+.search-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--md-surface);
+}
+
+/* ------------------------------------------------------------ 首頁雜項 */
+
+/* 筆記本清單沿用瀑布流容器，但卡片高度一致，不需要分桶。 */
+.notebook-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notebook-grid > * {
+  flex: 1 1 168px;
+  min-width: 168px;
+}
+
+.notebook-count {
+  color: var(--md-on-surface-variant);
+  opacity: 0.8;
+}
+
+/* 「新增分類」這種純文字的動作鈕。用 text button 而不是連結：
+   連結會拿到瀏覽器的預設底線與色，還要一條條覆蓋。 */
+.link-button {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-primary);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+}
+
+/* 標籤列與標籤片。 */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.chip.selected {
+  border-color: transparent;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* 對話框裡的單行輸入。 */
+.text-field {
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--shape-sm);
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+}
+
+.text-field:focus {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.text-field::placeholder {
+  color: var(--md-on-surface-variant);
+  opacity: 0.7;
+}
+
+/* 彈層裡的直排清單。 */
+.sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 8px 16px;
+}

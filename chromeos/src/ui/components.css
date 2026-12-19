@@ -1,0 +1,645 @@
+/* M3 元件樣式。元件結構在 components.tsx，這裡只管外觀。 */
+
+/* ------------------------------------------------------------ 按鈕 */
+
+/*
+ * M3 按鈕：視覺高度 40dp，觸控高度要有 48dp。
+ * 同樣用 ::before 撐命中區，不改盒子高度——否則整排按鈕會把版面推高。
+ */
+.m3-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-100);
+  height: 40px;
+  padding: 0 var(--sp-300);
+  border-radius: var(--shape-full);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-effects);
+}
+.m3-button::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+  border-radius: var(--shape-full);
+}
+.m3-button:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+.m3-button.full {
+  width: 100%;
+}
+.m3-button-filled {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.m3-button-filled:hover { background: color-mix(in srgb, var(--md-primary) 88%, var(--md-on-primary)); }
+.m3-button-tonal {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.m3-button-tonal:hover { background: color-mix(in srgb, var(--md-secondary-container) 88%, var(--md-on-secondary-container)); }
+.m3-button-outlined {
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-primary);
+}
+.m3-button-outlined:hover { background: color-mix(in srgb, var(--md-primary) 8%, transparent); }
+.m3-button-text {
+  color: var(--md-primary);
+  padding: 0 var(--sp-200);
+}
+.m3-button-text:hover { background: color-mix(in srgb, var(--md-primary) 8%, transparent); }
+.m3-button-elevated {
+  background: var(--md-surface-container-low);
+  color: var(--md-primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 1px 3px 1px rgb(0 0 0 / 0.08);
+}
+.m3-button:disabled { opacity: 0.38; pointer-events: none; }
+
+/* ------------------------------------------------------------ 圖示鈕 */
+
+/*
+ * M3 圖示按鈕：**視覺 40dp、觸控目標 48dp**。
+ *
+ * 這兩者不是同一個尺寸，之前只做了 40×40 —— 那是視覺直徑，
+ * 不是可點範圍。實測無障礙審查時，所有圖示按鈕都被標成 <44px。
+ *
+ * 做法：盒子維持 40×40（不影響排版，不然工具列會變高），
+ * 用 `::before` 往外撐出 4px 的透明命中區。
+ * 這樣視覺不動、觸控面積變成 48×48。
+ */
+.m3-icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--shape-full);
+  color: var(--md-on-surface-variant);
+  transition: background-color var(--dur-fast) var(--ease-effects);
+  flex: none;
+}
+.m3-icon-button::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: var(--shape-full);
+}
+.m3-icon-button:hover { background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.m3-icon-button:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+.m3-icon-button.tonal {
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.m3-icon-button:disabled { opacity: 0.38; pointer-events: none; }
+
+/* ------------------------------------------------------------ FAB */
+
+.m3-fab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 84px;
+  height: 84px;
+  padding: 0;
+  border-radius: var(--shape-lg);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  box-shadow: none;
+  transition:
+    border-radius var(--dur-medium) var(--ease-spatial),
+    background var(--dur-fast) var(--ease-effects);
+  flex: none;
+}
+.m3-fab:hover { background: color-mix(in srgb, var(--md-primary-container) 92%, var(--md-on-primary-container)); }
+.m3-fab .fab-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px !important;
+  transition: transform var(--dur-medium) var(--ease-spatial);
+}
+.m3-fab.expanded { border-radius: var(--shape-full); }
+.m3-fab.expanded .fab-icon { transform: rotate(45deg); }
+
+/* ------------------------------------------------------------ 頂欄 */
+
+.m3-topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-50);
+  height: calc(var(--sp-700) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) var(--sp-100) 0 var(--sp-100);
+  background: var(--md-surface);
+  flex: none;
+  z-index: 10;
+}
+.topbar-back { margin-inline-end: var(--sp-25); }
+.topbar-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.topbar-title {
+  margin: 0;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-subtitle {
+  color: var(--md-on-surface-variant);
+  margin-top: -2px;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-25);
+  flex: none;
+}
+
+/* ------------------------------------------------------------ 開關 */
+
+/*
+ * M3 開關。
+ *
+ * 這裡修過一個實際症狀：「點一下開關，整個頁面都在動」。
+ * 原因有兩個，都在舊版：
+ *
+ * 1. **thumb 尺寸會變**（16px → 24px，還帶 margin 補償）。
+ *    幾何尺寸一起變會推動周圍排版，在列表裡看起來就是整列在跳。
+ *    M3 的實際行為是：thumb **一直是 24px 直徑**，只是靜止時被遮罩成
+ *    16px 的視覺大小。所以這裡改成固定 24px，用 `scale` 做視覺縮放
+ *    ——transform 不影響排版。
+ *
+ * 2. **`transition: background`**。`background` 是簡寫，含
+ *    background-position / background-size 等，Chrome 會對它做整套
+ *    插值，偶爾出現中間態的重繪閃動。改成只轉 `background-color`。
+ *
+ * 另外 thumb 的位移用 `translateX` 而不是改 `left`：`left` 會觸發
+ * layout，`transform` 走合成層，兩者在列表裡的手感差很多。
+ */
+.m3-switch {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  /* 內容盒 + 2px 邊框 = 56×36 的視覺尺寸，與 M3 spec 一致。 */
+  box-sizing: border-box;
+  border-radius: var(--shape-full);
+  background-color: var(--md-surface-container-highest);
+  border: 2px solid var(--md-outline);
+  flex: none;
+  padding: 0;
+  cursor: pointer;
+  /* 只轉顏色，不轉 background 簡寫。 */
+  transition:
+    background-color 120ms var(--ease-effects),
+    border-color 120ms var(--ease-effects);
+  /* 不要讓 Safari 的按鈕樣式覆蓋。 */
+  -webkit-appearance: none;
+  appearance: none;
+}
+/*
+ * 觸控目標：視覺 52×32，但可點範圍要 48 高。
+ * 用 ::before 往外撐 8px 上下，不影響排版（不然每一列會變高）。
+ */
+.m3-switch::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: var(--shape-full);
+}
+.m3-switch:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 3px;
+}
+
+.m3-switch .switch-thumb {
+  position: absolute;
+  /* 置中：32 高 - 4 邊框 = 28 內容高，thumb 24 → offset 2。 */
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--shape-full);
+  background-color: var(--md-outline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /*
+   * 關鍵：靜止與選中都維持 24px 的盒子，只有 scale 在變。
+   * 舊版是把 width 從 16 改成 24，那會重排。
+   */
+  transform: scale(0.6667);
+  transform-origin: center;
+  transition:
+    transform 200ms var(--ease-spatial),
+    background-color 120ms var(--ease-effects);
+  /* 位移交給 transform，不動 left。 */
+  will-change: transform;
+}
+
+.m3-switch.on {
+  background-color: var(--md-primary);
+  border-color: var(--md-primary);
+}
+
+.m3-switch.on .switch-thumb {
+  /*
+   * 52 寬 - 4 邊框 - 24 thumb = 24 的可移動距離。
+   * translateX 走合成層，不會觸發 layout。
+   */
+  transform: translateX(20px) scale(1);
+  background-color: var(--md-on-primary);
+}
+
+/* 按下時 thumb 稍微放大：M3 的 state layer 回饋，同樣只動 transform。 */
+.m3-switch:not(.disabled):active .switch-thumb {
+  transform: scale(0.75);
+}
+.m3-switch.on:not(.disabled):active .switch-thumb {
+  transform: translateX(20px) scale(1.16);
+}
+
+.m3-switch.disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+
+/*
+ * 選中時 thumb 上的勾勾。
+ *
+ * 顏色要用 `on-primary` 而不是 `primary`：thumb 在 on 狀態是實心的
+ * on-primary（白/淺色），勾勾如果也是 primary 會看不出來。
+ */
+/*
+ * 選中時 thumb 上的勾勾。
+ *
+ * 尺寸必須 ≤ thumb 的 24px，否則會被 flex 容器擠歪（曾經用 16px 而
+ * thumb 靜止時是 scale(0.6667)，視覺上勾勾反而比圓大）。
+ * M3 的規格是 16dp 圖示放在 24dp thumb 裡，這裡照做，並用 flex 置中。
+ */
+.switch-check {
+  color: var(--md-primary);
+  fill: var(--md-primary);
+  width: 14px;
+  height: 14px;
+  flex: none;
+  /* SVG 直接繼承 color，不受字型載入影響。 */
+  fill: currentColor;
+  stroke: none;
+}
+/*
+ * 勾勾的顏色。
+ *
+ * on 狀態的 thumb 是實心的 `on-primary`（白），勾勾若也用 on-primary
+ * 就是白畫在白上——完全看不見（這是實測截圖才發現的，
+ * 程式碼看起來完全合理）。
+ * 所以勾勾要用 **primary**，跟 thumb 底色形成對比。
+ */
+.m3-switch.on .switch-check {
+  fill: var(--md-primary);
+}
+/* 未選中時不渲染勾勾，但即使渲染了也要能藏住。 */
+.m3-switch:not(.on) .switch-check {
+  display: none;
+}
+.m3-switch.disabled { opacity: 0.38; pointer-events: none; }
+
+/* ------------------------------------------------------------ 單選列 */
+
+/*
+ * 單選列。
+ *
+ * 它和 `.segmented-item` 在畫面上是同一種東西：一列可選的設定項。
+ * 所以**底色、圓角、內距、最小高度、字級、圖示槽**全部共用同一組值，
+ * 差別只在尾端是箭頭／開關／圓點。
+ *
+ * 形狀走 `--list-outer-radius` ／ `--list-inner-radius`（見 tokens.css）：
+ * 群組最外側的大、列與列之間的接縫小。**用 `:first-child` 這種結構
+ * 選擇器、不綁定外層類別**——原本規則寫成 `.settings-list > :first-child`，
+ * 只要有人在中間多包一層 div 就會靜默失效（「寫作輔助線」那組就是這樣
+ * 首列一直是 4px）。綁結構就不會再有第二種寫法。
+ */
+.m3-radio-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-200);
+  min-height: var(--list-row-height);
+  padding: var(--sp-150) var(--sp-200);
+  background-color: var(--md-surface-container-low);
+  border-radius: var(--list-inner-radius);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-effects);
+}
+.m3-radio-row:first-child {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-outer-radius);
+}
+.m3-radio-row:last-child {
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+.m3-radio-row:only-child {
+  border-radius: var(--list-outer-radius);
+}
+.m3-radio-row.selected {
+  cursor: default;
+}
+.m3-radio-row:hover { background-color: color-mix(in srgb, var(--md-on-surface) 5%, var(--md-surface-container-low)); }
+.m3-radio-row.disabled { opacity: 0.38; pointer-events: none; }
+.radio-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--md-on-surface);
+}
+.m3-radio-row.selected .radio-label { font-weight: 600; }
+
+/* ------------------------------------------------------------ 分段列表 */
+
+/*
+ * 群組＝標題 + 一組貼合的列。
+ *
+ * `gap` 只有 8px（`--rhythm-label`）：標題是這一組的「名字」，不是
+ * 另一個區塊，拉開會讓它讀起來像上一個區塊的尾巴。
+ */
+.segmented-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-label);
+}
+.segmented-title {
+  color: var(--md-primary);
+  /*
+   * 與列的內容左緣對齊：列的 padding-inline 是 sp-200，
+   * 標題也要相同內距，否則標題比內文突出 16px（實測）。
+   */
+  padding-inline-start: var(--sp-200);
+}
+.segmented-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--list-row-gap);
+}
+.segmented-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-200);
+  min-height: var(--list-row-height);
+  padding: var(--sp-150) var(--sp-200);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  transition: background-color var(--dur-fast) var(--ease-effects);
+}
+.segmented-item[data-pos='only'] { border-radius: var(--list-outer-radius); }
+.segmented-item[data-pos='first'] {
+  border-start-start-radius: var(--list-outer-radius);
+  border-start-end-radius: var(--list-outer-radius);
+  border-end-start-radius: var(--list-inner-radius);
+  border-end-end-radius: var(--list-inner-radius);
+}
+.segmented-item[data-pos='last'] {
+  border-start-start-radius: var(--list-inner-radius);
+  border-start-end-radius: var(--list-inner-radius);
+  border-end-start-radius: var(--list-outer-radius);
+  border-end-end-radius: var(--list-outer-radius);
+}
+.segmented-item[data-pos='middle'] { border-radius: var(--list-inner-radius); }
+
+.segmented-item.clickable { cursor: pointer; }
+.segmented-item.clickable:hover { background: var(--md-surface-container); }
+.segmented-item.disabled { opacity: 0.38; pointer-events: none; }
+.segmented-icon { color: var(--md-on-surface-variant); flex: none; }
+.segmented-text { flex: 1; min-width: 0; }
+/* 圖示槽：固定 24px，沒有圖示時也不塌陷，保證文字左緣成一條線。 */
+.segmented-icon-slot {
+  /* 20px：與 .segmented-item 的 Icon size 一致。 */
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-on-surface-variant);
+}
+.m3-radio-row .segmented-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+/*
+ * 4px 偏移：`.segmented-item` 的圖示是 24px 但用 `size={24}` 的 Icon，
+ * 而 radio-row 的圖示槽也是 24px——差別在 gap。
+ * 統一成和 segmented-item 相同的 sp-200，並把槽位對齊到同一條線。
+ */
+.m3-radio-row {
+  gap: var(--sp-200);
+}
+.m3-radio-row .segmented-icon-slot {
+  margin-inline-start: 0;
+}
+.segmented-item-title { color: var(--md-on-surface); }
+.segmented-item-subtitle {
+  color: var(--md-on-surface-variant);
+  margin-top: 2px;
+}
+.segmented-chevron { color: var(--md-on-surface-variant); flex: none; }
+
+/* ------------------------------------------------------------ 對話框 */
+
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-300);
+  z-index: 100;
+  animation: fade-in var(--dur-fast) var(--ease-effects);
+}
+.m3-dialog {
+  width: 100%;
+  max-width: 420px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  background: var(--md-surface-container-high);
+  border-radius: var(--shape-xl);
+  padding: var(--sp-300);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  animation: dialog-in var(--dur-medium) var(--ease-spatial);
+}
+.dialog-title {
+  margin: 0 0 var(--sp-200);
+  color: var(--md-on-surface);
+}
+.dialog-body {
+  color: var(--md-on-surface-variant);
+  margin-bottom: var(--sp-300);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-100);
+}
+
+/* ------------------------------------------------------------ 底部彈層 */
+
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.32);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 100;
+  animation: fade-in var(--dur-fast) var(--ease-effects);
+}
+.m3-sheet {
+  width: 100%;
+  max-width: 640px;
+  max-height: 85vh;
+  background: var(--md-surface-container-low);
+  border-start-start-radius: var(--shape-xl);
+  border-start-end-radius: var(--shape-xl);
+  display: flex;
+  flex-direction: column;
+  animation: sheet-in var(--dur-medium) var(--ease-spatial);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.sheet-handle {
+  width: 32px;
+  height: 4px;
+  border-radius: var(--shape-full);
+  background: var(--md-outline-variant);
+  margin: var(--sp-200) auto var(--sp-100);
+  flex: none;
+}
+.sheet-title {
+  padding: var(--sp-100) var(--sp-300) var(--sp-100);
+  color: var(--md-on-surface);
+  flex: none;
+}
+.sheet-body { overflow-y: auto; flex: 1; min-height: 0; }
+
+/* ------------------------------------------------------------ 提示條 */
+
+.snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-200);
+  max-width: min(560px, calc(100vw - 32px));
+  padding: var(--sp-150) var(--sp-200);
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+  border-radius: var(--shape-xs);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+  z-index: 200;
+  animation: snackbar-in var(--dur-medium) var(--ease-spatial);
+}
+.snackbar-text { flex: 1; min-width: 0; }
+.snackbar-action {
+  color: var(--md-inverse-primary);
+  flex: none;
+  padding: var(--sp-50) var(--sp-100);
+  border-radius: var(--shape-xs);
+}
+.snackbar-action:hover { background: rgb(255 255 255 / 0.08); }
+
+/* ------------------------------------------------------------ 佈局小件 */
+
+.constrained {
+  width: 100%;
+  margin-inline: auto;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-100);
+  padding: var(--sp-400);
+  text-align: center;
+  min-height: 200px;
+}
+.empty-title { color: var(--md-on-surface); }
+.empty-hint { color: var(--md-on-surface-variant); }
+
+.spinner {
+  display: inline-block;
+  border: 2px solid color-mix(in srgb, var(--md-primary) 25%, transparent);
+  border-top-color: var(--md-primary);
+  border-radius: var(--shape-full);
+  animation: spin 700ms linear infinite;
+  flex: none;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--shape-full);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  overflow: hidden;
+  flex: none;
+}
+.avatar-img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-initial { font-weight: 600; line-height: 1; }
+
+/* 出現動畫 */
+@keyframes appear-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.appear {
+  animation: appear-in 420ms var(--ease-spatial-fast) both;
+}
+/* 播完就把動畫拿掉：沒有任何殘留的 animation 屬性，
+   之後的 re-render 就不會再觸發一次淡入。 */
+.appear-done {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes snackbar-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(16px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
