@@ -6,7 +6,11 @@ if ! command -v node >/dev/null; then
     if [[ -x "$node" ]]; then export PATH="$(dirname "$node"):$PATH"; fi
   done
 fi
-if [[ ${1:-} != --built ]]; then
+if ! command -v node >/dev/null || ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 20 ? 1 : 0)'; then
+  echo "DocBox requires Node.js 20 or newer. Install Node.js LTS and try again." >&2
+  exit 1
+fi
+if [[ -d src && ${1:-} != --built ]]; then
   npm ci
   npm run build
 fi

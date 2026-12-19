@@ -1,8 +1,20 @@
-# DocBox for ChromeOS
+# DocBox for ChromeOS and Linux
 
-在 Chromebook 的 Linux 終端執行 `docbox`，透過 Garcon 開啟 [文書匣子](http://127.0.0.1:4477/)。如果 Chrome 已開啟舊版，請重新整理。可由 Chrome 網址列安裝為應用程式。
+在 Chromebook 的 Linux 終端執行 `docbox`，透過 Garcon 開啟 [文書匣子](http://127.0.0.1:4477/)。一般 Linux 桌面會開啟預設瀏覽器，建議使用 Chrome 或 Chromium。如果 Chrome 已開啟舊版，請重新整理。可由 Chrome 網址列安裝為應用程式。
 
-## 安裝和更新
+## 安裝發布版
+
+從 [GitHub Releases](https://github.com/yuzlyn/DocBox/releases/latest) 下載 `DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz`。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
+
+```sh
+tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.4-ChromeOS-Linux/install.sh
+~/.local/bin/docbox
+```
+
+若 `~/.local/bin` 在 PATH 中，之後直接輸入 `docbox` 即可。發布版已建置完成，不需要 npm 或 Android SDK。更新時解壓新版並再次執行安裝程式，重新整理原本的分頁。
+
+## 從原始碼安裝
 
 在 `chromeos-port` 分支的專案根目錄執行下列指令。建置需要 Node.js 22.13 以上和 npm，本機驗證使用 Node.js 26。
 

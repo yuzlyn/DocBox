@@ -1,25 +1,40 @@
 # DocBox · 文书匣子
 
-[ChromeOS 版安裝與使用](chromeos/README.md)
-
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
 [![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-DocBox（文书匣子）是一款支持 Android 和 Windows 的 Markdown 笔记本和阅读器。支持横排、直排和 Markdown 预览，笔记以 `.md` 文件保存在本地。
+DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的本地 Markdown 笔记本和电子书阅读器。支持横排、直排、Markdown 预览和本地文件导出。
 
-[English](README.md) · [更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.4) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/SHA256SUMS.txt)
+[English](README.md) · [更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.4%2Bpwa.1) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/SHA256SUMS.txt)
 
 ## 安装
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.4 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-2.4.4.apk) | 打开 APK，按提示选择「更新」。从 2.4.3 或 2.4.4-test.6 升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.8 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-Setup-0.1.8-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.4 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.4 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-2.4.4.apk) | 打开 APK，按提示选择「更新」。从 2.4.3 或 2.4.4-test.6 升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.8 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-Setup-0.1.8-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
 
 Android 版本代码为 223，沿用 2.4.3 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.8-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+
+## ChromeOS 和 Linux
+
+本次新增已构建的 PWA。Android APK 和 Windows 安装程序沿用 2.4.4 发布版原文件。在 ChromeOS 上先启用 Linux 开发环境，并将压缩包复制到「Linux 文件」。安装 Node.js LTS 后，在压缩包所在目录运行以下命令。
+
+```sh
+tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.4-ChromeOS-Linux/install.sh
+~/.local/bin/docbox
+```
+
+如果 PATH 包含 `~/.local/bin`，以后直接输入 `docbox` 即可。ChromeOS 会打开系统 Chrome，Linux 桌面会打开默认浏览器。本地服务监听 `127.0.0.1:4477`。笔记和书籍保存在当前浏览器的用户配置和站点数据中，请保持访问地址一致，清除网站数据前先导出重要笔记。
+
+编辑区会使用整个可用宽度，直排行号随折行和滚动对齐。支持下载 Markdown、TXT、DOCX 和 PNG，也可通过打印另存为 PDF。
+
+[使用说明](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/chromeos/README.md) · [设置截图](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-tablet.png) · [格式面板](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-format.png)
 
 ## Android 2.4.4 与 Windows 0.1.8 更新内容
 
