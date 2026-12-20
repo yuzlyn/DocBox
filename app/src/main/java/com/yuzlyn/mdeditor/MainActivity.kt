@@ -68,6 +68,7 @@ import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
 import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
 import com.yuzlyn.mdeditor.ui.navigation.BookCoverSettings
+import com.yuzlyn.mdeditor.ui.navigation.BookSourceSettings
 import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
 import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
@@ -94,6 +95,7 @@ import com.yuzlyn.mdeditor.ui.screen.SupportScreen
 import com.yuzlyn.mdeditor.ui.screen.LanguageSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.LayoutSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.BookCoverSettingsScreen
+import com.yuzlyn.mdeditor.ui.library.BookSourceSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.CursorSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.MainScreen
 import com.yuzlyn.mdeditor.ui.screen.PdfViewerScreen
@@ -342,7 +344,7 @@ class MainActivity : ComponentActivity() {
                     // ── 全量：Mochi 導航器是唯一的導航狀態源 ───────────────────
                     //
                     // 以前是 `backStack: MutableList<NavKey>` + Nav3 的 `NavDisplay`。
-                    // 現在 19 個目的地全部走 Mochi：`MochiNavHost` 會把所有 entry
+                    // 現在所有目的地都走 Mochi：`MochiNavHost` 會把所有 entry
                     // 疊在同一次組合裡，下面那頁不會卸載（側欄、捲動位置原樣保留），
                     // 上層頁面天然蓋住整窗——沉浸頁也不再需要手工浮層。
                     //
@@ -514,7 +516,8 @@ class MainActivity : ComponentActivity() {
                             currentKey is NoteBackgroundSettings ||
                             currentKey is DarkModeSettings ||
                             currentKey is LanguageSettings || currentKey is LayoutSettings ||
-                            currentKey is CursorSettings || currentKey is BookCoverSettings
+                            currentKey is CursorSettings || currentKey is BookCoverSettings ||
+                            currentKey is BookSourceSettings
                     val onHelpPage = currentKey is Help
                     val onAuthorPage = currentKey is Author || currentKey is Support
                     val homeNav = HomeNav(
@@ -860,6 +863,11 @@ class MainActivity : ComponentActivity() {
                                         onOpenLayout = { noteNavigator.push(MochiRoutes.encode(LayoutSettings), from = null) },
                                         onOpenCursor = { noteNavigator.push(MochiRoutes.encode(CursorSettings), from = null) },
                                         onOpenBookCovers = { noteNavigator.push(MochiRoutes.encode(BookCoverSettings), from = null) },
+                                        onOpenSources = {
+                                            if (noteNavigator.current == MochiRoutes.SETTINGS) {
+                                                noteNavigator.push(MochiRoutes.encode(BookSourceSettings), from = null)
+                                            }
+                                        },
                                         onOpenStats = { noteNavigator.push(MochiRoutes.encode(StatsSettings), from = null) },
                                         onBack = { noteNavigator.pop() }
                                     )
@@ -945,6 +953,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                is BookSourceSettings -> {
+                                    BookSourceSettingsScreen(onBack = { noteNavigator.pop() })
+                                }
+
                                 is BookCoverSettings -> {
                                     BookCoverSettingsScreen(
                                         settings = liveSettings.value,
@@ -986,9 +998,9 @@ class MainActivity : ComponentActivity() {
                                     val back: () -> Unit = { noteNavigator.pop() }
                                     when (key) {
                                         is GlobalSearch -> GlobalSearchScreen(
-                                            liveNotes.value, libraryShelf.books, openNote, openBook, back
+                                            liveNotes.value, libraryShelf.books, openNote, openBook, back, libraryShelf::onlineChanged
                                         )
-                                        is LibrarySearch -> LibrarySearchScreen(libraryShelf.books, openBook, back)
+                                        is LibrarySearch -> LibrarySearchScreen(libraryShelf.books, openBook, back, libraryShelf::onlineChanged)
                                         else -> SearchScreen(liveNotes.value, openNote, back)
                                     }
                                 }

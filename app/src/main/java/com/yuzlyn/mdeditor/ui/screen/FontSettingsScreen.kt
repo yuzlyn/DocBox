@@ -68,14 +68,6 @@ fun FontSettingsScreen(
 
     SettingsDetailScaffold(title = strings.font, onBack = onBack) {
         DetailSection(strings.fontLibrary) {
-            if (fonts.isEmpty()) {
-                Text(
-                    text = strings.fontEmpty,
-                    style = MochiTheme.textStyles.bodyMedium,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s150)
-                )
-            }
             fonts.forEach { font ->
                 val family = noteFontFamily(font.fileName)
                 Row(
@@ -115,7 +107,6 @@ name = AppIcons.DeleteOutline,
             val importRow = SettingsRow(
                 icon = AppIcons.Add,
                 title = strings.fontImport,
-                subtitle = strings.fontImportHint,
                 showChevron = false
             ) {
                 importLauncher.launch(arrayOf(

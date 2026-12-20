@@ -1,18 +1,15 @@
 ﻿package com.yuzlyn.mdeditor.ui.screen
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +19,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import com.yuzlyn.mdeditor.data.source.*
+import com.yuzlyn.mdeditor.ui.library.SourceActionButton
+import com.yuzlyn.mdeditor.ui.library.SourceActions
+import com.yuzlyn.mdeditor.ui.library.SourceVerificationRow
+import com.yuzlyn.mdeditor.ui.library.SourcePanel
+import com.yuzlyn.mdeditor.ui.library.SourceDetails
+import com.yuzlyn.mdeditor.ui.library.caption
+import com.yuzlyn.mdeditor.ui.library.explain
+import com.yuzlyn.mdeditor.ui.library.filteredSources
+import com.yuzlyn.mdeditor.ui.library.sourceFilter
+import ui.feice.mochi.list.MochiListRow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -37,10 +46,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.NoteModel
 import com.yuzlyn.mdeditor.data.book.ShelfBook
@@ -48,17 +55,16 @@ import com.yuzlyn.mdeditor.ui.library.matchesSearch
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.component.CircleIconButton
 import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
-import com.yuzlyn.mdeditor.ui.component.pressRipple
+import com.yuzlyn.mdeditor.ui.component.SearchResultCard
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-import com.yuzlyn.mdeditor.ui.theme.AppSurface
 import com.yuzlyn.mdeditor.ui.theme.Space
+import ui.feice.mochi.basic.MochiSheetDetent
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiTextFieldDefaults
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.shape.MochiCapsule
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
@@ -72,8 +78,9 @@ fun SearchScreen(
 internal fun LibrarySearchScreen(
     books: List<ShelfBook>,
     onOpenBook: (ShelfBook) -> Unit,
-    onBack: () -> Unit
-) = SearchPage(books = books, onOpenBook = onOpenBook, onBack = onBack)
+    onBack: () -> Unit,
+    onSaved: () -> Unit = {}
+) = SearchPage(books = books, onOpenBook = onOpenBook, onBack = onBack, onSaved = onSaved)
 
 @Composable
 internal fun GlobalSearchScreen(
@@ -81,16 +88,20 @@ internal fun GlobalSearchScreen(
     books: List<ShelfBook>,
     onOpenNote: (String) -> Unit,
     onOpenBook: (ShelfBook) -> Unit,
-    onBack: () -> Unit
-) = SearchPage(notes, books, onOpenNote, onOpenBook, onBack)
+    onBack: () -> Unit,
+    onSaved: () -> Unit = {}
+) = SearchPage(notes, books, onOpenNote, onOpenBook, onBack, onSaved)
 
 @Composable
-private fun SearchPage(
+internal fun SearchPage(
     notes: List<NoteModel> = emptyList(),
     books: List<ShelfBook> = emptyList(),
     onOpenNote: ((String) -> Unit)? = null,
     onOpenBook: ((ShelfBook) -> Unit)? = null,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSaved: () -> Unit = {},
+    store: SourceStore = SourceStore.get(LocalContext.current),
+    engine: SourceAdapter = store.engine
 ) {
     val strings = LocalAppStrings.current
     val global = onOpenNote != null && onOpenBook != null
@@ -102,6 +113,7 @@ private fun SearchPage(
     var query by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
     var inputSession by remember { mutableIntStateOf(0) }
     LaunchedEffect(inputSession) {
@@ -120,6 +132,58 @@ private fun SearchPage(
         if (keyword.isEmpty()) emptyList() else books.filter { it.matchesSearch(keyword) }
     }
 
+    // Never run an online query on typing, restoration or global IME submission.
+    var sources by remember { mutableStateOf(emptyList<Source>()) }
+    LaunchedEffect(store, onOpenBook != null) {
+        if (onOpenBook != null) sources = store.list().filter { it.enabled }
+    }
+    var allowed by remember(sources) { mutableStateOf(sources.take(32).map { it.id }.toSet()) }
+    val eligible = remember(sources, allowed) { sources.filter { it.id in allowed } }
+    var choosing by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf<List<Hit>?>(null) }
+    var request by remember(keyword, allowed) { mutableIntStateOf(0) }
+    var page by remember(keyword, allowed) { mutableIntStateOf(1) }
+    var outcomes by remember(keyword, allowed) { mutableStateOf(emptyList<SearchOutcome>()) }
+    var previous by remember(keyword, allowed) { mutableStateOf(emptyList<Hit>()) }
+    val previousIds = remember(previous) { previous.mapTo(hashSetOf()) { it.id } }
+    val hits = remember(previous, outcomes) {
+        (previous + outcomes.flatMap { it.books }).distinctBy { it.id }.groupBy { it.group }.values.toList()
+    }
+    fun searchInProgress() = request > 0 && outcomes.size < eligible.size
+    val searching = searchInProgress()
+    fun submit(next: Boolean = false) {
+        focusManager.clearFocus()
+        if (searchInProgress() || eligible.isEmpty() || keyword.isEmpty()) return
+        previous = if (next) hits.flatten() else emptyList()
+        page = if (next) page + 1 else 1
+        outcomes = emptyList()
+        request++
+    }
+    LaunchedEffect(keyword, allowed, request) {
+        if (request > 0) engine.searchAll(eligible, keyword, page).collect { result -> outcomes = outcomes + result }
+    }
+    var filter by remember(choosing) { mutableStateOf("") }
+    val visibleSources = filteredSources(sources, filter)
+    if (choosing) SourcePanel(strings.sourceScope, if (sources.size > 32) strings.sourceTooMany else null,
+        busy = false, onDismiss = { choosing = false }, initial = MochiSheetDetent.Medium) { close ->
+        item {
+            MochiListRow(title = strings.done, value = allowed.size.toString(), onClick = close)
+            MochiListRow(title = if (allowed.isEmpty()) strings.selectAll else strings.clear,
+                enabled = allowed.isNotEmpty() || visibleSources.size in 1..32, onClick = {
+                allowed = if (allowed.isEmpty()) visibleSources.map { it.id }.toSet() else emptySet()
+            })
+        }
+        sourceFilter(sources, filter) { filter = it }
+        items(visibleSources, key = { it.id }) { entry ->
+            MochiListRow(title = entry.name, subtitle = entry.caption(strings), checked = entry.id in allowed,
+                enabled = entry.id in allowed || allowed.size < 32, onClick = {
+                    allowed = if (entry.id in allowed) allowed - entry.id else allowed + entry.id
+                })
+        }
+    }
+    details?.let { group ->
+        SourceDetails(group, onSaved = onSaved, onRead = { onOpenBook?.invoke(it) }, onDismiss = { details = null })
+    }
     AppScaffold {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // 左側位置與首頁相同。右側只保留輸入框，聚焦與清除文字都不改變欄寬。
@@ -135,6 +199,7 @@ private fun SearchPage(
                 key(session) {
                     MochiTextField(
                         value = query,
+                        enabled = !choosing && details == null,
                         onValueChange = { if (session == inputSession) query = it },
                         modifier = Modifier
                             .weight(1f)
@@ -150,7 +215,9 @@ private fun SearchPage(
                             placeholder = MochiTheme.colorScheme.onSurfaceVariant
                         ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            if (!global && onOpenBook != null) submit() else focusManager.clearFocus()
+                        }),
                         clearButton = false,
                         trailing = {
                             Box(Modifier.size(Space.s400), contentAlignment = Alignment.Center) {
@@ -170,21 +237,67 @@ private fun SearchPage(
                 maxWidth = if (global) 1120.dp else 720.dp,
                 modifier = Modifier.imePadding().padding(horizontal = Space.s200).padding(top = Space.s100)
             ) {
-                if (keyword.isEmpty()) {
-                    SearchHint(placeholder)
-                    return@ConstrainedContent
-                }
+                if (keyword.isEmpty()) return@ConstrainedContent
                 val noteItems: LazyListScope.() -> Unit = {
                     items(noteResults, key = { "note/${it.id}" }) { note ->
-                        SearchResult(note.title.ifBlank { strings.untitled }, note.content) {
+                        SearchResultCard(note.title.ifBlank { strings.untitled }, note.content) {
                             onOpenNote?.invoke(note.id)
                         }
                     }
                 }
                 val bookItems: LazyListScope.() -> Unit = {
+                    // Keep the original local matches visible above online actions, even with the IME open.
                     items(bookResults, key = { "book/${it.id}" }) { book ->
-                        SearchResult(book.title.ifBlank { book.displayName }, book.extension) {
+                        SearchResultCard(book.title.ifBlank { book.displayName }, book.extension) {
                             onOpenBook?.invoke(book)
+                        }
+                    }
+                    if (sources.isNotEmpty()) item("source-actions") {
+                        SourceActions {
+                            SourceActionButton(strings.sourceOnline, AppIcons.Search,
+                                enabled = eligible.isNotEmpty(), busy = searching) { submit() }
+                            if (sources.size > 1) {
+                                SourceActionButton(strings.sourceScope, AppIcons.Tune,
+                                    primary = false, count = allowed.size) {
+                                    keyboard?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    choosing = true
+                                }
+                            }
+                        }
+                    }
+                    if (request > 0) {
+                        item("source-header") {
+                            SectionTitle("${strings.sourceResults} · ${hits.size}   ${outcomes.size}/${eligible.size}")
+                        }
+                        items(hits, key = { "remote/${it.first().id}" }) { group ->
+                            val hit = group.first()
+                            val labels = group.map { it.source.name }.distinct().joinToString(" · ")
+                            SearchResultCard(hit.title, listOf(hit.author, labels).filter { it.isNotEmpty() }.joinToString(" · ")) {
+                                details = group
+                            }
+                        }
+                        val showNext = if (searching) page > 1 else outcomes.any { result ->
+                            val rule = result.source.config
+                            (rule.contains("{{page}}") || rule.contains("{{startIndex}}")) &&
+                                result.books.any { it.id !in previousIds }
+                        }
+                        if (showNext) item("source-next") {
+                            SourceActions {
+                                SourceActionButton(strings.sourceNext, AppIcons.ChevronRight, busy = searching) {
+                                    submit(next = true)
+                                }
+                            }
+                        }
+                        val failures = outcomes.filter { it.failure != null }
+                        if (hits.isEmpty() && outcomes.size == eligible.size && failures.isEmpty()) {
+                            item { SectionTitle(strings.libraryNoMatch) }
+                        }
+                        items(failures, key = { "error/${it.source.id}" }) { result ->
+                            val error = requireNotNull(result.failure)
+                            val link = result.source.browserLink(error)
+                            if (link != null) SourceVerificationRow(result.source.name, link.url, action = link.action)
+                            else SearchResultCard(result.source.name, strings.explain(error))
                         }
                     }
                 }
@@ -201,7 +314,7 @@ private fun SearchPage(
                             }
                             Column(Modifier.weight(1f)) {
                                 SectionTitle(bookHeader)
-                                if (bookResults.isEmpty()) SearchHint(strings.libraryNoMatch)
+                                if (bookResults.isEmpty() && sources.isEmpty()) SearchHint(strings.libraryNoMatch)
                                 else SearchList(bookItems)
                             }
                         }
@@ -213,7 +326,7 @@ private fun SearchPage(
                             bookItems()
                         }
                     } else if (onOpenBook != null) {
-                        if (bookResults.isEmpty()) SearchHint(strings.libraryNoMatch)
+                        if (bookResults.isEmpty() && sources.isEmpty()) SearchHint(strings.libraryNoMatch)
                         else SearchList(bookItems)
                     } else {
                         if (noteResults.isEmpty()) SearchHint(strings.noMatchNotes)
@@ -245,53 +358,9 @@ private fun SectionTitle(title: String) {
 @Composable
 private fun SearchList(content: LazyListScope.() -> Unit) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(Space.s150),
-        contentPadding = PaddingValues(bottom = Space.s200),
+        contentPadding = appScrollPadding(bottom = Space.s200),
         content = content
     )
-}
-
-@Composable
-private fun SearchResult(title: String, detail: String, onClick: () -> Unit) {
-    val inputMode = LocalInputModeManager.current
-    val focusManager = LocalFocusManager.current
-    val resultFocus = remember { FocusRequester() }
-    val shape = MochiRoundedRectangle(Space.s200)
-    val interaction = remember { MutableInteractionSource() }
-    AppSurface(
-        shape = shape,
-        color = MochiTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-            .pressRipple(interactionSource = interaction, shape = shape)
-            .focusRequester(resultFocus)
-            .clickable(interactionSource = interaction, indication = null) {
-                // 鍵盤模式會自動補回焦點，交給選中的卡片可避免焦點跳回輸入框。
-                if (inputMode.inputMode == InputMode.Keyboard) resultFocus.requestFocus()
-                else focusManager.clearFocus()
-                onClick()
-            }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(Space.s200),
-            verticalArrangement = Arrangement.spacedBy(Space.s100)
-        ) {
-            Text(
-                text = title,
-                style = MochiTheme.textStyles.titleMedium,
-                color = MochiTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (detail.isNotBlank()) {
-                Text(
-                    text = detail,
-                    style = MochiTheme.textStyles.bodyMedium,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
 }

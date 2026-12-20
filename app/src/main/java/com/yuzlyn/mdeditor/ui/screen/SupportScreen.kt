@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.QrCard
@@ -37,7 +36,6 @@ import com.yuzlyn.mdeditor.ui.component.supportCodes
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
-import com.yuzlyn.mdeditor.ui.theme.AppText
 
 /**
  * 支持作者：獨立一頁，只放兩張收款碼。
@@ -62,27 +60,13 @@ fun SupportScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                // 系統手勢列：innerPadding 不含底部，補上才不會讓最後一張收款碼壓在小白條下。
-                .navigationBarsPadding()
-                .padding(horizontal = Space.s200, vertical = Space.s300),
+                .padding(appScrollPadding(Space.s200, top = Space.s300, bottom = Space.s300)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Appear {
-                    // Mochi 的 `Text` 沒有 textAlign；置中的導語改走 AppText。
-                    AppText(
-                        text = strings.authorSupportLead,
-                        style = MochiTheme.textStyles.bodyLarge,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(Space.s400))
                 Appear {
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
@@ -98,7 +82,6 @@ fun SupportScreen(onBack: () -> Unit) {
                                 QrCard(
                                     code = code,
                                     width = qrWidth,
-                                    zoomHint = strings.authorSupportZoom,
                                     onClick = { zoomed = index }
                                 )
                             }

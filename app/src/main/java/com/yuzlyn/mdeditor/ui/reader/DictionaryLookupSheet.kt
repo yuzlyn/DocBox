@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -94,7 +95,7 @@ fun DictionaryLookupSheet(
         hideNavigationBar = false,
         onDismiss = { if (openManager) onOpenDictionaries() else onDismiss() }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().appNavigationBarsPadding()) {
             // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。
             val listMaxHeight = (maxHeight - 260.dp).coerceIn(160.dp, 460.dp)

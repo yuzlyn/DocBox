@@ -34,6 +34,11 @@ internal class LibraryShelf(val library: BookLibrary, sortState: MutableState<Bo
         entries = library.books()
     }
 
+    fun onlineChanged() {
+        covers.invalidateOnline()
+        reload()
+    }
+
     fun recordOpened(book: ShelfBook) {
         library.touch(book)
         reload()

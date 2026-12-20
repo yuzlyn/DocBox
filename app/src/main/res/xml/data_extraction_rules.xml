@@ -5,6 +5,9 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <!-- Subscription URLs and the offline library are local to this device. -->
+        <exclude domain="database" path="book-sources.db"/>
+        <exclude domain="file" path="source-books/"/>
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
         <exclude .../>

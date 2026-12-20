@@ -88,7 +88,6 @@ internal fun supportCodes(strings: AppStrings): List<SupportCode> = listOf(
 internal fun QrCard(
     code: SupportCode,
     width: Dp,
-    zoomHint: String,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -138,11 +137,6 @@ internal fun QrCard(
                 color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
-        Text(
-            text = zoomHint,
-            style = MochiTheme.textStyles.bodySmall,
-            color = MochiTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 

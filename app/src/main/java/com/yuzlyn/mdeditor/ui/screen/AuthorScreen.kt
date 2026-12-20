@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -90,9 +90,7 @@ fun AuthorScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                // 系統手勢列：innerPadding 不含底部，補上才不會讓最後一行壓在小白條下。
-                .navigationBarsPadding()
-                .padding(horizontal = Space.s200, vertical = Space.s200),
+                .padding(appScrollPadding(Space.s200)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -208,7 +206,6 @@ fun AuthorScreen(
                             SettingsRow(
                                 icon = AppIcons.Favorite,
                                 title = strings.authorSupportTitle,
-                                subtitle = strings.authorSupportEntry,
                                 onClick = onOpenSupport
                             )
                         )

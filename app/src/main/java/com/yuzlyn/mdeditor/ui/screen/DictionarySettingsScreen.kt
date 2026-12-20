@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -135,23 +135,9 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    // 系統手勢列：innerPadding 不含底部，補上才不會讓最後一個詞典壓在小白條下。
-                    .navigationBarsPadding()
-                    .padding(horizontal = Space.s200, vertical = Space.s200),
+                    .padding(appScrollPadding(Space.s200)),
                 verticalArrangement = Arrangement.spacedBy(Space.s300)
             ) {
-                Text(
-                    text = strings.dictionaryImportHint,
-                    style = MochiTheme.textStyles.bodyMedium,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-
-                Text(
-                    text = strings.dictionarySubtitle,
-                    style = MochiTheme.textStyles.bodySmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-
                 if (loading) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -253,12 +239,6 @@ name = AppIcons.Add, contentDescription = null
                 // 內建辭書只有六本；缺的語言（德語、俄語、瑞典語…）與更完整的
                 // 版本都得自己拿。按鈕只負責「用瀏覽器開啟下載頁」——App 本身
                 // 不發出任何請求，下載與解壓都在 App 之外完成。
-                Text(
-                    text = strings.dictionarySourcesHint,
-                    style = MochiTheme.textStyles.bodySmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-
                 SegmentedListGroup(
                     title = strings.dictionarySourcesTitle,
                     rows = DictionarySource.entries.map { source ->

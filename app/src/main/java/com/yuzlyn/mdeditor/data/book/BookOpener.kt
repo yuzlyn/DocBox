@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.data.book
 
+import com.yuzlyn.mdeditor.data.source.OnlineBooks
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -23,10 +24,14 @@ object BookOpener {
     private const val CACHE_LIMIT_BYTES = 512L * 1024 * 1024
 
     suspend fun open(context: Context, uri: Uri, displayName: String? = null): Book {
+        if (uri.scheme == "docbox-source" && uri.host == "book") {
+            return OnlineBooks.open(context, uri.lastPathSegment ?: throw BookException(BookError.INVALID_PATH))
+        }
         val name = displayName ?: queryDisplayName(context, uri)
         val file = materialize(context, uri, name)
         val format = BookFormat.fromFileName(name) ?: BookFormat.sniff(file)
         return when (format) {
+            BookFormat.ONLINE -> throw BookException(BookError.INVALID_PATH)
             BookFormat.EPUB -> EpubBook.open(file)
             BookFormat.MOBI, BookFormat.AZW3 -> MobiBook.open(file)
             BookFormat.FB2 -> Fb2Book.open(file)

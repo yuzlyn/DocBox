@@ -41,14 +41,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.imePadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -445,15 +444,7 @@ private fun ExportCardSection(
                     .fillMaxWidth()
                     .padding(start = Space.s300, end = Space.s300)
             ) {
-                if (vertical) {
-                    // 直排：名片固定是落款，位置不必選，直接說明。
-                    Text(
-                        text = strings.cardVerticalNote,
-                        style = MochiTheme.textStyles.labelSmall,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Space.s100)
-                    )
-                } else {
+                if (!vertical) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -479,28 +470,24 @@ private fun ExportCardSection(
                 }
                 CardOptionRow(
                     label = strings.cardAvatar,
-                    hint = strings.cardAvatarHint,
                     checked = settings.cardShowAvatar,
                     enabled = profile.avatarPath.isNotBlank(),
                     onCheckedChange = onShowAvatarChange
                 )
                 CardOptionRow(
                     label = strings.cardNickname,
-                    hint = null,
                     checked = settings.cardShowNickname,
                     enabled = hasNickname,
                     onCheckedChange = onShowNicknameChange
                 )
                 CardOptionRow(
                     label = strings.cardEmail,
-                    hint = null,
                     checked = settings.cardShowEmail,
                     enabled = hasEmail,
                     onCheckedChange = onShowEmailChange
                 )
                 CardOptionRow(
                     label = strings.cardGithub,
-                    hint = null,
                     checked = settings.cardShowGithub,
                     enabled = hasGithub,
                     onCheckedChange = onShowGithubChange
@@ -514,7 +501,6 @@ private fun ExportCardSection(
 @Composable
 private fun CardOptionRow(
     label: String,
-    hint: String?,
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit
@@ -525,24 +511,13 @@ private fun CardOptionRow(
             .padding(vertical = Space.s75),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MochiTheme.textStyles.bodyMedium,
-                color = if (enabled) {
-                    MochiTheme.colorScheme.onSurface
-                } else {
-                    MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                }
-            )
-            if (hint != null) {
-                Text(
-                    text = hint,
-                    style = MochiTheme.textStyles.labelSmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MochiTheme.textStyles.bodyMedium,
+            color = if (enabled) MochiTheme.colorScheme.onSurface
+                else MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        )
         MochiSwitch(checked = checked,onCheckedChange = onCheckedChange,enabled = enabled)
     }
 }
@@ -629,7 +604,8 @@ fun EditorScreen(
     val hardwareKeyboard = configuration.keyboard == Configuration.KEYBOARD_QWERTY &&
         configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
     val keyboardController = LocalSoftwareKeyboardController.current
-    // 單一高度讓面板按實際可見範圍捲動，內容不會延伸到三鍵導覽列後方。
+    // 「更多」每次先停在半高，上滑展開後再捲動；切換匯出時保留當前高度。
+    val morePanel = rememberMochiSheetState()
     val shortPanel = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Medium))
     val longPanel = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
     var sheetState by remember { mutableStateOf(shortPanel) }
@@ -723,7 +699,7 @@ fun EditorScreen(
     val contentScope = rememberCoroutineScope()
     val density = LocalDensity.current
     // 底部工具列（40dp 按鈕 + 上下 12dp）佔用的高度；內文與游標可視範圍往上讓這麼多。
-    val editorBottomReserve = Space.s900 + Space.s200
+    val editorBottomReserve = Space.s900 + Space.s200 + appScrollPadding().calculateBottomPadding()
     val toolbarReservePx = with(density) { editorBottomReserve.toPx() }
 
     // 編輯歷史：連續打字合併成一步，停手後才切新的一步（規則在 EditHistory 裡）。
@@ -955,7 +931,7 @@ fun EditorScreen(
         keyboardController?.hide()
         editorFocus.clearFocus(force = true)
         sheetState = when (sheet) {
-            EditorSheet.MORE, EditorSheet.EXPORT -> longPanel
+            EditorSheet.MORE, EditorSheet.EXPORT -> morePanel
             else -> if (configuration.screenHeightDp < 600) longPanel else shortPanel
         }
         sheetState.show()
@@ -1536,25 +1512,6 @@ fun EditorScreen(
                     AppSheetBody(
                         title = if (exportMode == ExportMode.SHARE) strings.share else strings.editorSaveCopy,
                     ) {
-                        Text(
-                            text = if (exportMode == ExportMode.SHARE) {
-                                strings.exportChooseFormat
-                            } else {
-                                strings.exportHint
-                            },
-                            style = MochiTheme.textStyles.bodySmall,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                        // 圖片與 PDF 會照這篇筆記的排版方向輸出；先講清楚，省得匯出後才發現方向不對。
-                        Text(
-                            text = if (verticalLayout) {
-                                strings.exportDirectionVertical
-                            } else {
-                                strings.exportDirectionHorizontal
-                            },
-                            style = MochiTheme.textStyles.labelSmall,
-                            color = MochiTheme.colorScheme.primary,
-                        )
                         NoteExportFormat.entries.forEach { format ->
                             SheetAction(
                                 icon = format.icon,
@@ -1806,7 +1763,8 @@ fun EditorScreen(
                     palette = palette,
                     vertical = verticalLayout,
                     noteUri = note?.uriString,
-                    modifier = Modifier.fillMaxSize()
+                    // 橫排 HTML 自帶頁尾留白，直排則限制行高，避免最後一字壓到手勢列。
+                    modifier = if (verticalLayout) Modifier.fillMaxSize().appNavigationBarsPadding() else Modifier.fillMaxSize()
                 )
             } else {
                 // 手勢期間不讓 Compose 自己把游標帶進畫面：長按選字時焦點先到、選取後到，
@@ -1840,7 +1798,8 @@ fun EditorScreen(
                                 onHeading = ::changeHeading,
                                 onFormat = ::applyFormat
                             )
-                            .windowInsetsPadding(WindowInsets.ime)
+                            // 紙張與背景延伸到小白條下方，僅底欄按鈕與最後一行避讓。
+                            .imePadding()
                             .onSizeChanged { if (bodyViewportPx != it.height) bodyViewportPx = it.height }
                             .pointerInput(Unit) {
                                 try {
@@ -2156,7 +2115,7 @@ fun EditorScreen(
                             Modifier.align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .background(editorColors.bottomBar)
-                                .navigationBarsPadding()
+                                .appNavigationBarsPadding()
                                 .padding(Space.s100)
                         ) {
                             // 保留七個固定的點擊區，復原／重做出現時不移動其他按鈕。

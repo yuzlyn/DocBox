@@ -7,7 +7,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -127,16 +126,15 @@ fun StatsScreen(
         )
 
         if (!settings.statsEnabled) {
-            StatsDisabled(strings.statsDisabled, strings.statsDisabledHint, strings.statsEnable, onEnableStats)
+            StatsDisabled(strings.statsDisabled, strings.statsEnable, onEnableStats)
             return@Column
         }
 
         LazyColumn(
             flingBehavior = MochiScrollDefaults.flingBehavior(),
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-            contentPadding = PaddingValues(
-                start = Space.s200,
-                end = Space.s200,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = appScrollPadding(
+                horizontal = Space.s200,
                 top = Space.s100,
                 bottom = Space.s400
             ),
@@ -229,7 +227,6 @@ fun StatsScreen(
                 item {
                     NarrowColumn {
                         HeatmapCard(
-                            hint = strings.statsActivityHint,
                             less = strings.statsLess,
                             more = strings.statsMore,
                             monthLocale = monthLocale,
@@ -355,12 +352,6 @@ private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: ()
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = strings.statsGreetingHint,
-                        style = MochiTheme.textStyles.bodyMedium,
-                        color = MochiTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                        maxLines = 2
-                    )
                 }
             }
         }
@@ -443,23 +434,17 @@ private fun EmptyCard(title: String) {
 }
 
 @Composable
-private fun StatsDisabled(title: String, body: String, action: String, onEnable: () -> Unit) {
+private fun StatsDisabled(title: String, action: String, onEnable: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .widthIn(max = 520.dp)
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(Space.s300),
+                .padding(appScrollPadding(Space.s300)),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.s150)
         ) {
             Text(title, style = MochiTheme.textStyles.titleLarge)
-            Text(
-                text = body,
-                style = MochiTheme.textStyles.bodyMedium,
-                color = MochiTheme.colorScheme.onSurfaceVariant
-            )
             MochiButton(onClick = onEnable,style = MochiButtonStyle.Filled) { Text(action) }
         }
     }
@@ -575,7 +560,6 @@ private const val HEATMAP_DAYS = HEATMAP_WEEKS * 7
  */
 @Composable
 private fun HeatmapCard(
-    hint: String,
     less: String,
     more: String,
     monthLocale: Locale,
@@ -682,11 +666,6 @@ private fun HeatmapCard(
                 Text(more, style = MochiTheme.textStyles.labelSmall, color = colors.onSurfaceVariant)
             }
 
-            Text(
-                text = hint,
-                style = MochiTheme.textStyles.bodySmall,
-                color = colors.onSurfaceVariant
-            )
         }
     }
 }

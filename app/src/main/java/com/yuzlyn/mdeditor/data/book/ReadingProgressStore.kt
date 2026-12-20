@@ -29,6 +29,7 @@ class ReadingProgressStore(context: Context) {
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun keyOf(book: Book): String {
+        if (book is com.yuzlyn.mdeditor.data.source.OnlineBook) return "web-${book.listing.hit.id}"
         val meta = book.metadata
         val raw = listOf(
             meta.title,

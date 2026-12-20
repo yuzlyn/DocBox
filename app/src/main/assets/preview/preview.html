@@ -15,6 +15,12 @@
   })();
 </script>
 <script>
+  // 說明頁的連結交給 App 處理，避免 WebView 嘗試開啟新視窗。
+  document.addEventListener('click', function (event) {
+    if (!document.documentElement.classList.contains('readme')) return;
+    var link = event.target.closest('a[target="_blank"]');
+    if (link) link.removeAttribute('target');
+  }, true);
   window.onerror = function (message, source, line, column) {
     var text = message + ' @ ' + source + ':' + line + ':' + column;
     if (window.PreviewBridge && window.PreviewBridge.onError) window.PreviewBridge.onError(text);
@@ -185,6 +191,27 @@
   th, td { border-bottom: 1px solid var(--md-outline-variant); padding: var(--sp-100) var(--sp-150); text-align: start; }
   th { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; }
   tr:last-child td { border-bottom: none; }
+
+  /* 只調整說明頁。手機上把三欄安裝表格逐列排成卡片，保留原有表頭供讀屏使用。 */
+  .readme h1, .readme h2, .readme .table-wrap { border: 0; }
+  .readme table { overflow-wrap: normal; word-break: normal; }
+  .readme .table-wrap { background: var(--md-surface-container-low); }
+  .readme td { border: 0; }
+  .readme tbody tr:nth-child(even) { background: var(--md-surface); }
+  @media (max-width: 600px) {
+    .readme .table-wrap:has(th:nth-child(3)) { background: transparent; }
+    .readme table:has(th:nth-child(3)) thead {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+    .readme table:has(th:nth-child(3)) tbody { display: grid; gap: var(--sp-100); }
+    .readme table:has(th:nth-child(3)) tr {
+      display: grid; gap: var(--sp-50); padding: var(--sp-150);
+      border-radius: var(--sp-150); background: var(--md-surface-container-low);
+    }
+    .readme table:has(th:nth-child(3)) td { display: block; padding: 0; }
+    .readme table:has(th:nth-child(3)) td:first-child { font-size: 1.08em; font-weight: 600; }
+    .readme table:has(th:nth-child(3)) td:last-child { color: var(--md-on-surface-variant); }
+  }
 
   hr { border: none; border-top: 1px solid var(--md-outline-variant); margin: var(--sp-300) 0; }
   img, video, svg { max-width: 100%; height: auto; border-radius: var(--sp-100); }

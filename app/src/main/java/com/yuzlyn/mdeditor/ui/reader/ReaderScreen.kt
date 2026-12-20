@@ -25,13 +25,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBars
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -429,7 +431,7 @@ fun ReaderScreen(
                     // （反编译里能看到 `getNavigationBarsIgnoringVisibility`），
                     // 这里跟它保持一致。
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.appNavigationBars))
                     .onGloballyPositioned { coordinates ->
                         webOrigin = coordinates.positionInRoot()
                         webSize = coordinates.size
@@ -622,7 +624,7 @@ fun ReaderScreen(
         LaunchedEffect(Unit) { themesSheetState.show() }
         MochiSheet(onDismiss = { showThemes = false }, state = themesSheetState, hideNavigationBar = false) {
             // 標題由 ReaderThemePicker 自己畫，AppSheetBody 傳 null 避免重複。
-            AppSheetBody(title = null, scroll = false) {
+            AppSheetBody(title = null) {
                 ReaderThemePicker(
                     current = theme,
                     palettes = palettes,
@@ -836,7 +838,7 @@ private fun ReaderBottomBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
+                .appNavigationBarsPadding()
                 .padding(horizontal = Space.s200, vertical = Space.s150),
             verticalArrangement = Arrangement.spacedBy(Space.s125)
         ) {
@@ -1007,13 +1009,6 @@ private fun ReaderFontSheet(
                 selected = current == font.fileName,
                 family = noteFontFamily(font.fileName),
                 onClick = { onPick(font.fileName) }
-            )
-        }
-        if (fonts.isEmpty()) {
-            Text(
-                text = strings.fontEmpty,
-                style = MochiTheme.textStyles.bodySmall,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
         MochiButton(onClick = onOpenFontSettings, style = MochiButtonStyle.Text) {
@@ -1190,7 +1185,7 @@ private fun ReaderToc(
                 modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
             )
         } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = Space.s400)) {
+            LazyColumn(contentPadding = appScrollPadding(bottom = Space.s300)) {
                 itemsIndexed(toc) { _, entry ->
                     val selected = entry.chapter == chapter && entry.anchor == null
                     // 目錄的每一列都是按鈕：走 MochiListRow，不要自繪 Row + 裸 clickable
@@ -1412,17 +1407,11 @@ private fun ReaderLayoutSheet(
                 .padding(vertical = Space.s100),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = strings.readerCornerQuotes,
-                    style = MochiTheme.textStyles.bodyMedium
-                )
-                Text(
-                    text = strings.readerCornerQuotesHint,
-                    style = MochiTheme.textStyles.bodySmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = strings.readerCornerQuotes,
+                modifier = Modifier.weight(1f),
+                style = MochiTheme.textStyles.bodyMedium
+            )
             Spacer(Modifier.width(Space.s100))
             MochiSwitch(checked = settings.readerCornerQuotes,onCheckedChange = onCornerQuotes)
         }

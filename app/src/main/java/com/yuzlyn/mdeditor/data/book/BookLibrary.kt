@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.data.book
 
+import com.yuzlyn.mdeditor.data.source.OnlineBooks
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -31,8 +32,10 @@ data class ShelfBook(
     val addedAt: Long,
     val lastOpenedAt: Long = 0L,
     /** 這本書是從哪個資料夾收進來的；直接匯入的單本書為 null。 */
-    val folderId: String? = null
+    val folderId: String? = null,
+    val sourceName: String? = null
 ) {
+    val online get() = sourceName != null
     /** 去掉副檔名的書名。 */
     val title: String get() = displayName.substringBeforeLast('.', displayName)
 
@@ -87,10 +90,10 @@ class BookLibrary(context: Context) {
     /** 書庫目錄，給「檔案在哪」這類提示用。 */
     fun directory(): File = dir
 
-    fun fileOf(book: ShelfBook): File = File(dir, book.fileName)
+    fun fileOf(book: ShelfBook): File = if (book.online) OnlineBooks.dir(appContext, book.fileName) else File(dir, book.fileName)
 
     /** 交給閱讀器用的 `file://` Uri。 */
-    fun uriOf(book: ShelfBook): Uri = Uri.fromFile(fileOf(book))
+    fun uriOf(book: ShelfBook): Uri = if (book.online) OnlineBooks.uri(book.fileName) else Uri.fromFile(fileOf(book))
 
     internal suspend fun coverOf(book: ShelfBook): ByteArray? =
         BookOpener.open(appContext, uriOf(book), book.displayName).use { it.cover() }
@@ -105,7 +108,10 @@ class BookLibrary(context: Context) {
                     val fileName = item.optString("fileName")
                     if (fileName.isBlank()) continue
                     // 檔案被使用者在系統裡刪掉了就別再列出來，否則點下去只會報錯。
-                    if (!File(dir, fileName).isFile) continue
+                    val source = item.optString("sourceName").takeIf { it.isNotBlank() }
+                    if (source != null) {
+                        if (!OnlineBooks.isValidId(fileName) || !OnlineBooks.dir(appContext, fileName).resolve("index").isFile) continue
+                    } else if (!File(dir, fileName).isFile) continue
                     add(
                         ShelfBook(
                             id = item.optString("id", fileName),
@@ -113,6 +119,7 @@ class BookLibrary(context: Context) {
                             displayName = item.optString("displayName", fileName),
                             addedAt = item.optLong("addedAt", 0L),
                             lastOpenedAt = item.optLong("lastOpenedAt", 0L),
+                            sourceName = source,
                             folderId = item.optString("folderId").takeIf { it.isNotBlank() }
                         )
                     )
@@ -348,13 +355,23 @@ class BookLibrary(context: Context) {
 
     /** 記一次「剛剛打開過」。 */
     fun touch(book: ShelfBook) {
+        if (book.online && books().none { it.id == book.id }) return
         val next = book.copy(lastOpenedAt = System.currentTimeMillis())
         val list = books().filterNot { it.id == next.id } + next
         write(list)
     }
 
+    internal fun addOnline(book: ShelfBook): ShelfBook {
+        require(book.online)
+        val current = books()
+        current.firstOrNull { it.id == book.id }?.let { return it }
+        write(current + book)
+        return book
+    }
+
     fun remove(book: ShelfBook) {
-        runCatching { fileOf(book).delete() }
+        if (book.online) OnlineBooks.remove(appContext, book.fileName)
+        else runCatching { fileOf(book).delete() }
         // 資料夾來的書要留個「已刪除」記號，否則下次同步又會收進來。
         if (book.folderId != null) writeIgnored(ignoredNames() + book.displayName)
         write(books().filterNot { it.id == book.id })
@@ -387,6 +404,7 @@ class BookLibrary(context: Context) {
                     .put("displayName", book.displayName)
                     .put("addedAt", book.addedAt)
                     .put("lastOpenedAt", book.lastOpenedAt)
+                    .put("sourceName", book.sourceName.orEmpty())
                     .put("folderId", book.folderId ?: "")
             )
         }

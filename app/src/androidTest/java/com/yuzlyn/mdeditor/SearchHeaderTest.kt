@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
@@ -17,8 +18,13 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -26,7 +32,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yuzlyn.mdeditor.data.NoteModel
+import com.yuzlyn.mdeditor.data.source.SourceStore
+import kotlinx.coroutines.runBlocking
 import com.yuzlyn.mdeditor.data.book.ShelfBook
 import com.yuzlyn.mdeditor.ui.screen.GlobalSearchScreen
 import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
@@ -110,10 +119,14 @@ class SearchHeaderTest {
         val first = ShelfBook("1", "a.epub", "海上日記.EPUB", 1L)
         val second = ShelfBook("2", "b.azw3", "Notebook.azw3", 2L)
         var opened: ShelfBook? = null
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val hasSources = runBlocking { SourceStore.get(context).list().any { it.enabled } }
         var noMatch = ""
+        var online = ""
         compose.setContent {
             MDEditorTheme {
                 noMatch = LocalAppStrings.current.libraryNoMatch
+                online = LocalAppStrings.current.sourceOnline
                 LibrarySearchScreen(listOf(first, second), onOpenBook = { opened = it }, onBack = {})
             }
         }
@@ -123,7 +136,13 @@ class SearchHeaderTest {
         compose.onNodeWithText(first.title).assertExists()
         compose.onNodeWithText(second.title).assertDoesNotExist()
         input.performTextReplacement("missing")
-        compose.onNodeWithText(noMatch).assertExists()
+        compose.onNodeWithText(first.title).assertDoesNotExist()
+        if (hasSources) {
+            compose.onNodeWithText(online).assertExists()
+            compose.onNodeWithText(noMatch).assertDoesNotExist()
+        } else {
+            compose.onNodeWithText(noMatch).assertExists()
+        }
         input.performTextReplacement("BOOK.AZW3")
         compose.onNodeWithText(second.title).performClick()
         input.assertIsNotFocused()
@@ -155,15 +174,21 @@ class SearchHeaderTest {
         val left = compose.onNodeWithText(note.title)
         val right = compose.onNodeWithText(book.title)
         assertTrue(left.getUnclippedBoundsInRoot().right < right.getUnclippedBoundsInRoot().left)
-        left.performClick()
+        left.performSemanticsAction(SemanticsActions.OnClick)
         field.assertIsNotFocused()
         compose.runOnIdle {
             assertEquals(note.id, openedNote)
             width.value = 520.dp
         }
         field.assertTextEquals(" ocean ")
-        assertTrue(left.getUnclippedBoundsInRoot().bottom < right.getUnclippedBoundsInRoot().top)
-        right.performClick()
+        // The IME can leave room for only one result. Both must now share a list, notes first.
+        val list = compose.onNode(hasScrollToIndexAction())
+        val index = list.fetchSemanticsNode().config[SemanticsProperties.IndexForKey]
+        val noteIndex = index("note/${note.id}")
+        val bookIndex = index("book/${book.id}")
+        assertTrue(noteIndex >= 0 && bookIndex > noteIndex)
+        list.performScrollToNode(hasText(book.title))
+        compose.onNodeWithText(book.title).performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(book, openedBook) }
     }
 }

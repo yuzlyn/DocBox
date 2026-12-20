@@ -22,10 +22,6 @@ class AppStrings {
 
     /** 設定頁的「筆記資料夾」分組標題與說明。 */
     lateinit var folderSection: String
-    lateinit var folderSectionHint: String
-
-    /** 書庫資料夾那一列的副標題（設定 → 存放位置，同一組的第二張卡片）。 */
-    lateinit var libraryFolderHint: String
 
     lateinit var settings: String
     lateinit var help: String
@@ -42,8 +38,6 @@ class AppStrings {
     lateinit var noMatchNotes: String
     lateinit var noMatchNotebooks: String
     lateinit var tryOtherKeywords: String
-    lateinit var createFirstNote: String
-    lateinit var notebookHint: String
     lateinit var notesCount: (Int) -> String
     lateinit var resultsCount: (Int) -> String
     lateinit var welcomeTitle: String
@@ -119,8 +113,6 @@ class AppStrings {
     lateinit var seedColors: String
     /** 「設定 → 主題」裡的圖標字形選擇。 */
     lateinit var launcherIcon: String
-    /** 說明「桌面圖標會換、系統應用程式資訊的圖標不會換」，避免被當成切換失效。 */
-    lateinit var launcherIconHint: String
     lateinit var glyphXia: String
     lateinit var glyphWeibo: String
     lateinit var glyphZengzhong: String
@@ -151,8 +143,6 @@ class AppStrings {
     lateinit var nickname: String
     lateinit var email: String
     lateinit var github: String
-    /** 名片頁 GitHub 欄位的說明：只要填使用者名稱，分享時會補成完整網址。 */
-    lateinit var githubHint: String
     lateinit var githubPreview: (String) -> String
     lateinit var avatar: String
     lateinit var uploadAvatar: String
@@ -164,10 +154,8 @@ class AppStrings {
     /** 字型設定頁：字型庫、匯入、兩個預設（編輯／閱讀）。 */
     lateinit var fontLibrary: String
     lateinit var fontImport: String
-    lateinit var fontImportHint: String
     lateinit var fontDefaultEdit: String
     lateinit var fontDefaultReader: String
-    lateinit var fontEmpty: String
     lateinit var fontImportFailed: String
     lateinit var fontDeleteTitle: String
     lateinit var fontDeleteMessage: (String) -> String
@@ -175,7 +163,6 @@ class AppStrings {
     lateinit var noteBackgroundPage: String
     lateinit var noteBackgroundDefault: String
     lateinit var noteBackgroundColor: String
-    lateinit var noteBackgroundEmpty: String
     lateinit var noteBackgroundImport: String
     lateinit var noteBackgroundDeleteTitle: String
     lateinit var noteBackgroundDeleteMessage: (String) -> String
@@ -184,7 +171,6 @@ class AppStrings {
     lateinit var noteBackgroundInkAuto: String
     lateinit var noteBackgroundInkDark: String
     lateinit var noteBackgroundInkLight: String
-    lateinit var noteBackgroundInkHint: String
     lateinit var cardShapeDefault: String
     lateinit var cardShapeRounded: String
     lateinit var cardShapeExtraRounded: String
@@ -193,15 +179,12 @@ class AppStrings {
     lateinit var defaultLayout: String
     lateinit var horizontalLayout: String
     lateinit var verticalLayoutLabel: String
-    lateinit var layoutHint: String
     lateinit var lineNumbersLabel: String
-    lateinit var lineNumbersSummary: String
     lateinit var writingGuide: String
     lateinit var guideNone: String
     lateinit var guideRuled: String
     lateinit var guideGrid: String
     lateinit var guideFollowDefault: String
-    lateinit var guideHint: String
     /** 閱讀器：目錄按鈕與目錄面板標題。 */
     lateinit var readerContents: String
     lateinit var readerFontSize: String
@@ -222,8 +205,6 @@ class AppStrings {
     lateinit var readerMargin: String
     /** 彎引號改排直角引號的開關標題。 */
     lateinit var readerCornerQuotes: String
-    /** 上面那個開關的說明，示範兩種引號長什麼樣。 */
-    lateinit var readerCornerQuotesHint: String
 
     // ── 詞庫與查詞 ──────────────────────────────────────────────────
     /** 閱讀器長按選取後的浮動選單：查詞。 */
@@ -231,14 +212,12 @@ class AppStrings {
     /** 詞庫（一本一本辭書的集合）。 */
     lateinit var dictionaries: String
     lateinit var dictionaryManage: String
-    lateinit var dictionarySubtitle: String
     lateinit var dictionaryBuiltin: String
     lateinit var dictionaryImported: String
     /** 一本辭書的條目數，例如「12,000 條」。 */
     lateinit var dictionaryEntries: (Int) -> String
     lateinit var dictionaryImport: String
     lateinit var dictionaryImportPickKind: String
-    lateinit var dictionaryImportHint: String
     lateinit var dictionaryFormatTitle: String
     /** 格式說明；含 JSON 與分隔文字的範例。 */
     lateinit var dictionaryFormatBody: String
@@ -266,7 +245,6 @@ class AppStrings {
     lateinit var dictionaryLicenseNote: String
     /** 「取得更多辭書」區塊：用瀏覽器下載第三方辭書。 */
     lateinit var dictionarySourcesTitle: String
-    lateinit var dictionarySourcesHint: String
     lateinit var dictionarySourceFreedictEnZh: String
     lateinit var dictionarySourceFreedictFrZh: String
     lateinit var dictionarySourceHandedict: String
@@ -289,6 +267,66 @@ class AppStrings {
     lateinit var library: String
     lateinit var libraryEmpty: String
     /** 從檔案匯入一本書。 */
+    lateinit var sourceAdd: String
+    lateinit var sourceFile: String
+    lateinit var sourceAddress: String
+    lateinit var sourceImport: String
+    lateinit var sourceSkipped: String
+    lateinit var sourceUpdate: String
+    lateinit var sourceCheck: String
+    lateinit var sourceManage: String
+    lateinit var sourceOnline: String
+    lateinit var sourceScope: String
+    lateinit var sourcePriority: String
+    lateinit var sourcePriorityLimit: String
+    lateinit var sourceEnabled: String
+    lateinit var sourceDisabled: String
+    lateinit var sourceLoading: String
+    lateinit var sourceRead: String
+    lateinit var sourceSave: String
+    lateinit var sourceSaved: String
+    lateinit var sourceDownloaded: String
+    lateinit var sourceNext: String
+    lateinit var sourceImportAll: String
+    lateinit var sourceImported: String
+    lateinit var sourceRetry: String
+    lateinit var sourceTooMany: String
+    lateinit var sourceBadAddress: String
+    lateinit var sourceBadFormat: String
+    lateinit var sourceLimit: String
+    lateinit var sourceVerification: String
+    lateinit var sourceVerifyOpen: String
+    lateinit var sourceBrowserOnly: String
+    lateinit var sourceEditSite: String
+    lateinit var sourceNoBrowser: String
+    lateinit var sourceTimeout: String
+    lateinit var sourceNetwork: String
+    lateinit var sourceForbidden: String
+    lateinit var sourceRule: String
+    lateinit var sourceScript: String
+    lateinit var sourceEmpty: String
+    lateinit var sourceStorage: String
+    lateinit var sourceSignIn: String
+    lateinit var sourceSignOut: String
+    lateinit var sourceAccount: String
+    lateinit var sourcePassword: String
+    lateinit var sourceAuth: String
+    lateinit var sourceLoginFailed: String
+    lateinit var sourceLoginRedirect: String
+    lateinit var sourceLoginSiteChanged: String
+    lateinit var sourceBrowserSearch: String
+    lateinit var sourceBrowserHome: String
+    lateinit var sourceNotBook: String
+    lateinit var sourceLoginRequired: String
+    lateinit var sourceSignInAt: (String) -> String
+    lateinit var sourceLoginOptional: String
+    lateinit var sourceSignedIn: String
+    lateinit var sourceSite: String
+    lateinit var sourceResults: String
+    lateinit var sourceDelete: String
+    lateinit var sourceTestKey: String
+    lateinit var sourceDetails: String
+    lateinit var sourceRefresh: String
     lateinit var libraryImport: String
     /** 從整個資料夾匯入。 */
     lateinit var libraryImportFolder: String
@@ -331,8 +369,6 @@ class AppStrings {
     lateinit var caretOutline: String
     /** 設定 → 書庫：手動掃描連結的資料夾。 */
     lateinit var libraryScan: String
-    /** 掃描那一行的說明：書庫不會每次開啟都重掃。 */
-    lateinit var libraryScanHint: String
     /** 掃描完一本新書都沒有。 */
     lateinit var libraryScanNothing: String
     /** 掃描失敗（資料夾授權被收回、雲端讀不到）。 */
@@ -341,7 +377,6 @@ class AppStrings {
     lateinit var libraryFolderDenied: String
     /** 設定 → 啟動頁。 */
     lateinit var startPage: String
-    lateinit var startPageHint: String
     lateinit var startPageNotes: String
     lateinit var startPageLibrary: String
     /** 抽屜裡的「資料夾」：管理登記過的書庫資料夾。 */
@@ -368,7 +403,6 @@ class AppStrings {
     lateinit var statsDistribution: String
     lateinit var statsMonthly: String
     lateinit var statsActivity: String
-    lateinit var statsActivityHint: String
     lateinit var statsLess: String
     lateinit var statsMore: String
     lateinit var statsRanking: String
@@ -376,15 +410,11 @@ class AppStrings {
     lateinit var statsRankingDocs: String
     lateinit var statsEmpty: String
     lateinit var statsDisabled: String
-    lateinit var statsDisabledHint: String
     lateinit var statsEnable: String
     lateinit var statsSettingsTitle: String
     lateinit var statsEnabledLabel: String
-    lateinit var statsEnabledSummary: String
     lateinit var statsTrackReading: String
-    lateinit var statsTrackReadingSummary: String
     lateinit var statsTrackDocuments: String
-    lateinit var statsTrackDocumentsSummary: String
     lateinit var statsShowHeatmap: String
     lateinit var statsShowRanking: String
     lateinit var statsClearData: String
@@ -399,7 +429,6 @@ class AppStrings {
     /** 統計頁頂部的個人問候（見 ui/stats/StatsScreen）。 */
     lateinit var statsGreeting: (String) -> String
     lateinit var statsGreetingGuest: String
-    lateinit var statsGreetingHint: String
 
     /** 分享面板裡的「個人名片」區塊。 */
     lateinit var cardSectionTitle: String
@@ -409,10 +438,7 @@ class AppStrings {
     lateinit var cardPositionLabel: String
     lateinit var cardPositionBefore: String
     lateinit var cardPositionAfter: String
-    /** 直排筆記：名片位置不可選，固定排在正文之後。 */
-    lateinit var cardVerticalNote: String
     lateinit var cardAvatar: String
-    lateinit var cardAvatarHint: String
     lateinit var cardNickname: String
     lateinit var cardEmail: String
     lateinit var cardGithub: String
@@ -426,12 +452,8 @@ class AppStrings {
     lateinit var authorBio: String
     /** 作者頁下方的「支持作者」區塊：兩張收款碼。 */
     lateinit var authorSupportTitle: String
-    /** 作者頁那條入口的副標題（收款碼放在獨立頁，條上只給一句話）。 */
-    lateinit var authorSupportEntry: String
-    lateinit var authorSupportLead: String
     lateinit var authorSupportWechat: String
     lateinit var authorSupportAlipay: String
-    lateinit var authorSupportZoom: String
 
     // ── 資料層丟上來的錯誤：這裡只放句子，對應關係在 LocalizedLabels.kt ──
     /** 開書失敗（EPUB／MOBI／FB2 解析、快取、授權）。 */
@@ -514,12 +536,6 @@ class AppStrings {
     lateinit var msgExportFailed: (String) -> String
     lateinit var msgShareFailed: (String) -> String
     lateinit var msgImagePickerFailed: (String) -> String
-
-    /** 匯出面板。 */
-    lateinit var exportChooseFormat: String
-    lateinit var exportHint: String
-    lateinit var exportDirectionVertical: String
-    lateinit var exportDirectionHorizontal: String
 
     /** 預覽設定對話框。 */
     lateinit var previewFontSize: String
@@ -611,7 +627,6 @@ val ZhTwStrings = AppStrings().apply {
     notebooks = "筆記本"
     changeFolder = "變更筆記資料夾"
     folderSection = "資料夾"
-    folderSectionHint = "存放 Markdown 檔案的位置"
     settings = "設定"
     help = "說明"
     searchEverything = "搜尋筆記與書籍"
@@ -627,12 +642,10 @@ val ZhTwStrings = AppStrings().apply {
     noMatchNotes = "找不到符合的筆記"
     noMatchNotebooks = "找不到符合的筆記本"
     tryOtherKeywords = "試試其他關鍵字"
-    createFirstNote = "點擊右下角 + 按鈕建立第一條筆記"
-    notebookHint = "在筆記中設定分類後會顯示在這裡"
     notesCount = { "$it 篇筆記" }
     resultsCount = { "$it 筆結果" }
     welcomeTitle = "歡迎使用文書匣子"
-    welcomeBody = "請先選擇一個存放 Markdown 文件的資料夾，\n應用將自動讀取其中所有 .md 檔案"
+    welcomeBody = "會自動讀取所選資料夾內的 .md 檔案"
     chooseFolder = "選擇資料夾"
     titlePlaceholder = "標題"
     bodyPlaceholder = "開始寫作 Markdown…"
@@ -692,7 +705,6 @@ val ZhTwStrings = AppStrings().apply {
     light = "淺色"
     seedColors = "種子色"
     launcherIcon = "圖標字形"
-    launcherIconHint = "桌面與抽屜的圖標會立即更換；系統「應用程式資訊」裡的圖標固定是預設樣式，Android 沒有提供在執行時修改它的介面。"
     glyphXia = "匣"
     glyphWeibo = "微伯簋"
     glyphZengzhong = "曾仲游"
@@ -715,7 +727,6 @@ val ZhTwStrings = AppStrings().apply {
     nickname = "暱稱"
     email = "電子郵件"
     github = "GitHub"
-    githubHint = "填使用者名稱就好，會自動補成 github.com/…"
     githubPreview = { handle -> "分享名片上顯示 github.com/$handle" }
     avatar = "頭像"
     uploadAvatar = "上傳頭像"
@@ -726,17 +737,14 @@ val ZhTwStrings = AppStrings().apply {
     systemFont = "系統字體"
     fontLibrary = "字型庫"
     fontImport = "匯入字型"
-    fontImportHint = "支援 .ttf 與 .otf"
     fontDefaultEdit = "編輯預設字型"
     fontDefaultReader = "閱讀預設字型"
-    fontEmpty = "還沒有匯入字型。匯入後這裡會列出它們，套用時立刻看得到差別。"
     fontImportFailed = "這個檔案讀不出字型"
     fontDeleteTitle = "刪除字型？"
     fontDeleteMessage = { name -> "「$name」會從字型庫移除。正在使用它的地方會退回系統字型。" }
     noteBackgroundPage = "筆記背景"
     noteBackgroundDefault = "預設（莫奈）"
     noteBackgroundColor = "純色"
-    noteBackgroundEmpty = "還沒有匯入圖片，點右邊的加號挑一張。"
     noteBackgroundImport = "匯入圖片"
     noteBackgroundDeleteTitle = "刪除圖片？"
     noteBackgroundDeleteMessage = { name -> "「$name」會從背景圖庫移除，之後可以重新匯入。" }
@@ -744,7 +752,6 @@ val ZhTwStrings = AppStrings().apply {
     noteBackgroundInkAuto = "跟隨主題"
     noteBackgroundInkDark = "深色字"
     noteBackgroundInkLight = "淺色字"
-    noteBackgroundInkHint = "只對背景圖片生效：照片偏亮選深色字，偏暗選淺色字。"
     cardShapeDefault = "默認"
     cardShapeRounded = "圓潤"
     cardShapeExtraRounded = "更圓"
@@ -753,15 +760,12 @@ val ZhTwStrings = AppStrings().apply {
     defaultLayout = "預設排版"
     horizontalLayout = "橫排"
     verticalLayoutLabel = "直排"
-    layoutHint = "新筆記與還沒指定排版的筆記都用這個預設；單篇排版在編輯頁的「排版」切換，會各自記住。"
     lineNumbersLabel = "顯示行號"
-    lineNumbersSummary = "直排編輯區每欄顯示行號，折行續欄不編號"
     writingGuide = "書寫輔助線"
     guideNone = "無"
     guideRuled = "分隔線"
     guideGrid = "作文格"
     guideFollowDefault = "跟隨默認"
-    guideHint = "只影響沒有單獨設定過輔助線的筆記；橫排是橫線，直排是豎線。"
     readerContents = "目錄"
     readerFontSize = "字號"
     readerOpening = "正在開啟…"
@@ -775,17 +779,14 @@ val ZhTwStrings = AppStrings().apply {
     readerLineHeight = "行距"
     readerMargin = "頁邊留白"
     readerCornerQuotes = "直角引號"
-    readerCornerQuotesHint = "把 “…” 排成「…」"
     lookUp = "查詞"
     dictionaries = "詞庫"
     dictionaryManage = "詞庫管理"
-    dictionarySubtitle = "內建六部，可自由匯入；也能用瀏覽器下載更多"
     dictionaryBuiltin = "內建"
     dictionaryImported = "已匯入"
     dictionaryEntries = { "$it 條" }
     dictionaryImport = "匯入辭書"
     dictionaryImportPickKind = "這本辭書屬於哪一類？"
-    dictionaryImportHint = "支援 JSON、TSV、CSV、CC-CEDICT／CFDICT 的 .u8 原檔、ECDICT 的 CSV，以及 StarDict 辭書（.ifo／.idx／.dict 一起選，或直接選 zip／tar.xz 壓縮包）。方向由你選的分頁決定；匯入後只留在這台裝置。"
     dictionaryFormatTitle = "辭書格式"
     dictionaryFormatBody = """
         JSON（推薦，可帶書名與類型）：
@@ -828,7 +829,6 @@ val ZhTwStrings = AppStrings().apply {
         "資料由社群維護，僅供參考。"
     dictionaryImporting = "匯入中…"
     dictionarySourcesTitle = "取得更多辭書"
-    dictionarySourcesHint = "按一下會用瀏覽器開啟下載頁；下載完成後回到這裡按「匯入辭書」選那個檔案就好。App 本身不連網。"
     dictionarySourceFreedictEnZh = "FreeDict 英漢"
     dictionarySourceFreedictFrZh = "FreeDict 法漢"
     dictionarySourceHandedict = "HanDeDict 漢德"
@@ -845,6 +845,66 @@ val ZhTwStrings = AppStrings().apply {
     dictErrStore = "寫入裝置失敗，請確認儲存空間。"
     library = "書庫"
     libraryEmpty = "書庫是空的"
+    sourceAdd = "新增書源"
+    sourceFile = "從檔案匯入"
+    sourceAddress = "HTTPS 網址或書源 JSON"
+    sourceImport = "匯入所選書源"
+    sourceSkipped = "已略過重複或不支援的書源"
+    sourceUpdate = "更新訂閱"
+    sourceCheck = "檢查書源"
+    sourceManage = "管理書源"
+    sourceOnline = "搜尋線上書源"
+    sourceScope = "選擇書源"
+    sourcePriority = "優先搜尋"
+    sourcePriorityLimit = "最多可設定 32 個優先書源"
+    sourceEnabled = "已啟用"
+    sourceDisabled = "已停用"
+    sourceLoading = "正在載入…"
+    sourceRead = "開始閱讀"
+    sourceSave = "加入書庫"
+    sourceSaved = "已加入書庫"
+    sourceDownloaded = "下載完成"
+    sourceNext = "下一頁"
+    sourceImportAll = "匯入書源"
+    sourceImported = "已匯入"
+    sourceRetry = "重試"
+    sourceTooMany = "每次線上搜尋最多選擇 32 個書源"
+    sourceBadAddress = "請使用公開的 HTTPS 網址"
+    sourceBadFormat = "無法辨識檔案或書源格式"
+    sourceLimit = "超過大小或處理上限"
+    sourceVerification = "網站要求瀏覽器驗證，請改用瀏覽器開啟"
+    sourceVerifyOpen = "瀏覽器驗證"
+    sourceBrowserOnly = "瀏覽器登入狀態不會同步到 DocBox"
+    sourceEditSite = "站點網址"
+    sourceNoBrowser = "找不到可用的瀏覽器"
+    sourceTimeout = "書源連線逾時"
+    sourceNetwork = "無法連線，請檢查網路或來源"
+    sourceForbidden = "書源拒絕存取"
+    sourceRule = "規則不支援或無法解析"
+    sourceScript = "腳本執行失敗或裝置不支援隔離執行"
+    sourceEmpty = "未取得章節或內容"
+    sourceStorage = "無法讀寫檔案"
+    sourceSignIn = "登入"
+    sourceSignOut = "登出"
+    sourceAccount = "帳號"
+    sourcePassword = "密碼"
+    sourceAuth = "請在管理書源中登入或重新登入"
+    sourceLoginFailed = "DocBox 無法確認登入成功"
+    sourceLoginRedirect = "轉址後仍未確認登入，可在瀏覽器搜尋"
+    sourceLoginSiteChanged = "登入要求轉往其他站點，請核對網址"
+    sourceBrowserSearch = "在瀏覽器搜尋"
+    sourceBrowserHome = "開啟首頁"
+    sourceNotBook = "未取得可讀的電子書檔案"
+    sourceLoginRequired = "需登入"
+    sourceSignInAt = { "請先登入 $it" }
+    sourceLoginOptional = "可選擇登入"
+    sourceSignedIn = "已登入"
+    sourceSite = "站點首頁（HTTPS）"
+    sourceResults = "線上結果"
+    sourceDelete = "移除書源？已下載的章節會保留。"
+    sourceTestKey = "測試用關鍵字"
+    sourceDetails = "書籍詳情"
+    sourceRefresh = "更新目錄"
     libraryImport = "匯入書籍"
     libraryImportFolder = "匯入資料夾"
     libraryImportFailed = "無法匯入這本書"
@@ -874,14 +934,11 @@ val ZhTwStrings = AppStrings().apply {
     caretFilled = "實心方塊"
     caretOutline = "空心方塊"
     libraryScan = "掃描資料夾"
-    libraryScanHint = "檢查連結的資料夾有沒有新書；書庫不會每次開啟都重掃。"
     libraryScanNothing = "沒有新書"
     libraryScanFailed = "掃描失敗，資料夾授權可能已失效"
-    libraryFolderHint = "資料夾裡的新書會自動收進書庫，不必一本一本匯入。"
     libraryNoFolderYet = "還沒有登記資料夾"
     libraryFolderDenied = "資料夾授權失效，請重新新增"
     startPage = "啟動頁"
-    startPageHint = "下次開啟 App 時從這裡開始"
     startPageNotes = "全部筆記"
     startPageLibrary = "書庫 · 全部圖書"
     libraryManageFolders = "變更書籍資料夾"
@@ -901,7 +958,6 @@ val ZhTwStrings = AppStrings().apply {
     statsDistribution = "每日分佈"
     statsMonthly = "每月分佈"
     statsActivity = "活躍度"
-    statsActivityHint = "一格一天，顏色越深表示那天讀得越多、寫得越多。"
     statsLess = "少"
     statsMore = "多"
     statsRanking = "排行榜"
@@ -909,15 +965,11 @@ val ZhTwStrings = AppStrings().apply {
     statsRankingDocs = "文件"
     statsEmpty = "還沒有紀錄"
     statsDisabled = "統計已關閉"
-    statsDisabledHint = "關掉之後不會記錄任何閱讀或編輯。你隨時可以在設定裡重新打開。"
     statsEnable = "開啟統計"
     statsSettingsTitle = "統計設定"
     statsEnabledLabel = "記錄統計"
-    statsEnabledSummary = "關掉之後側欄不再顯示統計，也不再記錄任何東西。"
     statsTrackReading = "閱讀時長"
-    statsTrackReadingSummary = "記下每本書讀了多久。"
     statsTrackDocuments = "文件編輯"
-    statsTrackDocumentsSummary = "記下打開過、編輯過哪些筆記。"
     statsShowHeatmap = "活躍熱力圖"
     statsShowRanking = "排行榜"
     statsClearData = "清除統計資料"
@@ -940,17 +992,14 @@ val ZhTwStrings = AppStrings().apply {
     statsDocsCount = { "$it 份" }
     statsGreeting = { "嗨，$it" }
     statsGreetingGuest = "嗨，歡迎回來"
-    statsGreetingHint = "今天想寫點什麼？"
     cardSectionTitle = "個人名片"
-    cardNotSet = "尚未設定；可從右上角頭像填寫"
+    cardNotSet = "尚未設定"
     cardAllOff = "已把所有欄位關掉"
     cardNotAttached = "這次不附名片"
     cardPositionLabel = "位置"
     cardPositionBefore = "正文之前"
     cardPositionAfter = "正文之後"
-    cardVerticalNote = "直排筆記的名片固定排在正文之後"
     cardAvatar = "頭像"
-    cardAvatarHint = "只在圖片格式顯示"
     cardNickname = "暱稱"
     cardEmail = "信箱"
     cardGithub = "GitHub"
@@ -961,11 +1010,8 @@ val ZhTwStrings = AppStrings().apply {
     authorRepo = "專案倉庫"
     authorBio = "武漢理工大學軟件工程專業學生，歡迎支持反饋本應用"
     authorSupportTitle = "支持作者"
-    authorSupportEntry = "微信與支付寶收款碼，掃哪張都算數"
-    authorSupportLead = "兩張碼都在這，掃哪張都算數。點一下可以放大。"
     authorSupportWechat = "微信支付"
     authorSupportAlipay = "支付寶"
-    authorSupportZoom = "點一下放大"
     bookErrUnknownFormat = "認不出這個檔案的格式"
     bookErrInvalidPath = "檔案路徑無效"
     bookErrFileNotFound = "找不到這個檔案"
@@ -1037,10 +1083,6 @@ val ZhTwStrings = AppStrings().apply {
     msgExportFailed = { "匯出失敗：$it" }
     msgShareFailed = { "分享失敗：$it" }
     msgImagePickerFailed = { "無法開啟圖片選擇器：$it" }
-    exportChooseFormat = "選擇要分享的格式"
-    exportHint = "選擇格式並存到指定位置，同時就是格式轉換"
-    exportDirectionVertical = "圖片與 PDF 依筆記排版輸出：直排"
-    exportDirectionHorizontal = "圖片與 PDF 依筆記排版輸出：橫排"
     previewFontSize = "字體大小"
     previewSyntax = "語法"
     previewCodeHighlight = "程式碼高亮"
@@ -1106,7 +1148,6 @@ val ZhCnStrings = AppStrings().apply {
     notebooks = "笔记本"
     changeFolder = "更改笔记文件夹"
     folderSection = "文件夹"
-    folderSectionHint = "存放 Markdown 文件的位置"
     settings = "设置"
     help = "说明"
     searchEverything = "搜索笔记与书籍"
@@ -1122,12 +1163,10 @@ val ZhCnStrings = AppStrings().apply {
     noMatchNotes = "找不到匹配的笔记"
     noMatchNotebooks = "找不到匹配的笔记本"
     tryOtherKeywords = "试试其他关键词"
-    createFirstNote = "点击右下角 + 按钮创建第一条笔记"
-    notebookHint = "在笔记中设置分类后会显示在这里"
     notesCount = { "$it 篇笔记" }
     resultsCount = { "$it 条结果" }
     welcomeTitle = "欢迎使用文书匣子"
-    welcomeBody = "请先选择一个存放 Markdown 文件的文件夹，\n应用会自动读取其中所有 .md 文件"
+    welcomeBody = "会自动读取所选文件夹内的 .md 文件"
     chooseFolder = "选择文件夹"
     titlePlaceholder = "标题"
     bodyPlaceholder = "开始写 Markdown…"
@@ -1187,7 +1226,6 @@ val ZhCnStrings = AppStrings().apply {
     light = "浅色"
     seedColors = "种子色"
     launcherIcon = "图标字形"
-    launcherIconHint = "桌面与抽屉的图标会立即更换；系统「应用信息」里的图标固定是默认样式，Android 没有提供在运行时修改它的接口。"
     glyphXia = "匣"
     glyphWeibo = "微伯簋"
     glyphZengzhong = "曾仲游"
@@ -1210,7 +1248,6 @@ val ZhCnStrings = AppStrings().apply {
     nickname = "昵称"
     email = "电子邮件"
     github = "GitHub"
-    githubHint = "填用户名就好，会自动补成 github.com/…"
     githubPreview = { handle -> "分享名片上显示 github.com/$handle" }
     avatar = "头像"
     uploadAvatar = "上传头像"
@@ -1221,17 +1258,14 @@ val ZhCnStrings = AppStrings().apply {
     systemFont = "系统字体"
     fontLibrary = "字体库"
     fontImport = "导入字体"
-    fontImportHint = "支持 .ttf 与 .otf"
     fontDefaultEdit = "编辑默认字体"
     fontDefaultReader = "阅读默认字体"
-    fontEmpty = "还没有导入字体。导入后会列在这里，套用时立刻能看到差别。"
     fontImportFailed = "这个文件读不出字体"
     fontDeleteTitle = "删除字体？"
     fontDeleteMessage = { name -> "「$name」会从字体库移除。正在使用它的地方会退回系统字体。" }
     noteBackgroundPage = "笔记背景"
     noteBackgroundDefault = "默认（莫奈）"
     noteBackgroundColor = "纯色"
-    noteBackgroundEmpty = "还没有导入图片，点右边的加号挑一张。"
     noteBackgroundImport = "导入图片"
     noteBackgroundDeleteTitle = "删除图片？"
     noteBackgroundDeleteMessage = { name -> "「$name」会从背景图库移除，之后可以重新导入。" }
@@ -1239,7 +1273,6 @@ val ZhCnStrings = AppStrings().apply {
     noteBackgroundInkAuto = "跟随主题"
     noteBackgroundInkDark = "深色字"
     noteBackgroundInkLight = "浅色字"
-    noteBackgroundInkHint = "只对背景图片生效：照片偏亮选深色字，偏暗选浅色字。"
     cardShapeDefault = "默认"
     cardShapeRounded = "圆润"
     cardShapeExtraRounded = "更圆"
@@ -1248,15 +1281,12 @@ val ZhCnStrings = AppStrings().apply {
     defaultLayout = "默认排版"
     horizontalLayout = "横排"
     verticalLayoutLabel = "竖排"
-    layoutHint = "新笔记和还没指定排版的笔记都用这个默认；单篇排版在编辑页的「排版」里切换，会各自记住。"
     lineNumbersLabel = "显示行号"
-    lineNumbersSummary = "竖排编辑区每栏显示行号，折行续栏不编号"
     writingGuide = "书写辅助线"
     guideNone = "无"
     guideRuled = "分隔线"
     guideGrid = "作文格"
     guideFollowDefault = "跟随默认"
-    guideHint = "只影响没有单独设置过辅助线的笔记；横排是横线，直排是竖线。"
     readerContents = "目录"
     readerFontSize = "字号"
     readerOpening = "正在打开…"
@@ -1270,17 +1300,14 @@ val ZhCnStrings = AppStrings().apply {
     readerLineHeight = "行距"
     readerMargin = "页边留白"
     readerCornerQuotes = "直角引号"
-    readerCornerQuotesHint = "把 “…” 排成「…」"
     lookUp = "查词"
     dictionaries = "词库"
     dictionaryManage = "词库管理"
-    dictionarySubtitle = "内置六部，可自由导入；也能用浏览器下载更多"
     dictionaryBuiltin = "内置"
     dictionaryImported = "已导入"
     dictionaryEntries = { "$it 条" }
     dictionaryImport = "导入辞书"
     dictionaryImportPickKind = "这本辞书属于哪一类？"
-    dictionaryImportHint = "支持 JSON、TSV、CSV、CC-CEDICT／CFDICT 的 .u8 原档、ECDICT 的 CSV，以及 StarDict 词典（.ifo／.idx／.dict 一起选，或直接选 zip／tar.xz 压缩包）。方向由你选的分类决定；导入后只留在这台设备。"
     dictionaryFormatTitle = "辞书格式"
     dictionaryFormatBody = """
         JSON（推荐，可带书名与类型）：
@@ -1323,7 +1350,6 @@ val ZhCnStrings = AppStrings().apply {
         "数据由社区维护，仅供参考。"
     dictionaryImporting = "导入中…"
     dictionarySourcesTitle = "获取更多辞书"
-    dictionarySourcesHint = "点一下会用浏览器打开下载页；下载完成后回到这里点「导入辞书」选中那个文件即可。App 本身不联网。"
     dictionarySourceFreedictEnZh = "FreeDict 英汉"
     dictionarySourceFreedictFrZh = "FreeDict 法汉"
     dictionarySourceHandedict = "HanDeDict 汉德"
@@ -1340,6 +1366,66 @@ val ZhCnStrings = AppStrings().apply {
     dictErrStore = "写入设备失败，请确认存储空间。"
     library = "书库"
     libraryEmpty = "书库是空的"
+    sourceAdd = "新增书源"
+    sourceFile = "从文件导入"
+    sourceAddress = "HTTPS 网址或书源 JSON"
+    sourceImport = "导入所选书源"
+    sourceSkipped = "已跳过重复或不支持的书源"
+    sourceUpdate = "更新订阅"
+    sourceCheck = "检查书源"
+    sourceManage = "管理书源"
+    sourceOnline = "搜索在线书源"
+    sourceScope = "选择书源"
+    sourcePriority = "优先搜索"
+    sourcePriorityLimit = "最多可设置 32 个优先书源"
+    sourceEnabled = "已启用"
+    sourceDisabled = "已停用"
+    sourceLoading = "正在加载…"
+    sourceRead = "开始阅读"
+    sourceSave = "加入书库"
+    sourceSaved = "已加入书库"
+    sourceDownloaded = "下载完成"
+    sourceNext = "下一页"
+    sourceImportAll = "导入书源"
+    sourceImported = "已导入"
+    sourceRetry = "重试"
+    sourceTooMany = "每次在线搜索最多选择 32 个书源"
+    sourceBadAddress = "请使用公开的 HTTPS 网址"
+    sourceBadFormat = "无法识别文件或书源格式"
+    sourceLimit = "超过大小或处理上限"
+    sourceVerification = "网站要求浏览器验证，请改用浏览器打开"
+    sourceVerifyOpen = "浏览器验证"
+    sourceBrowserOnly = "浏览器登录状态不会同步到 DocBox"
+    sourceEditSite = "站点网址"
+    sourceNoBrowser = "找不到可用的浏览器"
+    sourceTimeout = "书源连接超时"
+    sourceNetwork = "无法连接，请检查网络或来源"
+    sourceForbidden = "书源拒绝访问"
+    sourceRule = "规则不支持或无法解析"
+    sourceScript = "脚本执行失败或设备不支持隔离执行"
+    sourceEmpty = "未获取章节或内容"
+    sourceStorage = "无法读写文件"
+    sourceSignIn = "登录"
+    sourceSignOut = "退出登录"
+    sourceAccount = "账号"
+    sourcePassword = "密码"
+    sourceAuth = "请在管理书源中登录或重新登录"
+    sourceLoginFailed = "DocBox 无法确认登录成功"
+    sourceLoginRedirect = "重定向后仍未确认登录，可在浏览器搜索"
+    sourceLoginSiteChanged = "登录要求跳转到其他站点，请核对网址"
+    sourceBrowserSearch = "在浏览器搜索"
+    sourceBrowserHome = "打开首页"
+    sourceNotBook = "未取得可读的电子书文件"
+    sourceLoginRequired = "需登录"
+    sourceSignInAt = { "请先登录 $it" }
+    sourceLoginOptional = "可选择登录"
+    sourceSignedIn = "已登录"
+    sourceSite = "站点首页（HTTPS）"
+    sourceResults = "在线结果"
+    sourceDelete = "移除书源？已下载的章节会保留。"
+    sourceTestKey = "测试用关键词"
+    sourceDetails = "书籍详情"
+    sourceRefresh = "更新目录"
     libraryImport = "导入书籍"
     libraryImportFolder = "导入文件夹"
     libraryImportFailed = "无法导入这本书"
@@ -1369,14 +1455,11 @@ val ZhCnStrings = AppStrings().apply {
     caretFilled = "实心方块"
     caretOutline = "空心方块"
     libraryScan = "扫描文件夹"
-    libraryScanHint = "检查链接的文件夹有没有新书；书库不会每次打开都重扫。"
     libraryScanNothing = "没有新书"
     libraryScanFailed = "扫描失败，文件夹授权可能已失效"
-    libraryFolderHint = "文件夹里的新书会自动收进书库，不必一本一本导入。"
     libraryNoFolderYet = "还没有登记文件夹"
     libraryFolderDenied = "文件夹授权失效，请重新添加"
     startPage = "启动页"
-    startPageHint = "下次打开 App 时从这里开始"
     startPageNotes = "全部笔记"
     startPageLibrary = "书库 · 全部图书"
     libraryManageFolders = "更改书籍文件夹"
@@ -1396,7 +1479,6 @@ val ZhCnStrings = AppStrings().apply {
     statsDistribution = "每日分布"
     statsMonthly = "每月分布"
     statsActivity = "活跃度"
-    statsActivityHint = "一格一天，颜色越深表示那天读得越多、写得越多。"
     statsLess = "少"
     statsMore = "多"
     statsRanking = "排行榜"
@@ -1404,15 +1486,11 @@ val ZhCnStrings = AppStrings().apply {
     statsRankingDocs = "文件"
     statsEmpty = "还没有记录"
     statsDisabled = "统计已关闭"
-    statsDisabledHint = "关掉之后不会记录任何阅读或编辑。你随时可以在设置里重新打开。"
     statsEnable = "开启统计"
     statsSettingsTitle = "统计设置"
     statsEnabledLabel = "记录统计"
-    statsEnabledSummary = "关掉之后侧栏不再显示统计，也不再记录任何东西。"
     statsTrackReading = "阅读时长"
-    statsTrackReadingSummary = "记下每本书读了多久。"
     statsTrackDocuments = "文件编辑"
-    statsTrackDocumentsSummary = "记下打开过、编辑过哪些笔记。"
     statsShowHeatmap = "活跃热力图"
     statsShowRanking = "排行榜"
     statsClearData = "清除统计数据"
@@ -1435,17 +1513,14 @@ val ZhCnStrings = AppStrings().apply {
     statsDocsCount = { "$it 份" }
     statsGreeting = { "嗨，$it" }
     statsGreetingGuest = "嗨，欢迎回来"
-    statsGreetingHint = "今天想写点什么？"
     cardSectionTitle = "个人名片"
-    cardNotSet = "尚未设置；可从右上角头像填写"
+    cardNotSet = "尚未设置"
     cardAllOff = "已把所有栏目关掉"
     cardNotAttached = "这次不附名片"
     cardPositionLabel = "位置"
     cardPositionBefore = "正文之前"
     cardPositionAfter = "正文之后"
-    cardVerticalNote = "直排笔记的名片固定排在正文之后"
     cardAvatar = "头像"
-    cardAvatarHint = "只在图片格式显示"
     cardNickname = "昵称"
     cardEmail = "邮箱"
     cardGithub = "GitHub"
@@ -1456,11 +1531,8 @@ val ZhCnStrings = AppStrings().apply {
     authorRepo = "项目仓库"
     authorBio = "武汉理工大学软件工程专业学生，欢迎支持反馈本应用"
     authorSupportTitle = "支持作者"
-    authorSupportEntry = "微信与支付宝收款码，扫哪张都算数"
-    authorSupportLead = "两张码都在这，扫哪张都算数。点一下可以放大。"
     authorSupportWechat = "微信支付"
     authorSupportAlipay = "支付宝"
-    authorSupportZoom = "点一下放大"
     bookErrUnknownFormat = "认不出这个文件的格式"
     bookErrInvalidPath = "文件路径无效"
     bookErrFileNotFound = "找不到这个文件"
@@ -1532,10 +1604,6 @@ val ZhCnStrings = AppStrings().apply {
     msgExportFailed = { "导出失败：$it" }
     msgShareFailed = { "分享失败：$it" }
     msgImagePickerFailed = { "无法打开图片选择器：$it" }
-    exportChooseFormat = "选择要分享的格式"
-    exportHint = "选择格式并保存到指定位置，同时就是格式转换"
-    exportDirectionVertical = "图片与 PDF 依笔记排版输出：竖排"
-    exportDirectionHorizontal = "图片与 PDF 依笔记排版输出：横排"
     previewFontSize = "字体大小"
     previewSyntax = "语法"
     previewCodeHighlight = "代码高亮"
@@ -1601,7 +1669,6 @@ val EnUsStrings = AppStrings().apply {
     notebooks = "Notebooks"
     changeFolder = "Change notes folder"
     folderSection = "Folders"
-    folderSectionHint = "Where your Markdown files live"
     settings = "Settings"
     help = "Help"
     searchEverything = "Search notes and books"
@@ -1617,12 +1684,10 @@ val EnUsStrings = AppStrings().apply {
     noMatchNotes = "No matching notes"
     noMatchNotebooks = "No matching notebooks"
     tryOtherKeywords = "Try another keyword"
-    createFirstNote = "Tap + to create your first note"
-    notebookHint = "Notebooks appear here once notes have a category"
     notesCount = { "$it notes" }
     resultsCount = { "$it results" }
     welcomeTitle = "Welcome to DocBox"
-    welcomeBody = "Choose a folder that stores your Markdown files.\nEvery .md file inside will be imported automatically."
+    welcomeBody = "DocBox reads all .md files in the selected folder."
     chooseFolder = "Choose folder"
     titlePlaceholder = "Title"
     bodyPlaceholder = "Start writing Markdown…"
@@ -1682,7 +1747,6 @@ val EnUsStrings = AppStrings().apply {
     light = "Light"
     seedColors = "Seed color"
     launcherIcon = "Icon glyph"
-    launcherIconHint = "The home screen and drawer icons change immediately. The icon in Android's app info keeps the default style — there is no runtime API to change it."
     glyphXia = "Box"
     glyphWeibo = "Weibo"
     glyphZengzhong = "Zengzhong"
@@ -1705,7 +1769,6 @@ val EnUsStrings = AppStrings().apply {
     nickname = "Nickname"
     email = "Email"
     github = "GitHub"
-    githubHint = "Just the username. It becomes github.com/…"
     githubPreview = { handle -> "Shared card shows github.com/$handle" }
     avatar = "Avatar"
     uploadAvatar = "Upload avatar"
@@ -1716,17 +1779,14 @@ val EnUsStrings = AppStrings().apply {
     systemFont = "System font"
     fontLibrary = "Font library"
     fontImport = "Import font"
-    fontImportHint = "TTF and OTF supported"
     fontDefaultEdit = "Default font for editing"
     fontDefaultReader = "Default font for reading"
-    fontEmpty = "No fonts imported yet. Imported fonts show up here, so you can see the difference before you pick one."
     fontImportFailed = "That file is not a readable font"
     fontDeleteTitle = "Delete font?"
     fontDeleteMessage = { name -> "“$name” will be removed from the library. Anything using it falls back to the system font." }
     noteBackgroundPage = "Note background"
     noteBackgroundDefault = "Default (Monet)"
     noteBackgroundColor = "Solid colour"
-    noteBackgroundEmpty = "No images yet. Tap the plus to pick one."
     noteBackgroundImport = "Import image"
     noteBackgroundDeleteTitle = "Delete image?"
     noteBackgroundDeleteMessage = { name -> "“$name” will be removed from the library. You can import it again later." }
@@ -1734,7 +1794,6 @@ val EnUsStrings = AppStrings().apply {
     noteBackgroundInkAuto = "Follow theme"
     noteBackgroundInkDark = "Dark text"
     noteBackgroundInkLight = "Light text"
-    noteBackgroundInkHint = "Applies to background images only: dark text for bright photos, light text for dim ones."
     cardShapeDefault = "Default"
     cardShapeRounded = "Rounded"
     cardShapeExtraRounded = "Extra rounded"
@@ -1743,15 +1802,12 @@ val EnUsStrings = AppStrings().apply {
     defaultLayout = "Default layout"
     horizontalLayout = "Horizontal"
     verticalLayoutLabel = "Vertical"
-    layoutHint = "Used by new notes and notes without their own layout. Switch a single note in the editor sheet; each note remembers its own."
     lineNumbersLabel = "Show line numbers"
-    lineNumbersSummary = "Numbered columns in the vertical editor; wrapped columns stay unnumbered"
     writingGuide = "Writing guide"
     guideNone = "None"
     guideRuled = "Ruled lines"
     guideGrid = "Grid"
     guideFollowDefault = "Use default"
-    guideHint = "Applies only to notes without their own guide. Horizontal text uses rules, vertical text uses column rules."
     readerContents = "Contents"
     readerFontSize = "Text size"
     readerOpening = "Opening…"
@@ -1765,17 +1821,14 @@ val EnUsStrings = AppStrings().apply {
     readerLineHeight = "Line spacing"
     readerMargin = "Margins"
     readerCornerQuotes = "Corner quotes"
-    readerCornerQuotesHint = "Set “…” as 「…」"
     lookUp = "Look up"
     dictionaries = "Dictionaries"
     dictionaryManage = "Dictionary library"
-    dictionarySubtitle = "Six built-in; import your own or download more"
     dictionaryBuiltin = "Built-in"
     dictionaryImported = "Imported"
     dictionaryEntries = { "$it entries" }
     dictionaryImport = "Import dictionary"
     dictionaryImportPickKind = "Which kind of dictionary is this?"
-    dictionaryImportHint = "JSON, TSV, CSV, raw CC-CEDICT/CFDICT .u8 files, ECDICT CSV, and StarDict dictionaries (.ifo/.idx/.dict selected together, or a zip/tar.xz pack). The direction comes from the kind you pick. Imported files stay on this device."
     dictionaryFormatTitle = "Dictionary format"
     dictionaryFormatBody = """
         JSON (recommended; can carry a name and kind):
@@ -1817,7 +1870,6 @@ val EnUsStrings = AppStrings().apply {
         "Community-maintained, for reference only."
     dictionaryImporting = "Importing…"
     dictionarySourcesTitle = "Get more dictionaries"
-    dictionarySourcesHint = "Tap to open the download page in your browser. When it finishes, come back and use “Import dictionary” to pick the file. The app itself stays offline."
     dictionarySourceFreedictEnZh = "FreeDict EN–ZH"
     dictionarySourceFreedictFrZh = "FreeDict FR–ZH"
     dictionarySourceHandedict = "HanDeDict ZH–DE"
@@ -1834,6 +1886,66 @@ val EnUsStrings = AppStrings().apply {
     dictErrStore = "Could not save the dictionary. Check the free space on this device."
     library = "Library"
     libraryEmpty = "Your library is empty"
+    sourceAdd = "Add source"
+    sourceFile = "Import from file"
+    sourceAddress = "HTTPS URL or source JSON"
+    sourceImport = "Import selected sources"
+    sourceSkipped = "Skipped duplicates or unsupported sources"
+    sourceUpdate = "Refresh subscription"
+    sourceCheck = "Check source"
+    sourceManage = "Manage sources"
+    sourceOnline = "Search online sources"
+    sourceScope = "Choose sources"
+    sourcePriority = "Search first"
+    sourcePriorityLimit = "Choose up to 32 priority sources"
+    sourceEnabled = "Enabled"
+    sourceDisabled = "Disabled"
+    sourceLoading = "Loading…"
+    sourceRead = "Read now"
+    sourceSave = "Add to library"
+    sourceSaved = "In library"
+    sourceDownloaded = "Downloaded"
+    sourceNext = "Next page"
+    sourceImportAll = "Import sources"
+    sourceImported = "Imported"
+    sourceRetry = "Retry"
+    sourceTooMany = "Search up to 32 sources at a time"
+    sourceBadAddress = "Use a public HTTPS URL"
+    sourceBadFormat = "Unrecognized file or source format"
+    sourceLimit = "Size or processing limit exceeded"
+    sourceVerification = "Site requires browser verification. Open it in a browser."
+    sourceVerifyOpen = "Verify in browser"
+    sourceBrowserOnly = "Browser sign-in stays in the browser."
+    sourceEditSite = "Site address"
+    sourceNoBrowser = "No browser available"
+    sourceTimeout = "Source timed out"
+    sourceNetwork = "Check the connection or source"
+    sourceForbidden = "Source denied access"
+    sourceRule = "Unsupported or invalid rule"
+    sourceScript = "Script failed or sandbox unavailable"
+    sourceEmpty = "No chapters or content found"
+    sourceStorage = "Cannot read or save file"
+    sourceSignIn = "Sign in"
+    sourceSignOut = "Sign out"
+    sourceAccount = "Account"
+    sourcePassword = "Password"
+    sourceAuth = "Sign in under Manage sources"
+    sourceLoginFailed = "DocBox could not confirm sign-in"
+    sourceLoginRedirect = "Sign-in unconfirmed after redirect. You can search in the browser."
+    sourceLoginSiteChanged = "Sign-in redirected to another site. Check the address."
+    sourceBrowserSearch = "Search in browser"
+    sourceBrowserHome = "Open homepage"
+    sourceNotBook = "No readable book file was returned"
+    sourceLoginRequired = "Sign-in required"
+    sourceSignInAt = { "Sign in to $it" }
+    sourceLoginOptional = "Optional sign-in"
+    sourceSignedIn = "Signed in"
+    sourceSite = "Site URL (HTTPS)"
+    sourceResults = "Online results"
+    sourceDelete = "Remove source? Downloaded chapters will be kept."
+    sourceTestKey = "Test search term"
+    sourceDetails = "Book details"
+    sourceRefresh = "Refresh chapters"
     libraryImport = "Import book"
     libraryImportFolder = "Import folder"
     libraryImportFailed = "Couldn't import this book"
@@ -1863,14 +1975,11 @@ val EnUsStrings = AppStrings().apply {
     caretFilled = "Filled box"
     caretOutline = "Empty box"
     libraryScan = "Scan folders"
-    libraryScanHint = "Look for new books in linked folders. The library no longer rescans every time you open it."
     libraryScanNothing = "No new books"
     libraryScanFailed = "Scan failed. A folder permission may have expired"
-    libraryFolderHint = "New files in a folder are added to your library automatically. No importing one by one."
     libraryNoFolderYet = "No folders added yet"
     libraryFolderDenied = "Folder access revoked. Add it again"
     startPage = "Start page"
-    startPageHint = "Where the app opens next time"
     startPageNotes = "All notes"
     startPageLibrary = "Library · All books"
     libraryManageFolders = "Change books folder"
@@ -1890,7 +1999,6 @@ val EnUsStrings = AppStrings().apply {
     statsDistribution = "Daily breakdown"
     statsMonthly = "Monthly breakdown"
     statsActivity = "Activity"
-    statsActivityHint = "One square per day. The deeper the colour, the more you read and wrote."
     statsLess = "Less"
     statsMore = "More"
     statsRanking = "Leaderboard"
@@ -1898,15 +2006,11 @@ val EnUsStrings = AppStrings().apply {
     statsRankingDocs = "Documents"
     statsEmpty = "Nothing recorded yet"
     statsDisabled = "Stats are off"
-    statsDisabledHint = "Nothing is recorded while this is off. Turn it back on in Settings whenever you like."
     statsEnable = "Turn on"
     statsSettingsTitle = "Stats settings"
     statsEnabledLabel = "Record stats"
-    statsEnabledSummary = "Turning this off hides the page and stops all recording."
     statsTrackReading = "Reading time"
-    statsTrackReadingSummary = "Records how long each book was open."
     statsTrackDocuments = "Document edits"
-    statsTrackDocumentsSummary = "Records which notes you open and edit."
     statsShowHeatmap = "Activity grid"
     statsShowRanking = "Leaderboard"
     statsClearData = "Clear stats data"
@@ -1929,17 +2033,14 @@ val EnUsStrings = AppStrings().apply {
     statsDocsCount = { "$it docs" }
     statsGreeting = { "Hi, $it" }
     statsGreetingGuest = "Hi there"
-    statsGreetingHint = "What will you write today?"
     cardSectionTitle = "Personal card"
-    cardNotSet = "Not set yet. Tap the avatar at the top right"
+    cardNotSet = "Not set"
     cardAllOff = "All fields are turned off"
     cardNotAttached = "Not attached this time"
     cardPositionLabel = "Position"
     cardPositionBefore = "Before text"
     cardPositionAfter = "After text"
-    cardVerticalNote = "Vertical notes always put the card after the text"
     cardAvatar = "Avatar"
-    cardAvatarHint = "Images only"
     cardNickname = "Nickname"
     cardEmail = "Email"
     cardGithub = "GitHub"
@@ -1950,11 +2051,8 @@ val EnUsStrings = AppStrings().apply {
     authorRepo = "Repository"
     authorBio = "Software engineering student at Wuhan University of Technology. Feedback and support are always welcome."
     authorSupportTitle = "Support the author"
-    authorSupportEntry = "WeChat Pay and Alipay codes. Either one works"
-    authorSupportLead = "Both codes are here; either one works. Tap to enlarge."
     authorSupportWechat = "WeChat Pay"
     authorSupportAlipay = "Alipay"
-    authorSupportZoom = "Tap to enlarge"
     bookErrUnknownFormat = "Could not recognise this file’s format"
     bookErrInvalidPath = "That file path is not valid"
     bookErrFileNotFound = "That file could not be found"
@@ -2026,10 +2124,6 @@ val EnUsStrings = AppStrings().apply {
     msgExportFailed = { "Export failed: $it" }
     msgShareFailed = { "Share failed: $it" }
     msgImagePickerFailed = { "Could not open the image picker: $it" }
-    exportChooseFormat = "Choose a format to share"
-    exportHint = "Pick a format and a location; that choice is the conversion."
-    exportDirectionVertical = "Image and PDF follow the note layout: vertical"
-    exportDirectionHorizontal = "Image and PDF follow the note layout: horizontal"
     previewFontSize = "Text size"
     previewSyntax = "Syntax"
     previewCodeHighlight = "Code highlighting"
@@ -2095,7 +2189,6 @@ val FrFrStrings = AppStrings().apply {
     notebooks = "Carnets"
     changeFolder = "Changer le dossier des notes"
     folderSection = "Dossiers"
-    folderSectionHint = "Emplacement des fichiers Markdown"
     settings = "Paramètres"
     help = "Aide"
     searchEverything = "Rechercher des notes et des livres"
@@ -2111,12 +2204,10 @@ val FrFrStrings = AppStrings().apply {
     noMatchNotes = "Aucune note correspondante"
     noMatchNotebooks = "Aucun carnet correspondant"
     tryOtherKeywords = "Essayez un autre mot-clé"
-    createFirstNote = "Appuyez sur + pour créer votre première note"
-    notebookHint = "Les carnets apparaissent ici dès qu'une note a une catégorie"
     notesCount = { "$it notes" }
     resultsCount = { "$it résultats" }
     welcomeTitle = "Bienvenue dans BoîteDoc"
-    welcomeBody = "Choisissez un dossier contenant vos fichiers Markdown.\nTous les fichiers .md seront importés automatiquement."
+    welcomeBody = "DocBox lit tous les fichiers .md du dossier choisi."
     chooseFolder = "Choisir un dossier"
     titlePlaceholder = "Titre"
     bodyPlaceholder = "Commencez à écrire en Markdown…"
@@ -2176,7 +2267,6 @@ val FrFrStrings = AppStrings().apply {
     light = "Clair"
     seedColors = "Couleur source"
     launcherIcon = "Glyphe d'icône"
-    launcherIconHint = "Les icônes de l’écran d’accueil et du tiroir changent immédiatement. Celle des informations système de l’application garde le style par défaut : Android n’offre aucune API pour la modifier à l’exécution."
     glyphXia = "Boîte"
     glyphWeibo = "Weibo"
     glyphZengzhong = "Zengzhong"
@@ -2199,7 +2289,6 @@ val FrFrStrings = AppStrings().apply {
     nickname = "Pseudo"
     email = "E-mail"
     github = "GitHub"
-    githubHint = "Le nom d'utilisateur suffit. Il devient github.com/…"
     githubPreview = { handle -> "La carte partagée affiche github.com/$handle" }
     avatar = "Avatar"
     uploadAvatar = "Importer un avatar"
@@ -2210,17 +2299,14 @@ val FrFrStrings = AppStrings().apply {
     systemFont = "Police système"
     fontLibrary = "Bibliothèque de polices"
     fontImport = "Importer une police"
-    fontImportHint = "Formats .ttf et .otf"
     fontDefaultEdit = "Police d'édition par défaut"
     fontDefaultReader = "Police de lecture par défaut"
-    fontEmpty = "Aucune police importée. Elles apparaîtront ici, pour comparer avant de choisir."
     fontImportFailed = "Ce fichier n'est pas une police lisible"
     fontDeleteTitle = "Supprimer la police ?"
     fontDeleteMessage = { name -> "« $name » sera retirée de la bibliothèque. Ce qui l'utilise reviendra à la police système." }
     noteBackgroundPage = "Fond de note"
     noteBackgroundDefault = "Par défaut (Monet)"
     noteBackgroundColor = "Couleur unie"
-    noteBackgroundEmpty = "Aucune image. Touchez le plus pour en choisir une."
     noteBackgroundImport = "Importer une image"
     noteBackgroundDeleteTitle = "Supprimer l'image ?"
     noteBackgroundDeleteMessage = { name -> "« $name » sera retirée de la bibliothèque. Vous pourrez la réimporter plus tard." }
@@ -2228,7 +2314,6 @@ val FrFrStrings = AppStrings().apply {
     noteBackgroundInkAuto = "Suivre le thème"
     noteBackgroundInkDark = "Texte foncé"
     noteBackgroundInkLight = "Texte clair"
-    noteBackgroundInkHint = "S'applique aux images de fond : texte foncé sur une photo claire, texte clair sur une photo sombre."
     cardShapeDefault = "Par défaut"
     cardShapeRounded = "Arrondi"
     cardShapeExtraRounded = "Très arrondi"
@@ -2237,15 +2322,12 @@ val FrFrStrings = AppStrings().apply {
     defaultLayout = "Mise en page par défaut"
     horizontalLayout = "Horizontale"
     verticalLayoutLabel = "Verticale"
-    layoutHint = "Utilisée par les nouvelles notes et celles sans mise en page propre. Changez une note dans l'éditeur : chacune garde la sienne."
     lineNumbersLabel = "Afficher les numéros de ligne"
-    lineNumbersSummary = "Colonnes numérotées dans l'éditeur vertical ; les colonnes de continuation restent sans numéro"
     writingGuide = "Guide d'écriture"
     guideNone = "Aucun"
     guideRuled = "Lignes"
     guideGrid = "Grille"
     guideFollowDefault = "Par défaut"
-    guideHint = "S'applique aux notes sans réglage propre. L'horizontal utilise des lignes, le vertical des colonnes."
     readerContents = "Sommaire"
     readerFontSize = "Taille du texte"
     readerOpening = "Ouverture…"
@@ -2259,17 +2341,14 @@ val FrFrStrings = AppStrings().apply {
     readerLineHeight = "Interligne"
     readerMargin = "Marges"
     readerCornerQuotes = "Guillemets"
-    readerCornerQuotesHint = "Afficher “…” sous la forme 「…」"
     lookUp = "Rechercher"
     dictionaries = "Dictionnaires"
     dictionaryManage = "Bibliothèque de dictionnaires"
-    dictionarySubtitle = "Six intégrés ; import libre ou téléchargement"
     dictionaryBuiltin = "Intégré"
     dictionaryImported = "Importé"
     dictionaryEntries = { "$it entrées" }
     dictionaryImport = "Importer un dictionnaire"
     dictionaryImportPickKind = "De quel type de dictionnaire s’agit-il ?"
-    dictionaryImportHint = "JSON, TSV, CSV, fichiers .u8 CC-CEDICT/CFDICT, CSV ECDICT et dictionnaires StarDict (.ifo/.idx/.dict sélectionnés ensemble, ou une archive zip/tar.xz). La direction dépend du type choisi. Les fichiers importés restent sur cet appareil."
     dictionaryFormatTitle = "Format des dictionnaires"
     dictionaryFormatBody = """
         JSON (recommandé ; peut contenir un nom et un type) :
@@ -2312,7 +2391,6 @@ val FrFrStrings = AppStrings().apply {
         "Données communautaires, à titre indicatif."
     dictionaryImporting = "Importation…"
     dictionarySourcesTitle = "Obtenir d’autres dictionnaires"
-    dictionarySourcesHint = "Touchez pour ouvrir la page de téléchargement dans le navigateur. Revenez ensuite ici et utilisez « Importer un dictionnaire ». L’application reste hors ligne."
     dictionarySourceFreedictEnZh = "FreeDict ANG–CHI"
     dictionarySourceFreedictFrZh = "FreeDict FRA–CHI"
     dictionarySourceHandedict = "HanDeDict CHI–ALL"
@@ -2329,6 +2407,66 @@ val FrFrStrings = AppStrings().apply {
     dictErrStore = "Impossible d’enregistrer le dictionnaire. Vérifiez l’espace libre."
     library = "Bibliothèque"
     libraryEmpty = "Votre bibliothèque est vide"
+    sourceAdd = "Ajouter une source"
+    sourceFile = "Importer un fichier"
+    sourceAddress = "URL HTTPS ou JSON"
+    sourceImport = "Importer la sélection"
+    sourceSkipped = "Doublons ou sources incompatibles ignorés"
+    sourceUpdate = "Actualiser l’abonnement"
+    sourceCheck = "Tester la source"
+    sourceManage = "Gérer les sources"
+    sourceOnline = "Rechercher en ligne"
+    sourceScope = "Choisir les sources"
+    sourcePriority = "Rechercher en priorité"
+    sourcePriorityLimit = "32 sources prioritaires maximum"
+    sourceEnabled = "Activée"
+    sourceDisabled = "Désactivée"
+    sourceLoading = "Chargement…"
+    sourceRead = "Lire"
+    sourceSave = "Ajouter à la bibliothèque"
+    sourceSaved = "Dans la bibliothèque"
+    sourceDownloaded = "Téléchargement terminé"
+    sourceNext = "Page suivante"
+    sourceImportAll = "Importer les sources"
+    sourceImported = "Sources importées"
+    sourceRetry = "Réessayer"
+    sourceTooMany = "Recherche limitée à 32 sources à la fois"
+    sourceBadAddress = "Utilisez une URL HTTPS publique"
+    sourceBadFormat = "Format de fichier ou de source inconnu"
+    sourceLimit = "Limite de taille ou de traitement dépassée"
+    sourceVerification = "Vérification requise. Ouvrez le site dans un navigateur."
+    sourceVerifyOpen = "Vérifier dans le navigateur"
+    sourceBrowserOnly = "La connexion reste limitée au navigateur."
+    sourceEditSite = "Adresse du site"
+    sourceNoBrowser = "Aucun navigateur disponible"
+    sourceTimeout = "Délai de connexion dépassé"
+    sourceNetwork = "Vérifiez la connexion ou la source"
+    sourceForbidden = "Accès refusé par la source"
+    sourceRule = "Règle invalide ou incompatible"
+    sourceScript = "Échec du script ou isolation indisponible"
+    sourceEmpty = "Aucun chapitre ou contenu"
+    sourceStorage = "Lecture ou écriture impossible"
+    sourceSignIn = "Connexion"
+    sourceSignOut = "Déconnexion"
+    sourceAccount = "Compte"
+    sourcePassword = "Mot de passe"
+    sourceAuth = "Connectez-vous dans Gérer les sources"
+    sourceLoginFailed = "DocBox n’a pas pu confirmer la connexion"
+    sourceLoginRedirect = "Connexion non confirmée après redirection. Vous pouvez rechercher dans le navigateur."
+    sourceLoginSiteChanged = "Redirection vers un autre site. Vérifiez l’adresse de connexion."
+    sourceBrowserSearch = "Rechercher dans le navigateur"
+    sourceBrowserHome = "Ouvrir l’accueil"
+    sourceNotBook = "Aucun livre lisible reçu"
+    sourceLoginRequired = "Connexion requise"
+    sourceSignInAt = { "Connectez-vous à $it" }
+    sourceLoginOptional = "Connexion facultative"
+    sourceSignedIn = "Connecté"
+    sourceSite = "Adresse du site (HTTPS)"
+    sourceResults = "Résultats en ligne"
+    sourceDelete = "Supprimer la source ? Les chapitres téléchargés seront conservés."
+    sourceTestKey = "Terme de recherche à tester"
+    sourceDetails = "Détails du livre"
+    sourceRefresh = "Actualiser les chapitres"
     libraryImport = "Importer un livre"
     libraryImportFolder = "Importer un dossier"
     libraryImportFailed = "Impossible d'importer ce livre"
@@ -2358,14 +2496,11 @@ val FrFrStrings = AppStrings().apply {
     caretFilled = "Bloc plein"
     caretOutline = "Bloc vide"
     libraryScan = "Analyser les dossiers"
-    libraryScanHint = "Chercher les nouveaux livres dans les dossiers liés. La bibliothèque ne les analyse plus à chaque ouverture."
     libraryScanNothing = "Aucun nouveau livre"
     libraryScanFailed = "Échec de l'analyse. Une autorisation a peut-être expiré"
-    libraryFolderHint = "Les nouveaux fichiers d'un dossier rejoignent la bibliothèque automatiquement."
     libraryNoFolderYet = "Aucun dossier ajouté"
     libraryFolderDenied = "Accès au dossier révoqué. À rajouter"
     startPage = "Page d'accueil"
-    startPageHint = "Page affichée au prochain lancement"
     startPageNotes = "Toutes les notes"
     startPageLibrary = "Bibliothèque · Tous les livres"
     libraryManageFolders = "Changer le dossier des livres"
@@ -2385,7 +2520,6 @@ val FrFrStrings = AppStrings().apply {
     statsDistribution = "Répartition par jour"
     statsMonthly = "Répartition par mois"
     statsActivity = "Activité"
-    statsActivityHint = "Un carré par jour : plus la couleur est dense, plus vous avez lu et écrit."
     statsLess = "Moins"
     statsMore = "Plus"
     statsRanking = "Classement"
@@ -2393,15 +2527,11 @@ val FrFrStrings = AppStrings().apply {
     statsRankingDocs = "Documents"
     statsEmpty = "Rien d’enregistré"
     statsDisabled = "Statistiques désactivées"
-    statsDisabledHint = "Rien n’est enregistré tant que c’est désactivé. Réactivez-le dans Réglages."
     statsEnable = "Activer"
     statsSettingsTitle = "Réglages des statistiques"
     statsEnabledLabel = "Enregistrer les stats"
-    statsEnabledSummary = "Désactive la page et arrête tout enregistrement."
     statsTrackReading = "Temps de lecture"
-    statsTrackReadingSummary = "Note la durée de chaque livre ouvert."
     statsTrackDocuments = "Modifications"
-    statsTrackDocumentsSummary = "Note quelles notes vous ouvrez et modifiez."
     statsShowHeatmap = "Grille d’activité"
     statsShowRanking = "Classement"
     statsClearData = "Effacer les données"
@@ -2424,17 +2554,14 @@ val FrFrStrings = AppStrings().apply {
     statsDocsCount = { "$it docs" }
     statsGreeting = { "Bonjour $it" }
     statsGreetingGuest = "Bonjour"
-    statsGreetingHint = "Qu'allez-vous écrire aujourd'hui ?"
     cardSectionTitle = "Carte personnelle"
-    cardNotSet = "Pas encore remplie. Touchez l'avatar en haut à droite"
+    cardNotSet = "Non renseignée"
     cardAllOff = "Tous les champs sont désactivés"
     cardNotAttached = "Non jointe cette fois"
     cardPositionLabel = "Position"
     cardPositionBefore = "Avant le texte"
     cardPositionAfter = "Après le texte"
-    cardVerticalNote = "En vertical, la carte est toujours placée après le texte"
     cardAvatar = "Avatar"
-    cardAvatarHint = "Images uniquement"
     cardNickname = "Pseudo"
     cardEmail = "E-mail"
     cardGithub = "GitHub"
@@ -2445,11 +2572,8 @@ val FrFrStrings = AppStrings().apply {
     authorRepo = "Dépôt"
     authorBio = "Étudiant en génie logiciel à l'Université de technologie de Wuhan. Retours et soutien toujours bienvenus."
     authorSupportTitle = "Soutenir l'auteur"
-    authorSupportEntry = "Codes WeChat Pay et Alipay. Au choix"
-    authorSupportLead = "Les deux codes sont ici, l'un ou l'autre fonctionne. Touchez pour agrandir."
     authorSupportWechat = "WeChat Pay"
     authorSupportAlipay = "Alipay"
-    authorSupportZoom = "Toucher pour agrandir"
     bookErrUnknownFormat = "Format de fichier non reconnu"
     bookErrInvalidPath = "Chemin de fichier invalide"
     bookErrFileNotFound = "Fichier introuvable"
@@ -2521,10 +2645,6 @@ val FrFrStrings = AppStrings().apply {
     msgExportFailed = { "Échec de l'export : $it" }
     msgShareFailed = { "Échec du partage : $it" }
     msgImagePickerFailed = { "Impossible d'ouvrir le sélecteur d'images : $it" }
-    exportChooseFormat = "Choisir le format à partager"
-    exportHint = "Choisissez un format et un emplacement : c'est aussi la conversion."
-    exportDirectionVertical = "Image et PDF suivent la mise en page de la note : verticale"
-    exportDirectionHorizontal = "Image et PDF suivent la mise en page de la note : horizontale"
     previewFontSize = "Taille de la police"
     previewSyntax = "Syntaxe"
     previewCodeHighlight = "Coloration du code"

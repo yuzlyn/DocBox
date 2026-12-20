@@ -4,6 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
@@ -179,6 +184,28 @@ class EditorInputTest {
         compose.waitForIdle()
         assertTrue("$initial -> $dragged", dragged < initial)
         assertEquals(initial.value, card.getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Test fun moreOpensAtHalfHeightAndExpandsWithASwipe() {
+        val model = FileViewModel(ApplicationProvider.getApplicationContext())
+        var more = ""
+        lateinit var keyboardSettled: () -> Boolean
+        compose.setContent {
+            val ime = WindowInsets.ime
+            val target = WindowInsets.imeAnimationTarget
+            val density = LocalDensity.current
+            keyboardSettled = { ime.getBottom(density) == target.getBottom(density) }
+            MDEditorTheme {
+                more = LocalAppStrings.current.more
+                EditorScreen("input-test", model, {}, false, {})
+            }
+        }
+        compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Hello")
+        // Android 的鍵盤動畫獨立於 Compose 測試時鐘，等底欄停好再取得實際觸控座標。
+        compose.waitUntil(6000) { keyboardSettled() }
+        compose.onNodeWithContentDescription(more).performTouchInput { click() }
+        compose.assertHalfSheetExpands(compose.onNodeWithText(more))
     }
 
     @Test

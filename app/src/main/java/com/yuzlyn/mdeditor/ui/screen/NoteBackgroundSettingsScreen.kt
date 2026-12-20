@@ -149,14 +149,6 @@ fun NoteBackgroundSettingsScreen(
         }
 
         DetailSection(strings.noteBackground) {
-            if (images.isEmpty()) {
-                Text(
-                    text = strings.noteBackgroundEmpty,
-                    style = MochiTheme.textStyles.bodyMedium,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s150)
-                )
-            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.s150),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)
@@ -238,12 +230,6 @@ name = AppIcons.Add,
                         }
                     }
                 }
-                Text(
-                    text = strings.noteBackgroundInkHint,
-                    style = MochiTheme.textStyles.bodySmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100)
-                )
             }
         }
     }

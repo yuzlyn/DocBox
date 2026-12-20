@@ -35,8 +35,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBars
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -107,7 +107,7 @@ import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
-import com.yuzlyn.mdeditor.ui.component.FabMenuRow
+import com.yuzlyn.mdeditor.ui.component.FabMenuItems
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.noteSource
 import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
@@ -222,7 +222,7 @@ fun MainScreen(
     val density = LocalDensity.current
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // 浮層 Scaffold 刻意不消費 innerPadding，所以內容底部要自己避開三鍵導航與 FAB。
-    val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBarBottom = WindowInsets.appNavigationBars.asPaddingValues().calculateBottomPadding()
     val topBarContentHeight = Space.s700
     val topBarBottomSpace = Space.s100
     // 計算集中在 `ui/component/TopBarInset.kt`，有單元測試守著（見 `TopBarInsetTest`）。
@@ -481,16 +481,14 @@ fun MainScreen(
                     HomeContent.EMPTY_NOTEBOOKS -> {
                         EmptyState(
                             innerPadding = PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
-                            title = strings.noNotebooks,
-                            hint = strings.notebookHint
+                            title = strings.noNotebooks
                         )
                     }
 
                     HomeContent.EMPTY_NOTES -> {
                         EmptyState(
                             innerPadding = PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
-                            title = strings.noNotes,
-                            hint = strings.createFirstNote
+                            title = strings.noNotes
                         )
                     }
 
@@ -522,7 +520,7 @@ fun MainScreen(
                                 // 第一排卡片頂端 360px、頂欄底邊 312px）。
                                 top = contentTopInset + Space.s200,
                                 end = Space.s150,
-                                bottom = navigationBarBottom + 132.dp
+                                bottom = navigationBarBottom + Space.s800 + Space.s200 * 2
                             )
                         ) {
                             // 一定要用 itemsIndexed（直接把項目傳進來），不要用 items(count)
@@ -792,7 +790,7 @@ name = AppIcons.CreateNewFolder,
 }
 
 @Composable
-private fun EmptyState(innerPadding: PaddingValues, title: String, hint: String) {
+private fun EmptyState(innerPadding: PaddingValues, title: String) {
     Box(
         modifier = Modifier.fillMaxSize().padding(innerPadding),
         contentAlignment = Alignment.Center
@@ -812,11 +810,6 @@ name = AppIcons.BookmarkBorder,
                 text = title,
                 style = MochiTheme.textStyles.bodyLarge,
                 color = MochiTheme.colorScheme.onSurface
-            )
-            Text(
-                text = hint,
-                style = MochiTheme.textStyles.bodyMedium,
-                color = MochiTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1276,7 +1269,7 @@ private fun FabOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding(),
+                .appNavigationBarsPadding(),
             contentAlignment = Alignment.BottomEnd
         ) {
             Column(
@@ -1284,17 +1277,13 @@ private fun FabOverlay(
                 verticalArrangement = Arrangement.spacedBy(Space.s100),
                 modifier = Modifier.padding(end = Space.s200, bottom = Space.s200)
             ) {
-                // 每一列自己管展開／收起：離加號最近的先出，收起時也由它先收，
-                // 整疊像被吸回加號裡。
-                Column(horizontalAlignment = Alignment.End) {
-                    val entries = listOf(
-                        FabMenuEntry(AppIcons.FileOpen, strings.importDocument) { onImport() },
-                        FabMenuEntry(AppIcons.Edit, strings.newNote) { onNewNote() }
+                FabMenuItems(
+                    expanded = expanded,
+                    entries = listOf(
+                        FabMenuEntry(AppIcons.FileOpen, strings.importDocument, onImport),
+                        FabMenuEntry(AppIcons.Edit, strings.newNote, onNewNote)
                     )
-                    entries.forEach { entry ->
-                        FabMenuRow(entry, expanded = expanded)
-                    }
-                }
+                )
                 AddMenuButton(expanded, strings.newNote, onToggle)
             }
         }

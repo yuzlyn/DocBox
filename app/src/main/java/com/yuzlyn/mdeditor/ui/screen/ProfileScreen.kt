@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -166,11 +166,7 @@ fun ProfileScreen(
                 },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
         ConstrainedContent(
             maxWidth = 560.dp,
-            // `imePadding()` 只在鍵盤開著時抬高內容；鍵盤收起時它什麼都不做，
-            // 所以還需要 navigationBarsPadding 才能讓最後一個欄位離開系統手勢列。
-            // 兩者串接不會疊加：鍵盤開著時 IME inset 已包含導覽列高度，
-            // Compose 的 inset 消費機制會把重複的部分扣掉。
-            modifier = Modifier.padding(innerPadding).navigationBarsPadding().imePadding()
+            modifier = Modifier.padding(innerPadding).imePadding()
         ) {
             Column(
                 modifier = Modifier
@@ -206,11 +202,10 @@ fun ProfileScreen(
                 // 使用者只填 yuzlyn，欄位下方就即時顯示名片上會長成什麼樣：
                 // 「自動補 github.com」這件事必須看得見，不然他會自己再貼一次完整網址。
                 supporting = githubHandle(github)
-                    ?.let { handle -> strings.githubPreview(handle) }
-                    ?: strings.githubHint,
+                    ?.let { handle -> strings.githubPreview(handle) },
                 onValueChange = { value -> github = value; persist() }
             )
-            Spacer(modifier = Modifier.height(Space.s300))
+            Spacer(modifier = Modifier.padding(appScrollPadding(bottom = Space.s300)))
             }
         }
     }

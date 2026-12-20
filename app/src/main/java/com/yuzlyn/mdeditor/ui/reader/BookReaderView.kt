@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.yuzlyn.mdeditor.data.book.Book
+import com.yuzlyn.mdeditor.data.book.BookFormat
 import com.yuzlyn.mdeditor.data.book.BookResource
 import com.yuzlyn.mdeditor.data.book.ChapterContent
 import com.yuzlyn.mdeditor.data.book.ChapterHtml
@@ -92,8 +93,10 @@ fun BookReaderView(
     val loupe = remember(book) { SelectionLoupe() }
     // 攔截器與 JS 介面活在 WebView 自己的執行緒，拿不到最新的 Compose 值，
     // 所以整包放進 State 讓它們每次自己取。
+    val chapterError = com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings.current.bookErrChapterUnreadable
     val hooks = rememberUpdatedState(
         ReaderHooks(
+            chapterError = chapterError,
             book = book,
             cornerQuotes = style.cornerQuotes,
             onOpenChapter = onOpenChapter,
@@ -199,7 +202,7 @@ fun BookReaderView(
         val html = withContext(Dispatchers.IO) {
             val content = runCatching { book.readChapter(target) }.getOrElse {
                 // 單章讀壞不該讓整本書打不開：留一個空章佔位，章號仍然對得上。
-                ChapterContent("<p></p>", "")
+                ChapterContent(if (book.metadata.format == BookFormat.ONLINE) "<p>$chapterError</p>" else "<p></p>", "")
             }
             ChapterHtml.build(
                 book = book,
@@ -300,6 +303,7 @@ private fun WebView.configureForReading() {
 
 /** 給 WebView 執行緒回呼主執行緒用的一包資料。 */
 private class ReaderHooks(
+    val chapterError: String,
     val book: Book,
     /** 換章片段要用同一種引號排法，否則章界前後會不一致。 */
     val cornerQuotes: Boolean,
@@ -387,7 +391,7 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
     private fun buildFragment(hooks: ReaderHooks, chapter: Int): String = runCatching {
         val content = runBlocking { hooks.book.readChapter(chapter) }
         ChapterHtml.fragment(hooks.book, content, chapter, hooks.cornerQuotes)
-    }.getOrElse { "" }
+    }.getOrElse { if (hooks.book.metadata.format == BookFormat.ONLINE) "<p>${hooks.chapterError}</p>" else "" }
 
     private fun cacheKey(chapter: Int, cornerQuotes: Boolean): String =
         (if (cornerQuotes) "c" else "p") + chapter

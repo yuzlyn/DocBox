@@ -7,6 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
@@ -29,10 +31,17 @@ internal class BookCoverCache(private val library: BookLibrary) {
             value.image?.let { it.width * it.height * 4 } ?: 1024
     }
 
+    private var onlineRevision by androidx.compose.runtime.mutableIntStateOf(0)
+
+    fun invalidateOnline() {
+        cache.snapshot().keys.filter { it.id.startsWith("web-") }.forEach { cache.remove(it) }
+        onlineRevision++
+    }
+
     @Composable
     fun rememberCover(book: ShelfBook, trim: Boolean): State<Entry?> {
         val identity = Key(book.id, book.addedAt, trim)
-        return key(this, identity) {
+        return key(this, identity, if (book.online) onlineRevision else 0) {
             produceState<Entry?>(cache.get(identity)) {
                 if (value == null) value = Entry(load(book, trim))
             }

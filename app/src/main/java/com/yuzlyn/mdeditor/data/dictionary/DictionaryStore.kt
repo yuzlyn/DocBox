@@ -3,6 +3,7 @@ package com.yuzlyn.mdeditor.data.dictionary
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.yuzlyn.mdeditor.data.ChineseVariants
 import java.io.File
 import java.io.InputStreamReader
 import java.io.Reader
@@ -134,7 +135,7 @@ class DictionaryStore(context: Context) {
         if (direct.hits.isNotEmpty() || kind != DictionaryKind.ZH_ZH) {
             return DictionaryLookup(term, kind, direct.hits, direct.suggestions)
         }
-        val simplified = toSimplified(key)
+        val simplified = variants.simplify(key)
         if (simplified == key) {
             return DictionaryLookup(term, kind, direct.hits, direct.suggestions)
         }
@@ -180,49 +181,7 @@ class DictionaryStore(context: Context) {
         return Collected(hits, suggestions.take(8))
     }
 
-    /**
-     * 繁 → 简。表是從 CC-CEDICT 的簡繁對照統計出來的（3,680 組，29KB）。
-     *
-     * 用 `@Volatile`＋雙重檢查而不是每次重讀：查詞是「按一下就要有」的動作，
-     * 但 `DictionaryStore` 是每次開面板就 new 一個，所以快取掛在物件上就夠。
-     */
-    @Volatile
-    private var tradSimp: Map<Char, Char>? = null
-
-    private fun toSimplified(text: String): String {
-        val map = tradSimp ?: loadTradSimp()
-        if (map.isEmpty()) return text
-        val out = StringBuilder(text.length)
-        var changed = false
-        text.forEach { char ->
-            val simplified = map[char]
-            if (simplified != null) {
-                out.append(simplified)
-                changed = true
-            } else {
-                out.append(char)
-            }
-        }
-        return if (changed) out.toString() else text
-    }
-
-    private fun loadTradSimp(): Map<Char, Char> {
-        val existing = tradSimp
-        if (existing != null) return existing
-        val map = HashMap<Char, Char>(4096)
-        runCatching {
-            appContext.assets.open("dictionaries/trad-simp.tsv")
-                .bufferedReader(StandardCharsets.UTF_8)
-                .useLines { lines ->
-                    lines.forEach { line ->
-                        val tab = line.indexOf('\t')
-                        if (tab == 1 && line.length >= 3) map[line[0]] = line[tab + 1]
-                    }
-                }
-        }
-        tradSimp = map
-        return map
-    }
+    private val variants = ChineseVariants(appContext.assets)
 
     /**
      * 匯入一本辭書（或一組 StarDict 檔案）。

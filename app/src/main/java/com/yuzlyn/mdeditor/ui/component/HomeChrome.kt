@@ -3,6 +3,12 @@ package com.yuzlyn.mdeditor.ui.component
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -18,7 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -523,7 +529,7 @@ fun HomeSideBar(
                     .fillMaxHeight()
                     .width(SideBarWidth)
                     .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .appNavigationBarsPadding()
                     // M3 導覽欄的水平內距 12dp：選中指示器與欄緣之間那一圈留白。
                     .padding(horizontal = Space.s150, vertical = Space.s200),
                 horizontalAlignment = Alignment.Start
@@ -624,20 +630,37 @@ private fun SideBarRow(icon: String, label: String, selected: Boolean, onClick: 
 }
 
 @Composable
-fun FabMenuRow(entry: FabMenuEntry, expanded: Boolean) {
-    AnimatedVisibility(
-        visible = expanded,
-        enter = fadeIn(AppMotion.defaultEffects()),
-        exit = fadeOut(AppMotion.fastEffects())
-    ) {
-        FabMenuItem(
-            icon = entry.icon,
-            label = entry.label,
-            onClick = entry.onClick,
-            // 間距算在每一列身上：收起時連同留白一起收掉，才不會留下一段空白。
-            // 放上方而不是下方，最後一列與加號之間才維持原本的 8dp。
-            modifier = Modifier.padding(top = Space.s75)
-        )
+internal fun FabMenuItems(entries: List<FabMenuEntry>, expanded: Boolean) {
+    val spatial = if (expanded) AppMotion.defaultSpatial<Float>() else AppMotion.fastSpatial<Float>()
+    val fade = if (expanded) AppMotion.defaultEffects<Float>() else AppMotion.fastEffects<Float>()
+    AnimatedVisibility(visible = expanded, enter = EnterTransition.None, exit = ExitTransition.None) {
+        // 共用進度，靠加號的列先展開、最後收回。快速反向時從當前位置接續，無延遲任務。
+        val motion by transition.animateFloat({ spatial }, label = "fab-spread") {
+            if (it == EnterExitState.Visible) 1f else 0f
+        }
+        val opacity by transition.animateFloat({ fade }, label = "fab-fade") {
+            if (it == EnterExitState.Visible) 1f else 0f
+        }
+        Column(horizontalAlignment = Alignment.End,
+            modifier = if (expanded) Modifier else Modifier.clearAndSetSemantics {}) {
+            entries.forEachIndexed { index, entry ->
+                val distance = entries.lastIndex - index
+                val offset = 0.32f * distance / entries.lastIndex.coerceAtLeast(1)
+                FabMenuItem(
+                    icon = entry.icon,
+                    label = entry.label,
+                    onClick = { if (expanded) entry.onClick() },
+                    modifier = Modifier.graphicsLayer {
+                        val remaining = 1f - ((motion - offset) / (1f - offset)).coerceIn(0f, 1f)
+                        transformOrigin = TransformOrigin(0.84f, 1f)
+                        scaleX = 1f - 0.14f * remaining
+                        scaleY = scaleX
+                        translationY = size.height * (0.45f + distance * 0.35f) * remaining
+                        alpha = ((opacity - offset) / (1f - offset)).coerceIn(0f, 1f)
+                    }.padding(top = Space.s75)
+                )
+            }
+        }
     }
 }
 

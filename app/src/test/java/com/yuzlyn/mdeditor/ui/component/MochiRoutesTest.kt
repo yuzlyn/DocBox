@@ -2,6 +2,7 @@ package com.yuzlyn.mdeditor.ui.component
 
 import com.yuzlyn.mdeditor.ui.navigation.Author
 import com.yuzlyn.mdeditor.ui.navigation.BookCoverSettings
+import com.yuzlyn.mdeditor.ui.navigation.BookSourceSettings
 import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
 import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
@@ -47,7 +48,7 @@ class MochiRoutesTest {
     private val noArgKeys: List<NavKey> = listOf(
         Home, Settings, Search, LibrarySearch, GlobalSearch, Profile, ThemeSettings, FontSettings,
         Dictionaries, NoteBackgroundSettings, DarkModeSettings,
-        LanguageSettings, LayoutSettings, CursorSettings, BookCoverSettings, Help, StatsSettings, Author, Support
+        LanguageSettings, LayoutSettings, CursorSettings, BookCoverSettings, BookSourceSettings, Help, StatsSettings, Author, Support
     )
 
     @Test

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -95,7 +94,7 @@ internal fun AppAlertDialog(
  *
  * 為什麼需要這一層：`MochiSheet` 的面板頂部圓角固定上限 48dp（半屏浮起時左右與上方各留
  * 8dp，圓角取 `min(螢幕圓角 − 邊距, 48dp)`），而抓握條畫在 y = 6…11dp 且**不佔排版**。
- * 面板本體的內容 `ColumnScope` 沒有任何內縮（庫只補了底部導覽列安全區），
+ * 面板本體的內容 `ColumnScope` 沒有任何內縮，
  * 所以「第一行寫 `padding(horizontal = 24.dp)`」的舊寫法會讓標題落在
  * (24, 0)——那個點到圓心 (48,48) 的距離是 53.7dp > 48dp，**整個標題的左半被圓角裁掉**，
  * 而且還壓在抓握條底下。
@@ -108,14 +107,14 @@ internal fun AppAlertDialog(
  * ```
  * MochiSheet(state = state, onDismiss = …) {
  *     AppSheetBody(title = strings.sortTitle) {
- *         // 內容：不要再自己 navigationBarsPadding（庫已補）、
+ *         // 內容：不要再自己 navigationBarsPadding（此處統一補足）、
  *         // 也不要再套 verticalScroll（這個函式已經套了）
  *     }
  * }
  * ```
  *
  * @param scroll `false` 用於內容自己就是 `LazyColumn` 的面板——`LazyColumn` 外面再包
- *   `verticalScroll` 會直接拋 `IllegalStateException`（無限高度約束）。
+ *   `verticalScroll` 會直接拋 `IllegalStateException`（無限高度約束）。此時清單自行套用 `appScrollPadding`。
  */
 @Composable
 fun AppSheetBody(
@@ -134,17 +133,12 @@ fun AppSheetBody(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .then(scrolling)
                 // 頂部留 48dp：面板圓角上限就是 48dp，抓握條佔掉最上面 11dp。
                 // 這個值不需要跟著半屏／全屏變——全屏那一檔圓角只會更小（貼到狀態列下方），
                 // 留 48dp 一定夠，且不會因為拖動換檔而讓內容跳位。
-                .padding(
-                    start = AppSheetInset,
-                    end = AppSheetInset,
-                    top = Space.s600,
-                    bottom = Space.s300,
-                ),
+                .padding(horizontal = AppSheetInset).padding(top = Space.s600)
+                .then(if (scroll) Modifier.padding(appScrollPadding(bottom = Space.s300)) else Modifier),
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             if (title != null) {

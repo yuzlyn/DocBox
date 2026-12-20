@@ -1,6 +1,12 @@
 package com.yuzlyn.mdeditor.ui.component
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.navigation.MochiScreenCorners
@@ -19,6 +25,12 @@ fun AppNavHost(
         navigator = navigator,
         predictiveBack = true,
         corners = if (LocalSideBarPresent.current) MochiScreenCorners(0f, 0f, 0f, 0f) else null,
-        content = content
-    )
+    ) { route ->
+        // 下層頁仍在組合中。輸入框失焦時，避免焦點移到背景設定列並把清單捲走。
+        val visible = if (route == navigator.current) Modifier else Modifier
+            .clearAndSetSemantics {}
+            .focusProperties { onEnter = { cancelFocusChange() } }
+            .focusGroup()
+        Box(Modifier.fillMaxSize().then(visible)) { content(route) }
+    }
 }

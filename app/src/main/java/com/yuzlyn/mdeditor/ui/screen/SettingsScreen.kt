@@ -4,11 +4,10 @@ import ui.feice.mochi.basic.rememberMochiToastState
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.withMochiItemAnimation
@@ -72,6 +71,7 @@ fun SettingsScreen(
     onOpenLayout: () -> Unit,
     onOpenCursor: () -> Unit,
     onOpenBookCovers: () -> Unit,
+    onOpenSources: () -> Unit,
     onOpenStats: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -117,7 +117,7 @@ fun SettingsScreen(
 
     // ── 檢查更新 ────────────────────────────────────────────────────────
     //
-    // 這是整個程式唯一會連網的地方，而且只在使用者按下這一列時發一次 GET。
+    // 僅使用者點擊此列時才向 GitHub 查詢版本。
     // 刻意不在啟動時自動檢查：使用者打開筆記本不該順便告訴 GitHub「我來了」，
     // 什麼時候連出去必須由他決定。這也是 INTERNET 權限留在清單裡的理由邊界。
     val uriHandler = LocalUriHandler.current
@@ -193,8 +193,8 @@ fun SettingsScreen(
             modifier = Modifier.padding(innerPadding)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-                contentPadding = PaddingValues(Space.s200),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = appScrollPadding(Space.s200),
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
                 verticalArrangement = Arrangement.spacedBy(Space.s400)
             ) {
@@ -251,7 +251,6 @@ fun SettingsScreen(
                             toggleRow(
                                 icon = AppIcons.FormatListNumbered,
                                 title = strings.lineNumbersLabel,
-                                subtitle = strings.lineNumbersSummary,
                                 checked = settings.showLineNumbers,
                                 onCheckedChange = { checked -> onChange { it.copy(showLineNumbers = checked) } }
                             ),
@@ -281,7 +280,6 @@ fun SettingsScreen(
                             SettingsRow(
                                 icon = AppIcons.SdCard,
                                 title = strings.changeFolder,
-                                subtitle = strings.folderSectionHint,
                                 onClick = onChangeFolder
                             ),
                             // 同一組的第二張卡片：書庫的資料夾管理。
@@ -289,7 +287,6 @@ fun SettingsScreen(
                             SettingsRow(
                                 icon = AppIcons.FolderOpen,
                                 title = strings.libraryManageFolders,
-                                subtitle = strings.libraryFolderHint,
                                 onClick = onManageLibraryFolders
                             )
                         )
@@ -303,7 +300,6 @@ fun SettingsScreen(
                             SettingsRow(
                                 icon = AppIcons.MenuBook,
                                 title = strings.dictionaryManage,
-                                subtitle = strings.dictionarySubtitle,
                                 onClick = onOpenDictionaries
                             )
                         )
@@ -326,7 +322,6 @@ fun SettingsScreen(
                                     else -> AppIcons.MenuBook
                                 },
                                 title = label,
-                                subtitle = if (selected) strings.startPageHint else "",
                                 checked = selected,
                                 allowOff = false,
                                 onCheckedChange = { checked -> if (checked) onChange { it.copy(homeTarget = target) } }
@@ -348,9 +343,13 @@ fun SettingsScreen(
                                 onClick = onOpenBookCovers
                             ),
                             SettingsRow(
+                                icon = AppIcons.AddLink,
+                                title = strings.sourceManage,
+                                onClick = onOpenSources
+                            ),
+                            SettingsRow(
                                 icon = AppIcons.Refresh,
                                 title = strings.libraryScan,
-                                subtitle = strings.libraryScanHint,
                                 showChevron = false,
                                 trailing = scanTrailing,
                                 onClick = { scanLibrary() }
@@ -377,7 +376,6 @@ fun SettingsScreen(
                                     WritingGuide.GRID -> AppIcons.GridOn
                                 },
                                 title = label,
-                                subtitle = if (selected) strings.guideHint else "",
                                 checked = selected,
                                 allowOff = guide != WritingGuide.NONE,
                                 onCheckedChange = { checked ->

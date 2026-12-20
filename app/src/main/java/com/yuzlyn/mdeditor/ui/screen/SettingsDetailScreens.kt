@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -76,8 +76,7 @@ internal fun SettingsDetailScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
-                    .navigationBarsPadding()
-                    .padding(Space.s200),
+                    .padding(appScrollPadding(Space.s200)),
                 verticalArrangement = Arrangement.spacedBy(Space.s300),
                 content = content
             )
@@ -332,16 +331,6 @@ fun ThemeSettingsScreen(
                     )
                 }
             }
-
-            // 先说清边界：切换的是「哪个别名当启动入口」，桌面与抽屉会跟着换，
-            // 但系统「应用信息」读的是 <application android:icon>，那是编译期资源，
-            // 运行时没有 API 能改。不写这一句，用户会以为切换失败，反复点同一格。
-            Spacer(modifier = Modifier.height(Space.s150))
-            Text(
-                text = strings.launcherIconHint,
-                style = MochiTheme.textStyles.bodySmall,
-                color = MochiTheme.colorScheme.onSurfaceVariant
-            )
         }
 
         DetailSection(strings.cardShape) {
@@ -412,12 +401,6 @@ fun LayoutSettingsScreen(
                 }
             }
         }
-        Text(
-            text = strings.layoutHint,
-            style = MochiTheme.textStyles.bodySmall,
-            color = MochiTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Space.s200)
-        )
     }
 }
 

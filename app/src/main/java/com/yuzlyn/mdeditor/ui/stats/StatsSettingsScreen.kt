@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
@@ -57,9 +57,7 @@ fun StatsSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
-                    // 系統手勢列：innerPadding 不含底部，補上才不會讓最後一組開關壓在小白條下。
-                    .navigationBarsPadding()
-                    .padding(horizontal = Space.s200, vertical = Space.s200),
+                    .padding(appScrollPadding(Space.s200)),
                 verticalArrangement = Arrangement.spacedBy(Space.s400)
             ) {
             SegmentedListGroup(
@@ -68,7 +66,6 @@ fun StatsSettingsScreen(
                     toggleRow(
                         icon = AppIcons.BarChart,
                         title = strings.statsEnabledLabel,
-                        subtitle = strings.statsEnabledSummary,
                         checked = enabled,
                         enabled = true,
                         onCheckedChange = { checked -> onChange { it.copy(statsEnabled = checked) } }
@@ -76,7 +73,6 @@ fun StatsSettingsScreen(
                     toggleRow(
                         icon = AppIcons.Schedule,
                         title = strings.statsTrackReading,
-                        subtitle = strings.statsTrackReadingSummary,
                         checked = settings.statsTrackReading,
                         enabled = enabled,
                         onCheckedChange = { checked -> onChange { it.copy(statsTrackReading = checked) } }
@@ -84,7 +80,6 @@ fun StatsSettingsScreen(
                     toggleRow(
                         icon = AppIcons.EditNote,
                         title = strings.statsTrackDocuments,
-                        subtitle = strings.statsTrackDocumentsSummary,
                         checked = settings.statsTrackDocuments,
                         enabled = enabled,
                         onCheckedChange = { checked -> onChange { it.copy(statsTrackDocuments = checked) } }
@@ -92,7 +87,6 @@ fun StatsSettingsScreen(
                     toggleRow(
                         icon = AppIcons.DateRange,
                         title = strings.statsShowHeatmap,
-                        subtitle = "",
                         checked = settings.statsShowHeatmap,
                         enabled = enabled,
                         onCheckedChange = { checked -> onChange { it.copy(statsShowHeatmap = checked) } }
@@ -100,7 +94,6 @@ fun StatsSettingsScreen(
                     toggleRow(
                         icon = AppIcons.MenuBook,
                         title = strings.statsShowRanking,
-                        subtitle = "",
                         checked = settings.statsShowRanking,
                         enabled = enabled,
                         onCheckedChange = { checked -> onChange { it.copy(statsShowRanking = checked) } }
@@ -114,7 +107,6 @@ fun StatsSettingsScreen(
                     SettingsRow(
                         icon = AppIcons.Delete,
                         title = strings.statsClearData,
-                        subtitle = strings.statsClearDataSummary,
                         showChevron = false,
                         onClick = { confirmClear = true }
                     )

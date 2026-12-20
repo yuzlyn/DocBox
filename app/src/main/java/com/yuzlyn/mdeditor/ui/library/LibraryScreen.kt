@@ -35,8 +35,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBars
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -67,6 +67,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,6 +77,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.yuzlyn.mdeditor.data.source.OnlineBooks
+import com.yuzlyn.mdeditor.data.source.Listing
 import com.yuzlyn.mdeditor.data.book.BookFormat
 import com.yuzlyn.mdeditor.data.book.BookOpener
 import com.yuzlyn.mdeditor.data.book.BookShare
@@ -92,7 +95,7 @@ import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
-import com.yuzlyn.mdeditor.ui.component.FabMenuRow
+import com.yuzlyn.mdeditor.ui.component.FabMenuItems
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
@@ -275,6 +278,15 @@ internal fun LibraryScreen(
     }
 
     LaunchedEffect(Unit) { sync() }
+    var sourcesOpen by rememberSaveable { mutableStateOf(false) }
+    var onlineDetails by remember { mutableStateOf<Listing?>(null) }
+    if (sourcesOpen) SourceManager { sourcesOpen = false }
+    onlineDetails?.let { listing ->
+        SourceDetails(listOf(listing.hit), listing, shelf::onlineChanged, onRead = { entry ->
+            shelf.recordOpened(entry)
+            onOpenBook(library.uriOf(entry).toString(), entry.displayName, null)
+        }, onDismiss = { onlineDetails = null })
+    }
 
     // **WebView 預熱：改成「進書庫後閒置才做」，而且不再擋畫面。**
     //
@@ -363,7 +375,7 @@ internal fun LibraryScreen(
     // 手機有頂欄（statusBar + 48dp 圓鈕 + 下方留白）；
     // 平板沒有頂欄，內容只要讓開狀態列就好，多留的那一段就是省下來的空間。
     val topInset = if (expanded) statusBarHeight else statusBarHeight + Space.s700 + Space.s100
-    val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBarBottom = WindowInsets.appNavigationBars.asPaddingValues().calculateBottomPadding()
 
     val fabScrim by animateFloatAsState(
         targetValue = if (fabMenuOpen) 1f else 0f,
@@ -417,13 +429,6 @@ internal fun LibraryScreen(
             // 資料夾可能很多；AppSheetBody 內建 verticalScroll，短橫屏或大字級也捲得到
             // 新增與移除操作。
             AppSheetBody(title = strings.libraryManageFolders) {
-                Text(
-                    text = strings.libraryFolderHint,
-                    style = MochiTheme.textStyles.bodyMedium,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(Space.s50))
-
                 folders.forEach { folder ->
                     FolderRow(
                         name = folder.name.ifBlank { strings.libraryFolderFallback },
@@ -540,7 +545,7 @@ name = AppIcons.CreateNewFolder,
                             start = Space.s150,
                             top = topInset + Space.s200,
                             end = Space.s150,
-                            bottom = 132.dp + navigationBarBottom
+                            bottom = navigationBarBottom + Space.s800 + Space.s200 * 2
                         )
                     ) {
                         // 與筆記頁同一條規則：刪除時消失的那張卡還會多活幾幀，
@@ -651,7 +656,19 @@ name = AppIcons.CreateNewFolder,
                         ) {
                             // 分享直接送原檔；放在刪除左邊，位置與筆記頁一致。
                             // 走 TopBarTextButton：多選頂欄的小鈕與平常態那兩顆同尺寸、同按壓倍率。
-                            TopBarTextButton(onClick = { shareSelectedBooks() }) {
+                            val selected = books.filter { it.id in selectedIds }
+                            val online = selected.singleOrNull()?.takeIf { it.online }
+                            if (online != null) TopBarTextButton(onClick = {
+                                scope.launch {
+                                    runCatching { withContext(Dispatchers.IO) { OnlineBooks.open(context, online.fileName).listing } }
+                                        .onSuccess { onlineDetails = it; selectedIds = emptySet() }
+                                        .onFailure { message = strings.readerOpenFailed }
+                                }
+                            }) {
+                                MochiIonicon(name = AppIcons.Info, contentDescription = strings.sourceDetails,
+                                    modifier = Modifier.size(TopBarButtonIconSize))
+                            }
+                            if (selected.none { it.online }) TopBarTextButton(onClick = { shareSelectedBooks() }) {
                                 MochiIonicon(
                                     name = AppIcons.Share,
                                     contentDescription = strings.share,
@@ -717,11 +734,16 @@ name = AppIcons.CreateNewFolder,
                     verticalArrangement = Arrangement.spacedBy(Space.s100),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
+                        .appNavigationBarsPadding()
                         .padding(end = Space.s200, bottom = Space.s200)
                 ) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        val entries = listOf(
+                    FabMenuItems(
+                        expanded = fabMenuOpen,
+                        entries = listOf(
+                            FabMenuEntry(AppIcons.AddLink, strings.sourceAdd) {
+                                fabMenuOpen = false
+                                sourcesOpen = true
+                            },
                             FabMenuEntry(AppIcons.CreateNewFolder, strings.libraryNewFolder) {
                                 fabMenuOpen = false
                                 pickFolder.launch(null)
@@ -731,10 +753,7 @@ name = AppIcons.CreateNewFolder,
                                 pickFile.launch(BookFormat.pickerMimeTypes)
                             }
                         )
-                        entries.forEach { entry ->
-                            FabMenuRow(entry, expanded = fabMenuOpen)
-                        }
-                    }
+                    )
                     AddMenuButton(fabMenuOpen, strings.libraryImport) {
                         fabMenuOpen = !fabMenuOpen
                     }
@@ -880,7 +899,7 @@ private fun BookCard(
                         append(book.extension)
                         append(" · ")
                     }
-                    append(formatSize(sizeBytes))
+                    append(book.sourceName ?: formatSize(sizeBytes))
                     if (!folderName.isNullOrBlank()) {
                         append(" · ")
                         append(folderName)

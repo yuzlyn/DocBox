@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -115,34 +116,46 @@ internal fun SegmentedListGroup(title: String?, rows: List<SettingsRow>) {
         if (!title.isNullOrBlank()) MochiListSectionHeader(title)
         rows.forEachSetting { position, row ->
             key(row.icon, row.title) {
-                val interaction = remember { MutableInteractionSource() }
-                val tap = if (row.enabled) Modifier.clickable(
-                    interactionSource = interaction, indication = null, role = Role.Button, onClick = row.onClick
-                ) else Modifier
-                MochiListRow(
-                    title = row.title,
-                    modifier = tap.semantics { if (row.checked) selected = true }
-                        .settingSurface(interaction, position, row.enabled),
-                    subtitle = row.subtitle.takeIf { it.isNotBlank() },
-                    leadingStyle = MochiListLeadingStyle.Symbol,
-                    leading = row.preview ?: if (row.icon == null) null else {
-                        { MochiIonicon(name = row.icon, modifier = Modifier.size(Space.s250)) }
-                    },
-                    trailing = row.trailing,
-                    chevron = row.showChevron,
-                    checked = row.checked,
-                    enabled = row.enabled || !row.dimWhenDisabled
-                )
+                SegmentedSettingRow(position, row)
             }
         }
     }
+}
+
+@Composable
+internal fun SegmentedSettingRow(
+    position: SettingPosition,
+    row: SettingsRow,
+    switchState: Boolean? = null,
+    destructive: Boolean = false
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val tap = when {
+        !row.enabled -> Modifier
+        switchState != null -> Modifier.toggleable(switchState, interaction, indication = null, role = Role.Switch) { row.onClick() }
+        else -> Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = row.onClick)
+    }
+    MochiListRow(
+        title = row.title,
+        modifier = tap.semantics { if (row.checked) selected = true }
+            .settingSurface(interaction, position, row.enabled),
+        subtitle = row.subtitle.takeIf { it.isNotBlank() },
+        leadingStyle = MochiListLeadingStyle.Symbol,
+        leading = row.preview ?: if (row.icon == null) null else {
+            { MochiIonicon(name = row.icon, modifier = Modifier.size(Space.s250)) }
+        },
+        trailing = row.trailing,
+        chevron = row.showChevron,
+        checked = row.checked,
+        destructive = destructive,
+        enabled = row.enabled || !row.dimWhenDisabled
+    )
 }
 
 internal fun toggleRow(
     icon: String,
     title: String,
     checked: Boolean,
-    subtitle: String = "",
     enabled: Boolean = true,
     allowOff: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
@@ -151,7 +164,6 @@ internal fun toggleRow(
     return SettingsRow(
         icon = icon,
         title = title,
-        subtitle = subtitle,
         showChevron = false,
         enabled = interactive,
         dimWhenDisabled = !enabled,

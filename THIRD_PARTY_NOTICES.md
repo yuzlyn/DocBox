@@ -38,6 +38,11 @@ relicense them.
 | PDFBox-Android | 2.0.27.0 | Apache-2.0 |
 | Apache Commons Compress | 1.27.1 | Apache-2.0 |
 | XZ for Java | 1.10 | 0BSD |
+| [Inkwell](https://github.com/radiumCN/inkwell/tree/d0f858f) LegadoSelector, tests and PrivateNetworkGuard (adapted) | d0f858f | [MIT](licenses/inkwell-MIT.txt) |
+| jsoup | 1.24.1 | [MIT](licenses/jsoup-MIT.txt) |
+| AndroidX JavaScriptEngine | 1.1.1 | Apache-2.0 |
+| OkHttp / Okio | 4.12.0 / 3.x | Apache-2.0 |
+| RE2/J | 1.8 | [BSD](licenses/re2j.txt) |
 
 ## Preview engine (bundled JavaScript)
 

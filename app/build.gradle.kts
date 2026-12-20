@@ -21,6 +21,22 @@ require(Regex("""^\d+(\.\d+){1,3}(-[0-9A-Za-z.\-]+)?$""").matches(appVersionName
     "versionName \"$appVersionName\" 無法被 data/update/AppVersion.kt 解析"
 }
 
+// 說明頁與倉庫共用 README 和截圖。保留相對路徑，讓離線預覽也能載入圖片。
+abstract class SyncHelpAssets : Sync() {
+    @get:OutputDirectory abstract val assetsDir: DirectoryProperty
+    init { into(assetsDir) }
+}
+
+androidComponents.onVariants { variant ->
+    val sync = tasks.register<SyncHelpAssets>("sync${variant.name.replaceFirstChar { it.uppercaseChar() }}HelpAssets") {
+        from(rootProject.projectDir) {
+            include("README.md", "README.zh-CN.md", "README.zh-TW.md", "README.fr-FR.md", "docs/screenshots/*.png")
+            into("preview")
+        }
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(sync, SyncHelpAssets::assetsDir)
+}
+
 android {
     namespace = "com.yuzlyn.mdeditor"
     // targetSdk stays at 36 as required by the platform doctrine.
@@ -89,6 +105,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -100,6 +117,11 @@ dependencies {
     // 這幾種是免費辭書最主要的發佈格式，而 Java 內建只認 zip。執行期不連網。
     implementation(libs.commons.compress)
     implementation(libs.xz)
+    implementation(libs.jsoup)
+    implementation(libs.okhttp)
+    implementation(libs.re2j)
+    implementation(libs.androidx.javascriptengine)
+    testImplementation(libs.json)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

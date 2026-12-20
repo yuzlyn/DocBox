@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import com.yuzlyn.mdeditor.data.preview.PreviewConfig
 import com.yuzlyn.mdeditor.data.preview.PreviewPalette
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private const val PREVIEW_URL = "file:///android_asset/preview/preview.html"
@@ -50,12 +52,10 @@ private fun PreviewConfig.toJs(): String = JSONObject().apply {
     put("math", math)
 }.toString()
 
-private class PreviewBridge(private val onReady: () -> Unit) {
-    var webView: WebView? = null
-
+internal class PreviewBridge(private val notifyReady: () -> Unit) {
     @JavascriptInterface
     fun onReady() {
-        webView?.post { onReady() }
+        notifyReady()
     }
 
     @JavascriptInterface
@@ -94,7 +94,9 @@ fun MarkdownPreview(
     palette: PreviewPalette,
     modifier: Modifier = Modifier,
     vertical: Boolean = false,
-    noteUri: String? = null
+    noteUri: String? = null,
+    readmeLanguage: String? = null,
+    onOpenLink: ((Uri) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
@@ -102,14 +104,23 @@ fun MarkdownPreview(
     // 型別要寫出來：`remember { }` 的推導結果在 lint 的型別解析裡會退化成泛型 T，
     // 於是 addJavascriptInterface 被誤判成「介面方法沒標 @JavascriptInterface」。
     val clipboard: PreviewClipboard = remember { PreviewClipboard(context.applicationContext) }
-    val bridge: PreviewBridge =
-        remember { PreviewBridge(onReady = { readyState.value = true }) }
+    // JS 在背景執行緒通知就緒。離開預覽時，Compose 會取消待執行的回呼。
+    val scope = rememberCoroutineScope()
+    val bridge: PreviewBridge = remember(scope) {
+        PreviewBridge { scope.launch { readyState.value = true } }
+    }
     // 相對圖片路徑（images/xxx.jpg）要回到筆記所在資料夾去撈，這裡準備好解析器。
     val imageLoader = remember(noteUri) { AttachmentWebLoader(context, noteUri) }
     val currentImageLoader = rememberUpdatedState(imageLoader)
+    val currentOpenLink = rememberUpdatedState(onOpenLink)
 
     fun inject(webView: WebView?) {
         webView ?: return
+        if (readmeLanguage != null) {
+            webView.evaluateJavascript(
+                "document.documentElement.classList.add('readme'); document.documentElement.lang = ${jsString(readmeLanguage)}", null
+            )
+        }
         webView.evaluateJavascript(
             "window.applyTheme(${jsString(palette.cssVariables)})",
             null
@@ -133,7 +144,6 @@ fun MarkdownPreview(
             factory = { ctx ->
                 WebView(ctx).apply {
                     webViewRef.value = this
-                    bridge.webView = this
                     setBackgroundColor(palette.surfaceArgb)
                     settings.apply {
                         javaScriptEnabled = true
@@ -162,6 +172,7 @@ fun MarkdownPreview(
                             request: WebResourceRequest
                         ): Boolean {
                             val uri: Uri = request.url
+                            if (request.isForMainFrame && currentOpenLink.value?.invoke(uri) == true) return true
                             if (uri.scheme in setOf("http", "https", "mailto")) {
                                 runCatching {
                                     ctx.startActivity(
@@ -173,14 +184,8 @@ fun MarkdownPreview(
                             return true
                         }
 
-                        override fun onPageCommitVisible(view: WebView?, url: String?) {
-                            readyState.value = true
-                            inject(view)
-                        }
-
                         override fun onPageFinished(view: WebView?, url: String?) {
                             readyState.value = true
-                            inject(view)
                         }
 
                         override fun onReceivedError(
@@ -195,6 +200,10 @@ fun MarkdownPreview(
                     loadUrl("$PREVIEW_URL#bg=${Uri.encode(palette.surfaceHex)}")
                 }
             },
+            onRelease = { view ->
+                webViewRef.value = null
+                view.destroy()
+            },
             update = { }
         )
 
@@ -206,6 +215,10 @@ fun MarkdownPreview(
                 MochiProgressRing(progress = null, modifier = Modifier.size(Space.s600))
             }
         }
+    }
+
+    LaunchedEffect(readmeLanguage) {
+        if (readmeLanguage != null) webViewRef.value?.scrollTo(0, 0)
     }
 
     LaunchedEffect(readyState.value, markdown, config, palette, vertical) {
