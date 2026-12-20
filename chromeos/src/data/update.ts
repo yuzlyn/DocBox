@@ -6,12 +6,13 @@
  * 網路不通要檢查連線；被限流則什麼都不用做；沒有 release 與格式看不懂都屬於
  * 「作者那邊的事」，重試沒有意義。
  *
- * 這是整個 PWA 唯一會主動連網的地方，而且只在使用者按下「檢查更新」時執行：
+ * 更新請求只在使用者按下「檢查更新」時執行：
  * 不在啟動、不在背景，請求裡也沒有任何本機資料。
  */
 
-/** 與 `package.json` 的 version 同步。Android 從 `version.properties` 讀，這裡只能寫死。 */
-export const APP_VERSION = '2.4.4';
+import { version } from '../../package.json';
+
+export const APP_VERSION = version;
 
 /**
  * 專案版本頁。

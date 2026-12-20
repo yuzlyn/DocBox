@@ -2,13 +2,23 @@
 
 在 Chromebook 的 Linux 終端執行 `docbox`，透過 Garcon 開啟 [文書匣子](http://127.0.0.1:4477/)。一般 Linux 桌面會開啟預設瀏覽器，建議使用 Chrome 或 Chromium。如果 Chrome 已開啟舊版，請重新整理。可由 Chrome 網址列安裝為應用程式。
 
+## 書源與離線閱讀
+
+ChromeOS 和 Linux 需透過 `docbox` 本機服務開啟，使用啟動時顯示的網址。純靜態網站與 Vite 預覽無法連線書源。DocBox 不內建書源。從「書庫 → 新增書源」貼上 HTTPS 規則網址、OPDS 目錄或 JSON，也可直接選檔。可在[獨立書源倉庫](https://github.com/yuzlyn/book-source)選擇規則，或貼上 `https://raw.githubusercontent.com/yuzlyn/book-source/main/all.json`。支援 CSS、簡單 JSON 路徑和 RE2 取代，含 JS 的規則會略過，不支援 XPath。
+
+在「設定 → 管理書源」選擇書源，開啟「優先搜尋」。每次預設查詢先選取已啟用的優先書源，再從其他已啟用的書源補足 32 個。最多可標記 32 個優先書源。停用後會保留標記並停止查詢，更新訂閱也會保留這兩項設定。搜尋時仍可在「選擇書源」手動調整本次範圍。
+
+輸入文字時只在本機比對。提交線上搜尋才會向所選的書源傳送關鍵字。可下載支援的電子書檔案，或將小說章節和漫畫圖片儲存至本機離線閱讀。管理頁的「檢查書源」可測試實際搜尋。登入前請核對站點，登入狀態僅存於記憶體。更新規則、停用或重新啟動後需重新登入。若出現「網站要求瀏覽器驗證」，代表站方仍在要求驗證，登入成功也可能無法取得搜尋結果。
+
+執行 `npm run build` 後，以 `node source-test.mjs` 在 Playwright Chromium 驗證 40 個模擬來源的優先順序、停用、更新、手動選取及離線閱讀。
+
 ## 安裝發布版
 
-從 [GitHub Releases](https://github.com/yuzlyn/DocBox/releases/latest) 下載 `DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz`。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
+從 [GitHub Releases](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) 下載 `DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz`。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.4-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -16,7 +26,7 @@ tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
 
 ## 從原始碼安裝
 
-在 `chromeos-port` 分支的專案根目錄執行下列指令。建置需要 Node.js 22.13 以上和 npm，本機驗證使用 Node.js 26。
+在 `chromeos-port` 分支的專案根目錄執行下列指令。建置需要 Node.js 22.13 以上和 npm，本次建置使用 Node.js 24。
 
 ```sh
 ./chromeos/install.sh
@@ -53,7 +63,7 @@ npm test
 
 在 `chromeos` 目錄完成建置後，執行 `DOCBOX_SCREENSHOTS=/tmp/docbox-ui npm test` 可重建測試截圖。下列截圖由 Chromium 使用測試資料產生。
 
-[寬窗設定](../docs/screenshots/chromeos-tablet.png) · [按住設定列](../docs/screenshots/chromeos-press.png) · [深色與減少動效](../docs/screenshots/chromeos-dark-reduced.png) · [格式面板](../docs/screenshots/chromeos-format.png)
+[寬窗設定](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-tablet.png) · [按住設定列](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-press.png) · [深色與減少動效](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-dark-reduced.png) · [格式面板](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-format.png)
 
 ## 編輯器
 

@@ -376,17 +376,20 @@ function useModal(open:boolean) {
 // ---------------------------------------------------------------- 底部彈層
 
 export function BottomSheet({
+  expandable = false,
   open,
   onClose,
   title,
   children,
 }: {
+  expandable?: boolean;
   open: boolean;
   onClose: () => void;
   title?: ReactNode;
   children: ReactNode;
 }) {
   const ref = useModal(open);
+  const [expanded,setExpanded]=useState(false);
   const start = useRef(0);
   const heading = useId();
   if (!open) return null;
@@ -394,11 +397,15 @@ export function BottomSheet({
     <dialog ref={ref} className="sheet-scrim" aria-labelledby={title?heading:undefined}
       onCancel={event=>{event.preventDefault();onClose();}}
       onClick={event=>{if(event.target===event.currentTarget) onClose();}}>
-      <div className="m3-sheet">
+      <div className="m3-sheet" data-source-size={expandable?(expanded?"large":"medium"):undefined}>
         <div className="sheet-handle" onPointerDown={e=>{
           start.current=e.clientY;
           e.currentTarget.setPointerCapture(e.pointerId);
-        }} onPointerUp={e=>{if(e.clientY-start.current>48) onClose();}}/>
+        }} onPointerUp={e=>{const dy=e.clientY-start.current;
+          if(expandable&&dy < -40)setExpanded(true);
+          if(dy>48){if(expandable&&expanded)setExpanded(false);else onClose()}
+          if(expandable&&Math.abs(dy)<6)setExpanded(v=>!v);
+        }}/>
         <div className="sheet-body">
           {title ? <div id={heading} className="t-title-large sheet-title">{title}</div> : null}
           {children}

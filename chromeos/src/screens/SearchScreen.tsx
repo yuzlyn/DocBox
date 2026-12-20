@@ -1,3 +1,4 @@
+import { Online } from '../sources/Online';
 /**
  * 搜尋頁（`/search`）。
  *
@@ -93,7 +94,8 @@ export function SearchScreen() {
     media.addEventListener('change',change);
     return ()=>media.removeEventListener('change',change);
   },[]);
-  const books = useMemo(loadShelf,[]);
+  const [books,setBooks]=useState(loadShelf);
+  useEffect(()=>{const sync=()=>setBooks(loadShelf());window.addEventListener('docbox:books-changed',sync);return()=>window.removeEventListener('docbox:books-changed',sync)},[]);
   const placeholder = global?s.searchEverything:s.searchNotes;
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -178,6 +180,7 @@ export function SearchScreen() {
 
       <div className="misc-scroll search-content">
         <Constrained maxWidth={global?1120:720} className={global?'search-column global':'search-column'}>
+          <Online query={query} manage={()=>navigate('/settings/sources')}/>
           {needle ? (
             <>
               <div className="search-pane">

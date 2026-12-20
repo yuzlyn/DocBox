@@ -8,58 +8,61 @@
 
 DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的本地 Markdown 笔记本和电子书阅读器。支持横排、直排、Markdown 预览和本地文件导出。
 
-[English](README.md) · [更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.4%2Bpwa.1) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/SHA256SUMS.txt)
+[繁體中文](README.zh-TW.md) · [English](README.md) · [Français](README.fr-FR.md)
 
-## 安装
+## 已发布版本与安装方式
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| ChromeOS / Linux | [DocBox PWA 2.4.4 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
-| Android 8.0 及以上 | [DocBox 2.4.4 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-2.4.4.apk) | 打开 APK，按提示选择「更新」。从 2.4.3 或 2.4.4-test.6 升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.8 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-Setup-0.1.8-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| Android 8.0 及以上 | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | 打开 APK，按提示选择「更新」。从 2.4.4 或 2.4.5-test.20 升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-Android 版本代码为 223，沿用 2.4.3 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.8-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+
+Android 版本代码为 246，沿用 2.4.4 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+
+## 2.4.5 更新内容
+
+- **跨平台书源。** 从书库导入 JSON 或 OPDS 目录，标记优先搜索的书源。输入时只搜索本地，提交在线搜索后才查询所选网站。支持下载书籍、章节和漫画供离线阅读。
+- **Android 搜索。** 结果和验证提示采用相同的圆角卡片，列表底部有「下一页」按钮。网站要求验证时，可用「在浏览器搜索」带入关键词。浏览器与 DocBox 分别登录。
+- **Android 离线说明。** 修复 Markdown 预览和说明页偶尔卡在加载中的问题。README 跟随界面语言，也可以在文章顶部直接切换繁体中文、简体中文、英文或法文。
+- **Windows 0.1.12。** [书库列表](docs/screenshots/windows-book-list.png)每本书只显示一次书名。书源、词典和设置使用统一的独立页面，搜索与目录用底色区分区域。设置中新增「支持作者」。
+
+<p align="center">
+  <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
+  <img src="docs/screenshots/windows-library.png" width="70%" alt="Windows 书库的封面视图">
+</p>
 
 ## ChromeOS 和 Linux
 
-本次新增已构建的 PWA。Android APK 和 Windows 安装程序沿用 2.4.4 发布版原文件。在 ChromeOS 上先启用 Linux 开发环境，并将压缩包复制到「Linux 文件」。安装 Node.js LTS 后，在压缩包所在目录运行以下命令。
+在 ChromeOS 上先启用 Linux 开发环境，并将压缩包复制到「Linux 文件」。安装 Node.js LTS 后，在压缩包所在目录运行以下命令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.4-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
+
+已安装旧版的用户可以重新运行安装程序，再刷新原来的标签页。请通过 `docbox` 启动本地服务，才能使用在线书源。
 
 如果 PATH 包含 `~/.local/bin`，以后直接输入 `docbox` 即可。ChromeOS 会打开系统 Chrome，Linux 桌面会打开默认浏览器。本地服务监听 `127.0.0.1:4477`。笔记和书籍保存在当前浏览器的用户配置和站点数据中，请保持访问地址一致，清除网站数据前先导出重要笔记。
 
 编辑区会使用整个可用宽度，直排行号随折行和滚动对齐。支持下载 Markdown、TXT、DOCX 和 PNG，也可通过打印另存为 PDF。
 
-[使用说明](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/chromeos/README.md) · [设置截图](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-tablet.png) · [格式面板](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-format.png)
-
-## Android 2.4.4 与 Windows 0.1.8 更新内容
-
-- **Android 底栏单击即可打开面板。** 选中文字后，即使键盘还开着，点一次底栏的[「格式」](docs/screenshots/android-format.png)就能打开面板。选区会保留，可以直接加粗或套用其他格式。
-- **两端的设置项单独响应。** 按下时只有当前行或控件会变化，相邻选项保持原位。界面过渡更短，也会跟随系统的减少动态效果设置。
-- **两端都可以自定义光标。** 在「设置 → 光标」中选择细线、下划线、实心方块或空心方块。可以单独关闭闪烁，移动速度可选即时、60、90 或 150 毫秒。
-- **Android 书架支持封面。** 在「设置 → 书籍封面」中选择完整显示、只显示大封面、裁切边框或封面加字，也可以隐藏封面。
-
-<p align="center">
-  <img src="docs/screenshots/android-settings-press.png" width="24%" alt="Android 设置页中仅深色模式一行显示按下效果">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop-dark.png">
-    <img src="docs/screenshots/desktop-settings.png" width="69%" alt="Windows 设置页中的外观、写作默认值和光标分组">
-  </picture>
-</p>
+[使用说明](https://github.com/yuzlyn/DocBox/blob/chromeos-port/chromeos/README.md) · [设置截图](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-tablet.png) · [格式面板](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-format.png)
 
 ## Windows 与平板编辑
 
 在正文中点击鼠标右键或按 `Shift+F10`，可以快捷插入链接、表格、代码块、公式和时间戳，也可以选中文字后套用格式。横排和直排均支持平滑光标与作文格文字居中。在 Windows 上按 `F11` 可全屏阅读，重新打开书籍会恢复上次的阅读位置。「设置」底部的「关于」显示桌面版版本号，点击项目链接即可用默认浏览器打开 GitHub。
 
+在 Windows 版打开「设置 → 支持作者」，选择微信支付或支付宝即可放大收款码。
+
 [Windows 前端与构建说明](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-frontend)和[本地后端](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-backend)位于 `desktop-port` 分支。以下内容介绍 `main` 分支上的 Android 版。
 
 ## Android 功能
 
-笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。App 只在本机数据库里存标题、标签、排版这些元数据，没有账号、不做同步；只在「检查更新」里由你按下按钮后连一次 GitHub，问一个版本号，不携带任何本机内容。导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
+笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。App 只在本机数据库里存标题、标签、排版这些元数据，无需账号，不做同步。检查更新和在线书源均可按需使用。导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
 
 ### 写作
 
@@ -82,6 +85,7 @@ tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
 
 ### 书库与阅读器
 
+- DocBox 不内置书源。在「书库 → ＋ → 新增书源」粘贴 HTTPS 订阅地址、OPDS 目录地址或 JSON，也可以从文件导入。提交后自动导入所有可识别的书源，可在「设置 → 书库 → 管理书源」中管理。开启「优先搜索」后，默认选择的最多 32 个已启用书源会优先包含该来源。支持多源搜索、在线阅读、整本或分册下载，以及章节和漫画离线阅读。参见[书源说明与示例](docs/sources/README.md)。在「管理书源 → 选择书源 → 登录」核对站点，再点「浏览器验证」。搜索结果中的「在浏览器搜索」会带入关键词，「打开首页」只会打开网站首页。浏览器与 DocBox 分别登录。
 - EPUB、MOBI、FB2 放在首页书架上，阅读进度按书记住。
 - 内置阅读器支持横排／竖排、翻页或滚动，字号、行距、留白都可调，纸色跟着 Monet 走。
 - 导入的字体和笔记背景在阅读器里同样可用。
@@ -107,6 +111,7 @@ tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
 - 可以导入自己的 `.ttf` / `.otf`，编辑器和阅读器分别指定默认字体。导入的字体可以删掉。
 - 笔记背景：走 Monet、纯色，或自己的图片（可以导入多张）。图片上的字可指定深色或浅色。
 - 四种语言：繁體中文、简体中文、English、Français。可随时手动切换，也可以选「跟随系统语言」让界面跟着设备走。所有页面都已覆盖，包括错误提示。
+- 「说明」会按照应用语言显示离线版 README。点击文章顶部的语言链接可切换译文，不会更改界面语言。
 - 导航跟随窗口：横屏且宽度 ≥840dp 时，左侧常驻 256dp 侧栏——全部笔记、笔记本、书库、统计、资料夹，加上搜索与排版/排序，底部是个人名片——右侧换页时它不动，进设置、说明、作者、统计也一样留着。竖屏与手机仍用顶栏 + 抽屉。网格按自身宽度分列：瀑布流吃满宽度，列表在够宽时并排两列。
 - 打开笔记不会拆掉任何东西：网格与侧栏都留在原地，转场背后不会重排、文字也不会被缩放。手机上被点的卡片会长成整页；平板上编辑器从右窗格推入，旁边的卡片不会被扫过。
 - 笔记和书库的首屏卡片同时淡入，滚动时直接显示新内容。更改排序后回到第一行。
@@ -180,7 +185,7 @@ tools/                           # 辅助脚本（生成测试书籍）
 
 - 笔记正文是你选的那个文件夹里的 `.md` 文件，卸载 App 不会删掉它们。
 - 标题、标签、排版、草稿、统计和导入的书存在 App 私有目录。
-- 唯一的联网行为是「检查更新」：你按下按钮时向 GitHub 询问最新版本号，不携带任何本机内容。
+- 手动检查更新时向 GitHub 请求最新版本号。选用在线书源后，网址导入、更新订阅、搜索、封面、阅读与下载会联网。使用书源登录前请核对显示的 HTTPS 站点，登录状态仅保留在内存中。输入时只查本机，提交在线搜索或检查书源时可能向选定站点发送关键词。
 
 ## 许可
 

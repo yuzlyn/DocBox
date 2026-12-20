@@ -8,58 +8,61 @@
 
 DocBox is a local Markdown notebook and ebook reader for Android, Windows, ChromeOS and Linux. Write horizontally or vertically, preview Markdown and export notes to local files.
 
-[简体中文说明](README.zh-CN.md) · [Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.4%2Bpwa.1) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/SHA256SUMS.txt)
+[繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Français](README.fr-FR.md)
 
-## Install
+## Install a published release
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| ChromeOS / Linux | [DocBox PWA 2.4.4 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
-| Android 8.0+ | [DocBox 2.4.4 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-2.4.4.apk) | Open the APK and choose **Update** to upgrade from 2.4.3 or 2.4.4-test.6. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.8 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4%2Bpwa.1/DocBox-Setup-0.1.8-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| Android 8.0+ | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | Open the APK and choose **Update** to upgrade from 2.4.4 or 2.4.5-test.20. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-Android build 223 uses the same project debug certificate as 2.4.3. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.8-x64.exe` with `SHA256SUMS.txt` on the release page.
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+
+Android build 246 uses the same project debug certificate as 2.4.4. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
+
+## What’s new in 2.4.5
+
+- **Book sources on every platform.** Import JSON rules or an OPDS catalogue from the library and choose which sources to search first. Typing searches local content. Submit an online search to query the selected sites. Save books, chapters and comics for offline reading.
+- **Android search.** Results and verification prompts share the same rounded cards. Use **Next page** below the results. If a site requests verification, **Search in browser** carries over the query. Your browser and DocBox sign in separately.
+- **Offline help on Android.** Fixed a loading loop in Markdown preview and Help. The README opens in the app language. Switch between Traditional Chinese, Simplified Chinese, English and French at the top of the article.
+- **Windows 0.1.12.** Each title appears once in the [library list](docs/screenshots/windows-book-list.png). Sources, dictionaries and settings open as full pages with consistent navigation. Background colours separate the search and contents panels. Find **Support the author** in Settings.
+
+<p align="center">
+  <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
+  <img src="docs/screenshots/windows-library.png" width="70%" alt="Windows library in cover view">
+</p>
 
 ## ChromeOS and Linux
 
-This release adds a prebuilt PWA. The Android APK and Windows installer are unchanged from 2.4.4. On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
+On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.4-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.4-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
+
+To upgrade, run the new installer and refresh the original tab. Start DocBox with `docbox` to use online sources through the local service.
 
 Run `docbox` when `~/.local/bin` is on your PATH. ChromeOS opens Chrome and Linux opens the default browser. The local service listens on `127.0.0.1:4477`. Use the same browser profile and address to keep your notes and books available. Export important notes before clearing site data.
 
 The editor supports full-width writing, vertical line numbers that follow wrapped text and local Markdown, TXT, DOCX and PNG downloads. Use Print to save a PDF.
 
-[Guide](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/chromeos/README.md) · [Settings](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-tablet.png) · [Format panel](https://github.com/yuzlyn/DocBox/blob/v2.4.4%2Bpwa.1/docs/screenshots/chromeos-format.png)
-
-## What's new in Android 2.4.4 and Windows 0.1.8
-
-- **Format text with one tap on Android.** Select a word and tap [Format](docs/screenshots/android-format.png) in the bottom toolbar, even with the keyboard open. The panel keeps your selection so you can apply bold or another style immediately.
-- **See which setting you pressed.** Only the active row or control responds. Neighbouring rows stay in place. Both apps use shorter transitions and respect the system’s reduced motion preference.
-- **Customise the cursor on both platforms.** In **Settings → Cursor**, choose a bar, underscore, filled box or empty box. Toggle blinking independently and choose instant movement or a 60, 90 or 150 ms transition.
-- **Choose how books look on Android.** In **Settings → Book covers**, show the full cover, enlarge it, trim its borders, add a caption or hide covers altogether.
-
-<p align="center">
-  <img src="docs/screenshots/android-settings-press.png" width="24%" alt="Android settings with only the Dark mode row pressed">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop-dark.png">
-    <img src="docs/screenshots/desktop-settings.png" width="69%" alt="Windows settings grouped by appearance, writing defaults and cursor">
-  </picture>
-</p>
+[Guide](https://github.com/yuzlyn/DocBox/blob/chromeos-port/chromeos/README.md) · [Settings](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-tablet.png) · [Format panel](https://github.com/yuzlyn/DocBox/blob/chromeos-port/docs/screenshots/chromeos-format.png)
 
 ## Windows and tablet editing
 
 Right-click in the editor or press `Shift+F10` to insert a link, table, code block, formula or timestamp. Select text first to format it. Both writing directions support a smooth caret and centred manuscript cells. On Windows, press `F11` for fullscreen reading. When you reopen a book, DocBox restores your reading position. **Settings → About** shows the desktop version and opens the project in your default browser.
 
+On Windows, open **Settings → Support the author** and select WeChat Pay or Alipay to enlarge the QR code.
+
 The [Windows source and build instructions](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-frontend) and [local backend](https://github.com/yuzlyn/DocBox/tree/desktop-port/desktop-backend) live on `desktop-port`. The rest of this README describes the Android app on `main`.
 
 ## Android features
 
-Choose a notes folder with the system picker. Room stores metadata and recovery drafts locally. No account or sync is required. The app contacts GitHub only when you check for updates. Imported books stay in the app's own directory.
+Choose a notes folder with the system picker. Room stores metadata and recovery drafts locally. No account or sync is required. Update checks and online book sources are optional. Imported books stay in the app's own directory.
 
 ### Writing
 
@@ -82,6 +85,7 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 
 ### Library and reader
 
+- **Online sources.** No sources are bundled. In **Library → + → Add source**, paste an HTTPS subscription URL, an OPDS catalog URL or JSON, or import a JSON file. Submit once to import all supported entries. Manage them in **Settings → Library → Manage sources**. Turn on **Search first** to reserve a place in the default selection of up to 32 enabled sources. Search selected sources, read online and download ebooks, individual volumes, chapters or comics. See the [source guide and examples](docs/sources/README.md). Under **Manage sources**, select a source, tap **Sign in**, check the site address and tap **Verify in browser**. **Search in browser** carries over your search term. **Open homepage** opens the site without it. The browser and DocBox have separate sign-ins.
 - EPUB, MOBI and FB2 books on a home shelf, with reading progress kept per book.
 - Native reader with horizontal or vertical layout, paged or scrolled, adjustable font size, line height and margins, and a Monet-derived paper tint.
 - Imported fonts and note backgrounds apply to the reader as well.
@@ -107,6 +111,7 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 - Import your own `.ttf` / `.otf` fonts and set a default for the editor and for the reader separately. Imported fonts can be deleted again.
 - Note background: Monet, a solid colour, or your own image (several can be imported). Text on an image can be forced dark or light.
 - Four languages: 繁體中文, 简体中文, English, Français. Switch at runtime, or leave it on *Follow system* so the app matches whatever the device is set to. Every screen is covered, including error messages.
+- **Help** opens an offline copy of this README in the app language. The links at the top switch the language of the article without changing the rest of the app.
 - Navigation adapts to the window: in landscape at 840dp and wider a 256dp sidebar stays put on the left while pages change on the right — destinations, search, layout and sort, plus the profile card at the bottom — and it persists on Settings, Help, Author and Stats too. Portrait and phones keep the top bar and the drawer. Grids size their own columns: masonry fills the width, the list turns into two columns once there is room.
 - Opening a note never tears anything down: the grid and the sidebar stay put, so nothing re-flows behind the transition and text is never scaled. Phones grow the tapped card into the page; on tablets the editor slides in inside the detail pane, so a neighbouring card is never swept over.
 - Notes and books fade in together on the first screen. Scrolling reveals items immediately. Changing the sort order returns you to the first row.
@@ -180,7 +185,7 @@ tools/                           # Helper scripts (test book generation)
 
 - Note bodies are `.md` files in the folder you picked. Removing the app does not remove them.
 - Titles, tags, layout, drafts, statistics and imported books live in the app's private directory.
-- The app's only network request is the update check you trigger yourself: it asks GitHub for the latest release tag and sends no local data.
+- Manual update checks request the latest release tag from GitHub. Optional book sources use the network for URL imports, refreshes, searches, covers, reading and downloads. Source sign-in is optional. Check the displayed HTTPS origin before entering credentials. Each source keeps its session in memory only. Typing stays local. Submitting an online search or testing a source may send the query to the selected sites.
 
 ## License
 

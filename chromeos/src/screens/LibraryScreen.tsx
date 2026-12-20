@@ -1,3 +1,5 @@
+import { Online } from '../sources/Online';
+import { useText } from '../sources/platform';
 /**
  * 書櫃畫面（`#/library`）。
  *
@@ -124,6 +126,8 @@ function errorText(error: unknown, s: AppStringsAlias): string {
 }
 
 function LibraryBody() {
+  const sourceText=useText();
+  const [submit,setSubmit]=useState(0);
   const { settings, strings: s, section, updateSettings } = useApp();
   const snackbar = useSnackbar();
   const [books, setBooks] = useState<ShelfBook[]>(() => loadShelf());
@@ -444,6 +448,7 @@ function LibraryBody() {
               <input
                 type="text"
                 value={query}
+                onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing&&query.trim())setSubmit(v=>v+1)}}
                 placeholder={s.bookSearch}
                 aria-label={s.bookSearch}
                 onChange={(event) => setQuery(event.target.value)}
@@ -453,7 +458,7 @@ function LibraryBody() {
                 {query ? (
                   <IconButton icon="close" label={s.clear} onClick={() => setQuery('')} />
                 ) : null}
-                <IconButton
+                {!expanded&&<><IconButton
                   icon={settings.noteLayout === 'masonry' ? 'list' : 'grid_on'}
                   label={s.toggleLayout}
                   onClick={() =>
@@ -462,7 +467,7 @@ function LibraryBody() {
                     })
                   }
                 />
-                <IconButton icon="sort" label={s.sort} onClick={() => setSortOpen(true)} />
+                <IconButton icon="sort" label={s.sort} onClick={() => setSortOpen(true)} /></>}
               </div>
             </div>
             {busy ? <div className="library-progress" /> : null}
@@ -504,6 +509,7 @@ function LibraryBody() {
         </div>
 
         <div className="library-scroll">
+          {!selectionMode && <Online query={query} submit={submit} showShelf={shelf===SHELF_ALL} manage={()=>navigate('/settings/sources')}/>}
           {books.length === 0 ? (
             <div className="library-empty">
               <Icon name="menu_book" size={64} />
@@ -533,6 +539,9 @@ function LibraryBody() {
 
         {fabOpen ? (
           <div className="library-fab-menu">
+            <button type="button" className="fab-entry t-label-large" onClick={()=>{setFabOpen(false);navigate('/settings/sources/add')}}>
+              <Icon name="menu_book" size={20}/>{sourceText.add}
+            </button>
             {/* 匯入資料夾現在真的會掃：`showDirectoryPicker` 有就用，沒有就退回
                 `<input webkitdirectory>`，兩條路都收得到書，所以不再需要說明文字。 */}
             <button

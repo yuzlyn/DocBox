@@ -15,6 +15,7 @@
  * 3. **`index.html` 與 `sw.js` 絕對不能快取**。用快取優先的話，
  *    使用者永遠停在舊版，而且沒有辦法靠「重新整理」救回來。
  */
+import sources from './source-network.cjs';
 import { createReadStream } from 'node:fs';
 import { stat, readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
@@ -84,6 +85,29 @@ export async function startServer({ root, host = '127.0.0.1', port = 0, tls } = 
       } catch {
         // 壞掉的 %XX 不要讓整個請求 500。
         sendHead(res, 400, 'text/plain; charset=utf-8');
+        return;
+      }
+
+      if (pathname === '/api/book-sources') {
+        const local = ['localhost', '127.0.0.1', '::1'].includes(host);
+        const expected = `${tls ? 'https' : 'http'}://${host === '::1' ? '[::1]' : host}:${server.address().port}`;
+        if (!local || req.method !== 'POST' || req.headers.origin !== expected ||
+            req.headers.host !== new URL(expected).host || req.headers['content-type'] !== 'application/json') {
+          return sendHead(res, 403, 'text/plain');
+        }
+        const chunks = [];
+        let count = 0;
+        for await (const chunk of req) {
+          if ((count += chunk.length) > 65536) return sendHead(res, 413, 'text/plain');
+          chunks.push(chunk);
+        }
+        let input;
+        try { input = JSON.parse(Buffer.concat(chunks).toString()); }
+        catch { return sendHead(res, 400, 'text/plain'); }
+        const { bytes, ...meta } = await sources.execute(input);
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff', 'X-DocBox-Result': encodeURIComponent(JSON.stringify(meta)) });
+        res.end(bytes);
         return;
       }
 

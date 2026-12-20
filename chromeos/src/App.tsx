@@ -44,6 +44,7 @@ const EditorScreen = lazyNamed(
   () => import('./screens/EditorScreen'),
   'EditorScreen',
 );
+const SourcePage = lazyNamed(() => import('./sources/SourcePage'), 'SourcePage');
 const SettingsScreen = lazyNamed(
   () => import('./screens/SettingsScreen'),
   'SettingsScreen',
@@ -155,6 +156,9 @@ function screenFor(route: Route) {
     case '/settings/cover':
     case '/settings':
       return <SettingsScreen />;
+    case '/settings/sources':
+    case '/settings/sources/add':
+      return <SourcePage />;
     case '/settings/theme':
       return <ThemeSettingsScreen />;
     case '/settings/dark':

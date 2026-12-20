@@ -1,3 +1,4 @@
+import { labels } from '../sources/labels';
 /**
  * 設定總覽。
  *
@@ -105,8 +106,6 @@ function presetLabel(s: Strings, preset: NoteBackground): string {
   return s[PRESET_LABEL_KEYS[preset]];
 }
 
-/** 版本號。與 Android 的 `version.properties` 對齊，改版時一起改。 */
-const APP_VERSION = '2.4.4';
 const RELEASES_URL = 'https://github.com/yuzlyn/DocBox/releases/latest';
 
 // ---------------------------------------------------------------- 畫面
@@ -263,7 +262,7 @@ export function SettingsScreen() {
 }
 
 function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReadingControls>) {
-  const { settings, strings: s, notes, updateSettings, isDark } = useApp();
+  const { lang, settings, strings: s, notes, updateSettings, isDark } = useApp();
   const showSnackbar = useSnackbar();
 
   const [scanning, setScanning] = useState(false);
@@ -407,6 +406,7 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
                     subtitle: s.libraryFolderHint,
                     onClick: () => navigate('/library/folders'),
                   },
+                  { icon:'menu_book', title:labels(lang).manage, onClick:()=>navigate('/settings/sources') },
                 ]}
               />
             </div>

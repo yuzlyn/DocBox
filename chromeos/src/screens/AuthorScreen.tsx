@@ -13,6 +13,7 @@ import { Constrained, SegmentedListGroup, TopAppBar } from '../ui/components';
 import { goBack, navigate } from '../shell';
 import { ContentMaxWidthSettings } from '../theme/tokens';
 import { useApp } from '../state/app';
+import { APP_VERSION } from '../data/update';
 import './misc.css';
 
 /** 作者名稱。與 Android 版的 `AUTHOR_GITHUB_USER` 同一個值。 */
@@ -20,9 +21,6 @@ const AUTHOR = 'yuzlyn';
 const AUTHOR_EMAIL = 'cebrayu@qq.com';
 const AUTHOR_GITHUB = 'https://github.com/yuzlyn';
 const PROJECT_REPO = 'https://github.com/yuzlyn/DocBox';
-/** 與 `package.json` 的 version 同步；字串表沒有獨立的版本鍵，所以寫在這裡。 */
-const APP_VERSION = '2.4.4';
-
 /** 外部連結一律另開，否則 PWA 會被導離而且回不來。 */
 function openExternal(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer');

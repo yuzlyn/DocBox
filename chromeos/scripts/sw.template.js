@@ -1,11 +1,7 @@
 /**
  * Service Worker。
  *
- * 設計原則：這是「離線優先」的 App，不是「有網路就比較好」的網站。
- * DocBox 的資料本來就全在本機（IndexedDB + 檔案），
- * 唯一需要網路的機會是第一次載入程式碼。所以快取要 aggressive 到
- * 「除了第一次，之後永遠不需要網路」。
- *
+ * 書源使用本機服務的 POST，不進入離線快取。
  * 三種策略，各有各的理由：
  *
  * 1. 導覽請求（`/`、`/index.html`）→ 網路優先、快取墊底。
@@ -21,12 +17,9 @@
  *    這些檔案大（tex-svg.js 2MB、字型 5MB）且很少變動，
  *    但換版本時又希望自動跟上，這個策略剛好兩者都顧。
  *
- * 刻意不快取：任何跨網域請求。DocBox 不該有任何外部請求——
- * 這點跟 Android 版一致（那邊連 WebView 都封鎖了非 appassets 網域），
- * 在 PWA 這邊只是沒有東西需要抓，所以快取規則自然不會命中。
  */
 
-const VERSION = 'docbox-chromeos-244-editor2';
+const VERSION = 'docbox-chromeos-245-sources1';
 
 /** 每次改動快取策略或必要資源清單，就改這個版本號。 */
 const SHELL_CACHE = `${VERSION}-shell`;
