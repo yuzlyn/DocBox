@@ -1,0 +1,660 @@
+/* The canvas shows through the small gaps between rows, like the mobile lists. */
+:root {
+  --grouped-canvas: color-mix(in srgb, var(--mica) 62%, var(--surface));
+  --grouped-row: var(--surface);
+  --grouped-hover: color-mix(in srgb, var(--grouped-row) 96%, var(--ink));
+}
+:root.dark {
+  --grouped-canvas: var(--main);
+  --grouped-row: color-mix(in srgb, var(--surface) 96%, var(--ink));
+}
+main:has(.management, > .profilePage, > .statsBody, > .notes, > .library) {
+  background: var(--grouped-canvas);
+  scrollbar-gutter: stable;
+}
+main:has(.management),
+.readerManagement {
+  scroll-padding-block: 96px 20px;
+}
+main :is(.card, .panel) [data-slot="halo-card-surface"] {
+  border: 0;
+  box-shadow: none;
+  background-color: var(--grouped-row);
+}
+main .profilePage .setting {
+  background-color: var(--grouped-row);
+}
+main .profilePage [data-slot="halo-input-shell"] > div {
+  background: var(--grouped-canvas);
+  border: 0;
+  box-shadow: none;
+}
+.management {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  container-type: inline-size;
+  animation: fade 150ms ease-out;
+}
+.managementHeading {
+  position: sticky;
+  top: -12px;
+  z-index: 2;
+  padding-block: 12px;
+  margin-block: -12px;
+  background: var(--grouped-canvas);
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.src-page:is([data-mode="detail"], [data-mode="remove"]) .managementHeading {
+  position: relative;
+  top: auto;
+}
+.managementHeading::before {
+  content: "";
+  position: absolute;
+  inset: -32px 0 100%;
+  background: inherit;
+}
+.managementHeading h1 {
+  outline: none;
+  letter-spacing: -0.015em;
+}
+.managementHeading small {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+  user-select: text;
+}
+.managementHeading .icon {
+  margin-left: -7px;
+  color: var(--accentInk);
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.managementHeading button:not(.icon) {
+  max-width: 48%;
+  white-space: normal;
+}
+.management button:not([data-slot="halo-switch"]) {
+  border: 0;
+  box-shadow: none;
+}
+.management button:not(.flat, [data-slot="halo-switch"]) {
+  min-height: 36px;
+  font-weight: 500;
+}
+.management button:not(.flat, .primary, .danger, [data-slot="halo-switch"]) {
+  background: var(--grouped-row);
+  color: var(--accentInk);
+}
+.management
+  button:not(.flat, .primary, .danger, [data-slot="halo-switch"]):hover {
+  background: var(--tint);
+}
+.managementGroup > h2 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 8px 14px;
+}
+.managementRows,
+.segments {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.managementRows > *,
+.segments .choiceRow {
+  position: relative;
+  display: flex;
+  flex-flow: row nowrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 18px;
+  min-height: 56px;
+  border: none;
+  background: var(--grouped-row);
+  border-radius: 4px;
+  font-weight: 500;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 21px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.managementRows > :first-child {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+.managementRows > :last-child {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+.managementRows > :is(button, .choiceRow):not(:disabled):hover,
+.managementRows > .toggleRow:has(label:hover),
+.managementRows > .src-toggle:has(.flat:hover) {
+  background: var(--grouped-hover);
+}
+.managementRows > :is(button, .choiceRow):not(:disabled):active,
+.managementRows > .toggleRow:has(label:active),
+.segments .choiceRow:active {
+  background-color: var(--tint);
+  opacity: 1;
+}
+.managementRows > * > svg:first-child {
+  color: var(--accentInk);
+  width: 21px;
+  height: 21px;
+}
+.rowChevron,
+.assetRow > .icon {
+  color: var(--muted);
+}
+.assetRow > .icon:hover {
+  color: var(--danger-ink);
+}
+.assetRow > .row > button:not(.danger) {
+  background-color: var(--grouped-canvas);
+}
+.rowText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.rowText small,
+.src-stack .rowText small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.managementRows .src-toggle {
+  padding-block: 0;
+}
+.managementRows .src-toggle .flat:hover {
+  background: transparent;
+}
+.toggleRow label {
+  cursor: pointer;
+  margin-block: -10px;
+  padding-block: 16px;
+}
+.management .setting + .setting {
+  border-top: none;
+}
+.management .setting a {
+  text-align: end;
+  max-width: 68%;
+}
+.management .swatch {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: none;
+}
+.rowText .swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.managementRows .bundled {
+  color: var(--accentInk);
+}
+.choiceRow {
+  cursor: pointer;
+}
+.choiceRow input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choiceRow:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.choiceRow .choiceCheck {
+  margin-left: auto;
+  color: var(--accentInk);
+}
+.choiceRow:has(:checked) {
+  color: var(--accentInk);
+  font-weight: 600;
+}
+.segments {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 94px), 1fr));
+  gap: 4px;
+}
+.segments .choiceRow {
+  justify-content: center;
+  text-align: center;
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.segments .choiceRow:hover {
+  background: var(--grouped-hover);
+}
+.segments .choiceRow:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 16%, var(--grouped-row));
+  color: var(--accentInk);
+}
+.segments .choiceCheck {
+  position: absolute;
+  right: 10px;
+  width: 16px;
+  height: 16px;
+}
+.segments .choiceRow {
+  padding-inline: 24px;
+  gap: 6px;
+}
+.segments:has(.paperSample) .choiceRow {
+  flex-direction: column;
+  font-size: 13px;
+  padding-inline: 6px;
+}
+.segments .paperSample {
+  display: grid;
+  place-items: center;
+  background: var(--paper, var(--grouped-canvas));
+  color: var(--text, var(--ink));
+  width: 40px;
+  height: 32px;
+  border-radius: 6px;
+  font:
+    17px Georgia,
+    serif;
+}
+.segments:has(.paperSample) .choiceCheck {
+  top: 8px;
+  right: 6px;
+}
+.segments:has(:nth-child(8)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.assetRow > .choiceRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+  margin-block: -10px;
+  padding-block: 10px;
+  min-height: 56px;
+}
+.assetRow img {
+  width: 54px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.assetRow .choiceRow:has(input:focus-visible) {
+  outline-offset: 2px;
+}
+.assetRow:has(.choiceRow:hover) {
+  background: var(--grouped-hover);
+}
+.management[data-mode="accent"] .managementRows {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.management[data-mode="accent"] .choiceRow {
+  border-radius: 8px;
+  min-height: 50px;
+}
+.themePreview {
+  display: flex;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.themePreview i {
+  width: 12px;
+  height: 22px;
+}
+.caretSample {
+  width: 14px;
+  height: 19px;
+  color: var(--accentInk);
+}
+.caretSample[data-shape="BAR"] {
+  border-left: 2px solid currentColor;
+}
+.caretSample[data-shape="UNDERLINE"] {
+  border-bottom: 2px solid currentColor;
+}
+.caretSample[data-shape="FILLED"] {
+  background: currentColor;
+}
+.caretSample[data-shape="OUTLINE"] {
+  border: 1.5px solid currentColor;
+}
+.rangeOption span {
+  flex: 1;
+}
+.rangeOption input[type="range"] {
+  width: 50%;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+  background: transparent;
+}
+.rangeOption input:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.rangeOption output {
+  text-align: end;
+  min-width: 4em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.management .src-stack :is(input:not([hidden]), textarea),
+.dictionarySearch input[type="search"] {
+  background: var(--grouped-row);
+  border: 0;
+  border-radius: 10px;
+  min-height: 42px;
+  box-shadow: none;
+}
+.management .src-filter input[type="search"] {
+  flex: 1;
+  padding-left: 40px;
+}
+.management .src-filter svg {
+  left: 12px;
+}
+/* 搜尋列只由最外層繪製底色，輸入時保留同一尺寸。 */
+.search,
+.src-filter input[type="search"],
+#source-test {
+  background: var(--grouped-row);
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  caret-color: var(--accentInk);
+}
+.search:hover,
+.src-filter input[type="search"]:hover,
+#source-test:hover {
+  background: var(--grouped-hover);
+}
+.search:focus-within,
+.src-filter input[type="search"]:focus,
+#source-test:focus {
+  background: color-mix(in srgb, var(--accent) 22%, var(--grouped-row));
+}
+.search:focus-within > :is(svg, kbd),
+.src-filter:focus-within > svg {
+  color: var(--accentInk);
+}
+.search input:focus::placeholder,
+.src-filter input:focus::placeholder,
+#source-test:focus::placeholder {
+  color: var(--accentInk);
+}
+/* 本機與線上書籍共用相同的目錄底色、列間距和章節狀態。 */
+dialog:has(.readerContents, .src-panel) {
+  border: 0;
+  background: var(--grouped-canvas);
+  box-shadow: none;
+}
+dialog:has(.readerContents, .src-panel) .dialogBody > [data-slot] {
+  background: transparent;
+}
+.readerContents,
+.src-chapters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  border-radius: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.readerContents button,
+.src-chapter {
+  border-radius: 4px;
+  background: var(--grouped-row);
+}
+.readerContents button:hover,
+.src-chapter .flat:hover {
+  background: var(--grouped-hover);
+}
+.readerContents button[aria-current],
+.src-chapter:has([aria-current]) {
+  background: var(--tint);
+}
+:is(.readerContents, .src-chapter) button[aria-current] {
+  color: var(--accentInk);
+  font-weight: 600;
+}
+:is(.src-online, .src-panel) button:not(.flat, .primary, .danger),
+.clearSearch {
+  background: var(--grouped-row);
+  color: var(--accentInk);
+}
+:is(.src-online, .src-panel) button:not(.flat, .primary, .danger):hover,
+.clearSearch:hover {
+  background: var(--tint);
+}
+/* 鍵盤焦點採用實色，與目前章節的淡色區分。 */
+:is(.search, .src-online, .bookFolder, .folders, .dictionarySearch) button,
+.src-line:has(#source-test) button,
+dialog:has(.readerContents, .src-panel) button,
+.readerChapter,
+.secondaryImport,
+.clearSearch {
+  border: 0;
+  &:focus-visible {
+    outline: none;
+    background: var(--accent);
+    color: var(--accentText);
+  }
+}
+.management .dictionarySearch button:not(.flat) {
+  min-height: 42px;
+}
+.dictionaryPage .segments {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:lang(zh).dictionaryPage .segments {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.management .src-line:has(#source-test) button {
+  min-height: 42px;
+}
+.management .src-delete button {
+  background: var(--grouped-row);
+  border-radius: 12px;
+  min-height: 56px;
+}
+.management .src-delete button:hover {
+  background: var(--grouped-hover);
+}
+.management :is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+
+.lookupResult {
+  background: var(--grouped-row);
+  border-radius: 12px;
+  padding: 18px;
+  user-select: text;
+}
+.lookupResult button {
+  display: inline-flex;
+  margin-right: 6px;
+}
+main:has(> .readerManagement) {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.reader[inert] {
+  grid-area: 1/1;
+  visibility: hidden;
+}
+.readerManagement {
+  grid-area: 1/1;
+  overflow: auto;
+  padding: 3px;
+}
+.reader[data-fullscreen="true"] + .readerManagement {
+  padding: 30px;
+}
+@container (max-width:640px) {
+  .managementHeading h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  :lang(zh).dictionaryPage .segments {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .managementRows > * {
+    padding-inline: 14px;
+    gap: 10px;
+  }
+  .managementHeading .icon {
+    margin-top: 0;
+  }
+}
+@media (forced-colors: active) {
+  .segments .choiceRow:has(:checked) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .managementRows > .choiceRow:has(input:focus-visible),
+  .segments .choiceRow:has(input:focus-visible) {
+    outline: 2px dashed Highlight;
+    outline-offset: -4px;
+  }
+}
+
+@container (max-width: 500px) {
+  .segments:has(:nth-child(4):last-child),
+  .segments:has(:nth-child(8)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .segments:has(:nth-child(5):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.fileEntry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fileEntry input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  background: var(--grouped-row);
+}
+.fileEntry input:focus-visible {
+  outline: 2px solid var(--focus);
+  box-shadow: none;
+}
+.managementHeading h1 {
+  max-height: 3lh;
+  overflow: auto;
+}
+
+.supportCodes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.supportCode {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: zoom-in;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--grouped-row);
+  font-weight: 500;
+}
+.supportCode img {
+  width: 100%;
+  height: clamp(260px, 100dvh - 240px, 468px);
+  object-fit: contain;
+}
+.supportCode svg {
+  color: var(--muted);
+}
+.supportCode:hover {
+  background: var(--grouped-hover);
+}
+.supportCode:focus-visible,
+.supportZoom:focus-visible {
+  outline: none;
+  background: var(--tint);
+  color: var(--accentInk);
+}
+.supportCode:focus-visible svg {
+  color: inherit;
+}
+.supportZoom {
+  padding: 0;
+  cursor: zoom-out;
+}
+.supportZoom img {
+  width: 100%;
+  height: calc(100dvh - 180px);
+  object-fit: contain;
+}
+@container (max-width: 490px) {
+  .supportCodes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .search:focus-within,
+  .src-filter input:focus,
+  #source-test:focus,
+  :is(.search, .bookFolder, .folders, .src-online, .dictionarySearch)
+    button:focus-visible,
+  .src-line:has(#source-test) button:focus-visible,
+  dialog:has(.readerContents, .src-panel) button:focus-visible,
+  :is(
+    .supportCode,
+    .supportZoom,
+    .readerChapter,
+    .secondaryImport,
+    .clearSearch
+  ):focus-visible {
+    forced-color-adjust: none;
+    --accent: Highlight;
+    --accentText: HighlightText;
+    --accentInk: HighlightText;
+    --ink: HighlightText;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

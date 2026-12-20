@@ -28,7 +28,7 @@ export function Button({
     />
   );
 }
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Dismiss20Regular } from "@fluentui/react-icons";
 export function Icon({
   label,
@@ -71,8 +71,10 @@ export function Modal({
 }) {
   const ui = useStrings();
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
   }, []);
   return (
     <dialog

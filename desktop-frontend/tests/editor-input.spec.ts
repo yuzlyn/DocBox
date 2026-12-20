@@ -281,16 +281,20 @@ test("cursor preferences survive restart and follow accent, text direction and g
   await page.setViewportSize({ width: 1280, height: 800 });
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const choose = async (label: string, name: string) => {
-    await page.getByLabel(label).click();
-    await page.getByRole("option", { name }).click();
+    await page.getByRole("radiogroup", { name: label }).getByRole("radio", { name, exact: true }).check();
   };
   for (const [name, shape] of [["底線", "UNDERLINE"], ["實心方塊", "FILLED"], ["空心方塊", "OUTLINE"]]) {
     await click("返回筆記");
     await click("設定");
     if (shape === "UNDERLINE") {
+      await click("寫作預設");
+      await choose("稿紙輔助線", "作文格");
+      await page.keyboard.press("Escape");
+    }
+    await click("遊標");
+    if (shape === "UNDERLINE") {
       await choose("平滑移動", "即時");
       await page.getByRole("switch", { name: "遊標閃爍" }).click();
-      await choose("稿紙輔助線", "作文格");
     }
     await choose("遊標形狀", name);
     await page.reload();

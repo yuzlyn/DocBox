@@ -63,9 +63,11 @@ else
       let ui = locales["en-US"];
       const initialLanguage = await systemLanguage();
       const displayId = process.env.DOCBOX_INACTIVE_DISPLAY;
-      const target = displayId && screen.getAllDisplays().find(
-        (display) => String(display.id) === displayId,
-      )?.workArea;
+      const target =
+        displayId &&
+        screen
+          .getAllDisplays()
+          .find((display) => String(display.id) === displayId)?.workArea;
       if (displayId && (!target || target.width < 824 || target.height < 604))
         return app.quit();
       const width = target ? Math.min(1360, target.width - 64) : 1360;
@@ -152,6 +154,59 @@ else
               systemPreferences.getAccentColor().slice(0, 6),
             );
         });
+      const sourceNetwork = require("./source-network.cjs");
+      const appPage = require("node:url").pathToFileURL(
+        path.join(__dirname, "dist/index.html"),
+      ).href;
+      function checkSourceWindow(event) {
+        if (
+          event.sender !== win.webContents ||
+          event.senderFrame !== win.webContents.mainFrame ||
+          event.senderFrame.url.split("#")[0] !== appPage
+        )
+          throw Error("ADDRESS");
+      }
+      ipcMain.handle("source-request", (event, input) => {
+        checkSourceWindow(event);
+        return sourceNetwork.execute(input);
+      });
+      ipcMain.handle("source-import", async (event, title, format, bytes) => {
+        checkSourceWindow(event);
+        if (
+          !backend ||
+          !["epub", "fb2", "mobi", "azw3"].includes(format) ||
+          !(bytes instanceof Uint8Array) ||
+          bytes.length > 256 * 1024 * 1024
+        )
+          throw Error("FILE");
+        const folder = await fs.mkdtemp(
+          path.join(app.getPath("temp"), "docbox-source-"),
+        );
+        try {
+          const name = title
+            .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
+            .slice(0, 96);
+          const file = path.join(folder, `${name}.${format}`);
+          await fs.writeFile(file, bytes, { flag: "wx" });
+          const response = await fetch(
+            `http://127.0.0.1:${backend.port}/api/books/import`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-DocBox-Token": backend.token,
+              },
+              body: JSON.stringify({ path: file }),
+              redirect: "error",
+            },
+          );
+          const result = await response.json();
+          if (!result.ok) throw Error("FILE");
+          return result.data;
+        } finally {
+          await fs.rm(folder, { recursive: true, force: true });
+        }
+      });
       ipcMain.handle("systemLanguage", systemLanguage);
       const reportFullScreen = () => {
         if (!win.isDestroyed())
@@ -247,7 +302,9 @@ else
           );
         return filePath;
       });
-      win.once("ready-to-show", () => target ? win.showInactive() : win.show());
+      win.once("ready-to-show", () =>
+        target ? win.showInactive() : win.show(),
+      );
       win.loadFile(path.join(__dirname, "dist/index.html"));
     })
     .catch(backendError);

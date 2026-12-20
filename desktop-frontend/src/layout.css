@@ -86,35 +86,6 @@
   border-radius: 4px;
   font-size: 11px;
 }
-.book[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.bookList {
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-.bookList > div {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.bookList > div > .row {
-  width: 36%;
-  min-width: 0;
-}
-.bookList .book {
-  flex: 1;
-  flex-direction: row;
-  aspect-ratio: auto;
-  justify-content: start;
-  min-width: 0;
-  min-height: 68px;
-  padding-left: 66px;
-}
-.bookList .book img {
-  width: 50px;
-}
 [data-paper="paper"] {
   --paper: #faf6ef;
   --text: #241f19;
@@ -143,7 +114,8 @@
   --paper: #111214;
   --text: #edeae5;
 }
-.readerPaper[data-paper="paper"] {
+.readerPaper[data-paper="paper"],
+.management[data-mode="reader"] .paperSample[data-paper="paper"] {
   --paper: white;
   --text: #202124;
 }
@@ -498,22 +470,20 @@ main:has(.reader[data-fullscreen="true"]),
 }
 .readerChapterTitle {
   padding-inline-start: 12px;
-  border-inline-start: 1px solid var(--line);
   color: var(--muted);
 }
 .readerChapter {
   flex: none;
   margin-inline-end: 8px;
+  background: var(--press);
+  color: var(--accentInk);
+}
+.readerChapter:hover {
+  background: var(--tint);
 }
 .readerContents {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
   max-height: 65dvh;
-  overflow: auto;
-  margin-top: 10px;
-  padding: 3px;
-  overscroll-behavior: contain;
+  margin-top: 14px;
 }
 .readerContents button {
   width: 100%;
@@ -524,11 +494,6 @@ main:has(.reader[data-fullscreen="true"]),
   padding: 8px 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
-}
-.readerContents button[aria-current] {
-  background: var(--tint);
-  color: var(--accentInk);
-  font-weight: 600;
 }
 .readerFont {
   min-width: 0;

@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("desktop", {
+  sourceRequest: (input) => ipcRenderer.invoke("source-request", input),
+  importSource: (title, format, bytes) =>
+    ipcRenderer.invoke("source-import", title, format, bytes),
   onOpenFile: (callback) => {
     const handler = (_, file) => callback(file);
     ipcRenderer.on("openFile", handler);

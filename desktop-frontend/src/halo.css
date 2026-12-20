@@ -16,7 +16,7 @@ img {
   background: var(--press);
   color: var(--muted);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 11px;
 }
 [data-slot="halo-switch"][data-checked] {
   background: var(--accent);
@@ -37,7 +37,7 @@ img {
 }
 .nav.current {
   color: var(--accentInk);
-  background: var(--tint);
+  background: color-mix(in srgb, var(--accent) 14%, var(--mica));
 }
 [data-slot="halo-card"] {
   padding: 0;
@@ -70,10 +70,10 @@ img {
   background: transparent;
 }
 .prefs .panel .setting {
-  min-height: 56px;
+  min-height: 52px;
   padding: 8px 16px;
   background: var(--surface);
-  border: 1px solid var(--stroke);
+  border: 0;
   border-radius: 4px;
   transition:
     background-color 150ms ease,
@@ -107,7 +107,8 @@ img {
   width: 100%;
 }
 .dialogBody [data-slot="halo-card-surface"] {
-  padding: 22px 24px;
+  padding: 20px 22px;
+  border: 0;
 }
 .toast[data-slot] {
   width: fit-content;
@@ -122,7 +123,8 @@ img {
   outline: 1px solid transparent;
 }
 [data-slot="halo-input-shell"]:focus-within > div {
-  outline-color: var(--accentInk);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 [data-slot="halo-input-shell"] input {
   border: none;
@@ -139,7 +141,7 @@ img {
   max-width: 720px;
 }
 .prefs.profilePage .setting {
-  min-height: 62px;
+  min-height: 58px;
 }
 .profilePage .setting [data-slot="halo-input-shell"] {
   flex: 0 1 68%;
@@ -147,12 +149,10 @@ img {
 .profilePage .setting input {
   width: 100%;
 }
-.search,
-.search:focus-within {
-  padding: 0;
-  border: none;
+.search [data-slot="halo-input-shell"] > div {
+  border: 0;
+  outline: none;
   background: transparent;
-  box-shadow: none;
 }
 .search > [data-slot],
 .row > [data-slot="halo-input-shell"] {
@@ -175,8 +175,8 @@ img {
   padding: 0 64px 0 28px;
 }
 .search .min-h-11 {
-  min-height: 34px;
-  padding-block: 3px;
+  min-height: 32px;
+  padding-block: 2px;
 }
 .halo-select {
   position: relative;
@@ -239,4 +239,32 @@ img {
   font: inherit;
   padding: 8px;
   display: block;
+}
+
+[data-slot="halo-switch-thumb"] > span {
+  border-radius: 50%;
+}
+.prefs .min-h-11,
+.panel .min-h-11 {
+  min-height: 34px;
+  padding-block: 4px;
+}
+@media (max-width: 920px) {
+  .search [data-slot] input {
+    padding-right: 28px;
+  }
+}
+.search input::placeholder {
+  text-overflow: ellipsis;
+}
+.dialogBody [data-slot="halo-card-surface"] {
+  border-color: transparent;
+}
+@media (forced-colors: active) {
+  .nav.current,
+  .viewSwitch .active,
+  .book[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

@@ -4,6 +4,7 @@ import { HaloSwitch } from "@/components/ui/halo-switch";
 import { layoutTransition, useReducedMotion } from "./cult/utils";
 import { api, type Layout, type Settings } from "./api";
 import { useStrings } from "./i18n";
+import { Selections, Group, type SelectionProps } from "./Management";
 import { Choice, Setting } from "./ui";
 
 export function LayoutPanel({
@@ -65,13 +66,7 @@ export function Options({
   items,
   change,
   inherit,
-}: {
-  name: string;
-  value: string | number | null | undefined;
-  items: Record<string, string>;
-  change: (next: string) => void;
-  inherit?: boolean;
-}) {
+}: SelectionProps & { inherit?: boolean }) {
   const ui = useStrings();
   return (
     <Setting name={name}>
@@ -117,6 +112,7 @@ export function WritingOptions({
         .then((result) => setFonts(result.fonts))
         .catch((error) => note.notify(error.message));
   }, [note?.online]);
+  const Control = note ? Options : PageOptions;
   const select = (
     key: keyof Layout,
     keyDefault: keyof Settings,
@@ -125,7 +121,7 @@ export function WritingOptions({
   ) => {
     const current = note ? note.value[key] : settings[keyDefault];
     return (
-      <Options
+      <Control
         name={name}
         items={items}
         value={current?.toString()}
@@ -178,13 +174,15 @@ export function WritingOptions({
             fonts.map((font) => [font.fileName, font.displayName]),
           ),
         })}
-      <Setting name={ui.numbers}>
-        <HaloSwitch
-          aria-label={ui.numbers}
-          checked={settings.showLineNumbers}
-          onCheckedChange={(showLineNumbers) => update({ showLineNumbers })}
-        />
-      </Setting>
+      {note && (
+        <Setting name={ui.numbers}>
+          <HaloSwitch
+            aria-label={ui.numbers}
+            checked={settings.showLineNumbers}
+            onCheckedChange={(showLineNumbers) => update({ showLineNumbers })}
+          />
+        </Setting>
+      )}
     </>
   );
 }
@@ -198,7 +196,64 @@ export function readerMode(settings: Settings) {
     : mode;
 }
 
-export function ReadingOptions({ settings, update }: Preferences) {
+function PageOptions(props: SelectionProps) {
+  const ui = useStrings();
+  return (
+    <Selections
+      {...props}
+      compact
+      preview={
+        props.name === ui.paperTone
+          ? (key) => (
+              <span aria-hidden className="paperSample" data-paper={key}>
+                Aa
+              </span>
+            )
+          : undefined
+      }
+    />
+  );
+}
+
+/** Keep a local preview while dragging. Only persist a completed adjustment. */
+function RangeOption({ name, value, items, change }: SelectionProps) {
+  const keys = Object.keys(items);
+  const [draft, setDraft] = useState<string>();
+  const selected = draft ?? String(value);
+  function commit() {
+    if (draft !== undefined && draft !== String(value)) change(draft);
+    setDraft(undefined);
+  }
+  return (
+    <label className="rangeOption">
+      <span>{name}</span>
+      <input
+        aria-label={name}
+        type="range"
+        min={0}
+        max={keys.length - 1}
+        value={Math.max(0, keys.indexOf(selected))}
+        aria-valuetext={items[selected]}
+        onChange={(e) => setDraft(keys[e.target.valueAsNumber])}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        onPointerCancel={() => setDraft(undefined)}
+      />
+      <output>{items[selected]}</output>
+    </label>
+  );
+}
+function Rows({ page, children }: { page: boolean; children: ReactNode }) {
+  return page ? <Group>{children}</Group> : <>{children}</>;
+}
+export function ReadingOptions({
+  settings,
+  update,
+  page = false,
+}: Preferences & { page?: boolean }) {
+  const Select = page ? PageOptions : Options;
+  const NumberOption = page ? RangeOption : Options;
   const ui = useStrings();
   const numbers = (
     start: number,
@@ -214,14 +269,16 @@ export function ReadingOptions({ settings, update }: Preferences) {
     );
   return (
     <>
-      <Setting name={ui.vertical}>
-        <HaloSwitch
-          aria-label={ui.vertical}
-          checked={settings.readerVertical}
-          onCheckedChange={(readerVertical) => update({ readerVertical })}
-        />
-      </Setting>
-      <Options
+      <Rows page={page}>
+        <Setting name={ui.vertical}>
+          <HaloSwitch
+            aria-label={ui.vertical}
+            checked={settings.readerVertical}
+            onCheckedChange={(readerVertical) => update({ readerVertical })}
+          />
+        </Setting>
+      </Rows>
+      <Select
         name={ui.readingMode}
         value={readerMode(settings)}
         change={(readerMode) => update({ readerMode })}
@@ -231,25 +288,27 @@ export function ReadingOptions({ settings, update }: Preferences) {
           ...(!settings.readerVertical && { "scroll-v": ui.scrollV }),
         }}
       />
-      <Options
-        name={ui.readerSize}
-        value={settings.readerTextScale}
-        change={(next) => update({ readerTextScale: Number(next) })}
-        items={numbers(70, 200, 5, (value) => `${value}%`)}
-      />
-      <Options
-        name={ui.spacing}
-        value={settings.readerLineHeightTenths}
-        change={(next) => update({ readerLineHeightTenths: Number(next) })}
-        items={numbers(12, 24, 1, (value) => (value / 10).toFixed(1))}
-      />
-      <Options
-        name={ui.margins}
-        value={settings.readerMargin}
-        change={(next) => update({ readerMargin: Number(next) })}
-        items={numbers(12, 40, 1, (value) => `${value} px`)}
-      />
-      <Options
+      <Rows page={page}>
+        <NumberOption
+          name={ui.readerSize}
+          value={settings.readerTextScale}
+          change={(next) => update({ readerTextScale: Number(next) })}
+          items={numbers(70, 200, 5, (value) => `${value}%`)}
+        />
+        <NumberOption
+          name={ui.spacing}
+          value={settings.readerLineHeightTenths}
+          change={(next) => update({ readerLineHeightTenths: Number(next) })}
+          items={numbers(13, 21, 1, (value) => (value / 10).toFixed(1))}
+        />
+        <NumberOption
+          name={ui.margins}
+          value={settings.readerMargin}
+          change={(next) => update({ readerMargin: Number(next) })}
+          items={numbers(12, 40, 1, (value) => `${value} px`)}
+        />
+      </Rows>
+      <Select
         name={ui.paperTone}
         value={settings.readerTheme}
         change={(readerTheme) => update({ readerTheme })}
@@ -261,15 +320,17 @@ export function ReadingOptions({ settings, update }: Preferences) {
           ink: ui.ink,
         }}
       />
-      <Setting name={ui.corners}>
-        <HaloSwitch
-          aria-label={ui.corners}
-          checked={settings.readerCornerQuotes}
-          onCheckedChange={(readerCornerQuotes) =>
-            update({ readerCornerQuotes })
-          }
-        />
-      </Setting>
+      <Rows page={page}>
+        <Setting name={ui.corners}>
+          <HaloSwitch
+            aria-label={ui.corners}
+            checked={settings.readerCornerQuotes}
+            onCheckedChange={(readerCornerQuotes) =>
+              update({ readerCornerQuotes })
+            }
+          />
+        </Setting>
+      </Rows>
     </>
   );
 }

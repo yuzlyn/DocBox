@@ -1,3 +1,6 @@
+import { labels } from "./sources/labels";
+import { Manager } from "./sources/Manager";
+import { Online } from "./sources/Online";
 import { Button } from "./ui";
 import { HaloCard } from "@/components/ui/halo-card";
 import { HaloInput } from "@/components/ui/halo-input";
@@ -17,6 +20,7 @@ import {
   useState,
   useRef,
   useDeferredValue,
+  useMemo,
 } from "react";
 import { useTheme } from "./theme";
 import { createRoot } from "react-dom/client";
@@ -68,11 +72,14 @@ import { Logo, Cover } from "./Art";
 import { Icon, Modal, Empty } from "./ui";
 import { Editor } from "./Editor";
 import type { Book } from "./Pages";
-import { Library, Dictionary, Stats, Preferences, ProfilePage } from "./Pages";
+import { Preferences } from "./Preferences";
+import { Library, Dictionary, Stats, ProfilePage } from "./Pages";
 import "./cult/theme.css";
 import "./style.css";
 import "./halo.css";
 import "./layout.css";
+import "./sources/sources.css";
+import "./management.css";
 
 const pages = [
   "notes",
@@ -129,12 +136,24 @@ function App() {
     [tag, setTag] = useState("");
   const [storedNotes, setNotes] = useState<Note[]>([]),
     [stars, setStars] = useState<string[]>([]);
-  const [settings, setSettings] = useState(defaults),
-    [profile, setProfile] = useState<Profile>({
-      nickname: "",
-      email: "",
-      github: "",
-    });
+  const [savedSettings, setSettings] = useState(defaults);
+  const [pendingSettings, setPendingSettings] = useState<Partial<Settings>[]>(
+    [],
+  );
+  const writes = useRef(Promise.resolve());
+  const settings = useMemo(
+    () =>
+      pendingSettings.reduce<Settings>(
+        (current, next) => ({ ...current, ...next }),
+        savedSettings,
+      ),
+    [savedSettings, pendingSettings],
+  );
+  const [profile, setProfile] = useState<Profile>({
+    nickname: "",
+    email: "",
+    github: "",
+  });
   const ui = useLanguage(settings.language);
   const [editorBar, setEditorBar] = useState<HTMLDivElement | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
@@ -143,6 +162,9 @@ function App() {
     draft?: Note;
     origin: string;
   }>();
+  const [settingsVisit, setSettingsVisit] = useState(0);
+  const [openSources, setOpenSources] = useState(false);
+  const [sourceSubmit, setSourceSubmit] = useState(0);
   const [search, setSearch] = useState(""),
     [compact, setCompact] = useState(false);
   const [dialog, setDialog] = useState<
@@ -297,16 +319,25 @@ function App() {
         busy ||
         !ready ||
         !e.ctrlKey ||
-        document.querySelector('.reader[data-fullscreen="true"],dialog[open]')
+        document.querySelector(".reader,dialog[open]")
       )
         return;
-      if (e.key === "n" && isNotes) {
+      if (e.key === "n" && isNotes && !openSources) {
         e.preventDefault();
         setDialog("create");
       }
       if (e.key === "k") {
         e.preventDefault();
-        if (!isNotes) navigate("notes");
+        const sourcePage = document.querySelector(".src-page, .dictionaryPage");
+        if (sourcePage) {
+          sourcePage
+            .querySelector<HTMLElement>(
+              "input[type=search],textarea,#source-test",
+            )
+            ?.focus();
+          return;
+        }
+        if (!isNotes && page !== "library") navigate("notes");
         requestAnimationFrame(() => field.current?.focus());
       }
     };
@@ -314,9 +345,12 @@ function App() {
     return () => window.removeEventListener("keydown", key);
   });
   function navigate(p: Page, t = "") {
+    if (p === "settings" && page === p) setSettingsVisit((n) => n + 1);
+    setOpenSources(false);
     setTag(t);
     setPage(p);
     setSearch("");
+    setSourceSubmit(0);
     setDialog("");
     if (narrow) setCompact(false);
   }
@@ -332,11 +366,25 @@ function App() {
     setStars(next);
   }
   async function patch(change: Partial<Settings>) {
-    const next = online
-      ? await api<Settings>("settings", "PATCH", change)
-      : { ...settings, ...change };
-    if (!online) store("sample:settings", next);
-    setSettings({ ...settings, ...next });
+    if (!online) {
+      const next = { ...settings, ...change };
+      store("sample:settings", next);
+      setSettings(next);
+      return;
+    }
+    // Each PATCH returns the whole settings object. Apply writes in order and
+    // keep later edits visible while an earlier response is in flight.
+    setPendingSettings((queue) => [...queue, change]);
+    const write = writes.current.then(async () => {
+      try {
+        const next = await api<Settings>("settings", "PATCH", change);
+        setSettings((current) => ({ ...current, ...next }));
+      } finally {
+        setPendingSettings((queue) => queue.slice(1));
+      }
+    });
+    writes.current = write.catch(() => {});
+    return write;
   }
   async function saveProfile(p: Profile) {
     const next = online ? await api<Profile>("profile", "PATCH", p) : p;
@@ -426,6 +474,7 @@ function App() {
       <Button
         key={p}
         title={ui[p]}
+        aria-current={page === p && !tag ? "page" : undefined}
         aria-label={ui[p]}
         className={"flat nav " + (page === p && !tag ? "current" : "")}
         onClick={() => navigate(p)}
@@ -435,6 +484,8 @@ function App() {
       </Button>
     );
   }
+  const searchLabel =
+    page === "library" ? labels(ui.locale).searchBooks : ui.search;
   const collapsed = narrow ? !compact : compact;
   const reduceMotion = useReducedMotion();
   const hideHeader = !!edit && fullScreen;
@@ -485,15 +536,22 @@ function App() {
           <div className="search">
             <Search20Regular />
             <HaloInput
-              aria-label={ui.search}
+              aria-label={searchLabel}
               ref={field}
-              placeholder={ui.search}
+              placeholder={searchLabel}
               value={search}
               onFocus={() => {
-                if (!isNotes) navigate("notes");
+                if (!isNotes && page !== "library") navigate("notes");
               }}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  page === "library" &&
+                  !e.nativeEvent.isComposing &&
+                  search.trim()
+                )
+                  setSourceSubmit((n) => n + 1);
                 if (e.key === "Escape") {
                   setSearch("");
                   field.current?.blur();
@@ -532,12 +590,13 @@ function App() {
             >
               {pages.slice(0, 5).map(nav)}
               <hr />
-              <div className="sideLabel">{ui.notebooks}</div>
+              {!!tags.length && <div className="sideLabel">{ui.notebooks}</div>}
               <div className="folders grow">
                 {tags.map((t) => (
                   <Button
                     key={t}
                     title={ui.tag(t)}
+                    aria-current={tag === t ? "page" : undefined}
                     aria-label={ui.tag(t)}
                     className={"flat nav " + (tag === t ? "current" : "")}
                     onClick={() => navigate("notes", t)}
@@ -587,14 +646,16 @@ function App() {
                 </span>
               </Button>
             </SidePanel>
-            <motion.main layoutScroll key={page + tag}>
-              {isNotes ? (
+            <motion.main data-page={page} layoutScroll key={page + tag}>
+              {openSources ? (
+                <Manager close={() => setOpenSources(false)} />
+              ) : isNotes ? (
                 <>
                   <div className="row pageHeading">
                     <h1 className="ellipsis">{tag ? ui.tag(tag) : ui[page]}</h1>
                     <span className="count">{visible.length}</span>
                     <div className="grow" />
-                    <Button onClick={importNote}>
+                    <Button className="flat" onClick={importNote}>
                       <ExpandableScreenTrigger layoutId="import" />
                       <ArrowImport20Regular />
                       {ui.importFile}
@@ -620,27 +681,35 @@ function App() {
                       <ChevronDown16Regular />
                     </Button>
                     <div className="grow" />
-                    <Icon
-                      label={ui.grid}
-                      active={!list}
-                      onClick={() =>
-                        run(() => patch({ noteLayout: "MASONRY" }))
-                      }
-                    >
-                      <Grid20Regular />
-                    </Icon>
-                    <Icon
-                      label={ui.list}
-                      active={list}
-                      onClick={() => run(() => patch({ noteLayout: "LIST" }))}
-                    >
-                      <TextBulletListLtr20Regular />
-                    </Icon>
+                    <div className="viewSwitch">
+                      <Icon
+                        label={ui.grid}
+                        active={!list}
+                        onClick={() =>
+                          run(() => patch({ noteLayout: "MASONRY" }))
+                        }
+                      >
+                        <Grid20Regular />
+                      </Icon>
+                      <Icon
+                        label={ui.list}
+                        active={list}
+                        onClick={() => run(() => patch({ noteLayout: "LIST" }))}
+                      >
+                        <TextBulletListLtr20Regular />
+                      </Icon>
+                    </div>
                     <i />
                     <Icon label={ui.more} onClick={() => setDialog("more")}>
                       <MoreHorizontal20Regular />
                     </Icon>
                   </div>
+                  {filter && online && (
+                    <Online
+                      query={search}
+                      manage={() => setOpenSources(true)}
+                    />
+                  )}
                   {!visible.length ? (
                     <Empty>
                       <DocumentMultiple20Regular fontSize={44} />
@@ -650,7 +719,10 @@ function App() {
                           ? ui.starHint
                           : ui.noNotes}
                       {filter && (
-                        <Button onClick={() => setSearch("")}>
+                        <Button
+                          className="clearSearch"
+                          onClick={() => setSearch("")}
+                        >
                           {ui.clearSearch}
                         </Button>
                       )}
@@ -748,6 +820,9 @@ function App() {
                 </>
               ) : page === "library" ? (
                 <Library
+                  query={search}
+                  clearSearch={() => setSearch("")}
+                  submit={sourceSubmit}
                   incoming={incoming}
                   consume={() => setIncoming(undefined)}
                   settings={settings}
@@ -760,8 +835,11 @@ function App() {
                 <Stats settings={settings} profile={profile} {...tools} />
               ) : (
                 <Preferences
+                  key={settingsVisit}
                   settings={settings}
-                  patch={patch}
+                  update={(changes) =>
+                    void patch(changes).catch((e) => notify(e.message))
+                  }
                   health={health}
                   {...tools}
                 />

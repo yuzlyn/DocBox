@@ -1,14 +1,28 @@
 # DocBox 桌面前端
 
-Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 shadcn 安裝 [Cult UI](https://www.cult-ui.com/docs/components) 的 Halo Card（含按鈕）、Input、Select、Base Select、Switch 和 Progress，使用 Tailwind CSS v4 和 Motion。設定 → 外觀與偏好可跟隨 Windows 深淺色及強調色，或選 Catppuccin Latte、Frappé、Macchiato、Mocha 及 14 種強調色。動畫尊重系統減少動態效果偏好。
+Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 shadcn 安裝 [Cult UI](https://www.cult-ui.com/docs/components) 的 Halo Card（含按鈕）、Input、Select、Base Select、Switch 和 Progress，使用 Tailwind CSS v4 和 Motion。在「設定 → 外觀」可跟隨 Windows 深淺色及強調色，或選 Catppuccin Latte、Frappé、Macchiato、Mocha 及 14 種強調色。動畫尊重系統減少動態效果偏好。
 
-## Windows 0.1.8 x64 安裝版
+## 書源與離線閱讀
 
-下載 [DocBox-Setup-0.1.8-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/DocBox-Setup-0.1.8-x64.exe)，執行後可在開始功能表搜尋 `DocBox` 或 `文書匣子`。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。安裝前請用 `Get-FileHash .\DocBox-Setup-0.1.8-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.4/SHA256SUMS.txt) 核對。
+Windows 需使用包含本機後端的安裝版，書籍檔案會匯入原本的書庫。DocBox 不內建書源。從「書庫 → 新增書源」貼上 HTTPS 規則網址、OPDS 目錄或 JSON，也可直接選檔。可在[獨立書源倉庫](https://github.com/yuzlyn/book-source)選擇規則，或貼上 `https://raw.githubusercontent.com/yuzlyn/book-source/main/all.json`。支援 CSS、簡單 JSON 路徑和 RE2 取代，含 JS 的規則會略過，不支援 XPath。
+
+在「設定 → 管理書源」選擇書源，開啟「優先搜尋」。每次預設查詢先選取已啟用的優先書源，再從其他已啟用的書源補足 32 個。最多可標記 32 個優先書源。停用後會保留標記並停止查詢，更新訂閱也會保留這兩項設定。搜尋時仍可在「選擇書源」手動調整本次範圍。
+
+輸入文字時只在本機比對。提交線上搜尋才會向所選的書源傳送關鍵字。可下載支援的電子書檔案，或將小說章節和漫畫圖片儲存至本機離線閱讀。管理頁的「檢查書源」可測試實際搜尋。登入前請核對站點，登入狀態僅存於記憶體。更新規則、停用或重新啟動後需重新登入。若出現「網站要求瀏覽器驗證」，代表站方仍在要求驗證，登入成功也可能無法取得搜尋結果。
+
+執行 `npm run build` 後，以 `node source-test.mjs` 在 Playwright Chromium 驗證 40 個模擬來源的優先順序、停用、更新、手動選取及離線閱讀。
+
+## Windows 0.1.12 x64 安裝版
+
+下載 [DocBox-Setup-0.1.12-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe)，執行後可在開始功能表搜尋 `DocBox` 或 `文書匣子`。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。安裝前請用 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt) 核對。
 
 在「設定 → 遊標」選擇細線、底線、實心方塊或空心方塊。可單獨開關閃爍，並將平滑移動設為即時、60、90 或 150 毫秒。開啟系統的減少動態效果選項後，遊標會即時移動並停止閃爍。
 
-設定頁按功能分組，只有操作中的按鈕或選項會亮起。側欄和開關直接移至目標位置，選單中的選項同時顯示。
+書庫清單每本書只顯示一次書名。搜尋和目錄用底色區分區塊。從「設定 → 支持作者」可選擇微信支付或支付寶，點選付款碼即可放大。
+
+設定首頁分為「外觀」、「編輯」、「閱讀」和「一般」。點選項目進入獨立頁，選取後自動儲存。點左上角的返回鍵、按 Esc 或 Alt + ← 可回到上一層。
+
+「設定 → 管理書源」與「設定 → 詞庫管理」沿用書庫和詞典的管理頁。從閱讀器的查詞結果進入詞庫管理時，返回會接續原有的查詞結果。
 
 在筆記正文按右鍵或 Shift + F10 可快捷插入表格、連結、圖片、程式碼區塊、公式、分隔線、摺疊區塊及日期時間。先選取文字再套用格式；標題與清單依整行處理。Esc 先收起選單。橫排與直排都支援自訂遊標，輸入法組字期間改用原生遊標。
 
@@ -28,7 +42,7 @@ Markdown 預覽支援腳註、定義列表、螢光筆、上下標、程式碼�
 
 Windows 打包會從本機 Git 物件 `1b4912e9bda27579422474bd0c9f921cc5d7bfa2` 取得手機版的六本詞典、繁簡對照與授權文件。淺層複製若缺少該版，先執行 `git fetch origin 1b4912e9bda27579422474bd0c9f921cc5d7bfa2`。使用者安裝或查詞不需 Git 或網路。
 
-設定頁最下方的「關於」顯示 Windows 版本，點選專案連結會在預設瀏覽器開啟 [DocBox](https://github.com/yuzlyn/DocBox)。
+「設定 → 關於」顯示 Windows 版的版本號，點選專案連結會在預設瀏覽器開啟 [DocBox](https://github.com/yuzlyn/DocBox)。
 
 安裝包包含 Electron、Kotlin 後端、Temurin 21 JRE 和 H2。程式會啟動專用的本機服務並在退出時關閉，不需使用者另裝 Java 或 MySQL。資料庫位於 `%LOCALAPPDATA%\DocBox\docbox.mv.db`，筆記預設在 `%USERPROFILE%\Documents\DocBox`。舊版示例空間及 MySQL 的資料不會自動遷移。已有 MySQL 設定時仍會沿用明確指定的 `DOCBOX_DB_URL` 或 `db.url`。
 

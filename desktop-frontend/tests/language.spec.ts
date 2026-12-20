@@ -44,15 +44,18 @@ test("offline language changes persist and preserve edited notes", async ({
   await page.locator("textarea").fill("保留原文");
   await page.getByRole("button", { name: "Back to notes" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.locator(".prefs h3").last()).toHaveText("About");
+  await page.getByRole("button", { name: "About" }).click();
+  await expect(page.locator(".prefs h1")).toHaveText("About");
   await expect(page.locator(".prefs > :last-child a")).toHaveAttribute(
     "href",
     "https://github.com/yuzlyn/DocBox",
   );
+  await page.keyboard.press("Escape");
   await page.getByLabel("Language").click();
-  await page.getByRole("option", { name: "Français" }).click();
+  await page.getByRole("radio", { name: "Français" }).click();
   await expect(page).toHaveTitle("BoîteDoc");
-  await expect(page.locator(".prefs h3").last()).toHaveText("À propos");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "À propos" })).toBeVisible();
   await page.reload();
   await expect(page.locator("h1")).toHaveText("Toutes les notes");
   await page.getByRole("button", { name: "Autumn in Kyoto" }).click();
@@ -60,7 +63,7 @@ test("offline language changes persist and preserve edited notes", async ({
   await page.getByRole("button", { name: "Retour aux notes" }).click();
   await page.getByRole("button", { name: "Paramètres" }).click();
   await page.getByLabel("Langue").click();
-  await page.getByRole("option", { name: "Suivre le système" }).click();
+  await page.getByRole("radio", { name: "Suivre le système" }).click();
   await expect(page).toHaveTitle("DocBox");
   await page.evaluate(() => {
     Object.defineProperty(navigator, "languages", { value: ["zh-Hant-HK"] });
@@ -110,7 +113,7 @@ test("server settings use enum responses and BCP 47 requests", async ({
   await page.getByRole("button", { name: "设置" }).click();
   await expect(page.getByLabel("语言")).toContainText("简体中文");
   await page.getByLabel("语言").click();
-  await page.getByRole("option", { name: "Français" }).click();
+  await page.getByRole("radio", { name: "Français" }).click();
   await expect(page).toHaveTitle("BoîteDoc");
   await page.setViewportSize({ width: 760, height: 540 });
   for (const name of [
@@ -129,7 +132,7 @@ test("server settings use enum responses and BCP 47 requests", async ({
     ).toBe(true);
   }
   await page.getByLabel("Langue").click();
-  await page.getByRole("option", { name: "Suivre le système" }).click();
+  await page.getByRole("radio", { name: "Suivre le système" }).click();
   await expect(page).toHaveTitle("DocBox");
   expect(requests).toEqual(["fr-FR", "system"]);
 });

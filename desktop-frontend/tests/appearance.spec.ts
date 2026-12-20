@@ -62,37 +62,37 @@ test("settings have separate surfaces, local feedback and immediately readable o
   await page.route("http://127.0.0.1:8765/**", (route) => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const group = page
-    .locator('.prefs .panel [data-slot="halo-card-surface"]')
-    .first();
+  const group = page.locator(".prefs .managementRows").first();
   await expect(group).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  const rows = group.locator(".setting");
+  const rows = group.locator(":scope > *");
   await expect(rows.first()).toHaveCSS("border-top-left-radius", "12px");
-  await expect(rows.nth(1)).toHaveCSS("border-radius", "4px");
+  await expect(rows.first()).toHaveCSS("border-bottom-left-radius", "4px");
   await expect(rows.last()).toHaveCSS("border-bottom-right-radius", "12px");
+  await expect(rows.first()).toHaveCSS("border-width", "0px");
   const palette = page.getByLabel("Color scheme");
   const background = (el: Element) => getComputedStyle(el).backgroundColor;
   await palette.hover();
-  const neighbor = await rows.first().evaluate(background);
+  const neighbor = await rows.last().evaluate(background);
   const initial = await palette.evaluate(background);
   await page.mouse.down();
   await expect(palette).not.toHaveCSS("background-color", initial);
-  await expect(rows.first()).toHaveCSS("background-color", neighbor);
+  await expect(rows.last()).toHaveCSS("background-color", neighbor);
   await expect(group).toHaveCSS("transform", "none");
   await page.mouse.up();
-  await expect(
-    page.getByRole("option").last().locator(":scope > div"),
-  ).toHaveCSS("opacity", "1");
-  await page.getByRole("option", { name: /Mocha/ }).click();
-  await expect(palette).toHaveText("Catppuccin Mocha");
-  await expect(
-    palette.locator('[data-slot="halo-select-value"] > span'),
-  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.locator(".choiceRow").last()).toHaveCSS("opacity", "1");
+  await page.getByRole("radio", { name: /Mocha/ }).check();
+  await expect(page.getByRole("radio", { name: /Mocha/ })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeFocused();
+  await expect(palette).toContainText("Catppuccin Mocha");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(rows.first()).toHaveCSS("transition-duration", "0s");
   await palette.click();
-  await page.getByRole("option", { name: /Latte/ }).click();
-  await expect(palette).toHaveText("Catppuccin Latte");
+  await page.getByRole("radio", { name: /Latte/ }).check();
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(palette).toContainText("Catppuccin Latte");
 });
 
 for (const deviceScaleFactor of [1, 1.25, 1.5, 2]) {
@@ -112,23 +112,25 @@ for (const deviceScaleFactor of [1, 1.25, 1.5, 2]) {
       const palette = page.getByLabel("Color scheme");
       for (const name of ["Latte", "Frappé", "Macchiato", "Mocha"]) {
         await palette.click();
-        await page.getByRole("option", { name: `Catppuccin ${name}` }).click();
+        await page.getByRole("radio", { name: `Catppuccin ${name}` }).click();
+        await page.keyboard.press("Escape");
         await expect(palette).toContainText(name);
         await expect(root).toHaveClass(name === "Latte" ? "" : "dark");
       }
       const accent = page.getByLabel("Accent color");
       await accent.click();
-      await expect(page.getByRole("option")).toHaveCount(14);
-      await page.getByRole("option", { name: "Teal" }).click();
+      await expect(page.getByRole("radio")).toHaveCount(14);
+      await page.getByRole("radio", { name: "Teal" }).click();
+      await page.keyboard.press("Escape");
       await expect(page.locator(".swatch")).toHaveCSS(
         "background-color",
         "rgb(148, 226, 213)",
       );
       await page.reload();
       await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await expect(accent).toHaveText("Teal");
+      await expect(accent).toContainText("Teal");
       await expect(palette).toContainText("Mocha");
-      await expect(page.locator(".panel").first()).toHaveCSS(
+      await expect(page.locator(".management").first()).toHaveCSS(
         "animation-name",
         "none",
       );
@@ -140,7 +142,8 @@ for (const deviceScaleFactor of [1, 1.25, 1.5, 2]) {
         ),
       ).toBe(false);
       await palette.click();
-      await page.getByRole("option", { name: /Windows/ }).click();
+      await page.getByRole("radio", { name: /Windows/ }).click();
+      await page.keyboard.press("Escape");
       await page.emulateMedia({ colorScheme: "light" });
       await expect(root).not.toHaveClass(/dark/);
       await expect(accent).toHaveCount(0);

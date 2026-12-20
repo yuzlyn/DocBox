@@ -211,8 +211,8 @@ test("vertical writing, guides, wrapping, Markdown and note overrides survive re
   await page.route(server, (route) => route.abort());
   await page.goto("/");
   await button(page, "設定").click();
-  await page.getByLabel("書寫方向").click();
-  await page.getByRole("option", { name: "直排" }).click();
+  await button(page, "寫作預設").click();
+  await page.getByRole("radio", { name: "直排" }).check();
   await button(page, "所有筆記").click();
   await button(page, "本週待辦事項").click();
   const field = page.locator("textarea");
@@ -558,6 +558,21 @@ test("book links and nested contents target actual anchors without exposing untr
   await button(page, "目錄").click();
   const active = page.locator('.readerContents [aria-current="location"]');
   await expect(active).toHaveText("風");
+  for (const target of [
+    page.locator(".readerChapter"),
+    page.getByRole("dialog"),
+    active,
+  ]) {
+    await expect(target).toHaveCSS("border-width", "0px");
+    await expect(target).toHaveCSS("box-shadow", "none");
+  }
+  const rowColor = await button(page, "卷一").evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  await expect(active).not.toHaveCSS("background-color", rowColor);
+  await page.keyboard.press("Tab");
+  await expect(button(page, "卷一")).toBeFocused();
+  await expect(button(page, "卷一")).toHaveCSS("outline-style", "none");
   const parent = (await button(page, "卷一").boundingBox())!;
   expect((await button(page, "風").boundingBox())!.y).toBeGreaterThan(
     parent.y + parent.height,
@@ -606,7 +621,9 @@ test("touch long press magnifies text, permits lookup and manages dictionaries",
     await button(page, "查詢").click();
     await expect(page.locator("dialog .definitions")).toContainText("蘋果");
     await button(page, "詞庫管理").click();
-    await expect(page.getByRole("dialog", { name: "詞庫管理" })).toBeVisible();
+    await expect(page.locator("dialog")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "詞庫管理" })).toBeVisible();
+    await expect(page.locator(".reader")).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog .definitions")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -694,7 +711,7 @@ test("isolated sample, edit, preview, persistence, search and compact navigation
   await p.setViewportSize({ width: 760, height: 540 });
   await button(p, "設定").click();
   await p.getByLabel("應用程式主題").click();
-  await p.getByRole("option", { name: "深色" }).click();
+  await p.getByRole("radio", { name: "深色" }).check();
   await expect(p.locator("html")).toHaveClass("dark");
   await button(p, "所有筆記").click();
   await expect(p.locator(".card")).toHaveCount(10);
@@ -799,6 +816,7 @@ test("switch thumb travels inside a stationary track without overshoot", async (
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await mock(page);
   await button(page, "設定").click();
+  await button(page, "統計設定").click();
   const toggle = page.getByRole("switch", { name: "記錄使用統計" });
   await expect(toggle).toBeChecked();
   const track = await toggle.boundingBox();

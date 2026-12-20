@@ -1,18 +1,24 @@
+import { Manager } from "./sources/Manager";
+import { Online, BookPanel } from "./sources/Online";
+import { bookKey, shelf as savedShelf, sources } from "./sources/store";
+import { fold } from "./sources/parser";
+import type { Listing } from "./sources/engine";
+import type { Source } from "./sources/transport";
+import { BookShelf, type ShelfItem, type ShelfSort } from "./BookShelf";
+import { useText } from "./sources/platform";
 import { Button, Modal } from "./ui";
-import { homepage, version } from "../package.json";
+import {
+  useFileImport,
+  ManagementPage,
+  Group,
+  AssetRow,
+  Selections,
+} from "./Management";
 import { HaloCard } from "@/components/ui/halo-card";
-import { HaloSwitch } from "@/components/ui/halo-switch";
 import { Choice, Setting } from "./ui";
 import { HaloInput } from "@/components/ui/halo-input";
-import { useStrings, format, preference, languages } from "./i18n";
-import {
-  Fragment,
-  useEffect,
-  useState,
-  useRef,
-  useLayoutEffect,
-  useMemo,
-} from "react";
+import { useStrings, format } from "./i18n";
+import { useEffect, useState, useRef, useLayoutEffect, useMemo } from "react";
 import {
   cachePosition,
   measurePosition,
@@ -40,6 +46,9 @@ import {
   Search20Regular,
   Options20Regular,
   Grid20Regular,
+  Globe20Regular,
+  CheckmarkCircle20Regular,
+  BookLetter20Regular,
   TextBulletListLtr20Regular,
 } from "@fluentui/react-icons";
 import {
@@ -57,14 +66,7 @@ import {
 } from "./api";
 import { Icon, Empty, type Feedback } from "./ui";
 import { sanitize } from "./Editor";
-import { themeFor, themes } from "./theme";
-import {
-  LayoutPanel,
-  Options,
-  ReadingOptions,
-  WritingOptions,
-  readerMode,
-} from "./Layout";
+import { LayoutPanel, ReadingOptions, readerMode } from "./Layout";
 import { useHorizontalWheel } from "./flow";
 import { motion } from "motion/react";
 import { useReducedMotion } from "./cult/utils";
@@ -73,24 +75,29 @@ type Config = {
   settings: Settings;
   patch: (s: Partial<Settings>) => Promise<void>;
 };
-function useData<T>(path: string, notify: Feedback["notify"]) {
+export function useData<T>(path: string, notify: Feedback["notify"]) {
   const [data, set] = useState<T>();
   const [version, reload] = useState(0);
+  const [error, setError] = useState("");
   useEffect(() => {
     if (!path) return;
+    setError("");
     let live = true;
     api<T>(path)
       .then((result) => {
         if (live) set(result);
       })
       .catch((e) => {
-        if (live) notify(e.message);
+        if (live) {
+          setError(e.message);
+          notify(e.message);
+        }
       });
     return () => {
       live = false;
     };
   }, [path, version]);
-  return [data, () => reload((v) => v + 1)] as const;
+  return [data, () => reload((v) => v + 1), error] as const;
 }
 function Remove({ name, remove }: { name: string; remove: () => void }) {
   const ui = useStrings();
@@ -141,7 +148,13 @@ function Confirmation({
     </Modal>
   );
 }
-export type Book = { id: string; displayName: string; title: string };
+export type Book = {
+  id: string;
+  displayName: string;
+  title: string;
+  extension?: string;
+  addedAt?: number;
+};
 type Shelf = {
   books: Book[];
   folders: { name: string; id: string; path: string }[];
@@ -153,14 +166,85 @@ type Meta = {
 };
 type OpenBook = Meta & Position & { book: Book; pendingKey: string };
 export function Library(
-  props: Feedback & Config & { incoming?: Book; consume: () => void },
+  props: Feedback &
+    Config & {
+      query: string;
+      submit: number;
+      clearSearch: () => void;
+      incoming?: Book;
+      consume: () => void;
+    },
 ) {
   const ui = useStrings();
   const { notify, run } = props;
-  const [shelf, reload] = useData<Shelf>("books", notify);
+  const [shelf, reload, shelfError] = useData<Shelf>("books", notify);
+  const sourceText = useText();
+  const [saved, setSaved] = useState<Listing[]>([]);
+  const [rules, setRules] = useState<Source[]>([]);
+  const [onlineBook, setOnlineBook] = useState<Listing>();
+  const [manager, setManager] = useState<"add" | "list">();
+  useEffect(() => {
+    window.addEventListener("docbox:books-changed", reload);
+    return () => window.removeEventListener("docbox:books-changed", reload);
+  }, [reload]);
   const [reading, set] = useState<OpenBook>();
+  const [sort, setSort] = useState<ShelfSort>();
+  const returnBook = useRef("");
+  const previousManager = useRef(manager);
+  useLayoutEffect(() => {
+    if (!manager && previousManager.current) {
+      const selector =
+        previousManager.current === "add"
+          ? ".secondaryImport"
+          : ".manageSources";
+      document.querySelector<HTMLElement>(`.library ${selector}`)?.focus();
+    }
+    previousManager.current = manager;
+  }, [manager]);
+  useLayoutEffect(() => {
+    if (reading || !returnBook.current) return;
+    const button = document.getElementById(returnBook.current);
+    if (button) {
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: "nearest" });
+    }
+    returnBook.current = "";
+  }, [reading]);
   const [selection, setSelection] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (manager || onlineBook) return;
+    let live = true;
+    Promise.all([savedShelf(), sources()])
+      .then(([entries, entriesRules]) => {
+        if (live) {
+          setSaved(entries);
+          setRules(entriesRules);
+        }
+      })
+      .catch(() => {
+        if (live) notify(sourceText.storage);
+      });
+    return () => {
+      live = false;
+    };
+  }, [manager, onlineBook]);
+  const filter = fold(props.query.trim());
+  const local =
+    shelf?.books.filter((b) =>
+      fold(`${b.title} ${b.displayName}`).includes(filter),
+    ) ?? [];
+  const remote = selection
+    ? []
+    : saved.filter((b) =>
+        fold(`${b.hit.title} ${b.hit.author}`).includes(filter),
+      );
+  const visibleIds = new Set(local.map((b) => b.id));
+  const selected = selection?.filter((id) => visibleIds.has(id)) ?? [];
+  useEffect(() => {
+    if (selection && selection.length !== selected.length)
+      setSelection(selected);
+  }, [filter]);
   const list = props.settings.noteLayout === "LIST";
   useEffect(() => {
     if (!props.incoming) return;
@@ -178,8 +262,7 @@ export function Library(
   async function removeSelected() {
     setConfirm(false);
     try {
-      for (const id of selection ?? [])
-        await api("books/item" + byId(id), "DELETE");
+      for (const id of selected) await api("books/item" + byId(id), "DELETE");
     } finally {
       setSelection(null);
       reload();
@@ -221,6 +304,10 @@ export function Library(
       }
     });
   }
+  if (manager)
+    return (
+      <Manager add={manager === "add"} close={() => setManager(undefined)} />
+    );
   if (reading)
     return (
       <Reader
@@ -230,42 +317,123 @@ export function Library(
         close={() => set(undefined)}
       />
     );
+  const entries: ShelfItem[] = [
+    ...local.map((b) => ({
+      id: b.id,
+      title:
+        b.title?.trim() ||
+        b.displayName.replace(/\.(epub|fb2|mobi|azw3?|prc)$/i, "") ||
+        b.displayName,
+      format:
+        b.extension?.toUpperCase() ||
+        b.displayName.match(/\.([^.]+)$/)?.[1].toUpperCase() ||
+        "—",
+      cover: base + "books/cover" + byId(b.id),
+      added: b.addedAt,
+      selected: selection?.includes(b.id),
+      open: () => {
+        if (selection) select(b.id);
+        else {
+          returnBook.current = "book-" + b.id;
+          open(b);
+        }
+      },
+      action: !selection && (
+        <Remove
+          name={b.displayName}
+          remove={() =>
+            run(async () => {
+              await api("books/item" + byId(b.id), "DELETE");
+              reload();
+            })
+          }
+        />
+      ),
+    })),
+    ...remote.map((b) => ({
+      id: bookKey(b),
+      title: b.hit.title,
+      format: sourceText.online,
+      subtitle: [b.hit.author, rules.find((s) => s.id === b.hit.sourceId)?.name]
+        .filter(Boolean)
+        .join(" · "),
+      open: () => setOnlineBook(b),
+    })),
+  ];
   return (
-    <>
-      <div className="row">
-        <h1 className="grow">{ui.library}</h1>
-        <Button onClick={() => add(true)}>
-          <Folder20Regular />
-          {ui.addFolder}
-        </Button>
-        <Button className="primary" onClick={() => add(false)}>
-          <Add20Regular />
-          {ui.importBook}
-        </Button>
+    <div className="library">
+      <div className="row pageHeading">
+        <h1>{ui.library}</h1>
+        {shelf && <span className="count">{entries.length}</span>}
+        <div className="grow" />
+        {!selection && (
+          <>
+            <Button
+              className="flat secondaryImport"
+              title={sourceText.add}
+              aria-label={sourceText.add}
+              onClick={() => setManager("add")}
+            >
+              <Globe20Regular />
+              <span>{sourceText.add}</span>
+            </Button>
+            <Button
+              className="flat secondaryImport"
+              title={ui.addFolder}
+              aria-label={ui.addFolder}
+              onClick={() => add(true)}
+            >
+              <Folder20Regular />
+              <span>{ui.addFolder}</span>
+            </Button>
+            <Button className="primary" onClick={() => add(false)}>
+              <Add20Regular />
+              {ui.importBook}
+            </Button>
+          </>
+        )}
       </div>
-      {!!shelf?.books.length && (
+      {shelf && (!!shelf.books.length || !!saved.length || !!rules.length) && (
         <div className="row toolbar">
-          <Button
-            className="flat"
-            onClick={() => setSelection(selection ? null : [])}
-          >
-            {selection ? ui.cancel : ui.selectBooks}
-          </Button>
+          {!!shelf.books.length && (
+            <Button
+              className="flat"
+              disabled={!selection && !local.length}
+              onClick={() => setSelection(selection ? null : [])}
+            >
+              <CheckmarkCircle20Regular />
+              {selection
+                ? ui.cancel
+                : saved.length
+                  ? sourceText.selectFiles
+                  : ui.selectBooks}
+            </Button>
+          )}
+          {!selection && (
+            <Button
+              className="flat manageSources"
+              onClick={() => setManager("list")}
+            >
+              <Options20Regular />
+              {sourceText.manage}
+            </Button>
+          )}
           {selection && (
             <>
               <Button
                 className="flat"
-                onClick={() => setSelection(shelf.books.map((book) => book.id))}
+                disabled={!local.length}
+                onClick={() => setSelection(local.map((book) => book.id))}
               >
                 {ui.selectAll}
               </Button>
               <Button
-                disabled={!selection.length}
+                disabled={!selected.length}
                 onClick={() =>
                   run(async () => {
                     const result = await post<{ path: string }>(
                       "books/export",
-                      { ids: selection },
+                      { ids: selected },
                     );
                     notify(format(ui.exported, result.path));
                     setSelection(null);
@@ -276,100 +444,106 @@ export function Library(
               </Button>
               <Button
                 className="danger"
-                disabled={!selection.length}
+                disabled={!selected.length}
                 onClick={() => setConfirm(true)}
               >
-                {ui.deleteAction} ({selection.length})
+                {ui.deleteAction} ({selected.length})
               </Button>
             </>
           )}
           <div className="grow" />
-          <Icon
-            label={ui.grid}
-            active={!list}
-            onClick={() => run(() => props.patch({ noteLayout: "MASONRY" }))}
-          >
-            <Grid20Regular />
-          </Icon>
-          <Icon
-            label={ui.list}
-            active={list}
-            onClick={() => run(() => props.patch({ noteLayout: "LIST" }))}
-          >
-            <TextBulletListLtr20Regular />
-          </Icon>
+          <div className="viewSwitch">
+            <Icon
+              label={ui.grid}
+              active={!list}
+              onClick={() => run(() => props.patch({ noteLayout: "MASONRY" }))}
+            >
+              <Grid20Regular />
+            </Icon>
+            <Icon
+              label={ui.list}
+              active={list}
+              onClick={() => run(() => props.patch({ noteLayout: "LIST" }))}
+            >
+              <TextBulletListLtr20Regular />
+            </Icon>
+          </div>
         </div>
       )}
       {confirm && selection && (
         <Confirmation
           title={ui.deleteAction}
-          message={format(ui.deleteBooks, selection.length) + "?"}
+          message={format(ui.deleteBooks, selected.length) + "?"}
           close={() => setConfirm(false)}
           accept={() => run(removeSelected)}
         />
       )}
-      {shelf?.folders.map((f) => (
-        <HaloCard
-          padding="none"
-          interactive={false}
-          className="panel row"
-          key={f.id}
-        >
-          <Folder20Regular />
-          <span className="grow ellipsis">{f.path}</span>
-          <Remove
-            name={f.name}
-            remove={() =>
-              run(async () => {
-                await api("books/folder" + byId(f.id), "DELETE");
-                reload();
-              })
-            }
-          />
-        </HaloCard>
-      ))}
-      {!shelf?.books.length ? (
-        <Empty>
-          <BookOpen20Regular />
-          {ui.bookHint}
-        </Empty>
-      ) : (
-        <div className={list ? "books bookList" : "books"} key={String(list)}>
-          {shelf.books.map((b) => (
-            <div key={b.id}>
-              <Button
-                className="book"
-                aria-pressed={selection?.includes(b.id)}
-                onClick={() => (selection ? select(b.id) : open(b))}
-              >
-                <BookOpen20Regular />
-                <strong>{b.title || b.displayName}</strong>
-                <img
-                  loading="lazy"
-                  alt=""
-                  src={base + "books/cover" + byId(b.id)}
-                  onError={(e) => (e.currentTarget.hidden = true)}
-                />
-              </Button>
-              <div className="row">
-                <span className="grow ellipsis">{b.displayName}</span>
-                {!selection && (
-                  <Remove
-                    name={b.displayName}
-                    remove={() =>
-                      run(async () => {
-                        await api("books/item" + byId(b.id), "DELETE");
-                        reload();
-                      })
-                    }
-                  />
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+      {!selection && (
+        <Online
+          query={props.query}
+          submit={props.submit}
+          manage={() => setManager("list")}
+          savedBooks={saved}
+          hasManageButton={
+            !!(shelf?.books.length || rules.length || saved.length)
+          }
+          refresh={() =>
+            savedShelf()
+              .then(setSaved)
+              .catch(() => notify(sourceText.storage))
+          }
+        />
       )}
-    </>
+      {onlineBook && (
+        <BookPanel
+          hits={[onlineBook.hit]}
+          sources={rules}
+          savedBooks={[onlineBook]}
+          close={() => setOnlineBook(undefined)}
+        />
+      )}
+      {!filter &&
+        !selection &&
+        shelf?.folders.map((f) => (
+          <div className="bookFolder row" key={f.id}>
+            <Folder20Regular />
+            <span className="grow ellipsis" title={f.path}>
+              {f.path}
+            </span>
+            <Remove
+              name={f.name}
+              remove={() =>
+                run(async () => {
+                  await api("books/folder" + byId(f.id), "DELETE");
+                  reload();
+                })
+              }
+            />
+          </div>
+        ))}
+      {!shelf && shelfError ? (
+        <Empty>
+          {shelfError}
+          <Button onClick={reload}>{sourceText.retry}</Button>
+        </Empty>
+      ) : !shelf ? (
+        <Empty>{ui.loading}</Empty>
+      ) : !entries.length ? (
+        <div className="libraryEmpty">
+          <Empty>
+            {filter ? <Search20Regular /> : <BookOpen20Regular />}
+            {filter ? sourceText.noBooks : ui.bookHint}
+            {filter && (
+              <Button className="clearSearch" onClick={props.clearSearch}>
+                {ui.clearSearch}
+              </Button>
+            )}
+          </Empty>
+        </div>
+      ) : (
+        <BookShelf items={entries} list={list} sort={sort} setSort={setSort} />
+      )}
+    </div>
   );
 }
 function Reader({
@@ -775,6 +949,7 @@ function Reader({
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (
+        manage ||
         event.defaultPrevented ||
         event.altKey ||
         document.querySelector(
@@ -827,182 +1002,130 @@ function Reader({
     return () => window.removeEventListener("keydown", key);
   });
   return (
-    <motion.div
-      className="reader"
-      data-fullscreen={fullScreen}
-      data-chrome={chrome}
-      onPointerMove={(event) => {
-        if (event.pointerType !== "mouse" || event.buttons || chrome) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        if (event.clientY - rect.top < 16 || rect.bottom - event.clientY < 16)
-          setChrome(true);
-      }}
-      initial={reduced ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
-    >
-      <div className="readerTop" inert={!chrome}>
-        <div className="row">
-          <Icon
-            label={ui.backLibrary}
-            onClick={() =>
-              run(async () => {
-                await save();
-                if (fullScreen || windowMode.active()) {
-                  if (window.desktop) window.desktop.setFullScreen(false);
-                  else await windowMode.toggle();
-                }
-                close();
-              })
-            }
-          >
-            <ArrowLeft20Regular />
-          </Icon>
-          <h2 className="ellipsis" title={data.metadata.title}>
-            {data.metadata.title}
-          </h2>
-          <span className="grow ellipsis readerChapterTitle">
-            {data.toc.find((entry) => entry.chapter === index)?.title ||
-              format(ui.chapterNumber, index + 1)}
-          </span>
-          <Button
-            className="readerChapter"
-            aria-label={ui.contents}
-            title={ui.contents}
-            onClick={openContents}
-          >
-            <TextBulletListLtr20Regular />
-            {ui.contents}
-          </Button>
-          <Icon
-            label={ui.reader}
-            controls="reader-layout"
-            active={layoutOpen}
-            onClick={() => {
-              setLayoutOpen(!layoutOpen);
-              setSelection(undefined);
-            }}
-          >
-            <Options20Regular />
-          </Icon>
-          <Icon
-            label={fullScreen ? ui.exitReading : ui.fullReading}
-            onClick={windowMode.toggle}
-          >
-            {fullScreen ? (
-              <FullScreenMinimize20Regular />
-            ) : (
-              <FullScreenMaximize20Regular />
-            )}
-          </Icon>
-        </div>
-        <LayoutPanel
-          id="reader-layout"
-          open={layoutOpen}
-          close={() => setLayoutOpen(false)}
-        >
-          <ReadingOptions
-            settings={settings}
-            update={(change) => run(() => patch(change))}
-          />
-          <ReaderFont
-            value={settings.readerFont}
-            change={(readerFont) => patch({ readerFont })}
-            notify={notify}
-            run={run}
-          />
-        </LayoutPanel>
-      </div>
-      {contentsIndex !== undefined && (
-        <Contents
-          entries={data.toc}
-          active={contentsIndex}
-          count={data.chapterCount}
-          jump={(entry) => jump(entry.chapter, entry.anchor)}
-          close={() => setContentsIndex(undefined)}
-        />
-      )}
-      <div
-        className="readerPaper panel"
-        data-paper={settings.readerTheme}
-        data-ink={image ? settings.noteBackgroundInk : "auto"}
-        style={{
-          padding: settings.readerMargin,
-          backgroundImage: image ? `url("${image}")` : undefined,
+    <>
+      <motion.div
+        inert={manage}
+        className="reader"
+        data-fullscreen={fullScreen}
+        data-chrome={chrome}
+        onPointerMove={(event) => {
+          if (event.pointerType !== "mouse" || event.buttons || chrome) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (event.clientY - rect.top < 16 || rect.bottom - event.clientY < 16)
+            setChrome(true);
         }}
+        initial={reduced ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
       >
-        {!ready && <span className="readerLoading">{ui.loading}</span>}
-        <div
-          ref={viewport}
-          key={`${index}:${mode}:${vertical}`}
-          data-ready={ready}
-          className="prose"
-          tabIndex={0}
-          onMouseDown={() => setSelection(undefined)}
-          onMouseUp={selectWord}
-          onKeyUp={selectWord}
-          onKeyDown={(event) => {
-            if (event.key === "Enter")
-              (event.target as HTMLElement)
-                .closest("a[role=link]")
-                ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-          }}
-          onTouchStart={(event) => {
-            const touch = event.touches[0];
-            const view = event.currentTarget;
-            const distance = horizontal
-              ? view.scrollWidth - view.clientWidth
-              : view.scrollHeight - view.clientHeight;
-            const position = horizontal
-              ? Math.abs(view.scrollLeft)
-              : view.scrollTop;
-            swipe.current =
-              event.touches.length === 1
-                ? {
-                    x: touch.clientX,
-                    y: touch.clientY,
-                    first: position <= 1,
-                    last: distance - position <= 1,
+        <div className="readerTop" inert={!chrome}>
+          <div className="row">
+            <Icon
+              label={ui.backLibrary}
+              onClick={() =>
+                run(async () => {
+                  await save();
+                  if (fullScreen || windowMode.active()) {
+                    if (window.desktop) window.desktop.setFullScreen(false);
+                    else await windowMode.toggle();
                   }
-                : null;
-            setSelection(undefined);
-          }}
-          onTouchEnd={(event) => {
-            if (!window.getSelection()?.isCollapsed) return selectWord();
-            const start = swipe.current;
-            swipe.current = null;
-            if (!start) return;
-            const touch = event.changedTouches[0];
-            const dx = start.x - touch.clientX;
-            const dy = start.y - touch.clientY;
-            const offset = horizontal ? sign * dx : dy;
-            if (
-              Math.abs(offset) <= Math.max(38, Math.abs(horizontal ? dy : dx))
-            )
-              return;
-            if (paged || (offset > 0 ? start.last : start.first))
-              scrollByPage(Math.sign(offset));
-          }}
-          data-vertical={vertical}
-          data-mode={mode}
+                  close();
+                })
+              }
+            >
+              <ArrowLeft20Regular />
+            </Icon>
+            <h2 className="ellipsis" title={data.metadata.title}>
+              {data.metadata.title}
+            </h2>
+            <span className="grow ellipsis readerChapterTitle">
+              {data.toc.find((entry) => entry.chapter === index)?.title ||
+                format(ui.chapterNumber, index + 1)}
+            </span>
+            <Button
+              className="readerChapter"
+              aria-label={ui.contents}
+              title={ui.contents}
+              onClick={openContents}
+            >
+              <TextBulletListLtr20Regular />
+              {ui.contents}
+            </Button>
+            <Icon
+              label={ui.reader}
+              controls="reader-layout"
+              active={layoutOpen}
+              onClick={() => {
+                setLayoutOpen(!layoutOpen);
+                setSelection(undefined);
+              }}
+            >
+              <Options20Regular />
+            </Icon>
+            <Icon
+              label={fullScreen ? ui.exitReading : ui.fullReading}
+              onClick={windowMode.toggle}
+            >
+              {fullScreen ? (
+                <FullScreenMinimize20Regular />
+              ) : (
+                <FullScreenMaximize20Regular />
+              )}
+            </Icon>
+          </div>
+          <LayoutPanel
+            id="reader-layout"
+            open={layoutOpen}
+            close={() => setLayoutOpen(false)}
+          >
+            <ReadingOptions
+              settings={settings}
+              update={(change) => run(() => patch(change))}
+            />
+            <ReaderFont
+              value={settings.readerFont}
+              change={(readerFont) => patch({ readerFont })}
+              notify={notify}
+              run={run}
+            />
+          </LayoutPanel>
+        </div>
+        {contentsIndex !== undefined && (
+          <Contents
+            entries={data.toc}
+            active={contentsIndex}
+            count={data.chapterCount}
+            jump={(entry) => jump(entry.chapter, entry.anchor)}
+            close={() => setContentsIndex(undefined)}
+          />
+        )}
+        <div
+          className="readerPaper panel"
+          data-paper={settings.readerTheme}
+          data-ink={image ? settings.noteBackgroundInk : "auto"}
           style={{
-            fontSize: settings.readerTextScale * 0.18,
-            lineHeight: settings.readerLineHeightTenths / 10,
+            padding: settings.readerMargin,
+            backgroundImage: image ? `url("${image}")` : undefined,
           }}
-          onWheel={(event) => {
-            if (event.ctrlKey || event.shiftKey || !ready) return;
-            if (fullScreen && chrome && !layoutOpen) setChrome(false);
-            const delta =
-              Math.abs(event.deltaY) > Math.abs(event.deltaX)
-                ? event.deltaY
-                : sign * event.deltaX;
-            if (Math.abs(delta) < 4) return;
-            const now = performance.now();
-            if (paged) {
-              if (now - lastWheel.current < 280) return;
-              lastWheel.current = now;
-              turn(Math.sign(delta));
-            } else {
+        >
+          {!ready && <span className="readerLoading">{ui.loading}</span>}
+          <div
+            ref={viewport}
+            key={`${index}:${mode}:${vertical}`}
+            data-ready={ready}
+            className="prose"
+            tabIndex={0}
+            onMouseDown={() => setSelection(undefined)}
+            onMouseUp={selectWord}
+            onKeyUp={selectWord}
+            onKeyDown={(event) => {
+              if (event.key === "Enter")
+                (event.target as HTMLElement)
+                  .closest("a[role=link]")
+                  ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+            }}
+            onTouchStart={(event) => {
+              const touch = event.touches[0];
               const view = event.currentTarget;
               const distance = horizontal
                 ? view.scrollWidth - view.clientWidth
@@ -1010,115 +1133,156 @@ function Reader({
               const position = horizontal
                 ? Math.abs(view.scrollLeft)
                 : view.scrollTop;
-              const edge = delta > 0 ? distance - position <= 1 : position <= 1;
-              if (edge && now - lastBoundary.current > 350)
-                scrollByPage(Math.sign(delta));
-              lastBoundary.current = now;
-            }
-          }}
-          onClick={(event) => {
-            if (!window.getSelection()?.isCollapsed) return;
-            const element = event.target as HTMLElement;
-            const link = element.closest<HTMLAnchorElement>("a[role=link]");
-            if (link) {
-              const match = /^(?:\/reader\/chapter\/(\d+))?(?:#(.*))?$/.exec(
-                link.title,
+              swipe.current =
+                event.touches.length === 1
+                  ? {
+                      x: touch.clientX,
+                      y: touch.clientY,
+                      first: position <= 1,
+                      last: distance - position <= 1,
+                    }
+                  : null;
+              setSelection(undefined);
+            }}
+            onTouchEnd={(event) => {
+              if (!window.getSelection()?.isCollapsed) return selectWord();
+              const start = swipe.current;
+              swipe.current = null;
+              if (!start) return;
+              const touch = event.changedTouches[0];
+              const dx = start.x - touch.clientX;
+              const dy = start.y - touch.clientY;
+              const offset = horizontal ? sign * dx : dy;
+              if (
+                Math.abs(offset) <= Math.max(38, Math.abs(horizontal ? dy : dx))
+              )
+                return;
+              if (paged || (offset > 0 ? start.last : start.first))
+                scrollByPage(Math.sign(offset));
+            }}
+            data-vertical={vertical}
+            data-mode={mode}
+            style={{
+              fontSize: settings.readerTextScale * 0.18,
+              lineHeight: settings.readerLineHeightTenths / 10,
+            }}
+            onWheel={(event) => {
+              if (event.ctrlKey || event.shiftKey || !ready) return;
+              if (fullScreen && chrome && !layoutOpen) setChrome(false);
+              const delta =
+                Math.abs(event.deltaY) > Math.abs(event.deltaX)
+                  ? event.deltaY
+                  : sign * event.deltaX;
+              if (Math.abs(delta) < 4) return;
+              const now = performance.now();
+              if (paged) {
+                if (now - lastWheel.current < 280) return;
+                lastWheel.current = now;
+                turn(Math.sign(delta));
+              } else {
+                const view = event.currentTarget;
+                const distance = horizontal
+                  ? view.scrollWidth - view.clientWidth
+                  : view.scrollHeight - view.clientHeight;
+                const position = horizontal
+                  ? Math.abs(view.scrollLeft)
+                  : view.scrollTop;
+                const edge =
+                  delta > 0 ? distance - position <= 1 : position <= 1;
+                if (edge && now - lastBoundary.current > 350)
+                  scrollByPage(Math.sign(delta));
+                lastBoundary.current = now;
+              }
+            }}
+            onClick={(event) => {
+              if (!window.getSelection()?.isCollapsed) return;
+              const element = event.target as HTMLElement;
+              const link = element.closest<HTMLAnchorElement>("a[role=link]");
+              if (link) {
+                const match = /^(?:\/reader\/chapter\/(\d+))?(?:#(.*))?$/.exec(
+                  link.title,
+                );
+                if (match) jump(match[1] ? Number(match[1]) : index, match[2]);
+                return;
+              }
+              if (element.closest("details,a")) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const fraction = (event.clientX - rect.left) / rect.width;
+              if (fraction < 0.3 || fraction > 0.7)
+                scrollByPage(fraction < 0.3 ? -sign : sign);
+              else {
+                setLayoutOpen(false);
+                setChrome(!chrome);
+              }
+            }}
+            onScroll={(e) => {
+              const v = e.currentTarget;
+              setSelection(undefined);
+              if (paged || !ready || progress.current.chapter !== index) return;
+              const offset = horizontal ? Math.abs(v.scrollLeft) : v.scrollTop;
+              if (Math.abs(offset - restored.current) < 1) return;
+              restored.current = NaN;
+              const distance = horizontal
+                ? v.scrollWidth - v.clientWidth
+                : v.scrollHeight - v.clientHeight;
+              const fraction = Math.min(
+                1,
+                Math.max(0, offset / Math.max(1, distance)),
               );
-              if (match) jump(match[1] ? Number(match[1]) : index, match[2]);
-              return;
-            }
-            if (element.closest("details,a")) return;
-            const rect = event.currentTarget.getBoundingClientRect();
-            const fraction = (event.clientX - rect.left) / rect.width;
-            if (fraction < 0.3 || fraction > 0.7)
-              scrollByPage(fraction < 0.3 ? -sign : sign);
-            else {
-              setLayoutOpen(false);
-              setChrome(!chrome);
-            }
-          }}
-          onScroll={(e) => {
-            const v = e.currentTarget;
-            setSelection(undefined);
-            if (paged || !ready || progress.current.chapter !== index) return;
-            const offset = horizontal ? Math.abs(v.scrollLeft) : v.scrollTop;
-            if (Math.abs(offset - restored.current) < 1) return;
-            restored.current = NaN;
-            const distance = horizontal
-              ? v.scrollWidth - v.clientWidth
-              : v.scrollHeight - v.clientHeight;
-            const fraction = Math.min(
-              1,
-              Math.max(0, offset / Math.max(1, distance)),
-            );
-            const position = measurePosition(v, mode, vertical, fraction);
-            progress.current = {
-              chapter: index,
-              fraction,
-              anchor: position.anchor,
-            };
-            hint.current?.(position, true);
-            clearTimeout(timer.current);
-            timer.current = window.setTimeout(save, 600);
-          }}
-          dangerouslySetInnerHTML={content}
-        />
-        <TouchLoupe
-          key={`loupe:${index}:${mode}:${vertical}`}
-          viewport={viewport}
-          vertical={vertical}
-        />
-        {selection && !lookup && (
-          <div
-            className="readerSelection row"
-            style={selection}
-            onMouseDown={(event) => event.preventDefault()}
-          >
-            <Button
-              className="flat"
-              onClick={() =>
-                run(async () => {
-                  await navigator.clipboard.writeText(term);
-                  window.getSelection()?.removeAllRanges();
-                  setSelection(undefined);
-                })
-              }
+              const position = measurePosition(v, mode, vertical, fraction);
+              progress.current = {
+                chapter: index,
+                fraction,
+                anchor: position.anchor,
+              };
+              hint.current?.(position, true);
+              clearTimeout(timer.current);
+              timer.current = window.setTimeout(save, 600);
+            }}
+            dangerouslySetInnerHTML={content}
+          />
+          <TouchLoupe
+            key={`loupe:${index}:${mode}:${vertical}`}
+            viewport={viewport}
+            vertical={vertical}
+          />
+          {selection && !lookup && (
+            <div
+              className="readerSelection row"
+              style={selection}
+              onMouseDown={(event) => event.preventDefault()}
             >
-              {ui.copy}
-            </Button>
-            <Button className="flat" onClick={selectChapter}>
-              {ui.selectAll}
-            </Button>
-            <Button
-              className="flat"
-              disabled={!term.trim()}
-              onClick={() =>
-                define(
-                  term.trim().slice(0, 4000),
-                  lookupDirection(term, data.metadata.language ?? ""),
-                )
-              }
-            >
-              {ui.lookup}
-            </Button>
-          </div>
-        )}
-      </div>
-      {lookup &&
-        (manage ? (
-          <Modal
-            key="packs"
-            title={ui.managePacks}
-            close={() => setManage(false)}
-          >
-            <Dictionary
-              run={run}
-              notify={notify}
-              manageOnly
-              initialKind={direction}
-            />
-          </Modal>
-        ) : (
+              <Button
+                className="flat"
+                onClick={() =>
+                  run(async () => {
+                    await navigator.clipboard.writeText(term);
+                    window.getSelection()?.removeAllRanges();
+                    setSelection(undefined);
+                  })
+                }
+              >
+                {ui.copy}
+              </Button>
+              <Button className="flat" onClick={selectChapter}>
+                {ui.selectAll}
+              </Button>
+              <Button
+                className="flat"
+                disabled={!term.trim()}
+                onClick={() =>
+                  define(
+                    term.trim().slice(0, 4000),
+                    lookupDirection(term, data.metadata.language ?? ""),
+                  )
+                }
+              >
+                {ui.lookup}
+              </Button>
+            </div>
+          )}
+        </div>
+        {lookup && !manage && (
           <Modal
             key="definitions"
             title={lookup.query || term.slice(0, 48)}
@@ -1155,18 +1319,30 @@ function Reader({
               {ui.managePacks}
             </Button>
           </Modal>
-        ))}
-      <ReadingProgress
-        key={index}
-        ref={hint}
-        chapter={index}
-        count={data.chapterCount}
-        vertical={vertical}
-        chrome={chrome}
-        go={go}
-        turn={scrollByPage}
-      />
-    </motion.div>
+        )}
+        <ReadingProgress
+          key={index}
+          ref={hint}
+          chapter={index}
+          count={data.chapterCount}
+          vertical={vertical}
+          chrome={chrome}
+          go={go}
+          turn={scrollByPage}
+        />
+      </motion.div>
+      {manage && (
+        <div className="readerManagement">
+          <Dictionary
+            run={run}
+            notify={notify}
+            manageOnly
+            close={() => setManage(false)}
+            initialKind={direction}
+          />
+        </div>
+      )}
+    </>
   );
 }
 type Pack = {
@@ -1204,8 +1380,13 @@ export function Dictionary({
   notify,
   run,
   manageOnly = false,
+  close,
   initialKind = "en-zh",
-}: Feedback & { manageOnly?: boolean; initialKind?: string }) {
+}: Feedback & {
+  manageOnly?: boolean;
+  close?: () => void;
+  initialKind?: string;
+}) {
   const ui = useStrings();
   const directions: Record<string, string> = {
     "en-zh": ui.enZh,
@@ -1215,68 +1396,126 @@ export function Dictionary({
     "zh-en": ui.zhEn,
     "zh-fr": ui.zhFr,
   };
-  const packName = (p: Pack) =>
-    p.name ||
-    directions[p.kind.toLowerCase().replace("_", "-")] ||
-    ui.dictionary;
   const [packs, reload] = useData<Pack[]>("dictionaries", notify);
   const [kind, setKind] = useState(initialKind),
     [term, setTerm] = useState(""),
-    [result, set] = useState<Lookup>();
+    [result, setResult] = useState<Lookup>();
+  const request = useRef(0);
+  const builtin = packs?.filter((p) => p.builtin) ?? [];
+  const imported = packs?.filter((p) => !p.builtin) ?? [];
   function lookup(word: string) {
+    const id = ++request.current;
     setTerm(word);
     if (word.trim())
-      run(async () =>
-        set(
-          await post<Lookup>("dictionaries/lookup", {
-            term: word.trim(),
-            kind,
-          }),
-        ),
-      );
+      run(async () => {
+        const result = await post<Lookup>("dictionaries/lookup", {
+          term: word.trim(),
+          kind,
+        });
+        if (id === request.current) setResult(result);
+      });
+  }
+  function packRow(p: Pack) {
+    const direction = directions[p.kind.toLowerCase().replace("_", "-")];
+    const title = p.name || direction || ui.dictionary;
+    const count = ui.count(p.entryCount, ui.entry, ui.entries);
+    return (
+      <AssetRow
+        key={p.id}
+        icon={<BookLetter20Regular aria-hidden />}
+        title={title}
+        value={
+          direction && title !== direction ? `${direction} · ${count}` : count
+        }
+        remove={
+          p.builtin
+            ? undefined
+            : () =>
+                run(async () => {
+                  await api("dictionaries/item" + byId(p.id), "DELETE");
+                  setResult(undefined);
+                  reload();
+                })
+        }
+      />
+    );
+  }
+  const importer = useFileImport(run);
+  function importPack() {
+    importer.start({
+      multiple: true,
+      save: async (paths) => {
+        await post("dictionaries/import", { paths, kind });
+        reload();
+      },
+    });
+  }
+  function loadBundled() {
+    importer.start({
+      folder: true,
+      save: async ([path]) => {
+        await post("dictionaries/bundled", { path });
+        reload();
+      },
+    });
   }
   return (
-    <>
-      {!manageOnly && <h1>{ui.dictionary}</h1>}
-      <form
-        className="row panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          lookup(term);
-        }}
-      >
-        <Choice
-          aria-label={ui.direction}
-          value={kind}
-          onValueChange={(next) => {
-            setKind(next);
-            set(undefined);
+    <ManagementPage
+      className="dictionaryPage"
+      mode={manageOnly ? "packs" : "dictionary"}
+      title={manageOnly ? ui.managePacks : ui.dictionary}
+      count={packs?.length || undefined}
+      close={close}
+      actions={
+        <Button
+          className="primary"
+          title={format(ui.importPack, directions[kind])}
+          onClick={importPack}
+        >
+          <Add20Regular />
+          {ui.addPack}
+        </Button>
+      }
+    >
+      {importer.form}
+      {!manageOnly && (
+        <form
+          className="row dictionarySearch"
+          onSubmit={(e) => {
+            e.preventDefault();
+            lookup(term);
           }}
         >
-          {Object.entries(directions).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </Choice>
-        {!manageOnly && (
-          <>
-            <HaloInput
-              autoFocus
+          <div className="src-filter">
+            <Search20Regular aria-hidden />
+            <input
+              type="search"
+              aria-label={ui.lookupHint}
               placeholder={ui.lookupHint}
-              shellClassName="grow"
               value={term}
-              onChange={(e) => setTerm(e.target.value)}
+              onChange={(e) => {
+                request.current++;
+                setTerm(e.target.value);
+                setResult(undefined);
+              }}
             />
-            <Button className="primary">
-              <Search20Regular />
-              {ui.lookup}
-            </Button>
-          </>
-        )}
-      </form>
+          </div>
+          <Button disabled={!term.trim()}>{ui.lookup}</Button>
+        </form>
+      )}
+      <Selections
+        compact
+        name={ui.direction}
+        items={directions}
+        value={kind}
+        change={(next) => {
+          request.current++;
+          setKind(next);
+          setResult(undefined);
+        }}
+      />
       {result && (
-        <HaloCard padding="none" interactive={false} className="panel">
+        <div className="lookupResult" aria-live="polite">
           <h2>{result.query}</h2>
           <Definitions result={result} />
           {result.suggestions.map((s) => (
@@ -1284,61 +1523,19 @@ export function Dictionary({
               {s}
             </Button>
           ))}
-        </HaloCard>
+        </div>
       )}
-      <div className="row">
-        {!manageOnly && <h2 className="grow">{ui.managePacks}</h2>}
-        <Button
-          onClick={() =>
-            run(async () => {
-              const [path] = await choose(ui, "", true);
-              if (path) {
-                await post("dictionaries/bundled", { path });
-                reload();
-              }
-            })
-          }
-        >
+      <Group title={ui.builtInPacks}>
+        {builtin.map(packRow)}
+        <Button className="flat bundled" onClick={loadBundled}>
+          <Folder20Regular />
           {ui.bundled}
         </Button>
-        <Button
-          onClick={() =>
-            run(async () => {
-              const paths = await choose(ui, "", false, true);
-              if (paths.length) {
-                await post("dictionaries/import", { paths, kind });
-                reload();
-              }
-            })
-          }
-        >
-          {format(ui.importPack, directions[kind])}
-        </Button>
-      </div>
-      {!packs?.length && <p>{ui.packHint}</p>}
-      {packs?.map((p) => (
-        <HaloCard
-          padding="none"
-          interactive={false}
-          className="row panel"
-          key={p.id}
-        >
-          <strong className="grow">{packName(p)}</strong>
-          <small>{ui.count(p.entryCount, ui.entry, ui.entries)}</small>
-          {!p.builtin && (
-            <Remove
-              name={packName(p)}
-              remove={() =>
-                run(async () => {
-                  await api("dictionaries/item" + byId(p.id), "DELETE");
-                  reload();
-                })
-              }
-            />
-          )}
-        </HaloCard>
-      ))}
-    </>
+      </Group>
+      {imported.length > 0 && (
+        <Group title={ui.importedAssets}>{imported.map(packRow)}</Group>
+      )}
+    </ManagementPage>
   );
 }
 type Rank = { key: string; name: string; value: number };
@@ -1372,10 +1569,12 @@ export function Stats({
     notify,
   );
   const t = report?.totals;
+  const numbers = new Intl.NumberFormat(ui.locale);
+  const weekday = new Intl.DateTimeFormat(ui.locale, { weekday: "short" });
   const scores = new Map(report?.activity.map((d) => [d.day, d.score]));
   return (
     <>
-      <div className="row">
+      <div className="row statsHeading">
         <h1 className="grow">{ui.stats}</h1>
         {profile.avatarPath && (
           <img className="avatar" alt="" src={fileUrl(profile.avatarPath)} />
@@ -1410,77 +1609,101 @@ export function Stats({
       {!settings.statsEnabled && <p>{ui.statsOff}</p>}
       {t && report && (
         <>
-          <div className="metrics">
-            {[ui.minutes, ui.booksRead, ui.opened, ui.saves].map((label, i) => (
-              <HaloCard
-                padding="none"
-                interactive={false}
-                className="panel"
-                key={label}
-              >
-                <small>{label}</small>
-                <p className="metricValue">
-                  {
-                    [
-                      Math.floor(t.readSeconds / 60),
-                      t.booksRead,
-                      t.docsOpened,
-                      t.editCount,
-                    ][i]
-                  }
-                </p>
+          <div className="statsBody">
+            <div className="metrics">
+              {[ui.minutes, ui.booksRead, ui.opened, ui.saves].map(
+                (label, i) => (
+                  <HaloCard
+                    padding="none"
+                    interactive={false}
+                    className="panel"
+                    key={label}
+                  >
+                    <small>{label}</small>
+                    <p className="metricValue">
+                      {numbers.format(
+                        [
+                          Math.floor(t.readSeconds / 60),
+                          t.booksRead,
+                          t.docsOpened,
+                          t.editCount,
+                        ][i],
+                      )}
+                    </p>
+                  </HaloCard>
+                ),
+              )}
+            </div>
+            {settings.statsShowHeatmap && (
+              <HaloCard padding="none" interactive={false} className="panel">
+                <h2>{ui.heatmap}</h2>
+                <div className="statsDates">
+                  {new Date(dateAgo(days - 1) + "T00:00:00").toLocaleDateString(
+                    ui.locale,
+                  )}{" "}
+                  –{" "}
+                  {new Date(dateAgo(0) + "T00:00:00").toLocaleDateString(
+                    ui.locale,
+                  )}
+                </div>
+                <div className="heat" data-days={days}>
+                  {days > 30 &&
+                    Array.from({ length: 7 }, (_, i) => (
+                      <span key={i} aria-hidden="true">
+                        {weekday.format(
+                          new Date(dateAgo(days - i - 1) + "T00:00:00"),
+                        )}
+                      </span>
+                    ))}
+                  {Array.from({ length: days }, (_, i) => {
+                    const day = dateAgo(days - i - 1),
+                      score = scores.get(day) || 0;
+                    return (
+                      <div
+                        key={day}
+                        title={
+                          new Date(day + "T00:00:00").toLocaleDateString(
+                            ui.locale,
+                          ) +
+                          " · " +
+                          score
+                        }
+                        style={{
+                          opacity: score
+                            ? Math.min(1, 0.28 + Math.log2(score + 1) / 8)
+                            : 0.08,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
               </HaloCard>
-            ))}
-          </div>
-          {settings.statsShowHeatmap && (
-            <HaloCard padding="none" interactive={false} className="panel">
-              <h2>{ui.heatmap}</h2>
-              <div className="heat">
-                {Array.from({ length: days }, (_, i) => {
-                  const day = dateAgo(days - i - 1),
-                    score = scores.get(day) || 0;
-                  return (
-                    <div
-                      key={day}
-                      title={
-                        new Date(day + "T00:00:00").toLocaleDateString(
-                          ui.locale,
-                        ) +
-                        " · " +
-                        score
-                      }
-                      style={{
-                        opacity: score
-                          ? Math.min(1, 0.28 + Math.log2(score + 1) / 8)
-                          : 0.08,
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            </HaloCard>
-          )}
-          {settings.statsShowRanking &&
-            [report.rankingRead, report.rankingEdit].map((list, i) => (
-              <HaloCard
-                padding="none"
-                interactive={false}
-                key={i}
-                className="panel"
-              >
-                <h2>{i ? ui.topNotes : ui.topBooks}</h2>
-                {!list.length && <small>{ui.emptyStats}</small>}
-                {list.slice(0, 10).map((r, n) => (
-                  <p className="row" key={r.key}>
-                    {n + 1}
-                    <span className="grow">{r.name}</span>
-                    {i
-                      ? ui.count(r.value, ui.time, ui.times)
-                      : ui.count(r.value, ui.seconds, ui.seconds)}
-                  </p>
+            )}
+            {settings.statsShowRanking && (
+              <div className="rankings">
+                {[report.rankingRead, report.rankingEdit].map((list, i) => (
+                  <HaloCard
+                    padding="none"
+                    interactive={false}
+                    key={i}
+                    className="panel"
+                  >
+                    <h2>{i ? ui.topNotes : ui.topBooks}</h2>
+                    {!list.length && <small>{ui.emptyStats}</small>}
+                    {list.slice(0, 10).map((r, n) => (
+                      <p className="row" key={r.key}>
+                        <small>{n + 1}</small>
+                        <span className="grow">{r.name}</span>
+                        {i
+                          ? ui.count(r.value, ui.time, ui.times)
+                          : ui.count(r.value, ui.seconds, ui.seconds)}
+                      </p>
+                    ))}
+                  </HaloCard>
                 ))}
-              </HaloCard>
-            ))}
+              </div>
+            )}
+          </div>
         </>
       )}
     </>
@@ -1566,278 +1789,6 @@ export function ProfilePage({
             <Button className="primary">{ui.saveProfile}</Button>
           </footer>
         </form>
-      </HaloCard>
-    </div>
-  );
-}
-
-type Assets = { fonts: { displayName: string; fileName: string }[] };
-export function Preferences({
-  settings: s,
-  patch,
-  health,
-  notify,
-  run,
-}: Feedback & Config & { health: Health | null }) {
-  const ui = useStrings();
-  const [fonts, refreshFonts] = useData<Assets>(health ? "fonts" : "", notify);
-  const { theme, accents, accent } = themeFor(s);
-  const [images, refreshImages] = useData<{ files: string[] }>(
-    health ? "backgrounds" : "",
-    notify,
-  );
-  function update(k: keyof Settings, value: string | boolean) {
-    run(() => patch({ [k]: value }));
-  }
-  function toggle(k: keyof Settings, name: string) {
-    return (
-      <Setting name={name} key={k}>
-        <HaloSwitch
-          aria-label={name}
-          checked={!!s[k]}
-          onCheckedChange={(checked) => update(k, checked)}
-        />
-      </Setting>
-    );
-  }
-  const paths =
-    images?.files.map((f) =>
-      f.startsWith("file:")
-        ? decodeURIComponent(new URL(f).pathname)
-            .replace(/^\/([A-Z]:)/i, "$1")
-            .replace(/^([A-Z]:.*)/i, (v) => v.replaceAll("/", "\\"))
-        : f,
-    ) || [];
-  return (
-    <div className="prefs">
-      <h1>{ui.settings}</h1>
-      <h3>{ui.appearance}</h3>
-      <HaloCard padding="none" interactive={false} className="panel">
-        <Setting name={ui.language}>
-          <Choice
-            aria-label={ui.language}
-            value={preference(s.language)}
-            onValueChange={(next) => update("language", next)}
-          >
-            <option value="system">{ui.system}</option>
-            {Object.entries(languages).map(([tag, name]) => (
-              <option lang={tag} value={tag} key={tag}>
-                {name}
-              </option>
-            ))}
-          </Choice>
-        </Setting>
-        <Setting name={ui.palette}>
-          <Choice
-            aria-label={ui.palette}
-            value={theme?.id ?? "WINDOWS"}
-            onValueChange={(next) => update("themeMode", next)}
-          >
-            <option value="WINDOWS">Windows · {ui.system}</option>
-            {themes.map(({ id, flavor }) => (
-              <option key={id} value={id}>
-                Catppuccin {flavor.name}
-              </option>
-            ))}
-          </Choice>
-        </Setting>
-        {theme ? (
-          <Setting name={ui.accent}>
-            <span className="swatch" aria-hidden />
-            <Choice
-              aria-label={ui.accent}
-              value={accent.name.toUpperCase()}
-              onValueChange={(next) => update("seedColor", next)}
-            >
-              {accents.map(({ name }) => (
-                <option key={name} value={name.toUpperCase()}>
-                  {name}
-                </option>
-              ))}
-            </Choice>
-          </Setting>
-        ) : (
-          <Setting name={ui.theme}>
-            <Choice
-              aria-label={ui.theme}
-              value={s.darkMode}
-              onValueChange={(next) => update("darkMode", next)}
-            >
-              <option value="FOLLOW_SYSTEM">{ui.system}</option>
-              <option value="LIGHT">{ui.light}</option>
-              <option value="DARK">{ui.dark}</option>
-            </Choice>
-          </Setting>
-        )}
-        {health && (
-          <>
-            <Options
-              name={ui.home}
-              value={s.homeTarget.toLowerCase()}
-              items={{ notes: ui.notes, library: ui.library, stats: ui.stats }}
-              change={(next) => update("homeTarget", next)}
-            />
-            {toggle("statsEnabled", ui.track)}
-            {toggle("statsTrackReading", ui.trackReading)}
-            {toggle("statsTrackDocuments", ui.trackNotes)}
-            {toggle("statsShowHeatmap", ui.showHeat)}
-            {toggle("statsShowRanking", ui.showRanking)}
-            {toggle("cardEnabled", ui.card)}
-            {s.cardEnabled && (
-              <>
-                <Options
-                  name={ui.position}
-                  value={s.cardPosition}
-                  items={{ before: ui.before, after: ui.after }}
-                  change={(next) => update("cardPosition", next)}
-                />
-                {toggle("cardShowAvatar", ui.showAvatar)}
-                {toggle("cardShowNickname", ui.showNickname)}
-                {toggle("cardShowEmail", ui.showEmail)}
-                {toggle("cardShowGithub", ui.showGithub)}
-              </>
-            )}
-          </>
-        )}
-      </HaloCard>
-      <h3>{ui.writing}</h3>
-      <HaloCard padding="none" interactive={false} className="panel">
-        <WritingOptions
-          settings={s}
-          update={(changes) => run(() => patch(changes))}
-        />
-      </HaloCard>
-      <h3>{ui.caretSection}</h3>
-      <HaloCard padding="none" interactive={false} className="panel">
-        <Options
-          name={ui.caretMotion}
-          value={s.caretDuration}
-          items={{
-            0: ui.caretInstant,
-            60: "60 ms",
-            90: "90 ms",
-            150: "150 ms",
-          }}
-          change={(value) => run(() => patch({ caretDuration: Number(value) }))}
-        />
-        <Options
-          name={ui.caretShape}
-          value={s.caretShape}
-          items={{
-            BAR: `${ui.caretBar}  │`,
-            UNDERLINE: `${ui.caretUnderline}  _`,
-            FILLED: `${ui.caretFilled}  ■`,
-            OUTLINE: `${ui.caretOutline}  □`,
-          }}
-          change={(value) => update("caretShape", value)}
-        />
-        {toggle("caretBlink", ui.caretBlink)}
-      </HaloCard>
-      <h3>{ui.reader}</h3>
-      <HaloCard padding="none" interactive={false} className="panel">
-        <ReadingOptions
-          settings={s}
-          update={(changes) => run(() => patch(changes))}
-        />
-      </HaloCard>
-      {health && (
-        <>
-          <h3>{ui.assets}</h3>
-          <HaloCard padding="none" interactive={false} className="panel">
-            {(["noteFont", "readerFont"] as const).map((k, i) => (
-              <Setting key={k} name={i ? ui.bookFont : ui.noteFont}>
-                <Choice
-                  aria-label={i ? ui.bookFont : ui.noteFont}
-                  value={s[k]}
-                  onValueChange={(next) => update(k, next)}
-                >
-                  <option value="system">{ui.systemFont}</option>
-                  {fonts?.fonts.map((f) => (
-                    <option key={f.fileName} value={f.fileName}>
-                      {f.displayName}
-                    </option>
-                  ))}
-                </Choice>
-              </Setting>
-            ))}
-            <Setting name={ui.noteBackground}>
-              <Choice
-                aria-label={ui.background}
-                value={s.noteBackground || "none"}
-                onValueChange={(next) => update("noteBackground", next)}
-              >
-                <option value="none">{ui.noBackground}</option>
-                {paths.map((p) => (
-                  <option key={p} value={p}>
-                    {p.split(/[\\/]/).pop()}
-                  </option>
-                ))}
-              </Choice>
-            </Setting>
-            {["fonts", "backgrounds"].map((kind, i) => {
-              const reload = i ? refreshImages : refreshFonts;
-              return (
-                <Fragment key={kind}>
-                  <Setting name={i ? ui.backgrounds : ui.fonts}>
-                    <Button
-                      onClick={() =>
-                        run(async () => {
-                          const [path] = await choose(
-                            ui,
-                            i ? "png jpg jpeg webp" : "ttf otf",
-                          );
-                          if (path) {
-                            await post(kind + "/import", { path });
-                            reload();
-                          }
-                        })
-                      }
-                    >
-                      {i ? ui.importImage : ui.importFont}
-                    </Button>
-                  </Setting>
-                  {(i ? paths : fonts?.fonts.map((f) => f.fileName))?.map(
-                    (p) => (
-                      <Setting key={p} name={p.split(/[\\/]/).pop()!}>
-                        <Remove
-                          name={p}
-                          remove={() =>
-                            run(async () => {
-                              if (
-                                [
-                                  s.readerFont,
-                                  s.noteFont,
-                                  s.noteBackground,
-                                ].includes(p)
-                              )
-                                throw Error(ui.inUse);
-                              await api(
-                                kind +
-                                  "/item" +
-                                  query(i ? { path: p } : { file: p }),
-                                "DELETE",
-                              );
-                              reload();
-                            })
-                          }
-                        />
-                      </Setting>
-                    ),
-                  )}
-                </Fragment>
-              );
-            })}
-          </HaloCard>
-        </>
-      )}
-      <h3>{ui.about}</h3>
-      <HaloCard padding="none" interactive={false} className="panel">
-        <Setting name={ui.appName}>Windows · {version}</Setting>
-        <Setting name={ui.projectLink}>
-          <a href={homepage} target="_blank" rel="noopener noreferrer">
-            {homepage.replace("https://", "")}
-          </a>
-        </Setting>
       </HaloCard>
     </div>
   );

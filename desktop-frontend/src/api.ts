@@ -3,6 +3,11 @@ declare global {
   interface Window {
     desktop?: {
       port?: number;
+      importSource?: (
+        title: string,
+        format: string,
+        bytes: Uint8Array,
+      ) => Promise<unknown>;
       onAccentChanged?: (notify: (color: string) => void) => () => void;
       initialLanguage?: string;
       systemLanguage: () => Promise<string>;

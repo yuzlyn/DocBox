@@ -64,7 +64,8 @@ try {
     ["语言", "繁體中文", "文書匣子"],
   ]) {
     await page.getByLabel(label, { exact: true }).click();
-    await page.getByRole("option", { name: locale, exact: true }).click();
+    await page.getByRole("radio", { name: locale, exact: true }).check();
+    await page.keyboard.press("Escape");
     await page.waitForFunction((name) => document.title === name, title);
     assert.equal(
       await app.evaluate(({ BrowserWindow }) =>
@@ -79,7 +80,10 @@ try {
   await page.locator(".prose li").first().waitFor();
   for (const vertical of [false, true]) {
     if (vertical) {
-      await page.getByTitle("直排").click();
+      await page.getByRole("button", { name: "本篇排版", exact: true }).click();
+      await page.getByLabel("書寫方向").click();
+      await page.getByRole("option", { name: "直排" }).click();
+      await page.keyboard.press("Escape");
       await page
         .locator("textarea")
         .fill(
