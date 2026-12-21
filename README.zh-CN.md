@@ -14,20 +14,19 @@ DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | 打开 APK，按提示选择「更新」。从 2.4.4 或 2.4.5-test.20 升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.6 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-2.4.6.apk) | 打开 APK，按提示选择「更新」。从 2.4.5 或 2.4.6 测试版升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.6) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/SHA256SUMS.txt)
 
-Android 版本代码为 246，沿用 2.4.4 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 251，沿用 2.4.5 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
 
-## 2.4.5 更新内容
+## 2.4.6 更新内容 (Android)
 
-- **跨平台书源。** 从书库导入 JSON 或 OPDS 目录，标记优先搜索的书源。输入时只搜索本地，提交在线搜索后才查询所选网站。支持下载书籍、章节和漫画供离线阅读。
-- **Android 搜索。** 结果和验证提示采用相同的圆角卡片，列表底部有「下一页」按钮。网站要求验证时，可用「在浏览器搜索」带入关键词。浏览器与 DocBox 分别登录。
-- **Android 离线说明。** 修复 Markdown 预览和说明页偶尔卡在加载中的问题。README 跟随界面语言，也可以在文章顶部直接切换繁体中文、简体中文、英文或法文。
-- **Windows 0.1.12。** [书库列表](docs/screenshots/windows-book-list.png)每本书只显示一次书名。书源、词典和设置使用统一的独立页面，搜索与目录用底色区分区域。设置中新增「支持作者」。
+- **离线英汉词典。** 词条从 33,023 条增至 405,538 条。查 `bank` 可以看到“银行”和“河岸”的中文解释与双语例句。部分词条还会列出原形，例如 `ran` 对应 `run`。
+- **每本书的排版设置。** 横排和竖排分别记住字体、字号、行距、页边距、配色和翻页方式。调整一本书不会影响其他书。
+- **返回书库。** 从阅读器回到列表或封面视图时，书库会保留原来的滚动位置。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
@@ -89,6 +88,7 @@ tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
 - EPUB、MOBI、FB2 放在首页书架上，阅读进度按书记住。
 - 内置阅读器支持横排／竖排、翻页或滚动，字号、行距、留白都可调，纸色跟着 Monet 走。
 - 导入的字体和笔记背景在阅读器里同样可用。
+- **离线查词。** 长按选中英文单词，点「查词」并切换到「英汉」。首次查询时会自动加载新版词库，保留自行导入的词典。部分词条附有中文解释或例句。
 - **长按多选。** 按住一本书进入选择，顶栏变成「已选 N 项」，可分享或删除。分享直接送原档，不转档、不留暂存副本，一次可以送多本。删除一律走多选，所以按下卡片时高度不会跳。
 - 书库支持瀑布流与列表两种排版。隐藏封面后，重新开启会恢复上次选择的封面样式。
 

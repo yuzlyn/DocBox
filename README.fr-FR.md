@@ -14,20 +14,19 @@ DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et 
 
 | Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 8.0 ou version ultérieure | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.4 ou 2.4.5-test.20. Conservez l’application déjà installée. |
-| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
+| Android 8.0 ou version ultérieure | [DocBox 2.4.6 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-2.4.6.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.5 ou depuis une version de test de DocBox 2.4.6. Conservez l’application déjà installée. |
+| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
 
-[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.6) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/SHA256SUMS.txt)
 
-La version Android 2.4.5 (code 246) utilise le même certificat de débogage que la version 2.4.4. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
+La version Android 2.4.6 (code 251) utilise le même certificat de débogage que la version 2.4.5. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
 
-## Nouveautés de la version 2.4.5
+## Nouveautés de la version 2.4.6 (Android)
 
-- **Sources de livres sur toutes les plateformes.** Importez des règles JSON ou un catalogue OPDS dans la bibliothèque et choisissez les sources prioritaires. La saisie lance une recherche locale. Envoyez la requête en ligne pour interroger les sites sélectionnés. Téléchargez des livres, des chapitres et des bandes dessinées pour les lire hors ligne.
-- **Recherche sur Android.** Les résultats et les demandes de vérification utilisent les mêmes cartes arrondies. Le bouton **Page suivante** apparaît sous les résultats. Si un site demande une vérification, vous pouvez reprendre la recherche dans le navigateur. Le navigateur et DocBox ont des sessions distinctes.
-- **Aide hors ligne sur Android.** Correction d’une boucle de chargement dans l’aperçu Markdown et l’aide. Le README s’ouvre dans la langue de l’application. En haut de l’article, choisissez le chinois traditionnel, le chinois simplifié, l’anglais ou le français.
-- **Windows 0.1.12.** Chaque titre apparaît une seule fois dans la [liste des livres](docs/screenshots/windows-book-list.png). Les sources, les dictionnaires et les paramètres disposent de pages dédiées avec la même navigation. Les couleurs de fond délimitent la recherche et le sommaire. Les paramètres donnent accès à la page de soutien à l’auteur.
+- **Dictionnaire anglais–chinois hors ligne.** Le dictionnaire passe de 33 023 à 405 538 entrées. Cherchez `bank` pour lire les explications en chinois et les exemples bilingues qui distinguent 銀行 (banque) de 河岸 (rive). Certaines entrées indiquent aussi la forme de base, par exemple `run` pour `ran`.
+- **Réglages propres à chaque livre.** Les modes horizontal et vertical mémorisent séparément la police, la taille du texte, l’interligne, les marges, le thème et le mode de défilement. Les réglages des autres livres restent inchangés.
+- **Retour à la bibliothèque.** À la fermeture du livre, vous retrouvez votre position dans la liste ou la grille de couvertures.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Recherche en ligne et bouton Page suivante sur Android">
@@ -89,6 +88,7 @@ Choisissez un dossier de notes avec le sélecteur du système. Room conserve les
 - La bibliothèque affiche les livres EPUB, MOBI et FB2 et mémorise la progression pour chacun.
 - La liseuse propose une lecture horizontale ou verticale, par pages ou par défilement. Réglez la taille du texte, l’interligne, les marges et la teinte du papier issue de Monet.
 - Les polices et les fonds importés sont aussi disponibles dans la liseuse.
+- **Recherche hors ligne.** Faites un appui long sur un mot anglais, touchez **Rechercher**, puis choisissez **ANG–CHI**. La première recherche charge le nouveau dictionnaire et conserve vos dictionnaires importés. Certaines entrées proposent des explications en chinois ou des exemples.
 - **Appui prolongé.** Maintenez le doigt sur un livre pour sélectionner un ou plusieurs titres. La barre supérieure affiche leur nombre et les actions de partage et de suppression. Le partage envoie les fichiers originaux sans les convertir ni créer de copie temporaire. La sélection préalable à la suppression conserve la hauteur des cartes.
 - **Présentation.** Alternez entre grille et liste. Si vous masquez les couvertures, DocBox garde leur style pour le prochain affichage.
 

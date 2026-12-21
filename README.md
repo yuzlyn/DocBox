@@ -14,20 +14,19 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | Open the APK and choose **Update** to upgrade from 2.4.4 or 2.4.5-test.20. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.6 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-2.4.6.apk) | Open the APK and choose **Update** to upgrade from 2.4.5 or any 2.4.6 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.6) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/SHA256SUMS.txt)
 
-Android build 246 uses the same project debug certificate as 2.4.4. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 251 uses the same project debug certificate as 2.4.5. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.5
+## What’s new in 2.4.6 (Android)
 
-- **Book sources on every platform.** Import JSON rules or an OPDS catalogue from the library and choose which sources to search first. Typing searches local content. Submit an online search to query the selected sites. Save books, chapters and comics for offline reading.
-- **Android search.** Results and verification prompts share the same rounded cards. Use **Next page** below the results. If a site requests verification, **Search in browser** carries over the query. Your browser and DocBox sign in separately.
-- **Offline help on Android.** Fixed a loading loop in Markdown preview and Help. The README opens in the app language. Switch between Traditional Chinese, Simplified Chinese, English and French at the top of the article.
-- **Windows 0.1.12.** Each title appears once in the [library list](docs/screenshots/windows-book-list.png). Sources, dictionaries and settings open as full pages with consistent navigation. Background colours separate the search and contents panels. Find **Support the author** in Settings.
+- **Offline English–Chinese dictionary.** The dictionary grew from 33,023 to 405,538 entries. Look up `bank` to see Chinese explanations and bilingual examples for both 銀行 (a financial institution) and 河岸 (a riverbank). Some entries also show the base form, such as `run` for `ran`.
+- **Reading preferences for each book.** Horizontal and vertical layouts remember their own font, text size, line spacing, margins, theme and page turning mode. Changing one book leaves the others untouched.
+- **Back to the library.** Both list and cover views keep your scroll position when you return from the reader.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -89,6 +88,7 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 - EPUB, MOBI and FB2 books on a home shelf, with reading progress kept per book.
 - Native reader with horizontal or vertical layout, paged or scrolled, adjustable font size, line height and margins, and a Monet-derived paper tint.
 - Imported fonts and note backgrounds apply to the reader as well.
+- **Offline lookup.** Long-press an English word, tap **Look up** and select **EN–ZH**. The first lookup loads the updated dictionary automatically and keeps your imported dictionaries. Some entries include Chinese explanations or example sentences.
 - **Long-press to select.** Hold a book to enter selection; the top bar becomes a count with share and delete. Sharing sends the original file itself — no re-encoding and no temporary copy — and works for several books at once. Deleting always goes through selection, so cards keep the same height when you press them.
 - **Bookshelf layouts.** Switch between a grid and a list. Hiding covers preserves your chosen cover style for the next time you show them.
 
