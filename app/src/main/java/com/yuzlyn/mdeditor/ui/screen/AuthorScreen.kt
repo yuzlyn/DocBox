@@ -82,15 +82,17 @@ fun AuthorScreen(
         context.resources.getIdentifier("author_avatar", "drawable", context.packageName)
     }
 
-    AppScaffold(title = strings.authorTitle,navigationIcon = {
-                    BackNavigationIcon(onBack = onBack, description = strings.back)
-                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
+    val scroll = rememberScrollState()
+    AppScaffold(
+        title = strings.authorTitle,
+        scrollOffset = { scroll.value },
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) }
+    ) { topInset ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(appScrollPadding(Space.s200)),
+                .verticalScroll(scroll)
+                .padding(appScrollPadding(Space.s200, top = topInset + Space.s200)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(

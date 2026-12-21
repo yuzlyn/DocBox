@@ -1,7 +1,7 @@
 package com.yuzlyn.mdeditor.ui.screen
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,10 +44,12 @@ fun HelpScreen(
     var selected by rememberSaveable(initial) { mutableStateOf(initial) }
     val readme = selected
 
+    var scrollY by remember(readme) { mutableIntStateOf(0) }
     AppScaffold(
+        scrollOffset = { scrollY },
         title = strings.help,
         navigationIcon = { BackNavigationIcon(onBack = onBack, description = strings.back) }
-    ) { padding ->
+    ) { topInset ->
         val markdown by produceState("", readme, context) {
             value = withContext(Dispatchers.IO) {
                 val source = try {
@@ -63,7 +65,9 @@ fun HelpScreen(
             markdown = markdown,
             config = config,
             palette = palette,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize(),
+            readmeTopInset = topInset,
+            onScrollY = { scrollY = it },
             readmeLanguage = readme.language.tag,
             onOpenLink = { uri ->
                 when {

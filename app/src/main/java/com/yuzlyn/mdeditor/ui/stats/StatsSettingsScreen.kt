@@ -46,18 +46,18 @@ fun StatsSettingsScreen(
     var confirmClear by remember { mutableStateOf(false) }
     val enabled = settings.statsEnabled
 
-    AppScaffold(title = strings.statsSettingsTitle,navigationIcon = {
-                    BackNavigationIcon(onBack = onBack, description = strings.back)
-                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
-        ConstrainedContent(
-            maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding)
-        ) {
+    val scroll = rememberScrollState()
+    AppScaffold(
+        title = strings.statsSettingsTitle,
+        scrollOffset = { scroll.value },
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) }
+    ) { topInset ->
+        ConstrainedContent(maxWidth = 720.dp) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
-                    .padding(appScrollPadding(Space.s200)),
+                    .verticalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior())
+                    .padding(appScrollPadding(Space.s200, top = topInset + Space.s200)),
                 verticalArrangement = Arrangement.spacedBy(Space.s400)
             ) {
             SegmentedListGroup(

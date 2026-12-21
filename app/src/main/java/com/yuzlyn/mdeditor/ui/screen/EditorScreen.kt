@@ -191,7 +191,7 @@ import com.yuzlyn.mdeditor.data.note.TaskLines
 import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppContentChip
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
-import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import ui.feice.mochi.basic.MochiButtonDefaults
 
@@ -1567,16 +1567,9 @@ fun EditorScreen(
     val coreSizeFast = AppMotion.fastSpatial<IntSize>()
     val coreEffectsDefault = AppMotion.defaultEffects<Float>()
     val coreEffectsFast = AppMotion.fastEffects<Float>()
-    //
-    // 這裡刻意**不用** `AppScaffold` 的 `title`：編輯器頂欄不是「標題字串」，
-    // 它是一條自繪列（返回／PDF／預覽切換／可輸入的標題欄），而且全螢幕時整條要能被
-    // `AnimatedVisibility` 收掉。但外殼骨架照用，底色才與其他頁一致。
-    //
-    // 版面語義與原本 M3 `Scaffold(topBar = …) { innerPadding -> … }` 完全一致：
-    // 頂欄是 `Column` 的第一個子節點、照它的實際高度量測，內容吃剩下的 `weight(1f)`。
-    // 因此全螢幕收合頂欄時，內容會跟著往上補滿——這正是原本 innerPadding 在做的事，
-    // 不能改成「覆蓋層 + 固定上內距」，否則收合時上方會留一條 64dp 的空白。
-    AppScaffold(title = null, containerColor = MochiTheme.colorScheme.surface) {
+
+    // 編輯器的標題列依全螢幕模式收合，正文使用剩餘高度。
+    AppSurfaceFill {
         Column(modifier = Modifier.fillMaxSize()) {
             // ── 編輯器頂欄 ─────────────────────────────────────
             // 動作全部換成和底欄同一種的 40dp 圓鈕，統一靠左；

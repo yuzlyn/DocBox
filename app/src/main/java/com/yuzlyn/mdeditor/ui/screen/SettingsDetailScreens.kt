@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiIonicon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import com.yuzlyn.mdeditor.data.settings.CatAccent
 import com.yuzlyn.mdeditor.ui.theme.catPalettes
 import com.yuzlyn.mdeditor.ui.theme.contrastInk
@@ -68,15 +70,18 @@ internal fun SettingsDetailScaffold(
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    AppScaffold(title = title,navigationIcon = {
-                    BackNavigationIcon(onBack = onBack, description = LocalAppStrings.current.back)
-                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
-        ConstrainedContent(maxWidth = 720.dp, modifier = Modifier.padding(innerPadding)) {
+    val scroll = rememberScrollState()
+    AppScaffold(
+        title = title,
+        scrollOffset = { scroll.value },
+        navigationIcon = { BackNavigationIcon(onBack, LocalAppStrings.current.back) }
+    ) { topInset ->
+        ConstrainedContent(maxWidth = 720.dp) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState(), flingBehavior = MochiScrollDefaults.flingBehavior())
-                    .padding(appScrollPadding(Space.s200)),
+                    .verticalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior())
+                    .padding(appScrollPadding(Space.s200, top = topInset + Space.s200)),
                 verticalArrangement = Arrangement.spacedBy(Space.s300),
                 content = content
             )
@@ -255,7 +260,7 @@ private fun GlyphChoice(
 @Composable
 fun ThemeSettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -270,7 +275,7 @@ fun ThemeSettingsScreen(
                 SettingsRadioRow(
                     position = position,
                     selected = selected,
-                    onClick = { onChange(settings.copy(themeMode = mode)) }
+                    onClick = { onChange { it.copy(themeMode = mode) } }
                 ) {
                     RadioLabel(label, selected)
                 }
@@ -291,21 +296,26 @@ fun ThemeSettingsScreen(
                     Box(
                         modifier = Modifier
                             .size(Space.s600)
-                            .semantics { contentDescription = name }
+                            .semantics {
+                                contentDescription = name
+                                this.selected = selected
+                            }
                             .mochiPressDeform(scale = 0.98f, follow = Space.s0)
                             .background(color, CircleShape)
                             .clickable(
                                 interactionSource = seedInteraction,
                                 indication = null,
                                 onClick = {
-                                    onChange(if (palette == null) settings.copy(seedColor = SeedColor.valueOf(name))
-                                        else settings.copy(catAccent = CatAccent.valueOf(name)))
+                                    onChange {
+                                        if (palette == null) it.copy(seedColor = SeedColor.valueOf(name))
+                                        else it.copy(catAccent = CatAccent.valueOf(name))
+                                    }
                                 }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         if (selected) {
-                            Text("✓", color = color.contrastInk(), style = MochiTheme.textStyles.titleMedium)
+                            MochiIonicon(name = AppIcons.Check, contentDescription = null, tint = color.contrastInk())
                         }
                     }
                 }
@@ -327,7 +337,7 @@ fun ThemeSettingsScreen(
                         glyph = glyph,
                         label = glyph.label(strings),
                         selected = settings.launcherGlyph == glyph,
-                        onClick = { onChange(settings.copy(launcherGlyph = glyph)) }
+                        onClick = { onChange { it.copy(launcherGlyph = glyph) } }
                     )
                 }
             }
@@ -339,7 +349,7 @@ fun ThemeSettingsScreen(
                 SettingsRadioRow(
                     position = position,
                     selected = selected,
-                    onClick = { onChange(settings.copy(cardShape = shape)) }
+                    onClick = { onChange { it.copy(cardShape = shape) } }
                 ) {
                     RadioLabel(shape.label(strings), selected)
                 }
@@ -353,7 +363,7 @@ fun ThemeSettingsScreen(
 @Composable
 fun DarkModeSettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -368,7 +378,7 @@ fun DarkModeSettingsScreen(
                 SettingsRadioRow(
                     position = position,
                     selected = selected,
-                    onClick = { onChange(settings.copy(darkMode = mode)) }
+                    onClick = { onChange { it.copy(darkMode = mode) } }
                 ) {
                     RadioLabel(label, selected)
                 }
@@ -381,7 +391,7 @@ fun DarkModeSettingsScreen(
 @Composable
 fun LayoutSettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -395,7 +405,7 @@ fun LayoutSettingsScreen(
                 SettingsRadioRow(
                     position = position,
                     selected = selected,
-                    onClick = { onChange(settings.copy(verticalLayout = vertical)) }
+                    onClick = { onChange { it.copy(verticalLayout = vertical) } }
                 ) {
                     RadioLabel(label, selected)
                 }
@@ -408,7 +418,7 @@ fun LayoutSettingsScreen(
 @Composable
 fun LanguageSettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -421,7 +431,7 @@ fun LanguageSettingsScreen(
                 SettingsRadioRow(
                     position = position,
                     selected = selected,
-                    onClick = { onChange(settings.copy(language = language)) }
+                    onClick = { onChange { it.copy(language = language) } }
                 ) {
                     if (language == AppLanguage.SYSTEM) {
                         Column {

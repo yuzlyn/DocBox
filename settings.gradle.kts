@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "MDEditor"
 include(":app")
+include(":lint-checks")
  

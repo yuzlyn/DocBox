@@ -56,6 +56,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppSurface
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.basic.MochiStepper
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
@@ -113,7 +114,7 @@ import com.yuzlyn.mdeditor.data.book.ReadingColors
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
 import com.yuzlyn.mdeditor.data.book.TocEntry
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
-import com.yuzlyn.mdeditor.data.settings.AppSettings
+import com.yuzlyn.mdeditor.data.settings.ReaderSettings
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
@@ -123,7 +124,6 @@ import com.yuzlyn.mdeditor.data.fonts.FontStore
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.noteFontFamily
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -151,8 +151,9 @@ import com.yuzlyn.mdeditor.ui.theme.AppText
 fun ReaderScreen(
     uriString: String,
     displayName: String?,
-    settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    settings: ReaderSettings,
+    language: AppLanguage,
+    onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     onBack: () -> Unit,
     /** 每看了一小段就回報秒數；統計頁的「讀了多久」全靠它。 */
     onReading: (Long) -> Unit = {},
@@ -166,8 +167,8 @@ fun ReaderScreen(
     // 書頁本身不參與動效，只有上下兩條控制列會進出；兩條都吃同一組
     // effects/spatial 規格，否則同一手勢叫出來的控制列會一快一慢。
     val motion = MochiTheme.motionScheme
-    // 跟隨系統時 settings.language 是 SYSTEM，得先換算，否則中文書會走西文斷行。
-    val chinese = settings.language.resolved().let {
+    // 跟隨系統時 language 是 SYSTEM，得先換算，否則中文書會走西文斷行。
+    val chinese = language.resolved().let {
         it == AppLanguage.ZH_CN || it == AppLanguage.ZH_TW
     }
     val progressStore = remember { ReadingProgressStore(context) }
@@ -239,30 +240,21 @@ fun ReaderScreen(
     // 選單的 y 上限要扣掉狀態列；WebView 自己已經吃了 statusBars，這裡取的是同一份值。
     val statusTopPx = WindowInsets.statusBars.getTop(density)
 
-    val theme = settings.readingTheme
-    val mode = settings.readingMode
+    val theme = settings.theme
+    val mode = settings.mode
     // 主題的顏色不再寫死在主題裡：由當下的莫奈配色派生，所以連它一起記進 key。
     val palettes = rememberReadingPalettes()
     val colors = palettes[theme] ?: ReadingColors.PAPER
-    val fontCss = remember(settings.readerFont) { ReaderFontCss.css(settings.readerFont) }
-    val style = remember(
-        colors,
-        settings.readerVertical,
-        settings.readerTextScale,
-        settings.readerMargin,
-        settings.readerLineHeightTenths,
-        settings.readerCornerQuotes,
-        mode,
-        fontCss
-    ) {
+    val fontCss = remember(settings.font) { ReaderFontCss.css(settings.font) }
+    val style = remember(colors, settings, fontCss) {
         theme.style(
             colors = colors,
-            textScale = settings.readerTextScale,
-            vertical = settings.readerVertical,
-            margin = settings.readerMargin,
-            lineHeight = settings.readingLineHeight,
+            textScale = settings.textScale,
+            vertical = settings.vertical,
+            margin = settings.margin,
+            lineHeight = settings.lineHeight,
             mode = mode,
-            cornerQuotes = settings.readerCornerQuotes,
+            cornerQuotes = settings.cornerQuotes,
             fontFamilyCss = fontCss
         )
     }
@@ -515,30 +507,8 @@ fun ReaderScreen(
                 onOpenThemes = { showThemes = true },
                 onOpenLayout = { showLayout = true },
                 onOpenFonts = { showFonts = true },
-                onToggleVertical = {
-                    val toVertical = !settings.readerVertical
-                    onChange(
-                        settings.copy(
-                            readerVertical = toVertical,
-                            // 直排的長處是連續讀，切成直排時預設改成滾動；
-                            // 想要直排翻頁也可以在「排版」裡改回來。
-                            readerMode = if (toVertical) {
-                                ReaderMode.defaultFor(true).id
-                            } else {
-                                settings.readerMode
-                            }
-                        )
-                    )
-                },
-                onTextScale = { delta ->
-                    val next = (settings.readerTextScale + delta).coerceIn(
-                        AppSettingsPreferences.MIN_TEXT_SCALE,
-                        AppSettingsPreferences.MAX_TEXT_SCALE
-                    )
-                    if (next != settings.readerTextScale) {
-                        onChange(settings.copy(readerTextScale = next))
-                    }
-                }
+                onToggleVertical = { onChange { it.copy(vertical = !it.vertical) } },
+                onTextScale = { delta -> onChange { it.copy(textScale = it.textScale + delta) } }
             )
         }
 
@@ -632,7 +602,7 @@ fun ReaderScreen(
                     title = strings.theme,
                     onPick = { picked ->
                         themesSheetState.hide()
-                        onChange(settings.copy(readerTheme = picked.id))
+                        onChange { it.copy(theme = picked) }
                     }
                 )
             }
@@ -649,10 +619,10 @@ fun ReaderScreen(
             // 標題會被推到面板一半的位置。
             ReaderFontSheet(
                 title = strings.font,
-                current = settings.readerFont,
+                current = settings.font,
                 onPick = { fileName ->
                     fontsSheetState.hide()
-                    onChange(settings.copy(readerFont = fileName))
+                    onChange { it.copy(font = fileName) }
                 },
                 onOpenFontSettings = {
                     fontsSheetState.hide()
@@ -671,12 +641,10 @@ fun ReaderScreen(
             ReaderLayoutSheet(
                 strings = strings,
                 settings = settings,
-                onMode = { picked -> onChange(settings.copy(readerMode = picked.id)) },
-                onLineHeight = { tenths ->
-                    onChange(settings.copy(readerLineHeightTenths = tenths))
-                },
-                onMargin = { dp -> onChange(settings.copy(readerMargin = dp)) },
-                onCornerQuotes = { on -> onChange(settings.copy(readerCornerQuotes = on)) }
+                onMode = { picked -> onChange { it.copy(mode = picked) } },
+                onLineHeight = { delta -> onChange { it.copy(lineHeightTenths = it.lineHeightTenths + delta) } },
+                onMargin = { delta -> onChange { it.copy(margin = it.margin + delta) } },
+                onCornerQuotes = { on -> onChange { it.copy(cornerQuotes = on) } }
             )
         }
     }
@@ -813,7 +781,7 @@ private fun fitBarSlots(
 @Composable
 private fun ReaderBottomBar(
     strings: AppStrings,
-    settings: AppSettings,
+    settings: ReaderSettings,
     mode: ReaderMode,
     chapter: Int,
     chapterCount: Int,
@@ -879,7 +847,7 @@ private fun ReaderBottomBar(
                 ReaderBarSlot.Action(AppIcons.TextFields, strings.font, onOpenFonts),
                 ReaderBarSlot.Action(
                     AppIcons.SwapHoriz,
-                    if (settings.readerVertical) strings.horizontalLayout
+                    if (settings.vertical) strings.horizontalLayout
                     else strings.verticalLayoutLabel,
                     onToggleVertical
                 ),
@@ -916,7 +884,7 @@ private fun ReaderBottomBar(
                                 ReaderTextAction(
                                     text = "A−",
                                     label = strings.readerFontSize,
-                                    enabled = settings.readerTextScale >
+                                    enabled = settings.textScale >
                                         AppSettingsPreferences.MIN_TEXT_SCALE,
                                     onClick = {
                                         onTextScale(-AppSettingsPreferences.TEXT_SCALE_STEP)
@@ -924,8 +892,8 @@ private fun ReaderBottomBar(
                                 )
                                 ReaderTextAction(
                                     text = "A+",
-                                    label = "${settings.readerTextScale}%",
-                                    enabled = settings.readerTextScale <
+                                    label = "${settings.textScale}%",
+                                    enabled = settings.textScale <
                                         AppSettingsPreferences.MAX_TEXT_SCALE,
                                     onClick = {
                                         onTextScale(AppSettingsPreferences.TEXT_SCALE_STEP)
@@ -962,7 +930,7 @@ private fun ReaderBottomBar(
             ReaderMoreSheet(
                 strings = strings,
                 slots = moreSheet.orEmpty(),
-                textScale = settings.readerTextScale,
+                textScale = settings.textScale,
                 onAction = { action ->
                     if (moreSheetState.isVisible) {
                         pendingAction = action
@@ -978,7 +946,7 @@ private fun ReaderBottomBar(
 /**
  * 字型面板：系統字型 + 使用者匯入的字型，點一列就換。
  *
- * 選完直接寫回 `AppSettings.readerFont`，所以下次開任何一本書都還是這個字；
+ * 選擇只套用到本書目前的排版方向。
  * 匯入與刪除留在設定頁（見 FontSettingsScreen），面板只負責挑。
  *
  * **本函式自己包 `AppSheetBody`（含標題與捲動），呼叫點不要再包一層。**
@@ -1336,7 +1304,7 @@ private fun ThemeSwatch(
 @Composable
 private fun ReaderLayoutSheet(
     strings: AppStrings,
-    settings: AppSettings,
+    settings: ReaderSettings,
     onMode: (ReaderMode) -> Unit,
     onLineHeight: (Int) -> Unit,
     onMargin: (Int) -> Unit,
@@ -1354,90 +1322,42 @@ private fun ReaderLayoutSheet(
             horizontalArrangement = Arrangement.spacedBy(Space.s100),
             verticalArrangement = Arrangement.spacedBy(Space.s100)
         ) {
-            AppChip(selected = settings.readingMode == ReaderMode.PAGED, onClick = { onMode(ReaderMode.PAGED) }, label = strings.readerModePaged)
+            AppChip(selected = settings.mode == ReaderMode.PAGED, onClick = { onMode(ReaderMode.PAGED) }, label = strings.readerModePaged)
             // 直排的內容在橫向上展開，豎著滾沒有可滾的餘量，所以不提供這一檔。
-            if (!settings.readerVertical) {
-                AppChip(selected = settings.readingMode == ReaderMode.SCROLL_VERTICAL, onClick = { onMode(ReaderMode.SCROLL_VERTICAL) }, label = strings.readerModeScrollVertical)
+            if (!settings.vertical) {
+                AppChip(selected = settings.mode == ReaderMode.SCROLL_VERTICAL, onClick = { onMode(ReaderMode.SCROLL_VERTICAL) }, label = strings.readerModeScrollVertical)
             }
-            AppChip(selected = settings.readingMode == ReaderMode.SCROLL_HORIZONTAL, onClick = { onMode(ReaderMode.SCROLL_HORIZONTAL) }, label = strings.readerModeScrollHorizontal)
+            AppChip(selected = settings.mode == ReaderMode.SCROLL_HORIZONTAL, onClick = { onMode(ReaderMode.SCROLL_HORIZONTAL) }, label = strings.readerModeScrollHorizontal)
         }
-        ReaderStepper(
-            label = strings.readerLineHeight,
-            // 行高是技術數值（1.5 倍），用小數點而非逗號：Locale.ROOT 是常數，
-            // 不會像 Locale.getDefault() 那樣在 Composable 裡取到不可觀測的值。
-            value = String.format(Locale.ROOT, "%.1f", settings.readingLineHeight),
-            canDecrease = settings.readerLineHeightTenths > AppSettingsPreferences.MIN_LINE_HEIGHT_TENTHS,
-            canIncrease = settings.readerLineHeightTenths < AppSettingsPreferences.MAX_LINE_HEIGHT_TENTHS,
-            onDecrease = {
-                onLineHeight(
-                    (settings.readerLineHeightTenths - AppSettingsPreferences.LINE_HEIGHT_STEP)
-                        .coerceAtLeast(AppSettingsPreferences.MIN_LINE_HEIGHT_TENTHS)
-                )
-            },
-            onIncrease = {
-                onLineHeight(
-                    (settings.readerLineHeightTenths + AppSettingsPreferences.LINE_HEIGHT_STEP)
-                        .coerceAtMost(AppSettingsPreferences.MAX_LINE_HEIGHT_TENTHS)
+        MochiListRow(
+            title = strings.readerLineHeight,
+            trailing = {
+                MochiStepper(
+                    modifier = Modifier.semantics { contentDescription = strings.readerLineHeight },
+                    value = settings.lineHeightTenths,
+                    range = AppSettingsPreferences.MIN_LINE_HEIGHT_TENTHS..AppSettingsPreferences.MAX_LINE_HEIGHT_TENTHS,
+                    step = AppSettingsPreferences.LINE_HEIGHT_STEP,
+                    format = { (it / 10f).toString() },
+                    onValueChange = { onLineHeight(it - settings.lineHeightTenths) }
                 )
             }
         )
-        ReaderStepper(
-            label = strings.readerMargin,
-            value = "${settings.readerMargin}",
-            canDecrease = settings.readerMargin > AppSettingsPreferences.MIN_MARGIN,
-            canIncrease = settings.readerMargin < AppSettingsPreferences.MAX_MARGIN,
-            onDecrease = {
-                onMargin(
-                    (settings.readerMargin - AppSettingsPreferences.MARGIN_STEP)
-                        .coerceAtLeast(AppSettingsPreferences.MIN_MARGIN)
-                )
-            },
-            onIncrease = {
-                onMargin(
-                    (settings.readerMargin + AppSettingsPreferences.MARGIN_STEP)
-                        .coerceAtMost(AppSettingsPreferences.MAX_MARGIN)
+        MochiListRow(
+            title = strings.readerMargin,
+            trailing = {
+                MochiStepper(
+                    modifier = Modifier.semantics { contentDescription = strings.readerMargin },
+                    value = settings.margin,
+                    range = AppSettingsPreferences.MIN_MARGIN..AppSettingsPreferences.MAX_MARGIN,
+                    step = AppSettingsPreferences.MARGIN_STEP,
+                    onValueChange = { onMargin(it - settings.margin) }
                 )
             }
         )
-        // 引號排法：開關而不是選項——只有「直角引號」和「書的原樣」兩種，
-        // 而且預設就是前者，需要的人是把它關回去。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = Space.s100),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = strings.readerCornerQuotes,
-                modifier = Modifier.weight(1f),
-                style = MochiTheme.textStyles.bodyMedium
-            )
-            Spacer(Modifier.width(Space.s100))
-            MochiSwitch(checked = settings.readerCornerQuotes,onCheckedChange = onCornerQuotes)
-        }
-    }
-}
-
-@Composable
-private fun ReaderStepper(
-    label: String,
-    value: String,
-    canDecrease: Boolean,
-    canIncrease: Boolean,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.bodyMedium,
-            modifier = Modifier.weight(1f)
+        MochiListRow(
+            title = strings.readerCornerQuotes,
+            trailing = { MochiSwitch(checked = settings.cornerQuotes, onCheckedChange = onCornerQuotes) }
         )
-        MochiButton(onClick = onDecrease,enabled = canDecrease,style = MochiButtonStyle.Text) { Text("−") }
-        MochiButton(onClick = onIncrease,enabled = canIncrease,style = MochiButtonStyle.Text) { Text("+") }
     }
 }
 

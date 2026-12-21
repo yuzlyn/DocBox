@@ -32,6 +32,7 @@ import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.NoteBackground
 import com.yuzlyn.mdeditor.data.settings.NoteBackgroundInk
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences
+import com.yuzlyn.mdeditor.data.settings.ReaderSettings
 import com.yuzlyn.mdeditor.data.stats.StatKind
 import com.yuzlyn.mdeditor.data.stats.StatsSnapshot
 import com.yuzlyn.mdeditor.data.stats.StatsStore
@@ -106,6 +107,16 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                 _settingsState.value = AppSettingsState(loaded = true)
             }
         }
+    }
+
+    fun readerSettings(uri: String) = appSettingsPreferences.readerSettings(uri)
+
+    fun updateReaderSettings(uri: String, transform: (ReaderSettings) -> ReaderSettings) {
+        viewModelScope.launch { appSettingsPreferences.updateReaderSettings(uri, transform) }
+    }
+
+    fun forgetFont(fileName: String) {
+        viewModelScope.launch { appSettingsPreferences.forgetFont(fileName) }
     }
 
     fun updateAppSettings(transform: (AppSettings) -> AppSettings) {

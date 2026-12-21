@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiProgressRing
@@ -56,6 +57,7 @@ import kotlinx.coroutines.withContext
 import com.yuzlyn.mdeditor.ui.theme.AppText
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.topBarOffset
 import ui.feice.mochi.basic.MochiButtonStyle
 
 /**
@@ -124,42 +126,48 @@ fun PdfViewerScreen(
             ?: "PDF"
     }
 
-    AppScaffold(title = title,navigationIcon = {
-                    BackNavigationIcon(onBack, strings.back)
-                },actions = {
-                    // 把 PDF 的文字層抽出來存成筆記；抽不到時這裡會直接說原因。
-                    // 從筆記進來的檢視沒有這個回呼，按鈕就不出現。
-                    val importAction = onImportAsNote
-                    if (importAction != null) {
-                        MochiIconButton( style = MochiButtonStyle.Text,enabled = !importing && error == null,onClick = {
-                                scope.launch {
-                                    importing = true
-                                    when (val result = importAction(uri)) {
-                                        is FileViewModel.ImportNoteResult.Success ->
-                                            onImported(result.noteId)
+    val scroll = rememberLazyListState()
+    AppScaffold(
+        title = title,
+        scrollOffset = scroll::topBarOffset,
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) },
+        actions = {
+            // 把 PDF 的文字層抽出來存成筆記；抽不到時這裡會直接說原因。
+            // 從筆記進來的檢視沒有這個回呼，按鈕就不出現。
+            val importAction = onImportAsNote
+            if (importAction != null) {
+                MochiIconButton(
+                    style = MochiButtonStyle.Text,
+                    enabled = !importing && error == null,
+                    onClick = {
+                        scope.launch {
+                            importing = true
+                            when (val result = importAction(uri)) {
+                                is FileViewModel.ImportNoteResult.Success ->
+                                    onImported(result.noteId)
 
-                                        is FileViewModel.ImportNoteResult.Failure ->
-                                            toast.show(result.message)
-                                    }
-                                    importing = false
-                                }
-                            },) {
-                            if (importing) {
-                                MochiProgressRing(progress = null, modifier = Modifier.size(Space.s250))
-                            } else {
-                                MochiIonicon(
-name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
-)
+                                is FileViewModel.ImportNoteResult.Failure ->
+                                    toast.show(result.message)
                             }
+                            importing = false
                         }
                     }
-                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
+                ) {
+                    if (importing) {
+                        MochiProgressRing(progress = null, modifier = Modifier.size(Space.s250))
+                    } else {
+                        MochiIonicon(name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote)
+                    }
+                }
+            }
+        }
+    ) { topInset ->
         // 用局部變數接住：robust smart cast，避免在重組期間 renderer 被清空後 !! 炸掉。
         val activeRenderer = renderer
         when {
             error != null -> Box(
                 modifier = Modifier
-                    .fillMaxSize().padding(innerPadding)
+                    .fillMaxSize().padding(top = topInset)
                     .padding(Space.s300),
                 contentAlignment = Alignment.Center
             ) {
@@ -173,17 +181,18 @@ name = AppIcons.NoteAdd, contentDescription = strings.pdfImportAsNote
 
             activeRenderer == null -> Box(
                 modifier = Modifier
-                    .fillMaxSize().padding(innerPadding),
+                    .fillMaxSize().padding(top = topInset),
                 contentAlignment = Alignment.Center
             ) {
                 MochiProgressRing(progress = null)
             }
 
             else -> LazyColumn(
+                state = scroll,
                 modifier = Modifier
-                    .fillMaxSize().padding(innerPadding)
+                    .fillMaxSize()
                     .background(MochiTheme.colorScheme.surfaceContainerLow),
-                contentPadding = appScrollPadding(Space.s150),
+                contentPadding = appScrollPadding(Space.s150, top = topInset + Space.s150),
                 verticalArrangement = Arrangement.spacedBy(Space.s150)
             ) {
                 items(count = pageCount) { index ->

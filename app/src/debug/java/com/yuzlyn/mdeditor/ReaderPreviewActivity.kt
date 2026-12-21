@@ -6,8 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import ui.feice.mochi.theme.MochiTheme
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.yuzlyn.mdeditor.data.book.ReaderMode
 import com.yuzlyn.mdeditor.data.settings.AppSettings
+import com.yuzlyn.mdeditor.data.settings.BookReaderPreferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.yuzlyn.mdeditor.ui.reader.ReaderScreen
 
 /**
@@ -47,23 +47,28 @@ class ReaderPreviewActivity : ComponentActivity() {
 
         setContent {
             MochiTheme {
-                var settings by remember {
-                    mutableStateOf(
-                        AppSettings(
-                            readerVertical = vertical,
-                            readerMode = mode.id,
-                            readerMargin = margin,
-                            readerLineHeightTenths = lineHeight,
-                            readerTextScale = scale
-                        )
+                val defaults = remember {
+                    AppSettings(
+                        readerVertical = vertical,
+                        readerMode = mode.id,
+                        readerMargin = margin,
+                        readerLineHeightTenths = lineHeight,
+                        readerTextScale = scale
                     )
                 }
+                val book = remember { BookReaderPreferences(uri) }
+                val values = remember { mutablePreferencesOf() }
+                var settings by remember { mutableStateOf(book.read(values, defaults)) }
                 AppSurface(modifier = Modifier.fillMaxSize()) {
                     ReaderScreen(
                         uriString = uri,
                         displayName = intent.getStringExtra("name") ?: "preview.epub",
                         settings = settings,
-                        onChange = { next -> settings = next },
+                        language = defaults.language,
+                        onChange = { transform ->
+                            book.write(values, settings, transform(settings))
+                            settings = book.read(values, defaults)
+                        },
                         onBack = { finish() }
                     )
                 }

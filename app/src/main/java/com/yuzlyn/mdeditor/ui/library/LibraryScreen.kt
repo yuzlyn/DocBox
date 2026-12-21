@@ -1,9 +1,11 @@
 package com.yuzlyn.mdeditor.ui.library
 
 import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.navigation.MochiNavigator
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,9 +16,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,14 +39,12 @@ import com.yuzlyn.mdeditor.ui.theme.appNavigationBars
 import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import com.yuzlyn.mdeditor.ui.component.HomeGrid
 import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.verticalScroll
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.basic.MochiIconButton
@@ -99,7 +97,6 @@ import com.yuzlyn.mdeditor.ui.component.FabMenuItems
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
-import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.noteSource
 import com.yuzlyn.mdeditor.ui.component.pressRipple
@@ -112,12 +109,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import com.yuzlyn.mdeditor.ui.theme.AppShapes
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
-import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.component.ScrollingHomeBar
+import com.yuzlyn.mdeditor.ui.component.homeContentTopInset
 import com.yuzlyn.mdeditor.ui.component.HomeTopBar
 
 /**
@@ -134,9 +132,6 @@ import com.yuzlyn.mdeditor.ui.component.HomeTopBar
  * 資料夾不是瀏覽層級（那會讓同一批書出現兩次入口），只是「收書的來源」；
  * 要登記或移除資料夾，走抽屜裡的「資料夾」。
  */
-// 頂欄是浮在內容上的，垂直偏移還是動畫值；Scaffold 給的 innerPadding 是靜態快照，
-// 用了反而在頂欄收合時留下一條空白。內容改自己算 topInset，所以這裡刻意不用它。
-@Suppress("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 internal fun LibraryScreen(
     shelf: LibraryShelf,
@@ -170,20 +165,10 @@ internal fun LibraryScreen(
     val library = shelf.library
     val motion = MochiTheme.motionScheme
 
-    val expanded = LocalSideBarPresent.current
-
     val books = shelf.books
     var folders by remember { mutableStateOf<List<ShelfFolder>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
-    // **換排序時讓卡片重播一次「進頁」的進場動畫（與筆記頁同一套）。**
-    //
-    // 這個世代計數器就是 `Appear` 的 `replayKey`：+1 之後每一張卡都收到新 key，
-    // 各自從頭播一遍進場。**不動網格、不動版面**，所以捲動位置與 item key 的
-    // 復用都照舊。
-    //
-    // 為什麼是遞增的 Int 而不是直接拿 `sort` 當 key：排序是三選一，同一個值
-    // 會被再選一次（A→B→A）。用值當 key 時第二次選 A 與上一次的 A 相等，
-    // `LaunchedEffect` 不會重跑，畫面就沒反應。
+    // 每次選擇排序都重播進場。
     var sortGeneration by remember { mutableIntStateOf(0) }
     var pendingFolderRemoval by remember { mutableStateOf<ShelfFolder?>(null) }
     var fabMenuOpen by remember { mutableStateOf(false) }
@@ -261,29 +246,27 @@ internal fun LibraryScreen(
         }
     }
 
-    /**
-     * 進頁面時讀一次書目。
-     *
-     * **不掃外部資料夾**：雲端硬碟列一次要幾百毫秒，每次進書庫都做一遍划不來，
-     * 而且書目本來就已經存著，結果不會變。掃描改成設定頁裡的手動動作
-     * （設定 → 書庫 → 掃描資料夾）。這裡只補本機目錄裡新丟進來的檔案——
-     * 列一次 `filesDir/books` 是毫秒級的事，不做的話「丟進去卻看不到」更難解釋。
-     */
-    suspend fun sync() {
+    val navigator = MochiNavigator.current
+    LaunchedEffect(shelf) {
+        // 再開字型或詞典會重建底頁。保留被覆蓋的書架，不在返回途中重新排序。
+        fun covered() = navigator != null && (navigator.canPop || navigator.isTransitioning)
+        folders = library.folders()
+        if (covered() && shelf.books.isNotEmpty()) return@LaunchedEffect
         busy = true
+        // 只補本機目錄的新書。外部資料夾由設定頁手動掃描。
         val added = runCatching { library.refreshLocal() }.getOrDefault(0)
-        reload()
+        // 掃描期間可能已開書。
+        if (!covered() || shelf.books.isEmpty()) shelf.reload()
         busy = false
         if (added > 0) message = strings.librarySyncAdded(added)
     }
-
-    LaunchedEffect(Unit) { sync() }
     var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     var onlineDetails by remember { mutableStateOf<Listing?>(null) }
     if (sourcesOpen) SourceManager { sourcesOpen = false }
     onlineDetails?.let { listing ->
         SourceDetails(listOf(listing.hit), listing, shelf::onlineChanged, onRead = { entry ->
             shelf.recordOpened(entry)
+            shelf.reload()
             onOpenBook(library.uriOf(entry).toString(), entry.displayName, null)
         }, onDismiss = { onlineDetails = null })
     }
@@ -371,10 +354,8 @@ internal fun LibraryScreen(
     BackHandler(enabled = fabMenuOpen) { fabMenuOpen = false }
     BackHandler(enabled = selectedIds.isNotEmpty()) { selectedIds = emptySet() }
 
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    // 手機有頂欄（statusBar + 48dp 圓鈕 + 下方留白）；
-    // 平板沒有頂欄，內容只要讓開狀態列就好，多留的那一段就是省下來的空間。
-    val topInset = if (expanded) statusBarHeight else statusBarHeight + Space.s700 + Space.s100
+    val topInset = homeContentTopInset()
+    fun gridFor(mode: NoteLayout) = if (mode == NoteLayout.MASONRY) shelf.masonryState else shelf.listState
     val navigationBarBottom = WindowInsets.appNavigationBars.asPaddingValues().calculateBottomPadding()
 
     val fabScrim by animateFloatAsState(
@@ -410,7 +391,7 @@ internal fun LibraryScreen(
                         title = label,
                         checked = shelf.sort == option,
                         onClick = {
-                            shelf.sort = option
+                            shelf.sortBy(option)
                             sortGeneration++
                             sortSheetState.hide()
                         }
@@ -495,17 +476,8 @@ name = AppIcons.CreateNewFolder,
     Box(modifier = Modifier.fillMaxSize()) {
         // 側欄已經提到導覽之上（MainActivity）：這一頁只負責右邊的內容區，
         // 因為它是被 NavDisplay 畫進去的，換頁時只有這一塊在動。
-        // 內容刻意不用 innerPadding（見上面第 146 行的說明）：頂欄是浮的，
-        // 靜態快照會在收合時留白；topInset 由本頁自己算。title = null 時
-        // AppScaffold 給的 top 也是 0，所以這裡連參數都不必接。
-        AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
+        AppSurfaceFill {
             Box(modifier = Modifier.fillMaxSize()) {
-                // 頂欄切換的四個 spec：transitionSpec 是普通 lambda，不能直接呼叫
-                // @Composable 的 AppMotion.*，所以在組合這裡（AnimatedContent 外面）先取成 val。
-                val topBarEnterSpatial = AppMotion.slowSpatial<androidx.compose.ui.unit.IntOffset>()
-                val topBarEnterEffects = AppMotion.slowEffects<Float>()
-                val topBarExitSpatial = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()
-                val topBarExitEffects = AppMotion.fastEffects<Float>()
                 if (books.isEmpty()) {
                     LibraryEmpty(
                         title = strings.libraryEmpty,
@@ -516,7 +488,7 @@ name = AppIcons.CreateNewFolder,
                     // 側欄已經被 Row 減掉了，這裡量到的就是內容區實寬；
                     // 瀑布流按 168dp 基準加欄，列表模式在寬螢幕上兩列並排。
                     val contentWidth = maxWidth - Space.s150 * 2
-                    // 換排序時只重建內容區，首屏在新位置同步淡入，捲動狀態與頂欄保持不變。
+                    // 換排序時首屏同步淡入，頂欄保持不變。
                     key(sortGeneration) {
                     // 進場動效只播第一屏；之後捲進來的書不再浮一次（與筆記頁同一段節奏）。
                     var booksEntrance by remember { mutableStateOf(true) }
@@ -524,8 +496,6 @@ name = AppIcons.CreateNewFolder,
                         delay(APPEAR_WINDOW_MS)
                         booksEntrance = false
                     }
-                    val masonryState = rememberLazyStaggeredGridState()
-                    val listState = rememberLazyStaggeredGridState()
                     // 排版切換的四個 spec（transitionSpec 同樣是普通 lambda）。
                     val layoutFadeIn = AppMotion.defaultEffects<Float>()
                     val layoutFadeOut = AppMotion.fastEffects<Float>()
@@ -540,7 +510,7 @@ name = AppIcons.CreateNewFolder,
                         columns = StaggeredGridCells.Fixed(
                             noteGridColumns(bookLayout, contentWidth)
                         ),
-                        state = if (bookLayout == NoteLayout.MASONRY) masonryState else listState,
+                        state = gridFor(bookLayout),
                         contentPadding = PaddingValues(
                             start = Space.s150,
                             top = topInset + Space.s200,
@@ -626,27 +596,9 @@ name = AppIcons.CreateNewFolder,
                     )
                 }
 
-                AnimatedContent(
-                    targetState = selectedIds.isNotEmpty(),
-                    // 側欄已經是 Row 的左半，內容區自己就是「右邊那一塊」，
-                    // 頂欄不再需要為側欄讓位。
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(),
-                    transitionSpec = {
-                        (
-                            slideInVertically(
-                                animationSpec = topBarEnterSpatial,
-                                initialOffsetY = { -it / 3 }
-                            ) + fadeIn(topBarEnterEffects)
-                            ).togetherWith(
-                            slideOutVertically(
-                                animationSpec = topBarExitSpatial,
-                                targetOffsetY = { -it / 3 }
-                            ) + fadeOut(topBarExitEffects)
-                        )
-                    },
-                    label = "library-top-bar"
+                ScrollingHomeBar(
+                    grid = gridFor(layout).takeIf { books.isNotEmpty() },
+                    selecting = selectedIds.isNotEmpty()
                 ) { selecting ->
                     if (selecting) {
                         SelectionTopBar(
@@ -676,9 +628,7 @@ name = AppIcons.CreateNewFolder,
                                 )
                             }
                         }
-                    } else if (!expanded) {
-                        // 平板沒有頂欄：搜尋、版面、排序、選單、頭像全部搬到側欄，
-                        // 內容因此多出一整條頂欄的高度。
+                    } else {
                         HomeTopBar(
                             searchLabel = strings.bookSearch,
                             onOpenSearch = onOpenSearch,
@@ -851,6 +801,7 @@ private fun BookCard(
         animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
         label = "book-container"
     )
+    val context = LocalContext.current
     val entry = covers?.rememberCover(book, coverStyle == CoverStyle.TRIM)?.value
     val image = entry?.image
     val caption = coverStyle == CoverStyle.CAPTION
@@ -859,13 +810,6 @@ private fun BookCard(
     AppSurface(shape = shape,color = container,modifier = modifier
             .fillMaxWidth()
             .semantics { this.selected = selected }
-            // 登記成 Mochi 的源元素，和筆記卡片**完全相同**的機制：
-            // `MochiNavHost` 拿這張卡活的 `LayoutCoordinates` 與 `GraphicsLayer`
-            // 去做形變，所以打開書本時是「這張卡長大了」，而不是從右邊推進來。
-            //
-            // 這一點對直排閱讀特別重要：從右推入的轉場用的是水平位移，
-            // 而使用者會把那個位移跟「側滑返回」混在一起——打開書的動作看起來
-            // 就像頁面正在被推走。走源元素形變就沒有這個歧義。
             .noteSource(key = book.id, cornerRadius = cardShape.radiusDp.dp)
             .pressRipple(
                 interactionSource = interaction,
@@ -899,7 +843,7 @@ private fun BookCard(
                         append(book.extension)
                         append(" · ")
                     }
-                    append(book.sourceName ?: formatSize(sizeBytes))
+                    append(book.sourceName ?: Formatter.formatShortFileSize(context, sizeBytes))
                     if (!folderName.isNullOrBlank()) {
                         append(" · ")
                         append(folderName)
@@ -987,10 +931,4 @@ name = AppIcons.MenuBook,
             )
         }
     }
-}
-
-private fun formatSize(bytes: Long): String = when {
-    bytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", bytes / 1024f / 1024f)
-    bytes >= 1024L -> String.format(Locale.ROOT, "%d KB", bytes / 1024L)
-    else -> "$bytes B"
 }

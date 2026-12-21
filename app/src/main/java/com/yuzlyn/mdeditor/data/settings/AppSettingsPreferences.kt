@@ -1,6 +1,7 @@
 package com.yuzlyn.mdeditor.data.settings
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -13,10 +14,8 @@ import com.yuzlyn.mdeditor.data.book.ReadingTheme
 import com.yuzlyn.mdeditor.data.export.CardPosition
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
 private val Context.appSettingsStore by preferencesDataStore(name = "app_settings")
@@ -29,6 +28,7 @@ private object Keys {
     val LAUNCHER_GLYPH = stringPreferencesKey("launcher_glyph")
     val DARK_MODE = stringPreferencesKey("dark_mode")
     val NOTE_LAYOUT = stringPreferencesKey("note_layout")
+    val LIBRARY_LAYOUT = stringPreferencesKey("library_layout")
     val SHOW_BOOK_COVERS = booleanPreferencesKey("show_book_covers")
     val COVER_STYLE = stringPreferencesKey("cover_style")
     val NOTE_SORT = stringPreferencesKey("note_sort")
@@ -65,9 +65,12 @@ private object Keys {
     val CARD_SHOW_GITHUB = booleanPreferencesKey("card_show_github")
 }
 
-class AppSettingsPreferences(context: Context) {
+class AppSettingsPreferences private constructor(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.applicationContext.appSettingsStore)
 
     companion object {
+        internal fun fromStore(store: DataStore<Preferences>) = AppSettingsPreferences(store)
+
         /** 閱讀字級的可調範圍（百分比）。再小就讀不動，再大一行放不下兩個字。 */
         const val MIN_TEXT_SCALE = 70
         const val MAX_TEXT_SCALE = 200
@@ -84,138 +87,153 @@ class AppSettingsPreferences(context: Context) {
         const val MARGIN_STEP = 4
     }
 
-    private val store = context.applicationContext.appSettingsStore
-
-    /**
-     * DataStore 的 edit 本身是原子的，但「先讀快照、再整批寫回」不是：
-     * 連續改兩個設定（例如背景色 + 排版）時，第二個會拿到過期快照把第一個蓋掉。
-     * 用 Mutex 把整段序列化，使用者的每個自訂改動才真的留得住。
-     */
-    private val updateMutex = Mutex()
-
-    val settings: Flow<AppSettings> = store.data
+    private val data = store.data
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
-        .map { preferences: Preferences ->
-            AppSettings(
-                language = AppLanguage.fromTag(preferences[Keys.LANGUAGE]),
-                themeMode = runCatching {
-                    ThemeMode.valueOf(preferences[Keys.THEME_MODE] ?: ThemeMode.CUSTOM_SEED.name)
-                }.getOrDefault(ThemeMode.CUSTOM_SEED),
-                seedColor = runCatching {
-                    SeedColor.valueOf(preferences[Keys.SEED_COLOR] ?: SeedColor.LOTUS.name)
-                }.getOrDefault(SeedColor.LOTUS),
-                catAccent = CatAccent.entries.find { it.name == preferences[Keys.CAT_ACCENT] } ?: CatAccent.Blue,
-                launcherGlyph = LauncherGlyph.fromId(preferences[Keys.LAUNCHER_GLYPH]),
-                darkMode = runCatching {
-                    DarkModeOption.valueOf(
-                        preferences[Keys.DARK_MODE] ?: DarkModeOption.FOLLOW_SYSTEM.name
-                    )
-                }.getOrDefault(DarkModeOption.FOLLOW_SYSTEM),
-                noteLayout = runCatching {
-                    NoteLayout.valueOf(preferences[Keys.NOTE_LAYOUT] ?: NoteLayout.MASONRY.name)
-                }.getOrDefault(NoteLayout.MASONRY),
-                noteSort = runCatching {
-                    NoteSort.valueOf(preferences[Keys.NOTE_SORT] ?: NoteSort.CUSTOM.name)
-                }.getOrDefault(NoteSort.CUSTOM),
-                cardShape = runCatching {
-                    CardShape.valueOf(preferences[Keys.CARD_SHAPE] ?: CardShape.DEFAULT.name)
-                }.getOrDefault(CardShape.DEFAULT),
-                noteFont = preferences[Keys.NOTE_FONT] ?: "system",
-                readerFont = preferences[Keys.READER_FONT] ?: "system",
-                noteBackground = preferences[Keys.NOTE_BACKGROUND] ?: "",
-                noteBackgroundPreset = NoteBackground.fromId(preferences[Keys.NOTE_BACKGROUND_PRESET]).id,
-                noteBackgroundInk = NoteBackgroundInk.fromId(preferences[Keys.NOTE_BACKGROUND_INK]).id,
-                verticalLayout = preferences[Keys.VERTICAL_LAYOUT] ?: false,
-                showLineNumbers = preferences[Keys.SHOW_LINE_NUMBERS] ?: true,
-                caret = CaretSettings(
-                    shape = CaretShape.entries.find { it.name == preferences[Keys.CARET_SHAPE] } ?: CaretShape.BAR,
-                    blink = preferences[Keys.CARET_BLINK] ?: true,
-                    duration = preferences[Keys.CARET_DURATION]?.takeIf { it in CaretSettings.durations } ?: 90
-                ),
-                showBookCovers = preferences[Keys.SHOW_BOOK_COVERS] ?: true,
-                coverStyle = CoverStyle.entries.find { it.name == preferences[Keys.COVER_STYLE] } ?: CoverStyle.FIT,
-                writingGuide = WritingGuide.fromId(preferences[Keys.WRITING_GUIDE]).id,
-                readerTheme = ReadingTheme.fromId(preferences[Keys.READER_THEME]).id,
-                readerVertical = preferences[Keys.READER_VERTICAL] ?: false,
-                readerTextScale = (preferences[Keys.READER_TEXT_SCALE] ?: 100)
-                    .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
-                readerMode = preferences[Keys.READER_MODE]
-                    ?.takeIf(ReaderMode::isKnown) ?: ReaderMode.PAGED.id,
-                readerLineHeightTenths = (preferences[Keys.READER_LINE_HEIGHT] ?: 17)
-                    .coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS),
-                readerMargin = (preferences[Keys.READER_MARGIN] ?: 20)
-                    .coerceIn(MIN_MARGIN, MAX_MARGIN),
-                // 沒存過就當開：這是閱讀器預設的引號排法，只有明確關掉的人才讀原文。
-                readerCornerQuotes = preferences[Keys.READER_CORNER_QUOTES] ?: true,
-                homeTarget = HomeTarget.fromId(preferences[Keys.HOME_TARGET]),
-                statsEnabled = preferences[Keys.STATS_ENABLED] ?: true,
-                statsTrackReading = preferences[Keys.STATS_TRACK_READING] ?: true,
-                statsTrackDocuments = preferences[Keys.STATS_TRACK_DOCUMENTS] ?: true,
-                statsShowHeatmap = preferences[Keys.STATS_SHOW_HEATMAP] ?: true,
-                statsShowRanking = preferences[Keys.STATS_SHOW_RANKING] ?: true,
-                cardEnabled = preferences[Keys.CARD_ENABLED] ?: true,
-                cardPosition = CardPosition.fromId(preferences[Keys.CARD_POSITION]).id,
-                cardShowAvatar = preferences[Keys.CARD_SHOW_AVATAR] ?: true,
-                cardShowNickname = preferences[Keys.CARD_SHOW_NICKNAME] ?: true,
-                cardShowEmail = preferences[Keys.CARD_SHOW_EMAIL] ?: true,
-                cardShowGithub = preferences[Keys.CARD_SHOW_GITHUB] ?: true
-            )
+
+    val settings: Flow<AppSettings> = data.map(::readSettings).distinctUntilChanged()
+
+    internal fun readerSettings(uri: String): Flow<ReaderSettings> {
+        val book = BookReaderPreferences(uri)
+        return data.map { book.read(it, readSettings(it)) }.distinctUntilChanged()
+    }
+
+    internal suspend fun updateReaderSettings(uri: String, transform: (ReaderSettings) -> ReaderSettings) {
+        val book = BookReaderPreferences(uri)
+        store.edit { values ->
+            val current = book.read(values, readSettings(values))
+            book.write(values, current, transform(current))
         }
+    }
+
+    internal suspend fun forgetFont(fileName: String) {
+        store.edit { values ->
+            for (key in listOf(Keys.NOTE_FONT, Keys.READER_FONT)) {
+                if (values[key] == fileName) values.remove(key)
+            }
+            BookReaderPreferences.forgetFont(values, fileName)
+        }
+    }
+
+    private fun readSettings(preferences: Preferences): AppSettings {
+        val noteLayout = NoteLayout.entries.find { it.name == preferences[Keys.NOTE_LAYOUT] } ?: NoteLayout.MASONRY
+        return AppSettings(
+            language = AppLanguage.fromTag(preferences[Keys.LANGUAGE]),
+            themeMode = runCatching {
+                ThemeMode.valueOf(preferences[Keys.THEME_MODE] ?: ThemeMode.CUSTOM_SEED.name)
+            }.getOrDefault(ThemeMode.CUSTOM_SEED),
+            seedColor = runCatching {
+                SeedColor.valueOf(preferences[Keys.SEED_COLOR] ?: SeedColor.LOTUS.name)
+            }.getOrDefault(SeedColor.LOTUS),
+            catAccent = CatAccent.entries.find { it.name == preferences[Keys.CAT_ACCENT] } ?: CatAccent.Blue,
+            launcherGlyph = LauncherGlyph.fromId(preferences[Keys.LAUNCHER_GLYPH]),
+            darkMode = runCatching {
+                DarkModeOption.valueOf(
+                    preferences[Keys.DARK_MODE] ?: DarkModeOption.FOLLOW_SYSTEM.name
+                )
+            }.getOrDefault(DarkModeOption.FOLLOW_SYSTEM),
+            noteLayout = noteLayout,
+            libraryLayout = NoteLayout.entries.find { it.name == preferences[Keys.LIBRARY_LAYOUT] } ?: noteLayout,
+            noteSort = runCatching {
+                NoteSort.valueOf(preferences[Keys.NOTE_SORT] ?: NoteSort.CUSTOM.name)
+            }.getOrDefault(NoteSort.CUSTOM),
+            cardShape = runCatching {
+                CardShape.valueOf(preferences[Keys.CARD_SHAPE] ?: CardShape.DEFAULT.name)
+            }.getOrDefault(CardShape.DEFAULT),
+            noteFont = preferences[Keys.NOTE_FONT] ?: "system",
+            readerFont = preferences[Keys.READER_FONT] ?: "system",
+            noteBackground = preferences[Keys.NOTE_BACKGROUND] ?: "",
+            noteBackgroundPreset = NoteBackground.fromId(preferences[Keys.NOTE_BACKGROUND_PRESET]).id,
+            noteBackgroundInk = NoteBackgroundInk.fromId(preferences[Keys.NOTE_BACKGROUND_INK]).id,
+            verticalLayout = preferences[Keys.VERTICAL_LAYOUT] ?: false,
+            showLineNumbers = preferences[Keys.SHOW_LINE_NUMBERS] ?: true,
+            caret = CaretSettings(
+                shape = CaretShape.entries.find { it.name == preferences[Keys.CARET_SHAPE] } ?: CaretShape.BAR,
+                blink = preferences[Keys.CARET_BLINK] ?: true,
+                duration = preferences[Keys.CARET_DURATION]?.takeIf { it in CaretSettings.durations } ?: 90
+            ),
+            showBookCovers = preferences[Keys.SHOW_BOOK_COVERS] ?: true,
+            coverStyle = CoverStyle.entries.find { it.name == preferences[Keys.COVER_STYLE] } ?: CoverStyle.FIT,
+            writingGuide = WritingGuide.fromId(preferences[Keys.WRITING_GUIDE]).id,
+            readerTheme = ReadingTheme.fromId(preferences[Keys.READER_THEME]).id,
+            readerVertical = preferences[Keys.READER_VERTICAL] ?: false,
+            readerTextScale = (preferences[Keys.READER_TEXT_SCALE] ?: 100)
+                .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
+            readerMode = preferences[Keys.READER_MODE]
+                ?.takeIf(ReaderMode::isKnown) ?: ReaderMode.PAGED.id,
+            readerLineHeightTenths = (preferences[Keys.READER_LINE_HEIGHT] ?: 17)
+                .coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS),
+            readerMargin = (preferences[Keys.READER_MARGIN] ?: 20)
+                .coerceIn(MIN_MARGIN, MAX_MARGIN),
+            // 沒存過就當開：這是閱讀器預設的引號排法，只有明確關掉的人才讀原文。
+            readerCornerQuotes = preferences[Keys.READER_CORNER_QUOTES] ?: true,
+            homeTarget = HomeTarget.fromId(preferences[Keys.HOME_TARGET]),
+            statsEnabled = preferences[Keys.STATS_ENABLED] ?: true,
+            statsTrackReading = preferences[Keys.STATS_TRACK_READING] ?: true,
+            statsTrackDocuments = preferences[Keys.STATS_TRACK_DOCUMENTS] ?: true,
+            statsShowHeatmap = preferences[Keys.STATS_SHOW_HEATMAP] ?: true,
+            statsShowRanking = preferences[Keys.STATS_SHOW_RANKING] ?: true,
+            cardEnabled = preferences[Keys.CARD_ENABLED] ?: true,
+            cardPosition = CardPosition.fromId(preferences[Keys.CARD_POSITION]).id,
+            cardShowAvatar = preferences[Keys.CARD_SHOW_AVATAR] ?: true,
+            cardShowNickname = preferences[Keys.CARD_SHOW_NICKNAME] ?: true,
+            cardShowEmail = preferences[Keys.CARD_SHOW_EMAIL] ?: true,
+            cardShowGithub = preferences[Keys.CARD_SHOW_GITHUB] ?: true
+        )
+    }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
-        updateMutex.withLock {
-            val next = transform(settings.first())
-            store.edit { preferences ->
-                preferences[Keys.LANGUAGE] = next.language.tag
-                preferences[Keys.THEME_MODE] = next.themeMode.name
-                preferences[Keys.SEED_COLOR] = next.seedColor.name
-                preferences[Keys.CAT_ACCENT] = next.catAccent.name
-                preferences[Keys.LAUNCHER_GLYPH] = next.launcherGlyph.id
-                preferences[Keys.DARK_MODE] = next.darkMode.name
-                preferences[Keys.NOTE_LAYOUT] = next.noteLayout.name
-                preferences[Keys.SHOW_BOOK_COVERS] = next.showBookCovers
-                preferences[Keys.COVER_STYLE] = next.coverStyle.name
-                preferences[Keys.NOTE_SORT] = next.noteSort.name
-                preferences[Keys.CARD_SHAPE] = next.cardShape.name
-                preferences[Keys.NOTE_FONT] = next.noteFont
-                preferences[Keys.READER_FONT] = next.readerFont
-                preferences[Keys.NOTE_BACKGROUND] = next.noteBackground
-                preferences[Keys.NOTE_BACKGROUND_PRESET] = next.noteBackgroundPreset
-                preferences[Keys.NOTE_BACKGROUND_INK] = next.noteBackgroundInk
-                preferences[Keys.VERTICAL_LAYOUT] = next.verticalLayout
-                preferences[Keys.SHOW_LINE_NUMBERS] = next.showLineNumbers
-                preferences[Keys.CARET_SHAPE] = next.caret.shape.name
-                preferences[Keys.CARET_BLINK] = next.caret.blink
-                preferences[Keys.CARET_DURATION] = next.caret.duration
-                preferences[Keys.WRITING_GUIDE] = next.writingGuide
-                preferences[Keys.READER_THEME] = next.readerTheme
-                preferences[Keys.READER_VERTICAL] = next.readerVertical
-                preferences[Keys.READER_TEXT_SCALE] = next.readerTextScale.coerceIn(
-                    MIN_TEXT_SCALE,
-                    MAX_TEXT_SCALE
-                )
-                preferences[Keys.READER_MODE] = next.readerMode
-                preferences[Keys.READER_LINE_HEIGHT] = next.readerLineHeightTenths.coerceIn(
-                    MIN_LINE_HEIGHT_TENTHS,
-                    MAX_LINE_HEIGHT_TENTHS
-                )
-                preferences[Keys.READER_MARGIN] = next.readerMargin.coerceIn(MIN_MARGIN, MAX_MARGIN)
-                preferences[Keys.READER_CORNER_QUOTES] = next.readerCornerQuotes
-                preferences[Keys.HOME_TARGET] = next.homeTarget.id
-                preferences[Keys.STATS_ENABLED] = next.statsEnabled
-                preferences[Keys.STATS_TRACK_READING] = next.statsTrackReading
-                preferences[Keys.STATS_TRACK_DOCUMENTS] = next.statsTrackDocuments
-                preferences[Keys.STATS_SHOW_HEATMAP] = next.statsShowHeatmap
-                preferences[Keys.STATS_SHOW_RANKING] = next.statsShowRanking
-                preferences[Keys.CARD_ENABLED] = next.cardEnabled
-                preferences[Keys.CARD_POSITION] = next.cardPosition
-                preferences[Keys.CARD_SHOW_AVATAR] = next.cardShowAvatar
-                preferences[Keys.CARD_SHOW_NICKNAME] = next.cardShowNickname
-                preferences[Keys.CARD_SHOW_EMAIL] = next.cardShowEmail
-                preferences[Keys.CARD_SHOW_GITHUB] = next.cardShowGithub
-            }
+        store.edit { preferences ->
+            val next = transform(readSettings(preferences))
+            preferences[Keys.LANGUAGE] = next.language.tag
+            preferences[Keys.THEME_MODE] = next.themeMode.name
+            preferences[Keys.SEED_COLOR] = next.seedColor.name
+            preferences[Keys.CAT_ACCENT] = next.catAccent.name
+            preferences[Keys.LAUNCHER_GLYPH] = next.launcherGlyph.id
+            preferences[Keys.DARK_MODE] = next.darkMode.name
+            preferences[Keys.NOTE_LAYOUT] = next.noteLayout.name
+            preferences[Keys.LIBRARY_LAYOUT] = next.libraryLayout.name
+            preferences[Keys.SHOW_BOOK_COVERS] = next.showBookCovers
+            preferences[Keys.COVER_STYLE] = next.coverStyle.name
+            preferences[Keys.NOTE_SORT] = next.noteSort.name
+            preferences[Keys.CARD_SHAPE] = next.cardShape.name
+            preferences[Keys.NOTE_FONT] = next.noteFont
+            preferences[Keys.READER_FONT] = next.readerFont
+            preferences[Keys.NOTE_BACKGROUND] = next.noteBackground
+            preferences[Keys.NOTE_BACKGROUND_PRESET] = next.noteBackgroundPreset
+            preferences[Keys.NOTE_BACKGROUND_INK] = next.noteBackgroundInk
+            preferences[Keys.VERTICAL_LAYOUT] = next.verticalLayout
+            preferences[Keys.SHOW_LINE_NUMBERS] = next.showLineNumbers
+            preferences[Keys.CARET_SHAPE] = next.caret.shape.name
+            preferences[Keys.CARET_BLINK] = next.caret.blink
+            preferences[Keys.CARET_DURATION] = next.caret.duration
+            preferences[Keys.WRITING_GUIDE] = next.writingGuide
+            preferences[Keys.READER_THEME] = next.readerTheme
+            preferences[Keys.READER_VERTICAL] = next.readerVertical
+            preferences[Keys.READER_TEXT_SCALE] = next.readerTextScale.coerceIn(
+                MIN_TEXT_SCALE,
+                MAX_TEXT_SCALE
+            )
+            preferences[Keys.READER_MODE] = next.readerMode
+            preferences[Keys.READER_LINE_HEIGHT] = next.readerLineHeightTenths.coerceIn(
+                MIN_LINE_HEIGHT_TENTHS,
+                MAX_LINE_HEIGHT_TENTHS
+            )
+            preferences[Keys.READER_MARGIN] = next.readerMargin.coerceIn(MIN_MARGIN, MAX_MARGIN)
+            preferences[Keys.READER_CORNER_QUOTES] = next.readerCornerQuotes
+            preferences[Keys.HOME_TARGET] = next.homeTarget.id
+            preferences[Keys.STATS_ENABLED] = next.statsEnabled
+            preferences[Keys.STATS_TRACK_READING] = next.statsTrackReading
+            preferences[Keys.STATS_TRACK_DOCUMENTS] = next.statsTrackDocuments
+            preferences[Keys.STATS_SHOW_HEATMAP] = next.statsShowHeatmap
+            preferences[Keys.STATS_SHOW_RANKING] = next.statsShowRanking
+            preferences[Keys.CARD_ENABLED] = next.cardEnabled
+            preferences[Keys.CARD_POSITION] = next.cardPosition
+            preferences[Keys.CARD_SHOW_AVATAR] = next.cardShowAvatar
+            preferences[Keys.CARD_SHOW_NICKNAME] = next.cardShowNickname
+            preferences[Keys.CARD_SHOW_EMAIL] = next.cardShowEmail
+            preferences[Keys.CARD_SHOW_GITHUB] = next.cardShowGithub
         }
     }
 }

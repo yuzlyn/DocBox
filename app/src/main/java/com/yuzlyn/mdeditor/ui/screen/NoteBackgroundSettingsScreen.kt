@@ -61,7 +61,7 @@ import com.yuzlyn.mdeditor.ui.theme.appMinimumTouchTarget
 @Composable
 fun NoteBackgroundSettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -78,12 +78,12 @@ fun NoteBackgroundSettingsScreen(
             val path = withContext(Dispatchers.IO) { BackgroundStore.import(context, uri) }
             images = BackgroundStore.list(context)
             if (path != null) {
-                onChange(
-                    settings.copy(
+                onChange {
+                    it.copy(
                         noteBackground = path,
                         noteBackgroundPreset = NoteBackground.DEFAULT.id
                     )
-                )
+                }
             }
         }
     }
@@ -96,12 +96,12 @@ fun NoteBackgroundSettingsScreen(
                 selected = defaultSelected,
                 onClick = {
                     if (!defaultSelected) {
-                        onChange(
-                            settings.copy(
+                        onChange {
+                            it.copy(
                                 noteBackground = "",
                                 noteBackgroundPreset = NoteBackground.DEFAULT.id
                             )
-                        )
+                        }
                     }
                 }
             ) {
@@ -119,12 +119,12 @@ fun NoteBackgroundSettingsScreen(
                         position = position,
                         selected = selected,
                         onClick = {
-                            onChange(
-                                settings.copy(
+                            onChange {
+                                it.copy(
                                     noteBackground = "",
                                     noteBackgroundPreset = preset.id
                                 )
-                            )
+                            }
                         }
                     ) {
                         Row(
@@ -158,12 +158,12 @@ fun NoteBackgroundSettingsScreen(
                         file = file,
                         selected = settings.noteBackground == file.absolutePath,
                         onClick = {
-                            onChange(
-                                settings.copy(
+                            onChange {
+                                it.copy(
                                     noteBackground = file.absolutePath,
                                     noteBackgroundPreset = NoteBackground.DEFAULT.id
                                 )
-                            )
+                            }
                         },
                         onDelete = { pendingDelete = file }
                     )
@@ -218,7 +218,7 @@ name = AppIcons.Add,
                     SettingsRadioRow(
                         position = position,
                         selected = ink == option,
-                        onClick = { onChange(settings.copy(noteBackgroundInk = option.id)) }
+                        onClick = { onChange { it.copy(noteBackgroundInk = option.id) } }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -245,16 +245,11 @@ name = AppIcons.Add,
         onConfirm = {
             val file = pendingDelete ?: return@AppAlertDialog
             BackgroundStore.delete(file.absolutePath)
-            onChange(
-                if (settings.noteBackground == file.absolutePath) {
-                    settings.copy(
-                        noteBackground = "",
-                        noteBackgroundPreset = NoteBackground.DEFAULT.id
-                    )
-                } else {
-                    settings
-                }
-            )
+            onChange {
+                if (it.noteBackground == file.absolutePath) {
+                    it.copy(noteBackground = "", noteBackgroundPreset = NoteBackground.DEFAULT.id)
+                } else it
+            }
             images = BackgroundStore.list(context)
         }
     )

@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.preview.PreviewConfig
 import com.yuzlyn.mdeditor.data.preview.PreviewPalette
 import com.yuzlyn.mdeditor.ui.theme.Space
@@ -96,6 +98,8 @@ fun MarkdownPreview(
     vertical: Boolean = false,
     noteUri: String? = null,
     readmeLanguage: String? = null,
+    readmeTopInset: Dp = 0.dp,
+    onScrollY: ((Int) -> Unit)? = null,
     onOpenLink: ((Uri) -> Boolean)? = null
 ) {
     val context = LocalContext.current
@@ -113,6 +117,7 @@ fun MarkdownPreview(
     val imageLoader = remember(noteUri) { AttachmentWebLoader(context, noteUri) }
     val currentImageLoader = rememberUpdatedState(imageLoader)
     val currentOpenLink = rememberUpdatedState(onOpenLink)
+    val currentScrollY = rememberUpdatedState(onScrollY)
 
     fun inject(webView: WebView?) {
         webView ?: return
@@ -144,6 +149,9 @@ fun MarkdownPreview(
             factory = { ctx ->
                 WebView(ctx).apply {
                     webViewRef.value = this
+                    if (readmeLanguage != null) {
+                        setOnScrollChangeListener { _, _, y, _, _ -> currentScrollY.value?.invoke(y) }
+                    }
                     setBackgroundColor(palette.surfaceArgb)
                     settings.apply {
                         javaScriptEnabled = true
@@ -214,6 +222,13 @@ fun MarkdownPreview(
             ) {
                 MochiProgressRing(progress = null, modifier = Modifier.size(Space.s600))
             }
+        }
+    }
+
+    // 說明頁把留白放在網頁裡，讓第一段文字隨頂欄一起捲走。
+    LaunchedEffect(readyState.value, readmeTopInset, readmeLanguage) {
+        if (readyState.value && readmeLanguage != null) {
+            webViewRef.value?.evaluateJavascript("document.body.style.paddingTop = '${readmeTopInset.value}px'", null)
         }
     }
 

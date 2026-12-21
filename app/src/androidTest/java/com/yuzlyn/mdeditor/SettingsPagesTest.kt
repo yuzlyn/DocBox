@@ -86,7 +86,7 @@ class SettingsPagesTest {
     @Test fun selectingLayoutThroughSwitchDoesNotAlsoTriggerParentRow() {
         compose.setContent {
             MDEditorTheme(settings.value) {
-                LayoutSettingsScreen(settings.value, { next -> update { next } }) {}
+                LayoutSettingsScreen(settings.value, ::update) {}
             }
         }
         compose.onNode(isOff(), useUnmergedTree = true).performTouchInput { click() }

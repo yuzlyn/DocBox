@@ -14,9 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -40,7 +38,6 @@ import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import com.yuzlyn.mdeditor.ui.component.HomeGrid
 import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
@@ -70,7 +67,9 @@ import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.list.MochiListRow
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.component.ScrollingHomeBar
+import com.yuzlyn.mdeditor.ui.component.homeContentTopInset
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,7 +84,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -110,15 +108,12 @@ import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuItems
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.noteSource
-import com.yuzlyn.mdeditor.ui.component.LocalSideBarPresent
 import com.yuzlyn.mdeditor.ui.component.noteGridColumns
 import com.yuzlyn.mdeditor.ui.component.sortNotes
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
 import com.yuzlyn.mdeditor.ui.component.AddMenuButton
-import com.yuzlyn.mdeditor.ui.component.resolveContentTopInset
-import com.yuzlyn.mdeditor.ui.component.resolveTopBarInset
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.delay
@@ -145,9 +140,6 @@ enum class HomeSection { NOTES, NOTEBOOKS }
 /** 內容區的互斥狀態。 */
 private enum class HomeContent { LOADING, WELCOME, NOTEBOOKS, EMPTY_NOTEBOOKS, EMPTY_NOTES, NOTES }
 
-// 同 LibraryScreen：頂欄是覆蓋層，內容用 contentTopInset 跟著頂欄偏移走，
-// Scaffold 的靜態 innerPadding 會讓內容在頂欄上移時留白，所以刻意不用。
-@Suppress("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun MainScreen(
     notes: List<NoteModel>,
@@ -209,26 +201,10 @@ fun MainScreen(
         label = "fab-scrim"
     )
 
-    // 換排版（瀑布流／列表）與頂欄切換共用的那幾條 spec：在組合範圍內先讀好，
-    // 再讓 `transitionSpec { }` 與 `AnimatedVisibility` 捕獲。
     val motionDefaultEffects = AppMotion.defaultEffects<Float>()
-    val motionOffsetDefault = AppMotion.defaultSpatial<IntOffset>()
-    val motionOffsetFast = AppMotion.fastSpatial<IntOffset>()
-    val motionOffsetSlow = AppMotion.slowSpatial<IntOffset>()
-    val motionSlowEffects = AppMotion.slowEffects<Float>()
     val motionFastEffects = AppMotion.fastEffects<Float>()
-
-    // 頂欄：內容 56dp + 下方 8dp 留白；捲動時整塊（含背景）上移並淡出，內容從下方頂上來。
-    val density = LocalDensity.current
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    // 浮層 Scaffold 刻意不消費 innerPadding，所以內容底部要自己避開三鍵導航與 FAB。
+    val contentTopInset = homeContentTopInset()
     val navigationBarBottom = WindowInsets.appNavigationBars.asPaddingValues().calculateBottomPadding()
-    val topBarContentHeight = Space.s700
-    val topBarBottomSpace = Space.s100
-    // 計算集中在 `ui/component/TopBarInset.kt`，有單元測試守著（見 `TopBarInsetTest`）。
-    // 這兩者必須用同一份計算，否則留白與頂欄高度會再度錯開——那正是原本的 bug。
-    val topBarInset = resolveTopBarInset(statusBarHeight, topBarContentHeight, topBarBottomSpace)
-    val topBarCollapseLimitPx = with(density) { topBarInset.toPx().coerceAtLeast(1f) }
     var showNewNoteDialog by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
     // **換排序＝把筆記內容整塊重建，等同「重新進這一頁」。**
@@ -367,33 +343,8 @@ fun MainScreen(
 
     val masonryState = key(content, selectedTag, notesGeneration) { rememberLazyStaggeredGridState() }
     val listState = key(content, selectedTag, notesGeneration) { rememberLazyStaggeredGridState() }
-    val activeGrid = if (settings.noteLayout == NoteLayout.MASONRY) masonryState else listState
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // 視窗寬度直接取自 Configuration，而不是 BoxWithConstraints：
-            // 後者第一帧可能量到 0，`expanded` 會 false→true 閃一下，
-            // 側欄就變成「每次進首頁都從 0 寬展開」——既露縫，又讓整頁重新測量（卡頓）。
-            val expanded = LocalSideBarPresent.current
-        AppScaffold(title = null,containerColor = MochiTheme.colorScheme.surface) {
-            // 頂欄為覆蓋層：內容頂端預留頂欄高度，頂欄上移時內容同步上移填補。
-            // **頂端留白不得小於「頂欄完全展開」的高度。**
-            //
-            // 這裡原本寫 `(topBarInset + topBarOffset).coerceAtLeast(statusBarHeight)`，
-            // 那是一個真實的 bug：`topBarOffset` 往上捲時可以一直收到
-            // `-topBarCollapseLimitPx`，也就是 `contentTopInset` 最窄只到
-            // **狀態列高度**。但頂欄本身是覆蓋層，它的實際底邊仍是
-            // `topBarInset`——所以留白一旦小於它，第一排卡片就直接被頂欄蓋住。
-            // 實機量到的數字：卡片 bounds 頂端 y = 15px，而頂欄底邊 y = 312px，
-            // 有 297px（約 74dp）藏在頂欄後面。
-            //
-            // 頂欄收起時「看起來像蓋在內容上」是預期行為（它會淡出並上移），
-            // 但**內容的佈局留白不該跟著縮**，否則卡片會被真的遮住。
-            // 規則本身抽在 `ui/component/TopBarInset.kt`，`TopBarInsetTest` 守著。
-            val contentTopInset = resolveContentTopInset(
-                topBarInset = topBarInset,
-                statusBarHeight = statusBarHeight,
-                expanded = expanded,
-            )
+    fun gridFor(layout: NoteLayout) = if (layout == NoteLayout.MASONRY) masonryState else listState
+    AppSurfaceFill {
             Box(modifier = Modifier.fillMaxSize()) {
                 // 側欄已經提到導覽之上（MainActivity），這一頁只管右邊的內容區；
                 // 所以這裡不再有 Row / weight，也不再有「側欄從 0 寬展開」的問題。
@@ -439,7 +390,7 @@ fun MainScreen(
                             // 和「全部筆記」讀同一份排版設定與同一支欄數計算：
                             // 這裡原本把列數寫死成瀑布流，按切換鈕只改了設定、畫面不動。
                             columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
-                            state = if (layout == NoteLayout.MASONRY) masonryState else listState,
+                            state = gridFor(layout),
                             contentPadding = PaddingValues(
                                 start = Space.s150,
                                 top = contentTopInset + Space.s200,
@@ -513,7 +464,7 @@ fun MainScreen(
                             // 欄數由「排版 + 實際寬度」一起決定（見 noteGridColumns）：
                             // 瀑布流按 168dp 基準加欄，列表在寬螢幕上兩列並排。
                             columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
-                            state = if (layout == NoteLayout.MASONRY) masonryState else listState,
+                            state = gridFor(layout),
                             contentPadding = PaddingValues(
                                 start = Space.s150,
                                 // 頂欄留白在這裡（與書庫頁同一條，且已實測：
@@ -595,49 +546,7 @@ fun MainScreen(
                 }
                 }
 
-                // 頂欄：覆蓋在內容之上，隨捲動整塊（含背景）上移並淡出。
-                // 頂欄同一時間淡出／滑入，和側欄交接。
-                // 這裡在 Box 作用域裡，必須指名頂層版本，否則會撞上 RowScope 的擴充函式。
-                androidx.compose.animation.AnimatedVisibility(
-                    // 平板（expanded）平常沒有頂欄，但多選時一定要有：
-                    // 否則長按選中之後沒有刪除入口，只能按返回取消。
-                    visible = !expanded || selectedIds.isNotEmpty(),
-                    // 淡入淡出吃 `Float`，上下滑動吃 `IntOffset`（位移軸）；
-                    // 兩者混用是換庫後最常見的型別錯誤。
-                    enter = fadeIn(motionDefaultEffects) +
-                            slideInVertically(animationSpec = motionOffsetDefault) { -it / 3 },
-                    exit = fadeOut(motionFastEffects) +
-                            slideOutVertically(animationSpec = motionOffsetFast) { -it / 3 }
-                ) {
-                AnimatedContent(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            val topBarOffset = when {
-                                selectedIds.isNotEmpty() -> 0f
-                                activeGrid.firstVisibleItemIndex > 0 -> -topBarCollapseLimitPx
-                                else -> -activeGrid.firstVisibleItemScrollOffset.toFloat().coerceAtMost(topBarCollapseLimitPx)
-                            }
-                            translationY = topBarOffset
-                            alpha = (1f + topBarOffset / topBarCollapseLimitPx).coerceIn(0f, 1f)
-                        },
-                    targetState = selectedIds.isNotEmpty(),
-                    transitionSpec = {
-                        (
-                            slideInVertically(
-                                animationSpec = motionOffsetSlow,
-                                initialOffsetY = { -it / 3 }
-                            ) + fadeIn(motionSlowEffects)
-                            ).togetherWith(
-                            slideOutVertically(
-                                animationSpec = motionOffsetFast,
-                                targetOffsetY = { -it / 3 }
-                            ) + fadeOut(motionFastEffects)
-                        )
-                    },
-                    label = "top-bar"
-                ) { selecting ->
+                ScrollingHomeBar(grid = gridFor(settings.noteLayout), selecting = selectedIds.isNotEmpty()) { selecting ->
                     if (selecting) {
                         SelectionTopBar(
                             count = selectedIds.size,
@@ -679,13 +588,7 @@ fun MainScreen(
                             noteLayout = settings.noteLayout,
                             onToggleLayout = {
                                 onSettingsChange { current ->
-                                    current.copy(
-                                        noteLayout = if (current.noteLayout == NoteLayout.MASONRY) {
-                                            NoteLayout.LIST
-                                        } else {
-                                            NoteLayout.MASONRY
-                                        }
-                                    )
+                                    current.copy(noteLayout = current.noteLayout.toggled())
                                 }
                             },
                             onOpenSort = { showSortSheet = true },
@@ -694,7 +597,6 @@ fun MainScreen(
                             onMenu = onOpenDrawer
                         )
                     }
-                }
                 }
 
                 // 遮罩比頂欄晚繪製，所以連頂欄一起壓暗；加號與選單再往上疊一層。
@@ -711,10 +613,6 @@ fun MainScreen(
                     )
                 }
 
-                // 新增入口（加號 + 兩列選單）。
-                //
-                // M3 的 `Scaffold(floatingActionButton = …)` 在換成 `AppScaffold` 時沒有對應槽位，
-                // 所以改成畫在內容層的最上層：位置、大小、間距照原本的 FAB 槽。
                 FabOverlay(
                     visible = fabVisible,
                     expanded = fabMenuOpen,
@@ -729,9 +627,7 @@ fun MainScreen(
                     }
                 )
             }
-        }
     }
-}
 }
 
 @Composable

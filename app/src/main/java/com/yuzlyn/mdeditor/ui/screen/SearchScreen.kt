@@ -1,20 +1,24 @@
 ﻿package com.yuzlyn.mdeditor.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,7 +62,9 @@ import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.ui.component.SearchResultCard
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.ScrollingScaffold
+import com.yuzlyn.mdeditor.ui.theme.topBarOffset
+import androidx.compose.ui.unit.Dp
 import com.yuzlyn.mdeditor.ui.theme.Space
 import ui.feice.mochi.basic.MochiSheetDetent
 import ui.feice.mochi.basic.MochiTextField
@@ -116,12 +122,6 @@ internal fun SearchPage(
     val keyboard = LocalSoftwareKeyboardController.current
 
     var inputSession by remember { mutableIntStateOf(0) }
-    LaunchedEffect(inputSession) {
-        // 等上一幀的輸入連線關閉，再把焦點交給空白欄位，避免注音組字被送進新欄位。
-        if (inputSession > 0) withFrameNanos { }
-        focusRequester.requestFocus()
-    }
-
     val keyword = query.trim()
     val noteResults = remember(notes, keyword) {
         if (keyword.isEmpty()) emptyList() else notes.filter {
@@ -184,11 +184,17 @@ internal fun SearchPage(
     details?.let { group ->
         SourceDetails(group, onSaved = onSaved, onRead = { onOpenBook?.invoke(it) }, onDismiss = { details = null })
     }
-    AppScaffold {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val split = global && maxWidth - Space.s200 * 2 >= 640.dp
+        val results = key(keyword, split) { rememberLazyListState() }
+        val booksPane = key(keyword, split) { rememberLazyListState() }
+        ScrollingScaffold(scrollOffset = {
+            if (split) maxOf(results.topBarOffset(), booksPane.topBarOffset()) else results.topBarOffset()
+        }, topBar = {
             // 左側位置與首頁相同。右側只保留輸入框，聚焦與清除文字都不改變欄寬。
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = Space.s700),
+                modifier = Modifier.fillMaxWidth().background(MochiTheme.colorScheme.surface)
+                    .statusBarsPadding().heightIn(min = Space.s700),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(Space.s700), contentAlignment = Alignment.Center) {
@@ -197,6 +203,11 @@ internal fun SearchPage(
                 // 清除時結束舊的組字工作階段，忽略注音輸入法稍後送回的舊文字。
                 val session = inputSession
                 key(session) {
+                    LaunchedEffect(session) {
+                        // 欄位掛載後才申請焦點。清除時先等舊輸入連線關閉。
+                        if (session > 0) withFrameNanos { }
+                        focusRequester.requestFocus()
+                    }
                     MochiTextField(
                         value = query,
                         enabled = !choosing && details == null,
@@ -233,9 +244,11 @@ internal fun SearchPage(
                     )
                 }
             }
+        }) { topInset ->
+            val top = topInset + Space.s100
             ConstrainedContent(
                 maxWidth = if (global) 1120.dp else 720.dp,
-                modifier = Modifier.imePadding().padding(horizontal = Space.s200).padding(top = Space.s100)
+                modifier = Modifier.padding(horizontal = Space.s200)
             ) {
                 if (keyword.isEmpty()) return@ConstrainedContent
                 val noteItems: LazyListScope.() -> Unit = {
@@ -303,35 +316,37 @@ internal fun SearchPage(
                 }
                 val noteHeader = "${strings.notesSection} · ${noteResults.size}"
                 val bookHeader = "${strings.statsRankingBooks} · ${bookResults.size}"
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    if (global && maxWidth >= 640.dp) {
-                        // 兩欄各自捲動，很多筆記命中時也能直接點到第一本書。
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.s250)) {
-                            Column(Modifier.weight(1f)) {
-                                SectionTitle(noteHeader)
-                                if (noteResults.isEmpty()) SearchHint(strings.noMatchNotes)
-                                else SearchList(noteItems)
-                            }
-                            Column(Modifier.weight(1f)) {
-                                SectionTitle(bookHeader)
-                                if (bookResults.isEmpty() && sources.isEmpty()) SearchHint(strings.libraryNoMatch)
-                                else SearchList(bookItems)
+                if (split) {
+                    // 兩欄各自捲動，分組標題和第一筆結果共用同一份頂端留白。
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s250)) {
+                        Box(Modifier.weight(1f)) {
+                            SearchList(results, top) {
+                                item { SectionTitle(noteHeader) }
+                                if (noteResults.isEmpty()) item { SearchHint(strings.noMatchNotes) }
+                                else noteItems()
                             }
                         }
-                    } else if (global) {
-                        SearchList {
-                            item { SectionTitle(noteHeader) }
-                            noteItems()
-                            item { SectionTitle(bookHeader) }
-                            bookItems()
+                        Box(Modifier.weight(1f)) {
+                            SearchList(booksPane, top) {
+                                item { SectionTitle(bookHeader) }
+                                if (bookResults.isEmpty() && sources.isEmpty()) item { SearchHint(strings.libraryNoMatch) }
+                                else bookItems()
+                            }
                         }
-                    } else if (onOpenBook != null) {
-                        if (bookResults.isEmpty() && sources.isEmpty()) SearchHint(strings.libraryNoMatch)
-                        else SearchList(bookItems)
-                    } else {
-                        if (noteResults.isEmpty()) SearchHint(strings.noMatchNotes)
-                        else SearchList(noteItems)
                     }
+                } else if (global) {
+                    SearchList(results, top) {
+                        item { SectionTitle(noteHeader) }
+                        noteItems()
+                        item { SectionTitle(bookHeader) }
+                        bookItems()
+                    }
+                } else if (onOpenBook != null) {
+                    if (bookResults.isEmpty() && sources.isEmpty()) SearchHint(strings.libraryNoMatch)
+                    else SearchList(results, top, bookItems)
+                } else {
+                    if (noteResults.isEmpty()) SearchHint(strings.noMatchNotes)
+                    else SearchList(results, top, noteItems)
                 }
             }
         }
@@ -356,11 +371,16 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun SearchList(content: LazyListScope.() -> Unit) {
+private fun SearchList(state: LazyListState, top: Dp, content: LazyListScope.() -> Unit) {
     LazyColumn(
+        state = state,
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(Space.s150),
-        contentPadding = appScrollPadding(bottom = Space.s200),
+        // 矮視窗開啟鍵盤時保留清單的量測高度，末項仍可捲到鍵盤上方。
+        contentPadding = appScrollPadding(
+            top = top,
+            bottom = maxOf(Space.s200, WindowInsets.ime.asPaddingValues().calculateBottomPadding())
+        ),
         content = content
     )
 }

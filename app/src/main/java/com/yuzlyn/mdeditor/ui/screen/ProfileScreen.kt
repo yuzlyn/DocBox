@@ -161,17 +161,21 @@ fun ProfileScreen(
         )
     }
 
-    AppScaffold(title = strings.profileTitle,navigationIcon = {
-                    BackNavigationIcon(onBack = onBack, description = strings.back)
-                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
+    val scroll = rememberScrollState()
+    AppScaffold(
+        title = strings.profileTitle,
+        scrollOffset = { scroll.value },
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) }
+    ) { topInset ->
         ConstrainedContent(
             maxWidth = 560.dp,
-            modifier = Modifier.padding(innerPadding).imePadding()
+            modifier = Modifier.imePadding()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
+                    .padding(top = topInset)
                     .padding(horizontal = Space.s300),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Space.s200)

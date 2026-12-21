@@ -95,6 +95,7 @@ ksp {
 }
 
 dependencies {
+    lintChecks(project(":lint-checks"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     // 前端全部改用 Mochi：元件、主題、圖示集都來自這裡，不再依賴 material3。

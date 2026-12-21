@@ -77,7 +77,7 @@ class SourceInteractionTest {
         compose.setContent {
             CompositionLocalProvider(LocalMochiReduceMotion provides reduced) {
                 MDEditorTheme(settings) {
-                    LibraryScreen(rememberLibraryShelf(library), "", false, settings.coverStyle, settings.noteLayout,
+                    LibraryScreen(rememberLibraryShelf(library), "", false, settings.coverStyle, settings.libraryLayout,
                         settings.cardShape, onOpenSearch = {}, showFolderPanel = false, onDismissFolderPanel = {},
                         onOpenDrawer = {}, onToggleLayout = {}, onOpenProfile = {}, onOpenBook = { _, _, _ -> })
                 }

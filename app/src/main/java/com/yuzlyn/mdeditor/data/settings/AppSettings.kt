@@ -78,7 +78,11 @@ enum class SeedColor(val argb: Long) {
 enum class DarkModeOption { FOLLOW_SYSTEM, DARK, LIGHT }
 
 /** 筆記列表排版：瀑布流（雙欄）或單列。 */
-enum class NoteLayout { MASONRY, LIST }
+enum class NoteLayout {
+    MASONRY, LIST;
+
+    fun toggled() = if (this == MASONRY) LIST else MASONRY
+}
 
 /**
  * 側欄上的幾個主頁。
@@ -292,6 +296,7 @@ data class AppSettings(
     val launcherGlyph: LauncherGlyph = LauncherGlyph.XIA,
     val darkMode: DarkModeOption = DarkModeOption.FOLLOW_SYSTEM,
     val noteLayout: NoteLayout = NoteLayout.MASONRY,
+    val libraryLayout: NoteLayout = noteLayout,
     val showBookCovers: Boolean = true,
     val coverStyle: CoverStyle = CoverStyle.FIT,
     val noteSort: NoteSort = NoteSort.CUSTOM,
@@ -313,9 +318,9 @@ data class AppSettings(
     val caret: CaretSettings = CaretSettings(),
     /** 新建筆記預設的書寫輔助線；單篇筆記可以蓋掉（見 NoteEntity.writingGuide）。 */
     val writingGuide: String = WritingGuide.NONE.id,
-    /** 閱讀器的底紙（見 [ReadingTheme]）；只影響看書，不影響筆記編輯頁。 */
+    /** 舊版閱讀偏好作為初值。單書及直橫排的覆寫值由 BookReaderPreferences 保存。 */
     val readerTheme: String = ReadingTheme.DEFAULT.id,
-    /** 閱讀器直排；書自己的 `page-progression-direction` 只在沒設過時參考。 */
+    /** 未曾切換方向時使用的閱讀排版。 */
     val readerVertical: Boolean = false,
     /** 閱讀器字級百分比，100 = 書自己的大小。 */
     val readerTextScale: Int = 100,

@@ -45,6 +45,7 @@ import com.yuzlyn.mdeditor.ui.screen.SettingsRow
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.topBarOffset
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
@@ -624,14 +625,15 @@ private fun SourceSettingsPages(page: SourcePage, listState: LazyListState, onBa
         AppScaffold(
             modifier = if (active) Modifier else Modifier.clearAndSetSemantics {},
             title = shown.title,
+            scrollOffset = state::topBarOffset,
             navigationIcon = { BackNavigationIcon(onBack = onBack, description = s.back) }
-        ) { insets ->
-            ConstrainedContent(maxWidth = 720.dp, modifier = Modifier.padding(insets)) {
+        ) { topInset ->
+            ConstrainedContent(maxWidth = 720.dp) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().imePadding(),
                     state = state,
                     userScrollEnabled = active,
-                    contentPadding = appScrollPadding(Space.s200),
+                    contentPadding = appScrollPadding(Space.s200, top = topInset + Space.s200),
                     verticalArrangement = Arrangement.spacedBy(Space.s25),
                     flingBehavior = MochiScrollDefaults.flingBehavior()
                 ) {

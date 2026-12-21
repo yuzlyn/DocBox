@@ -1,5 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,8 @@ import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 @Composable
 fun FontSettingsScreen(
     settings: AppSettings,
-    onChange: (AppSettings) -> Unit,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+    onFontDeleted: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -88,19 +90,24 @@ fun FontSettingsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${font.fileName} · ${font.sizeBytes / 1024} KB",
+                            text = font.fileName,
                             style = MochiTheme.textStyles.bodySmall,
                             color = MochiTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    MochiIconButton( style = MochiButtonStyle.Text,onClick = { pendingDelete = font },) {
+                    Text(
+                        text = Formatter.formatShortFileSize(context, font.sizeBytes),
+                        style = MochiTheme.textStyles.bodySmall,
+                        color = MochiTheme.colorScheme.onSurfaceVariant
+                    )
+                    MochiIconButton(style = MochiButtonStyle.Text, onClick = { pendingDelete = font }) {
                         MochiIonicon(
-name = AppIcons.DeleteOutline,
+                            name = AppIcons.DeleteOutline,
                             contentDescription = strings.delete,
                             tint = MochiTheme.colorScheme.onSurfaceVariant
-)
+                        )
                     }
                 }
             }
@@ -120,7 +127,7 @@ name = AppIcons.DeleteOutline,
         DetailSection(strings.fontDefaultEdit) {
             options.forEachSetting { position, (label, id) ->
                 val selected = settings.noteFont.ifBlank { FontStore.SYSTEM } == id
-                SettingsRadioRow(selected, { onChange(settings.copy(noteFont = id)) }, position) {
+                SettingsRadioRow(selected, { onChange { it.copy(noteFont = id) } }, position) {
                     RadioLabel(label, selected)
                 }
             }
@@ -128,7 +135,7 @@ name = AppIcons.DeleteOutline,
         DetailSection(strings.fontDefaultReader) {
             options.forEachSetting { position, (label, id) ->
                 val selected = settings.readerFont.ifBlank { FontStore.SYSTEM } == id
-                SettingsRadioRow(selected, { onChange(settings.copy(readerFont = id)) }, position) {
+                SettingsRadioRow(selected, { onChange { it.copy(readerFont = id) } }, position) {
                     RadioLabel(label, selected)
                 }
             }
@@ -145,22 +152,7 @@ name = AppIcons.DeleteOutline,
         destructive = true,
         onConfirm = {
             val font = pendingDelete ?: return@AppAlertDialog
-            FontStore.delete(context, font.fileName)
-            // 正在用的字型被刪掉就退回系統字型，而不是留一個指不到檔案的值。
-            onChange(
-                settings.copy(
-                    noteFont = if (settings.noteFont == font.fileName) {
-                        FontStore.SYSTEM
-                    } else {
-                        settings.noteFont
-                    },
-                    readerFont = if (settings.readerFont == font.fileName) {
-                        FontStore.SYSTEM
-                    } else {
-                        settings.readerFont
-                    }
-                )
-            )
+            if (FontStore.delete(context, font.fileName)) onFontDeleted(font.fileName)
             fonts = FontStore.list(context)
         }
     )

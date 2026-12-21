@@ -12,6 +12,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.ui.unit.IntOffset
+import com.yuzlyn.mdeditor.ui.theme.collapseTopBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -180,6 +188,46 @@ private fun LayoutTools(
 }
 
 @Composable
+internal fun homeContentTopInset(): Dp {
+    val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    return resolveContentTopInset(resolveTopBarInset(status, Space.s700, Space.s100), status, LocalSideBarPresent.current)
+}
+
+/** 筆記、筆記本與書庫使用當前版面的網格。多選時即使在清單深處或有側欄也能操作。 */
+@Composable
+internal fun ScrollingHomeBar(
+    grid: LazyStaggeredGridState?,
+    selecting: Boolean,
+    content: @Composable (Boolean) -> Unit
+) {
+    val enterSlide = AppMotion.slowSpatial<IntOffset>()
+    val enterFade = AppMotion.slowEffects<Float>()
+    val exitSlide = AppMotion.fastSpatial<IntOffset>()
+    val exitFade = AppMotion.fastEffects<Float>()
+    AnimatedVisibility(
+        visible = !LocalSideBarPresent.current || selecting,
+        enter = fadeIn(AppMotion.defaultEffects()) + slideInVertically(AppMotion.defaultSpatial()) { -it / 3 },
+        exit = fadeOut(exitFade) + slideOutVertically(exitSlide) { -it / 3 }
+    ) {
+        AnimatedContent(
+            targetState = selecting,
+            modifier = Modifier.fillMaxWidth().collapseTopBar {
+                when {
+                    selecting || grid == null -> 0
+                    grid.firstVisibleItemIndex > 0 -> Int.MAX_VALUE
+                    else -> grid.firstVisibleItemScrollOffset
+                }
+            },
+            transitionSpec = {
+                (slideInVertically(enterSlide) { -it / 3 } + fadeIn(enterFade)) togetherWith
+                    (slideOutVertically(exitSlide) { -it / 3 } + fadeOut(exitFade))
+            },
+            label = "home-top-bar"
+        ) { content(it) }
+    }
+}
+
+@Composable
 internal fun HomeTopBar(
     searchLabel: String,
     avatarPath: String,
@@ -191,7 +239,8 @@ internal fun HomeTopBar(
     onMenu: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(color = MochiTheme.colorScheme.surface) {
+    // 返回時仍可捲動書架。讓 Mochi 把整條頂欄畫在跟著手勢移動的來源卡片上方。
+    AppSurface(modifier = Modifier.mochiNavOccluder(), color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -363,7 +412,7 @@ fun SelectionTopBar(
     secondaryActions: @Composable RowScope.() -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
-    AppSurface(modifier = modifier, color = MochiTheme.colorScheme.surface) {
+    AppSurface(modifier = modifier.mochiNavOccluder(), color = MochiTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

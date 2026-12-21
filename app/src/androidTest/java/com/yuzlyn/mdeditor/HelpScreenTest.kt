@@ -4,10 +4,14 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.core.view.descendants
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.settings.AppSettings
+import com.yuzlyn.mdeditor.ui.i18n.ZhTwStrings
 import com.yuzlyn.mdeditor.ui.screen.HelpScreen
 import com.yuzlyn.mdeditor.ui.theme.MDEditorTheme
 import java.util.concurrent.atomic.AtomicBoolean
@@ -54,8 +58,15 @@ class HelpScreenTest {
                 document.images.length > 0 && [...document.images].every(i => i.naturalWidth > 0)""")
         }
         checkArticle("zh-TW", "文書匣子")
+        val back = compose.onNodeWithContentDescription(ZhTwStrings.back)
+        back.assertIsDisplayed()
+        checkPage("parseFloat(getComputedStyle(document.body).paddingTop) > 0 && (scrollTo(0, 360), scrollY > 200)")
+        // JavaScript can report the offset before WebView delivers onScrollChange to Compose.
+        compose.waitUntil(3000) { !back.isDisplayed() }
         open("README.zh-CN.md")
         checkArticle("zh-CN", "文书匣子")
+        checkPage("scrollY === 0")
+        compose.waitUntil(3000) { back.isDisplayed() }
         open("README.fr-FR.md")
         checkArticle("fr-FR", "BoîteDoc")
         open("README.md")

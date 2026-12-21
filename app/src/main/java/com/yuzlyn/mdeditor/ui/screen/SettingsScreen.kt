@@ -5,10 +5,10 @@ import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.withMochiItemAnimation
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
@@ -47,6 +47,7 @@ import com.yuzlyn.mdeditor.ui.theme.Space
 import kotlinx.coroutines.launch
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.topBarOffset
 
 @Composable
 fun SettingsScreen(
@@ -185,16 +186,17 @@ fun SettingsScreen(
         DarkModeOption.LIGHT -> strings.light
     }
 
-    AppScaffold(title = strings.settingsTitle,navigationIcon = {
-                    BackNavigationIcon(onBack = onBack, description = strings.back)
-                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
-        ConstrainedContent(
-            maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding)
-        ) {
+    val scroll = rememberLazyListState()
+    AppScaffold(
+        title = strings.settingsTitle,
+        scrollOffset = scroll::topBarOffset,
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) }
+    ) { topInset ->
+        ConstrainedContent(maxWidth = 720.dp) {
             LazyColumn(
+                state = scroll,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = appScrollPadding(Space.s200),
+                contentPadding = appScrollPadding(Space.s200, top = topInset + Space.s200),
                 flingBehavior = MochiScrollDefaults.flingBehavior(),
                 verticalArrangement = Arrangement.spacedBy(Space.s400)
             ) {

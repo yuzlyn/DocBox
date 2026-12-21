@@ -124,18 +124,18 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
     val builtins = dictionaries.filter { it.builtin }
     val imported = dictionaries.filterNot { it.builtin }
 
-    AppScaffold(title = strings.dictionaryManage,navigationIcon = {
-                    BackNavigationIcon(onBack = onBack, description = strings.back)
-                },containerColor = MochiTheme.colorScheme.surface) { innerPadding ->
-        ConstrainedContent(
-            maxWidth = 720.dp,
-            modifier = Modifier.padding(innerPadding)
-        ) {
+    val scroll = rememberScrollState()
+    AppScaffold(
+        title = strings.dictionaryManage,
+        scrollOffset = { scroll.value },
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) }
+    ) { topInset ->
+        ConstrainedContent(maxWidth = 720.dp) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(appScrollPadding(Space.s200)),
+                    .verticalScroll(scroll)
+                    .padding(appScrollPadding(Space.s200, top = topInset + Space.s200)),
                 verticalArrangement = Arrangement.spacedBy(Space.s300)
             ) {
                 if (loading) {

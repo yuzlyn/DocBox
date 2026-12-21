@@ -3,7 +3,6 @@ package com.yuzlyn.mdeditor.ui.stats
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +21,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.yuzlyn.mdeditor.ui.theme.ScrollingScaffold
+import com.yuzlyn.mdeditor.ui.theme.topBarOffset
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
 import androidx.compose.foundation.rememberScrollState
@@ -117,30 +119,31 @@ fun StatsScreen(
         distribution(snapshot, range, from, today, monthLocale)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val scroll = rememberLazyListState()
+    ScrollingScaffold(scrollOffset = scroll::topBarOffset, topBar = {
         StatsHeader(
             subtitle = strings.statsRangeLabel(range.days),
             onOpenDrawer = onOpenDrawer,
             onOpenStatsSettings = onOpenStatsSettings,
             showMenu = showMenu
         )
-
-        if (!settings.statsEnabled) {
-            StatsDisabled(strings.statsDisabled, strings.statsEnable, onEnableStats)
-            return@Column
-        }
-
+    }) { topInset ->
         LazyColumn(
+            state = scroll,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = appScrollPadding(
                 horizontal = Space.s200,
-                top = Space.s100,
+                top = topInset + if (settings.statsEnabled) Space.s100 else Space.s300,
                 bottom = Space.s400
             ),
             verticalArrangement = Arrangement.spacedBy(Space.s200),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (!settings.statsEnabled) {
+                item { StatsDisabled(strings.statsDisabled, strings.statsEnable, onEnableStats) }
+                return@LazyColumn
+            }
             item {
                 NarrowColumn {
                     GreetingCard(
@@ -284,6 +287,7 @@ private fun StatsHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(MochiTheme.colorScheme.surface)
             .statusBarsPadding()
             .padding(horizontal = Space.s150, vertical = Space.s100),
         verticalAlignment = Alignment.CenterVertically,
@@ -435,18 +439,13 @@ private fun EmptyCard(title: String) {
 
 @Composable
 private fun StatsDisabled(title: String, action: String, onEnable: () -> Unit) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(appScrollPadding(Space.s300)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Space.s150)
-        ) {
-            Text(title, style = MochiTheme.textStyles.titleLarge)
-            MochiButton(onClick = onEnable,style = MochiButtonStyle.Filled) { Text(action) }
-        }
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).padding(horizontal = Space.s100),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.s150)
+    ) {
+        Text(title, style = MochiTheme.textStyles.titleLarge)
+        MochiButton(onClick = onEnable, style = MochiButtonStyle.Filled) { Text(action) }
     }
 }
 

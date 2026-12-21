@@ -130,7 +130,7 @@ class SelectionLoupeTest {
         val settings = mutableStateOf(AppSettings())
         compose.setContent {
             MDEditorTheme(settings.value) {
-                ThemeSettingsScreen(settings.value, { settings.value = it }, {})
+                ThemeSettingsScreen(settings.value, { settings.value = it(settings.value) }, {})
             }
         }
         for (mode in catPalettes.keys) {
