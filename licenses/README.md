@@ -16,6 +16,8 @@ licensed under **GPL-3.0-or-later**; see [LICENSE](../LICENSE) and
 | `Unlicense.txt` | markdown-it-anchor |
 | `CC-BY-4.0.txt` | JGW oracle bone skeletons used in the launcher icon |
 | `EPL-1.0.txt` | JUnit 4 (test only; not distributed) |
+| `ECDICT-MIT.txt` | ECDICT English–Chinese dictionary data |
+| `mapull-MIT.txt` | Modern Chinese Dictionary data and Chinese glosses |
 | `WordNet.txt` | WordNet 3.0 dictionary data |
 
 ## Note on placeholders

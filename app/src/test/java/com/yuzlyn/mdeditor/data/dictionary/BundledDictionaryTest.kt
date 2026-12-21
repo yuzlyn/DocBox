@@ -6,9 +6,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 內建四本詞庫包（英漢／法漢／漢英／漢法）的驗收：打開後必須真的查得到常見詞。
+ * 內建六本詞庫包的驗收：打開後必須真的查得到常見詞。
  *
- * 這四本不是文字檔，而是開發時用 [DictionaryAssetBuilderTest] 編好的
+ * 這六本不是文字檔，而是開發時用 [DictionaryAssetBuilderTest] 編好的
  * 二進位包；格式一旦寫錯，App 只會「查不到」而不會報錯，所以這裡直接
  * 把 assets 打開、走一次真正的二分查找。
  */
@@ -42,21 +42,28 @@ class BundledDictionaryTest {
         val file = unpack("en-zh")
         val info = DictionaryPack.readInfo(file, "test-en-zh", true)
         assertEquals(DictionaryKind.EN_ZH, info?.kind)
-        // 舊的示範資料只有 520 條，這裡釘住「不是那個等級」。
-        assertTrue("英漢詞庫條目太少：${info!!.entryCount}", info.entryCount > 20_000)
+        assertTrue("英漢詞庫條目太少：${info!!.entryCount}", info.entryCount > 400_000)
         DictionaryPack.open(file, info).use { index ->
-            listOf("mouse", "keyboard", "algorithm").forEach { word ->
-                assertTrue("$word 應該查得到", index.lookup(word).isNotEmpty())
+            fun meaning(raw: String): String {
+                val key = DictionaryQuery.normalize(DictionaryQuery.primaryTerm(raw))
+                return index.lookup(key).single().definition.also {
+                    assertTrue("$raw 不應有 HTML 或未展開的換行", "<font" !in it && "\\n" !in it)
+                }
             }
-            // 釋義是 HTML 去標籤後的純文字，不該殘留角括號。
-            val mouse = index.lookup("mouse").first().definition
-            assertTrue("釋義不該有標籤：${mouse.take(80)}", !mouse.contains("<font"))
-            // FreeDict 的條目是「英文釋義 + 中文對應」。只有英文的話，
-            // 對中文使用者等於沒查——這條釘住中文必須真的存在。
-            assertTrue(
-                "釋義裡應該有中文：${mouse.take(200)}",
-                mouse.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
-            )
+
+            val bank = meaning("“Bank!”")
+            assertTrue("bank 缺少金融與地理義項", "銀行" in bank && "存款" in bank && "河岸" in bank)
+            val run = meaning("run")
+            assertTrue("run 應分行顯示動詞與名詞", "\n動詞" in run && "\n名詞" in run)
+            assertTrue("run 缺少引申用法", "經營" in run && "執行程式" in run)
+            assertTrue("變化形應帶出原形的釋義", "經營" in meaning("ran"))
+            assertTrue("複數也應查到滑鼠", "滑鼠" in meaning("mice"))
+            assertTrue("鍵盤的中文解釋", "輸入文字" in meaning("keyboard"))
+            assertTrue("演算法的中文解釋", "步驟" in meaning("algorithm"))
+            // 非手工用法條目也應帶出中文詞解，不能只剩對譯詞。
+            assertTrue("光合作用的中文解釋", "二氧化碳" in meaning("photosynthesis"))
+            assertTrue("形容詞應能匹配不帶『的』的中文詞頭", "感到幸福" in meaning("happy"))
+            assertTrue("帶點的縮寫不應蓋過常用字", "代名詞" in meaning("I"))
         }
     }
 

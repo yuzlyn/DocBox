@@ -822,7 +822,8 @@ val ZhTwStrings = AppStrings().apply {
     dictionaryBuiltinZhFr = "內建漢法"
     dictionaryLicenseNote = "英英：WordNet 3.0（Princeton WordNet License）\nhttps://wordnet.princeton.edu/\n" +
         "漢語：新華字典＋現代漢語詞典（MIT）\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
-        "英漢／法漢：FreeDict+WikDict（CC BY-SA 3.0）\nhttps://freedict.org/\n" +
+        "英漢：ECDICT + 現代漢語詞典 (MIT), FreeDict+WikDict (CC BY-SA 3.0), CC-CEDICT (CC BY-SA 4.0)\nhttps://github.com/skywind3000/ECDICT\n" +
+        "法漢：FreeDict+WikDict（CC BY-SA 3.0）\nhttps://freedict.org/\n" +
         "漢英：CC-CEDICT（CC BY-SA 4.0）\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
         "漢法：CFDICT（CC BY-SA 3.0）\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
         "授權全文：https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
@@ -1343,7 +1344,8 @@ val ZhCnStrings = AppStrings().apply {
     dictionaryBuiltinZhFr = "内置汉法"
     dictionaryLicenseNote = "英英：WordNet 3.0（Princeton WordNet License）\nhttps://wordnet.princeton.edu/\n" +
         "汉语：新华字典＋现代汉语词典（MIT）\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
-        "英汉／法汉：FreeDict+WikDict（CC BY-SA 3.0）\nhttps://freedict.org/\n" +
+        "英汉：ECDICT + 现代汉语词典 (MIT), FreeDict+WikDict (CC BY-SA 3.0), CC-CEDICT (CC BY-SA 4.0)\nhttps://github.com/skywind3000/ECDICT\n" +
+        "法汉：FreeDict+WikDict（CC BY-SA 3.0）\nhttps://freedict.org/\n" +
         "汉英：CC-CEDICT（CC BY-SA 4.0）\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
         "汉法：CFDICT（CC BY-SA 3.0）\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
         "许可全文：https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
@@ -1863,7 +1865,8 @@ val EnUsStrings = AppStrings().apply {
     dictionaryBuiltinZhFr = "Built-in ZH–FR"
     dictionaryLicenseNote = "EN–EN: WordNet 3.0 (Princeton WordNet License)\nhttps://wordnet.princeton.edu/\n" +
         "ZH–ZH: Xinhua Dictionary + Modern Chinese Dictionary (MIT)\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
-        "EN–ZH / FR–ZH: FreeDict+WikDict (CC BY-SA 3.0)\nhttps://freedict.org/\n" +
+        "EN–ZH: ECDICT + Modern Chinese Dictionary (MIT), FreeDict+WikDict (CC BY-SA 3.0), CC-CEDICT (CC BY-SA 4.0)\nhttps://github.com/skywind3000/ECDICT\n" +
+        "FR–ZH: FreeDict+WikDict (CC BY-SA 3.0)\nhttps://freedict.org/\n" +
         "ZH–EN: CC-CEDICT (CC BY-SA 4.0)\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
         "ZH–FR: CFDICT (CC BY-SA 3.0)\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
         "Licences: https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
@@ -2384,7 +2387,8 @@ val FrFrStrings = AppStrings().apply {
     dictionaryBuiltinZhFr = "Intégré CHI–FRA"
     dictionaryLicenseNote = "ANG–ANG : WordNet 3.0 (Princeton WordNet License)\nhttps://wordnet.princeton.edu/\n" +
         "CHI–CHI : Xinhua Dictionary + Modern Chinese Dictionary (MIT)\nhttps://github.com/pwxcoo/chinese-xinhua · https://github.com/mapull/chinese-dictionary\n" +
-        "ANG–CHI / FRA–CHI : FreeDict+WikDict (CC BY-SA 3.0)\nhttps://freedict.org/\n" +
+        "ANG–CHI : ECDICT + Dictionnaire de chinois moderne (MIT), FreeDict+WikDict (CC BY-SA 3.0), CC-CEDICT (CC BY-SA 4.0)\nhttps://github.com/skywind3000/ECDICT\n" +
+        "FRA–CHI : FreeDict+WikDict (CC BY-SA 3.0)\nhttps://freedict.org/\n" +
         "CHI–ANG : CC-CEDICT (CC BY-SA 4.0)\nhttps://www.mdbg.net/chinese/dictionary?page=cc-cedict\n" +
         "CHI–FRA : CFDICT (CC BY-SA 3.0)\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
         "Licences : https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +

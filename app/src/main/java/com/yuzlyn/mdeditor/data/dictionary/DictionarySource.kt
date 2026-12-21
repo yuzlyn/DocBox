@@ -24,7 +24,7 @@ enum class DictionarySource(
     /** 大約條目數，只拿來讓使用者判斷值不值得下載。 */
     val entries: Int
 ) {
-    /** FreeDict 英漢：Wiktionary 轉出的英語→中文，內建英漢的來源就是它。 */
+    /** FreeDict 英漢：Wiktionary 轉出的英語→中文，用來補充 ECDICT 未收錄的詞條。 */
     FREEDICT_EN_ZH(
         id = "freedict-eng-zho",
         url = "https://download.freedict.org/dictionaries/eng-zho/",

@@ -20,7 +20,10 @@ class DictionaryAssetBuilderTest {
 
     @Test
     fun buildBundledPacks() {
-        if (System.getenv("BUILD_DICTS") != "1") return
+        val target = System.getenv("BUILD_DICTS")
+        if (target != "1" && target != "en-zh") return
+        buildEnglishChinese()
+        if (target == "en-zh") return
         // 漢英／漢法：CC-CEDICT 與 CFDICT 轉出來的 TSV。
         buildFromTsv("zh-en", DictionaryKind.ZH_EN)
         buildFromTsv("zh-fr", DictionaryKind.ZH_FR)
@@ -28,9 +31,8 @@ class DictionaryAssetBuilderTest {
         buildFromTsv("en-en", DictionaryKind.EN_EN)
         // 漢語：新華字典的單字 + 詞語（28 萬條），原本只有 178 條。
         buildFromTsv("zh-zh", DictionaryKind.ZH_ZH)
-        // 英漢／法漢：FreeDict 的 StarDict 包，再用 CEDICT 家族反查補上沒收錄的詞。
-        buildFromStarDict("eng-zho", "en-zh", DictionaryKind.EN_ZH, extra = "en-zh-extra")
-        buildFromStarDict("fra-zho", "fr-zh", DictionaryKind.FR_ZH, extra = "fr-zh-extra")
+        val french = starDictEntries("fra-zho", "fr-zh-extra")
+        write("fr-zh", DictionaryKind.FR_ZH, null, french)
     }
 
     /**
@@ -40,16 +42,34 @@ class DictionaryAssetBuilderTest {
      * 的護欄，而這裡是在開發機上一次跑完就結束，不需要為手機的記憶體留餘裕。
      * 漢語 28 萬條就是靠它才編得進來。
      */
-    private val buildLimit = 400_000
+    private val buildLimit = 500_000
 
     /** WordNet 的 TSV 有 22MB，超過手機匯入用的 16MB 字元上限。 */
     private val buildChars = 48 * 1024 * 1024
 
     private fun buildFromTsv(name: String, kind: DictionaryKind) {
+        write(name, kind, null, tsvEntries(name))
+    }
+
+    private fun tsvEntries(name: String): List<DictionaryEntry> {
         val source = File("../build/dict-src/$name.tsv")
         check(source.isFile) { "缺少詞庫來源：${source.absolutePath}" }
-        val parsed = DictionaryParser.parse(source.readText(), name, buildLimit, buildChars)
-        write(name, kind, null, parsed.entries)
+        return DictionaryParser.parse(source.readText(), name, buildLimit, buildChars).entries
+    }
+
+    private fun buildEnglishChinese() {
+        val primary = tsvEntries("en-zh")
+        check(primary.size > 390_000) { "英漢主詞庫不完整" }
+        // 只用舊詞庫補缺，避免同一個單字又出現一大段英文。
+        val known = primary.mapTo(HashSet()) { DictionaryQuery.normalize(it.headword) }
+        val extra = starDictEntries("eng-zho", "en-zh-extra").filter {
+            DictionaryQuery.normalize(it.headword) !in known
+        }
+        val entries = primary + extra
+        check(entries.all { it.definition.codePoints().anyMatch { cp ->
+            Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN
+        } }) { "英漢詞條缺少中文釋義" }
+        write("en-zh", DictionaryKind.EN_ZH, null, entries)
     }
 
     /**
@@ -61,12 +81,7 @@ class DictionaryAssetBuilderTest {
      * [extra] 是可選的補充 TSV（CEDICT 家族反查）：只補主辭書**沒收錄**的詞頭。
      * 不覆蓋既有詞條——FreeDict 的釋義比「小鼠 [xiǎo shǔ]」這種反查結果完整得多。
      */
-    private fun buildFromStarDict(
-        sourceDir: String,
-        name: String,
-        kind: DictionaryKind,
-        extra: String? = null
-    ) {
+    private fun starDictEntries(sourceDir: String, extra: String): List<DictionaryEntry> {
         val dir = File("../build/sd-real/$sourceDir")
         val ifo = dir.listFiles()?.firstOrNull { it.name.endsWith(".ifo") }
         check(ifo != null) { "缺少詞庫來源：${dir.absolutePath}" }
@@ -82,23 +97,11 @@ class DictionaryAssetBuilderTest {
             workDir = work
         )
         val entries = ArrayList<DictionaryEntry>(parsed.entries)
-        if (extra != null) {
-            val file = File("../build/dict-src/$extra.tsv")
-            if (file.isFile) {
-                val known = parsed.entries.mapTo(HashSet()) {
-                    DictionaryQuery.normalize(it.headword)
-                }
-                val added = DictionaryParser.parse(file.readText(), extra, buildLimit, buildChars)
-                    .entries
-                    .filter { DictionaryQuery.normalize(it.headword) !in known }
-                println("  + $extra: ${added.size} extra headwords")
-                entries += added
-            }
+        if (File("../build/dict-src/$extra.tsv").isFile) {
+            val known = parsed.entries.mapTo(HashSet()) { DictionaryQuery.normalize(it.headword) }
+            entries += tsvEntries(extra).filter { DictionaryQuery.normalize(it.headword) !in known }
         }
-        // 內建辭書的書名傳 null：`displayName` 只有在 name 為 null 時才會用
-        //  localized 的「內建英漢」；把 FreeDict 的英文書名寫進去，介面會變成
-        //  一串語言混雜的長字串。
-        write(name, kind, null, entries)
+        return entries
     }
 
     private fun write(name: String, kind: DictionaryKind, title: String?, entries: List<DictionaryEntry>) {

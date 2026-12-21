@@ -8,6 +8,13 @@
 
 前置数据（放在 `build/dict-src/`，全部不进版控）::
 
+    # 英漢主詞庫與轉換工具（OpenCC 僅在編詞庫時使用）
+    python -m pip install OpenCC==1.4.2
+    curl -fL -o ecdict.csv https://raw.githubusercontent.com/skywind3000/ECDICT/39cfb9672c0906b63569e0453c2e6abfb9ab182a/ecdict.csv
+    curl -fL https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz | gzip -dc > cedict.txt
+    mkdir -p ../sd-real
+    curl -fL https://download.freedict.org/dictionaries/eng-zho/2024.10.10/freedict-eng-zho-2024.10.10.stardict.tar.xz | tar -xJ -C ../sd-real
+
     # WordNet 3.0（Princeton，WordNet License）
     curl -L -o wordnet.zip https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip
     unzip -o wordnet.zip -d wordnet            # 解出 wordnet/wordnet/data.*
@@ -18,15 +25,20 @@
 
     # 现代汉语词典（mapull/chinese-dictionary，MIT；63.8MB，jsDelivr 挡 20MB 以上的文件，
     # 只能走 raw.githubusercontent，且经常断流——建议分段下载后 cat 起来）
-    curl -L -o mapull-word.json https://raw.githubusercontent.com/mapull/chinese-dictionary/master/word/word.json
+    curl -L -o mapull-word.json https://raw.githubusercontent.com/mapull/chinese-dictionary/e804ada333b68afddfdccbe8dcc938a72da157a7/word/word.json
 
     # CC-CEDICT / CFDICT（已经在仓库流程里用过）
     #   cedict.txt、cfdict.u8
 
-跑法::
+只更新英漢時，準備上述英漢來源和 mapull-word.json，再從專案根目錄執行::
+
+    python tools/build_dict_sources.py en-zh
+    BUILD_DICTS=en-zh ./gradlew :app:testDebugUnitTest --tests "com.yuzlyn.mdeditor.data.dictionary.DictionaryAssetBuilderTest" --rerun
+
+更新全部詞庫::
 
     python tools/build_dict_sources.py
-    BUILD_DICTS=1 ./gradlew testDebugUnitTest \
+    BUILD_DICTS=1 ./gradlew :app:testDebugUnitTest --rerun \
       --tests "com.yuzlyn.mdeditor.data.dictionary.DictionaryAssetBuilderTest"
 """
 
@@ -36,6 +48,7 @@ import io
 import json
 import os
 import re
+import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "build", "dict-src")
@@ -47,17 +60,20 @@ MAX_DEF = 400
 MAX_SENSES = 3
 
 
-def write_tsv(name, rows):
+def write_tsv(name, rows, *, multiline=False):
     path = os.path.join(SRC, name)
     seen = set()
     written = 0
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         for head, definition in rows:
             head = head.strip()
-            definition = " ".join(definition.split())
+            if multiline:
+                # DictionaryParser 會把字面上的 \n 還原成換行，保留完整詞性和原形。
+                definition = definition.replace('\n', r'\n')
+            else:
+                definition = " ".join(definition.split())[:MAX_DEF]
             if not head or not definition:
                 continue
-            definition = definition[:MAX_DEF]
             key = (head, definition)
             if key in seen:
                 continue
@@ -416,15 +432,117 @@ def reverse_rows(path, gloss_is_french):
         yield word, "；".join(table[word])
 
 
+# ── 英漢：保留各個詞性，另列中文譯詞的解釋 ───────────────────────────
+
+HAN = re.compile(r"[\u3400-\u9fff]")
+EN_WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9]+(?:[.'-][A-Za-zÀ-ÖØ-öø-ÿ0-9]+)*")
+PARTS = {
+    'n.': '名詞', 'a.': '形容詞', 'adj.': '形容詞', 'adv.': '副詞',
+    'vt.': '及物動詞', 'vi.': '不及物動詞', 'v.': '動詞', 'pron.': '代名詞',
+    'prep.': '介系詞', 'conj.': '連接詞', 'interj.': '感嘆詞', 'art.': '冠詞',
+    'aux.': '助動詞', 'num.': '數詞', 'pl.': '複數', 'abbr.': '縮寫',
+}
+
+
+def chinese_glosses():
+    # 只取完整、可獨立閱讀的詞解。單字通常一字多義，不能推斷對應哪個意思。
+    result = {}
+    with open(os.path.join(SRC, 'mapull-word.json'), encoding='utf-8') as source:
+        for row in json.load(source):
+            word = row['word'].strip()
+            text = row.get('explanation', '').strip()
+            # 冒號後多為帶「～」的例句，分號後常是同形異義的古義。
+            text = re.split(r'[：；。]', text.lstrip('；'))[0].strip()
+            if not 6 <= len(text) <= 90 or not 2 <= len(word) <= 8:
+                continue
+            if text.startswith(('见', '同“', '亦作', '一作', '参见', '旧', '古代', '犹', '谓')):
+                continue
+            if text.count('“') != text.count('”') or text.count('（') != text.count('）'):
+                continue
+            if not re.search(r'[➊-➓①-⑳～ㄧ｜|◇]|隐语|詈词|节气之一|九大行星', text):
+                result[word] = text.replace(';', '，') + '。'
+    return result
+
+
+def english_definition(translation, glosses, traditional):
+    lines, notes = [], {}
+    for line in translation.replace(r'\r', '').split(r'\n'):
+        line = ' '.join(line.split())
+        if not HAN.search(line):
+            continue
+        part, _, text = line.partition(' ')
+        if part in PARTS:
+            line = PARTS[part] + '　' + traditional.convert(text.replace(', ', '、'))
+            # 逐個譯詞完全匹配。標明解釋的對象，避免當作整個英文詞的定義。
+            for term in re.split(r'[,，、;；]', text):
+                term = term.strip()
+                if term not in glosses and part in ('a.', 'adj.'):
+                    term = term.removesuffix('的')
+                if term in glosses and len(notes) < 3:
+                    notes[term] = glosses[term]
+                    break
+        elif lines and part.startswith('[') and (traditional.convert(text) in lines[0] or 'DOS' in text):
+            continue
+        else:
+            line = traditional.convert(line)
+        if line not in lines:
+            lines.append(line)
+    return '\n'.join(lines + [traditional.convert(f'【{term}】{text}') for term, text in notes.items()])
+
+
+def en_zh_rows():
+    from opencc import OpenCC
+    traditional = OpenCC('s2twp')
+    glosses = chinese_glosses()
+    with open(os.path.join(ROOT, 'tools', 'en-zh-usage.tsv'), encoding='utf-8') as source:
+        usage = {word: text.replace(r'\n', '\n') for word, text in csv.reader(source, delimiter='\t')}
+    entries, forms = {}, {}
+    with open(os.path.join(SRC, 'ecdict.csv'), encoding='utf-8', newline='') as source:
+        for row in csv.DictReader(source):
+            word = row['word'].strip().rstrip('.')
+            # 閱讀器只查選取的第一個單詞，排除整句與無法查到的長詞組。
+            if len(word) > 48 or not EN_WORD.fullmatch(word):
+                continue
+            key = word.lower()
+            if key in entries and row['word'].endswith('.'):
+                continue
+            definition = usage.pop(word, None) or english_definition(row['translation'], glosses, traditional)
+            if not definition:
+                continue
+            phonetic = row['phonetic'].strip().replace('ә', 'ə')
+            entries[key] = (word, phonetic, definition)
+            # 0 是 ECDICT 明示的原形，避免自行去掉字尾而把無關的字當成原形。
+            for field in row['exchange'].split('/'):
+                if field.startswith('0:') and field[2:].lower() != key:
+                    forms[key] = field[2:].lower()
+    for word, definition in usage.items():
+        entries[word.lower()] = (word, '', definition)
+    for key, (word, phonetic, definition) in entries.items():
+        base = entries.get(forms.get(key))
+        if base and base[2] != definition:
+            definition += f'\n原形　{base[0]}\n{base[2]}'
+        if phonetic:
+            definition = f'[{phonetic}]\n{definition}'
+        yield word, definition
+
+
+def build_en_zh():
+    write_tsv('en-zh.tsv', en_zh_rows(), multiline=True)
+    write_tsv('en-zh-extra.tsv', reverse_rows(os.path.join(SRC, 'cedict.txt'), False))
+
+
 def main():
     if not os.path.isdir(SRC):
         raise SystemExit(f"缺少 {SRC}")
+    if sys.argv[1:] not in ([], ["en-zh"]):
+        raise SystemExit("用法：python tools/build_dict_sources.py [en-zh]")
+    build_en_zh()
+    if sys.argv[1:] == ["en-zh"]:
+        return
     print("── 英英（WordNet）")
     write_tsv("en-en.tsv", wordnet_rows())
     print("── 汉语（新华字典）")
     write_tsv("zh-zh.tsv", zh_zh_rows())
-    print("── 英汉补充（CC-CEDICT 反查）")
-    write_tsv("en-zh-extra.tsv", reverse_rows(os.path.join(SRC, "cedict.txt"), False))
     print("── 法汉补充（CFDICT 反查）")
     write_tsv("fr-zh-extra.tsv", reverse_rows(os.path.join(SRC, "cfdict.u8"), True))
     print("── 繁→简单字映射")

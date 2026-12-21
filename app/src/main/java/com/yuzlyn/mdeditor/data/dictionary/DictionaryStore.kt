@@ -31,6 +31,7 @@ class DictionaryStore(context: Context) {
      */
     private companion object {
         const val BUILTIN_VERSION = 6
+        const val EN_ZH_VERSION = 7
         const val USER_PREFIX = "user-"
 
         /**
@@ -60,8 +61,8 @@ class DictionaryStore(context: Context) {
     /**
      * 清掉舊版展開檔。
      *
-     * 檔名帶 `BUILTIN_VERSION`，換版就換檔名；舊檔不會被任何程式碼引用，
-     * 但會一直佔著 `filesDir`——六本展開後是 80 幾 MB，放著不清比不展開還糟。
+     * 檔名帶詞庫版本號，換版就換檔名；舊檔不會被任何程式碼引用，
+     * 但仍會佔用 `filesDir` 的儲存空間。
      * 每次列詞庫時掃一次目錄，成本只是一次 listFiles。
      */
     private fun pruneBuiltinVersions() {
@@ -73,8 +74,11 @@ class DictionaryStore(context: Context) {
         stale.forEach { runCatching { it.delete() } }
     }
 
-    private fun builtinFile(kind: DictionaryKind): File =
-        File(root, "builtin-${kind.id}-v$BUILTIN_VERSION.bin")
+    private fun builtinFile(kind: DictionaryKind): File {
+        // 只更新英漢，其他五本仍可沿用已展開的副本。
+        val version = if (kind == DictionaryKind.EN_ZH) EN_ZH_VERSION else BUILTIN_VERSION
+        return File(root, "builtin-${kind.id}-v$version.bin")
+    }
 
     private fun fileOf(info: DictionaryInfo): File =
         if (info.builtin) builtinFile(info.kind) else File(root, "${info.id}.bin")
@@ -82,7 +86,7 @@ class DictionaryStore(context: Context) {
     /**
      * 列出目前可用的辭書：六部內建在前，匯入的依匯入時間反序在後。
      *
-     * 內建辭書**逐本**展開：六本詞庫包合計八十幾 MB，若為了列出清單就全部
+     * 內建辭書**逐本**展開：六本詞庫包合計超過 100 MB，若為了列出清單就全部
      * 複製到 `filesDir`，使用者一打開這一頁就少掉等量儲存空間。還沒展開的
      * 那幾本直接從 assets 讀 header，展開延後到真的查那個語言時（[ensureBuiltin]）。
      */

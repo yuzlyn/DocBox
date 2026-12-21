@@ -68,7 +68,14 @@ the APK. Users are responsible for the licenses of the fonts they import.
 
 | File | Source | License |
 |---|---|---|
-| `en-en.bin`, `en-zh.bin`, `fr-zh.bin`, `zh-en.bin`, `zh-fr.bin`, `zh-zh.bin` | WordNet 3.0; Xinhua Dictionary; Modern Chinese Dictionary | WordNet License; MIT |
+| `en-zh.bin` | [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a), [Modern Chinese Dictionary](https://github.com/mapull/chinese-dictionary/tree/e804ada333b68afddfdccbe8dcc938a72da157a7), [FreeDict+WikDict](https://download.freedict.org/dictionaries/eng-zho/2024.10.10/), [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) | MIT (ECDICT and Modern Chinese Dictionary), CC BY-SA 3.0 (FreeDict), CC BY-SA 4.0 (CC-CEDICT) |
+| `en-en.bin` | WordNet 3.0 | WordNet License |
+| `zh-zh.bin` | Xinhua Dictionary and Modern Chinese Dictionary | MIT |
+| `fr-zh.bin` | FreeDict+WikDict and CFDICT | CC BY-SA 3.0 |
+| `zh-en.bin` | CC-CEDICT | CC BY-SA 4.0 |
+| `zh-fr.bin` | CFDICT | CC BY-SA 3.0 |
+
+DocBox adapted ECDICT (© 2025 Linwei, `ECDICT-MIT.txt`) and Modern Chinese Dictionary (© 2021 码谱, `mapull-MIT.txt`) by selecting entries, expanding word forms and adding Chinese glosses. OpenCC converts these entries to Traditional Chinese at build time. DocBox also added usage examples. Supplemental entries come from FreeDict+WikDict (Karl Bartel and Wiktionary contributors, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) and a reverse index of CC-CEDICT (MDBG and community contributors, 2026-12-20). The combined English–Chinese data is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 - WordNet 3.0: Princeton University, WordNet License.
 - Xinhua Dictionary: `pwxcoo/chinese-xinhua`, MIT.
