@@ -14,6 +14,13 @@ import org.junit.Test
 class DictionaryLookupTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun lookupUsesTheSharedMediumStop() {
+        compose.setContent {
+            MDEditorTheme { DictionaryLookupSheet("回", "zh", onDismiss = {}, onOpenDictionaries = {}) }
+        }
+        compose.assertHalfSheetExpands(compose.onAllNodes(hasText("回"))[0])
+    }
+
     @Test fun englishSelectionShowsChineseSensesAndUsage() {
         compose.setContent {
             MDEditorTheme(AppSettings(language = AppLanguage.ZH_TW)) {

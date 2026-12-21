@@ -3,7 +3,7 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.6.6-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et Linux. Vos fichiers restent sur votre appareil. Écrivez à l’horizontale ou à la verticale, prévisualisez le texte et exportez vos notes.
@@ -14,19 +14,19 @@ DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et 
 
 | Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 8.0 ou version ultérieure | [DocBox 2.4.6 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-2.4.6.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.5 ou depuis une version de test de DocBox 2.4.6. Conservez l’application déjà installée. |
-| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
+| Android 8.0 ou version ultérieure | [DocBox 2.4.7 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-2.4.7.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.6 ou depuis une version de test de DocBox 2.4.7. Conservez l’application déjà installée. |
+| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
 
-[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.6) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/SHA256SUMS.txt)
+[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.7) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/SHA256SUMS.txt)
 
-La version Android 2.4.6 (code 251) utilise le même certificat de débogage que la version 2.4.5. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
+La version Android 2.4.7 (code 254) utilise le même certificat de débogage que la version 2.4.6. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
 
-## Nouveautés de la version 2.4.6 (Android)
+## Nouveautés de la version 2.4.7 (Android)
 
-- **Dictionnaire anglais–chinois hors ligne.** Le dictionnaire passe de 33 023 à 405 538 entrées. Cherchez `bank` pour lire les explications en chinois et les exemples bilingues qui distinguent 銀行 (banque) de 河岸 (rive). Certaines entrées indiquent aussi la forme de base, par exemple `run` pour `ran`.
-- **Réglages propres à chaque livre.** Les modes horizontal et vertical mémorisent séparément la police, la taille du texte, l’interligne, les marges, le thème et le mode de défilement. Les réglages des autres livres restent inchangés.
-- **Retour à la bibliothèque.** À la fermeture du livre, vous retrouvez votre position dans la liste ou la grille de couvertures.
+- **Sélection en écriture verticale.** Un appui long sur la moitié inférieure d’un caractère sélectionne le mot sous le doigt, même si la page mélange plusieurs tailles de texte. Ajustez le surlignage avec les poignées, puis touchez **Rechercher** pour consulter le dictionnaire.
+- **Volets en bas de l’écran.** Une fois le clavier fermé, les volets de tri des livres et des notes, de mise en page et du dictionnaire restent près du bord inférieur. Le menu de sélection apparaît à côté du texte surligné.
+- **Notes lignées.** Dans une note en écriture horizontale, passez de **Aucun** à **Lignes**. Les lignes réapparaissent aussitôt, sans avoir à saisir de texte.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Recherche en ligne et bouton Page suivante sur Android">
@@ -86,9 +86,12 @@ Choisissez un dossier de notes avec le sélecteur du système. Room conserve les
 
 - **Sources en ligne.** Aucune source n’est préinstallée. Dans **Bibliothèque → ＋ → Ajouter une source**, collez une adresse HTTPS d’abonnement, un catalogue OPDS ou du JSON, ou importez un fichier JSON. Confirmez pour ajouter toutes les entrées compatibles. Dans **Paramètres → Bibliothèque → Gérer les sources**, activez la recherche prioritaire pour inclure une source parmi les 32 sélectionnées par défaut. Vous pouvez rechercher des livres, lire en ligne et télécharger des livres entiers, des volumes, des chapitres ou des bandes dessinées. Consultez le [guide et les exemples](docs/sources/README.md). Dans **Gérer les sources**, choisissez une source, touchez **Connexion**, vérifiez l’adresse, puis touchez **Vérifier dans le navigateur**. **Rechercher dans le navigateur** reprend votre recherche. **Ouvrir l’accueil** ouvre le site sans transmettre les mots-clés. Les connexions au navigateur et à DocBox sont indépendantes.
 - La bibliothèque affiche les livres EPUB, MOBI et FB2 et mémorise la progression pour chacun.
+- **Retour à la bibliothèque.** À la fermeture du livre, vous retrouvez votre position dans la liste ou la grille de couvertures.
 - La liseuse propose une lecture horizontale ou verticale, par pages ou par défilement. Réglez la taille du texte, l’interligne, les marges et la teinte du papier issue de Monet.
 - Les polices et les fonds importés sont aussi disponibles dans la liseuse.
+- **Réglages propres à chaque livre.** Les modes horizontal et vertical mémorisent séparément la police, la taille du texte, l’interligne, les marges, le thème et le mode de défilement. Les réglages des autres livres restent inchangés.
 - **Recherche hors ligne.** Faites un appui long sur un mot anglais, touchez **Rechercher**, puis choisissez **ANG–CHI**. La première recherche charge le nouveau dictionnaire et conserve vos dictionnaires importés. Certaines entrées proposent des explications en chinois ou des exemples.
+- **Dictionnaire anglais–chinois hors ligne.** Le dictionnaire intégré compte 405 538 entrées. Cherchez `bank` pour lire les explications en chinois et les exemples bilingues qui distinguent 銀行 (banque) de 河岸 (rive). Certaines entrées indiquent aussi la forme de base, par exemple `run` pour `ran`.
 - **Appui prolongé.** Maintenez le doigt sur un livre pour sélectionner un ou plusieurs titres. La barre supérieure affiche leur nombre et les actions de partage et de suppression. Le partage envoie les fichiers originaux sans les convertir ni créer de copie temporaire. La sélection préalable à la suppression conserve la hauteur des cartes.
 - **Présentation.** Alternez entre grille et liste. Si vous masquez les couvertures, DocBox garde leur style pour le prochain affichage.
 
@@ -137,7 +140,7 @@ La compilation `./gradlew assembleRelease` utilise le magasin de clés de débog
 | Catégorie | Technologie |
 |---|---|
 | Langage | [Kotlin](https://kotlinlang.org) 2.2.10 |
-| Interface | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Mochi Compose](https://github.com/feice11/mochi-compose) 0.5.0 |
+| Interface | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Mochi Compose](https://github.com/feice11/mochi-compose) 0.6.6 |
 | Navigation | MochiNavigator + MochiNavHost |
 | Architecture | MVVM, `ViewModel` + `StateFlow` |
 | Rendu Markdown | [markdown-it](https://github.com/markdown-it/markdown-it) 14 + [highlight.js](https://highlightjs.org) + [MathJax](https://www.mathjax.org), intégrés au moteur de prévisualisation WebView |

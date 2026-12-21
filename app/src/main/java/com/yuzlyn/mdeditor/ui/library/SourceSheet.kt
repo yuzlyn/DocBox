@@ -47,6 +47,7 @@ import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.topBarOffset
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
+import com.yuzlyn.mdeditor.ui.theme.AppSheet
 import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import kotlinx.coroutines.CancellationException
@@ -94,9 +95,7 @@ internal fun AppStrings.explain(error: SourceError, signingIn: Boolean = false) 
 internal fun SourcePanel(title: String, message: String?, busy: Boolean, onDismiss: () -> Unit,
                          initial: MochiSheetDetent = MochiSheetDetent.Medium,
                          content: LazyListScope.(() -> Unit) -> Unit) {
-    val state = rememberMochiSheetState(initial = initial)
-    LaunchedEffect(state) { state.show() }
-    MochiSheet(state = state, onDismiss = onDismiss, hideNavigationBar = false) {
+    AppSheet(initial = initial, onDismiss = onDismiss) { state ->
         SourcePanelBody(title, message, busy) { content { state.hide() } }
     }
 }
@@ -582,9 +581,7 @@ private data class SourcePage(
 
 @Composable
 private fun SourceManagerPanel(page: SourcePage, onDismiss: () -> Unit, onBackFromSite: () -> Unit) {
-    val state = rememberMochiSheetState(initial = MochiSheetDetent.Large)
-    LaunchedEffect(state) { state.show() }
-    MochiSheet(state = state, onDismiss = onDismiss, hideNavigationBar = false) {
+    AppSheet(initial = MochiSheetDetent.Large, onDismiss = onDismiss) {
         BackHandler(enabled = page.step == SourceStep.EditSite || page.step == SourceStep.SetupSite, onBack = onBackFromSite)
         SourcePages(page, inSheet = true) { shown, active ->
             SourcePanelBody(shown.title, shown.message, shown.loading,

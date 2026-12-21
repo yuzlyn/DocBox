@@ -15,6 +15,7 @@ public final class DocBoxIssueRegistry extends IssueRegistry {
 
     @Override public List<Issue> getIssues() {
         return List.of(ReaderDetector.REORDER, ReaderDetector.SCROLL, ReaderDetector.OCCLUDER, ReaderDetector.GLOBAL,
-                ReaderDetector.DIRECTION, ReaderDetector.LAYOUT, TopBarScrollDetector.ISSUE);
+                ReaderDetector.DIRECTION, ReaderDetector.LAYOUT, TopBarScrollDetector.ISSUE,
+                InteractionDetector.SHEET, InteractionDetector.ANCHOR, InteractionDetector.RANGE, InteractionDetector.GUIDE);
     }
 }

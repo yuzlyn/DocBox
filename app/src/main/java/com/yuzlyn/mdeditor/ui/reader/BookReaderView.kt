@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.yuzlyn.mdeditor.ui.component.SelectionLoupe
 import com.yuzlyn.mdeditor.ui.component.selectionLoupe
 import androidx.compose.runtime.setValue
@@ -81,7 +82,7 @@ fun BookReaderView(
     onLocation: (chapter: Int, fraction: Float) -> Unit,
     onCenterTap: () -> Unit,
     onLoaded: () -> Unit,
-    /** 長按選取回報；`null` 代表選取被收掉。矩形是 WebView 的 CSS px（等於 dp）。 */
+    /** 長按選取回報；`null` 代表選取被收掉。矩形是 相對 WebView 的實體像素。 */
     onSelection: (ReaderSelection?) -> Unit = {},
     /** 長按成立的那一瞬間：只給觸覺回饋，選單要等手指放開才出現。 */
     onSelectionStart: () -> Unit = {},
@@ -455,14 +456,12 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
     /**
      * 長按選取的結果。
      *
-     * 空字串＝選取被收掉（換章、點空白處、換字級重排）。矩形是 CSS px，
-     * 這個 WebView 沒有額外縮放，所以 1 CSS px 就等於 1dp；呼叫端只負責
-     * 加上 WebView 在畫面上的原點。
+     * 空字串＝選取被收掉（換章、點空白處、換字級重排）。矩形已換成 WebView 內的實體像素。
      */
     @JavascriptInterface
     fun onSelection(text: String?, left: Float, top: Float, right: Float, bottom: Float) {
         val selected = text?.takeIf { it.isNotBlank() }
-        val value = selected?.let { ReaderSelection(it, left, top, right, bottom) }
+        val value = selected?.let { ReaderSelection(it, Rect(left, top, right, bottom)) }
         main.post { hooks.value.onSelection(value) }
     }
 
@@ -632,19 +631,8 @@ internal class ResourceCache(private val book: Book) {
     }
 }
 
-/**
- * 閱讀器的一次長按選取。
- *
- * 座標單位是 CSS px。這個 WebView 的 viewport 是 `width=device-width`、
- * 沒有額外縮放，所以 1 CSS px 等於 1dp；Compose 那邊換算時不必再乘係數。
- */
-data class ReaderSelection(
-    val text: String,
-    val left: Float,
-    val top: Float,
-    val right: Float,
-    val bottom: Float
-)
+/** bounds 是選取文字在 WebView 可見範圍內的外框，單位為實體像素。 */
+data class ReaderSelection(val text: String, val bounds: Rect)
 
 /**
  * 把「收掉選取／全選／讀取全文」三個動作接到目前的 WebView 上。

@@ -51,7 +51,7 @@ import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSheet
+import com.yuzlyn.mdeditor.ui.theme.AppSheet
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.Text
@@ -61,7 +61,6 @@ import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -80,12 +79,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.IntSize
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -227,18 +225,14 @@ fun ReaderScreen(
     var selection by remember { mutableStateOf<ReaderSelection?>(null) }
     val selectionController = remember { ReaderSelectionController() }
     var lookupText by remember { mutableStateOf<String?>(null) }
-    // WebView 在根容器裡的位置與大小：選單要貼著選取，不能假設書頁從 (0,0) 開始
+    // WebView 在視窗裡的位置：選單要貼著選取，不能假設書頁從 (0,0) 開始
     // （寬螢幕會限寬 840dp 並置中，左右兩側是底色）。
     var webOrigin by remember { mutableStateOf(Offset.Zero) }
-    var webSize by remember { mutableStateOf(IntSize.Zero) }
     val haptic = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val toast = rememberMochiToastState()
     MochiToastHost(state = toast)
     val uiScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    // 選單的 y 上限要扣掉狀態列；WebView 自己已經吃了 statusBars，這裡取的是同一份值。
-    val statusTopPx = WindowInsets.statusBars.getTop(density)
 
     val theme = settings.theme
     val mode = settings.mode
@@ -425,8 +419,7 @@ fun ReaderScreen(
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                     .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.appNavigationBars))
                     .onGloballyPositioned { coordinates ->
-                        webOrigin = coordinates.positionInRoot()
-                        webSize = coordinates.size
+                        webOrigin = coordinates.positionInWindow()
                     }
             )
         }
@@ -513,7 +506,7 @@ fun ReaderScreen(
         }
 
         // 選取選單：只畫在書頁之上，不佔版面。任何面板打開時先收起來，
-        // 否則它會浮在 ModalBottomSheet 底下、看起來像卡住的殘影。
+        // 否則它會浮在 AppSheet 底下、看起來像卡住的殘影。
         val picked = selection
         if (picked != null &&
             lookupText == null && !showToc && !showThemes && !showLayout && !showFonts
@@ -521,8 +514,7 @@ fun ReaderScreen(
             ReaderSelectionMenu(
                 selection = picked,
                 origin = webOrigin,
-                viewport = webSize,
-                statusBarTop = statusTopPx,
+                onClear = { selectionController.clear() },
                 onCopy = {
                     // 選取文字可能超過腳本回報的 4000 字上限；複製要拿完整的那一份。
                     selectionController.readText { full ->
@@ -558,10 +550,7 @@ fun ReaderScreen(
     }
 
     if (showToc && current != null) {
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        val tocSheetState = rememberMochiSheetState()
-        LaunchedEffect(Unit) { tocSheetState.show() }
-        MochiSheet(onDismiss = { showToc = false }, state = tocSheetState, hideNavigationBar = false) {
+        AppSheet(onDismiss = { showToc = false }) { tocSheetState ->
             // 面板本體走 AppSheetBody：它保證第一列退到面板上方 48dp 圓角內側。
             // 目錄本身是 LazyColumn，所以 scroll = false，避免與 verticalScroll 疊加。
             // 標題由 ReaderToc 自己畫（它會把「目錄」與「沒有目錄」用同一行交代），
@@ -589,10 +578,7 @@ fun ReaderScreen(
     }
 
     if (showThemes) {
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        val themesSheetState = rememberMochiSheetState()
-        LaunchedEffect(Unit) { themesSheetState.show() }
-        MochiSheet(onDismiss = { showThemes = false }, state = themesSheetState, hideNavigationBar = false) {
+        AppSheet(onDismiss = { showThemes = false }) { themesSheetState ->
             // 標題由 ReaderThemePicker 自己畫，AppSheetBody 傳 null 避免重複。
             AppSheetBody(title = null) {
                 ReaderThemePicker(
@@ -610,10 +596,7 @@ fun ReaderScreen(
     }
 
     if (showFonts) {
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        val fontsSheetState = rememberMochiSheetState()
-        LaunchedEffect(Unit) { fontsSheetState.show() }
-        MochiSheet(onDismiss = { showFonts = false }, state = fontsSheetState, hideNavigationBar = false) {
+        AppSheet(onDismiss = { showFonts = false }) { fontsSheetState ->
             // 標題與 `AppSheetBody` 都由 ReaderFontSheet 自己包（見該函式）。
             // 呼叫點**不要**再套一層 AppSheetBody：那是兩份 48dp 頂部內距，
             // 標題會被推到面板一半的位置。
@@ -633,10 +616,7 @@ fun ReaderScreen(
     }
 
     if (showLayout) {
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        val layoutSheetState = rememberMochiSheetState()
-        LaunchedEffect(Unit) { layoutSheetState.show() }
-        MochiSheet(onDismiss = { showLayout = false }, state = layoutSheetState, hideNavigationBar = false) {
+        AppSheet(onDismiss = { showLayout = false }) {
             // 標題與 `AppSheetBody` 都由 ReaderLayoutSheet 自己包（見該函式）。
             ReaderLayoutSheet(
                 strings = strings,
@@ -915,18 +895,13 @@ private fun ReaderBottomBar(
     }
 
     if (moreSheet != null) {
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        val moreSheetState = rememberMochiSheetState()
-        LaunchedEffect(Unit) { moreSheetState.show() }
         var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-        MochiSheet(
-            state = moreSheetState,
-            hideNavigationBar = false,
+        AppSheet(
             onDismiss = {
                 moreSheet = null
                 pendingAction?.invoke()
             }
-        ) {
+        ) { moreSheetState ->
             ReaderMoreSheet(
                 strings = strings,
                 slots = moreSheet.orEmpty(),

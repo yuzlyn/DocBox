@@ -3,7 +3,7 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.6.6-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的本地 Markdown 笔记本和电子书阅读器。支持横排、直排、Markdown 预览和本地文件导出。
@@ -14,19 +14,19 @@ DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.6 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-2.4.6.apk) | 打开 APK，按提示选择「更新」。从 2.4.5 或 2.4.6 测试版升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.7 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-2.4.7.apk) | 打开 APK，按提示选择「更新」。从 2.4.6 或 2.4.7 测试版升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.6) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/SHA256SUMS.txt)
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.7) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/SHA256SUMS.txt)
 
-Android 版本代码为 251，沿用 2.4.5 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 254，沿用 2.4.6 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
 
-## 2.4.6 更新内容 (Android)
+## 2.4.7 更新内容 (Android)
 
-- **离线英汉词典。** 词条从 33,023 条增至 405,538 条。查 `bank` 可以看到“银行”和“河岸”的中文解释与双语例句。部分词条还会列出原形，例如 `ran` 对应 `run`。
-- **每本书的排版设置。** 横排和竖排分别记住字体、字号、行距、页边距、配色和翻页方式。调整一本书不会影响其他书。
-- **返回书库。** 从阅读器回到列表或封面视图时，书库会保留原来的滚动位置。
+- **竖排选词。** 同一页有大小不同的字时，长按会根据实际字形位置选词。按住字的下半部分也能选到指尖下的词。拖动手柄调整高亮范围，再点「查词」即可查询选中的文字。
+- **底部面板。** 收起键盘后，书库排序、笔记排序、阅读排版和查词面板都会靠近屏幕底部。选词菜单显示在高亮文字旁。
+- **笔记分隔线。** 编辑横排笔记时，从「无」切回「分隔线」就能立即看到横线，无需再输入文字。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
@@ -86,9 +86,12 @@ tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
 
 - DocBox 不内置书源。在「书库 → ＋ → 新增书源」粘贴 HTTPS 订阅地址、OPDS 目录地址或 JSON，也可以从文件导入。提交后自动导入所有可识别的书源，可在「设置 → 书库 → 管理书源」中管理。开启「优先搜索」后，默认选择的最多 32 个已启用书源会优先包含该来源。支持多源搜索、在线阅读、整本或分册下载，以及章节和漫画离线阅读。参见[书源说明与示例](docs/sources/README.md)。在「管理书源 → 选择书源 → 登录」核对站点，再点「浏览器验证」。搜索结果中的「在浏览器搜索」会带入关键词，「打开首页」只会打开网站首页。浏览器与 DocBox 分别登录。
 - EPUB、MOBI、FB2 放在首页书架上，阅读进度按书记住。
+- **返回书库。** 从阅读器回到列表或封面视图时，书库会保留原来的滚动位置。
 - 内置阅读器支持横排／竖排、翻页或滚动，字号、行距、留白都可调，纸色跟着 Monet 走。
 - 导入的字体和笔记背景在阅读器里同样可用。
+- **每本书的排版设置。** 横排和竖排分别记住字体、字号、行距、页边距、配色和翻页方式。调整一本书不会影响其他书。
 - **离线查词。** 长按选中英文单词，点「查词」并切换到「英汉」。首次查询时会自动加载新版词库，保留自行导入的词典。部分词条附有中文解释或例句。
+- **离线英汉词典。** 内置 405,538 个词条。查 `bank` 可以看到“银行”和“河岸”的中文解释与双语例句。部分词条还会列出原形，例如 `ran` 对应 `run`。
 - **长按多选。** 按住一本书进入选择，顶栏变成「已选 N 项」，可分享或删除。分享直接送原档，不转档、不留暂存副本，一次可以送多本。删除一律走多选，所以按下卡片时高度不会跳。
 - 书库支持瀑布流与列表两种排版。隐藏封面后，重新开启会恢复上次选择的封面样式。
 
@@ -137,7 +140,7 @@ cd DocBox
 | 分类 | 使用 |
 |---|---|
 | 语言 | [Kotlin](https://kotlinlang.org) 2.2.10 |
-| 界面 | [Jetpack Compose](https://developer.android.com/develop/ui/compose)（BOM 2026.02.01）+ [Mochi Compose](https://github.com/feice11/mochi-compose) 0.5.0 |
+| 界面 | [Jetpack Compose](https://developer.android.com/develop/ui/compose)（BOM 2026.02.01）+ [Mochi Compose](https://github.com/feice11/mochi-compose) 0.6.6 |
 | 导航 | MochiNavigator + MochiNavHost |
 | 架构 | MVVM，`ViewModel` + `StateFlow` |
 | Markdown 渲染 | [markdown-it](https://github.com/markdown-it/markdown-it) 14 + [highlight.js](https://highlightjs.org) + [MathJax](https://www.mathjax.org)，打包进 WebView 预览引擎 |

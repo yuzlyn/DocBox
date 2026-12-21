@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetDetent
+import ui.feice.mochi.basic.MochiSheetState
+import ui.feice.mochi.basic.rememberMochiSheetState
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -89,6 +94,20 @@ internal fun AppAlertDialog(
     }
 }
 
+/** 一般面板進入組合即開啟。編輯器需反轉收合動畫，由呼叫端控制自己的 state。 */
+@Composable
+internal fun AppSheet(
+    onDismiss: () -> Unit,
+    initial: MochiSheetDetent = MochiSheetDetent.Medium,
+    controlledState: MochiSheetState? = null,
+    content: @Composable ColumnScope.(MochiSheetState) -> Unit
+) {
+    val state = controlledState ?: rememberMochiSheetState(initial = initial)
+    if (controlledState == null) LaunchedEffect(state) { state.show() }
+    // 鍵盤升降與停靠位置由 Mochi 統一處理，內容只需避開導覽列。
+    MochiSheet(state = state, hideNavigationBar = false, onDismiss = onDismiss) { content(state) }
+}
+
 /**
  * `MochiSheet` 的面板本體：標題 + 內容，**自動避讓面板上方的圓角與抓握條**。
  *
@@ -105,7 +124,7 @@ internal fun AppAlertDialog(
  *
  * 用法：
  * ```
- * MochiSheet(state = state, onDismiss = …) {
+ * AppSheet(onDismiss = …) {
  *     AppSheetBody(title = strings.sortTitle) {
  *         // 內容：不要再自己 navigationBarsPadding（此處統一補足）、
  *         // 也不要再套 verticalScroll（這個函式已經套了）

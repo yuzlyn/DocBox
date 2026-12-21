@@ -24,11 +24,10 @@ import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSheet
+import com.yuzlyn.mdeditor.ui.theme.AppSheet
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.rememberMochiSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,15 +85,10 @@ fun DictionaryLookupSheet(
         loading = false
     }
 
-    // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須顯式 show()。
-    val lookupSheetState = rememberMochiSheetState()
-    LaunchedEffect(Unit) { lookupSheetState.show() }
     var openManager by remember { mutableStateOf(false) }
-    MochiSheet(
-        state = lookupSheetState,
-        hideNavigationBar = false,
+    AppSheet(
         onDismiss = { if (openManager) onOpenDictionaries() else onDismiss() }
-    ) {
+    ) { lookupSheetState ->
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().appNavigationBarsPadding()) {
             // 留給結果清單的高度＝面板高度扣掉標題、六個分頁與底部「詞庫管理」。
             // 橫向或 200% 字級時視窗只有 360dp 高，寫死 460dp 會把底部按鈕推出畫面。

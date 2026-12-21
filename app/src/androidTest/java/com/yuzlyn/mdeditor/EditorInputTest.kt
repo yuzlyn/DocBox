@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import com.yuzlyn.mdeditor.data.settings.AppSettings
+import com.yuzlyn.mdeditor.data.settings.WritingGuide
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences
 import com.yuzlyn.mdeditor.data.settings.CaretSettings
 import com.yuzlyn.mdeditor.data.settings.CaretShape
@@ -184,6 +185,40 @@ class EditorInputTest {
         compose.waitForIdle()
         assertTrue("$initial -> $dragged", dragged < initial)
         assertEquals(initial.value, card.getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    @Test fun ruledLinesReturnWithoutTyping() {
+        val preferences = AppSettingsPreferences(ApplicationProvider.getApplicationContext())
+        val original = runBlocking { preferences.settings.first() }
+        val model = FileViewModel(ApplicationProvider.getApplicationContext())
+        fun setGuide(guide: WritingGuide) {
+            runBlocking { preferences.update { it.copy(writingGuide = guide.id, verticalLayout = false) } }
+            compose.waitUntil(5000) { model.appSettings.value.writingGuide == guide.id }
+            compose.waitForIdle()
+        }
+        try {
+            compose.setContent { MDEditorTheme { EditorScreen("guide-test", model, {}, false, {}) } }
+            setGuide(WritingGuide.NONE)
+            val body = compose.onAllNodes(hasSetTextAction()).onLast()
+            body.performTextInput("甲\n乙\n丙")
+            // The right side contains no text or caret. Only the lines should change there.
+            fun linePixels(): Int {
+                val image = body.captureToImage().toPixelMap()
+                val x = image.width * 3 / 4
+                val background = image[x, 0]
+                // Keyboard animation may resize the field. Compare ink, not the height of blank paper.
+                return (0 until image.height).count { y -> image[x, y] != background }
+            }
+            assertEquals(0, linePixels())
+            repeat(3) {
+                setGuide(WritingGuide.RULED)
+                assertTrue("Missing lines after toggle $it", linePixels() >= 2)
+                setGuide(WritingGuide.NONE)
+                assertEquals(0, linePixels())
+            }
+        } finally {
+            runBlocking { preferences.update { it.copy(writingGuide = original.writingGuide, verticalLayout = original.verticalLayout) } }
+        }
     }
 
     @OptIn(ExperimentalLayoutApi::class)

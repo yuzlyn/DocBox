@@ -30,7 +30,7 @@ relicense them.
 | AndroidX Room | 2.8.5 | Apache-2.0 |
 | AndroidX DataStore | 1.1.7 | Apache-2.0 |
 | Jetpack Compose BOM | 2026.02.01 | Apache-2.0 |
-| [Mochi Compose and Mochi Icons](https://github.com/feice11/mochi-compose) | 0.5.0 | Apache-2.0 |
+| [Mochi Compose and Mochi Icons](https://github.com/feice11/mochi-compose) | 0.6.6 | Apache-2.0 |
 | [Ionicons](https://github.com/ionic-team/ionicons) | Bundled with Mochi Icons | MIT |
 | Kotlin | 2.2.10 | Apache-2.0 |
 | kotlinx.coroutines | 1.10.2 | Apache-2.0 |

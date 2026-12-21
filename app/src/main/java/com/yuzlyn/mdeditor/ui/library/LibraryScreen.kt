@@ -52,8 +52,7 @@ import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.rememberMochiSheetState
+import com.yuzlyn.mdeditor.ui.theme.AppSheet
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.list.MochiListRow
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
@@ -374,12 +373,7 @@ internal fun LibraryScreen(
     }
 
     if (showSortSheet) {
-        // Mochi 的 MochiSheet 需要一個 state（M3 的 ModalBottomSheetState 對應）。
-        // 開關仍由 showSortSheet 決定：關閉時整棵樹不組合，state 自動失效。
-        val sortSheetState = rememberMochiSheetState()
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        LaunchedEffect(Unit) { sortSheetState.show() }
-        MochiSheet(state = sortSheetState, onDismiss = { showSortSheet = false }, hideNavigationBar = false) {
+        AppSheet(onDismiss = { showSortSheet = false }) { sortSheetState ->
             // 面板本體走 AppSheetBody：避開面板上方 48dp 圓角與抓握條。
             AppSheetBody(title = strings.sortTitle) {
                 listOf(
@@ -403,10 +397,7 @@ internal fun LibraryScreen(
 
     // 資料夾管理：頂欄下面不再有篩選列，登記過哪些資料夾只有這裡看得到。
     if (showFolderPanel) {
-        val folderSheetState = rememberMochiSheetState()
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        LaunchedEffect(Unit) { folderSheetState.show() }
-        MochiSheet(state = folderSheetState, onDismiss = onDismissFolderPanel, hideNavigationBar = false) {
+        AppSheet(onDismiss = onDismissFolderPanel) { folderSheetState ->
             // 資料夾可能很多；AppSheetBody 內建 verticalScroll，短橫屏或大字級也捲得到
             // 新增與移除操作。
             AppSheetBody(title = strings.libraryManageFolders) {

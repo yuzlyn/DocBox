@@ -47,11 +47,15 @@ private const val DARK_SURFACE_LUMINANCE = 0.5f
 internal fun MochiColorScheme.liftDarkSurfaces(): MochiColorScheme {
     // 亮色方案直接返回同一個實例：呼叫端就算誤用也改不到亮色。
     if (surface.luminance() >= DARK_SURFACE_LUMINANCE) return this
+    // Mochi 0.6 的深色容器使用 MD3 階梯，surfaceVariant 仍取 SPEC_2025。
+    // 保留該角色的色相，亮度至少在最高容器與亮面之間。
+    val variantFloor = (Hct.fromInt(surfaceContainerHighest.toArgb()).tone +
+        Hct.fromInt(surfaceBright.toArgb()).tone) / 2 + DARK_CONTAINER_LIFT
     return copy(
         surface = surface.liftTone(DARK_BACKGROUND_LIFT),
         surfaceDim = surfaceDim.liftTone(DARK_BACKGROUND_LIFT),
         surfaceBright = surfaceBright.liftTone(DARK_CONTAINER_LIFT),
-        surfaceVariant = surfaceVariant.liftTone(DARK_CONTAINER_LIFT),
+        surfaceVariant = surfaceVariant.liftTone(DARK_CONTAINER_LIFT, minimum = variantFloor),
         surfaceContainerLowest = surfaceContainerLowest.liftTone(DARK_BACKGROUND_LIFT),
         surfaceContainerLow = surfaceContainerLow.liftTone(DARK_CONTAINER_LIFT),
         surfaceContainer = surfaceContainer.liftTone(DARK_CONTAINER_LIFT),
@@ -66,8 +70,8 @@ internal fun MochiColorScheme.liftDarkSurfaces(): MochiColorScheme {
  * 色相與彩度沿用該色自己的（也就是沿用莫奈／種子色派生的結果），
  * 只改明度這一維；夾在 0..100 之間，避免極端種子色把 tone 推出有效範圍。
  */
-private fun Color.liftTone(delta: Double): Color {
+private fun Color.liftTone(delta: Double, minimum: Double = 0.0): Color {
     val hct = Hct.fromInt(toArgb())
-    val tone = (hct.tone + delta).coerceIn(0.0, 100.0)
+    val tone = maxOf(hct.tone + delta, minimum).coerceAtMost(100.0)
     return Color(Hct.from(hct.hue, hct.chroma, tone).toInt())
 }

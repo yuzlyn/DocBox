@@ -73,7 +73,7 @@ fun readingPalettes(
             // 閱讀主題的底紙也走 Mochi 的調色盤：換庫之後全 App 只有一套派生邏輯，
             // 不會出現「App 是 Mochi 的色階、閱讀器還是舊 materialkolor 的色階」。
             val derived = if (theme.prefersDark) {
-                darkColorScheme(keyColor = seed, style = theme.paletteStyle)
+                darkColorScheme(keyColor = seed, style = theme.paletteStyle, pureBlackDark = theme == ReadingTheme.INK)
             } else {
                 lightColorScheme(keyColor = seed, style = theme.paletteStyle)
             }

@@ -3,7 +3,7 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.6.6-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 DocBox is a local Markdown notebook and ebook reader for Android, Windows, ChromeOS and Linux. Write horizontally or vertically, preview Markdown and export notes to local files.
@@ -14,19 +14,19 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.6 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-2.4.6.apk) | Open the APK and choose **Update** to upgrade from 2.4.5 or any 2.4.6 test build. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.7 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-2.4.7.apk) | Open the APK and choose **Update** to upgrade from 2.4.6 or any 2.4.7 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.6) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.6/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.7) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/SHA256SUMS.txt)
 
-Android build 251 uses the same project debug certificate as 2.4.5. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 254 uses the same project debug certificate as 2.4.6. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.6 (Android)
+## What’s new in 2.4.7 (Android)
 
-- **Offline English–Chinese dictionary.** The dictionary grew from 33,023 to 405,538 entries. Look up `bank` to see Chinese explanations and bilingual examples for both 銀行 (a financial institution) and 河岸 (a riverbank). Some entries also show the base form, such as `run` for `ran`.
-- **Reading preferences for each book.** Horizontal and vertical layouts remember their own font, text size, line spacing, margins, theme and page turning mode. Changing one book leaves the others untouched.
-- **Back to the library.** Both list and cover views keep your scroll position when you return from the reader.
+- **Vertical text selection.** Long-pressing the lower half of a character now selects the word under your finger, even on pages with mixed font sizes. Drag the handles to adjust the highlight, then tap **Look up** to search the selected text.
+- **Bottom sheets.** Library and note sorting, reading layout and dictionary results sit close to the bottom of the screen after the keyboard closes. The selection menu stays beside the highlighted text.
+- **Ruled notes.** When editing a horizontal note, switch from **None** back to **Ruled lines** to see the lines immediately, without typing another character.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -86,9 +86,12 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 
 - **Online sources.** No sources are bundled. In **Library → + → Add source**, paste an HTTPS subscription URL, an OPDS catalog URL or JSON, or import a JSON file. Submit once to import all supported entries. Manage them in **Settings → Library → Manage sources**. Turn on **Search first** to reserve a place in the default selection of up to 32 enabled sources. Search selected sources, read online and download ebooks, individual volumes, chapters or comics. See the [source guide and examples](docs/sources/README.md). Under **Manage sources**, select a source, tap **Sign in**, check the site address and tap **Verify in browser**. **Search in browser** carries over your search term. **Open homepage** opens the site without it. The browser and DocBox have separate sign-ins.
 - EPUB, MOBI and FB2 books on a home shelf, with reading progress kept per book.
+- **Back to the library.** Both list and cover views keep your scroll position when you return from the reader.
 - Native reader with horizontal or vertical layout, paged or scrolled, adjustable font size, line height and margins, and a Monet-derived paper tint.
 - Imported fonts and note backgrounds apply to the reader as well.
+- **Reading preferences for each book.** Horizontal and vertical layouts remember their own font, text size, line spacing, margins, theme and page turning mode. Changing one book leaves the others untouched.
 - **Offline lookup.** Long-press an English word, tap **Look up** and select **EN–ZH**. The first lookup loads the updated dictionary automatically and keeps your imported dictionaries. Some entries include Chinese explanations or example sentences.
+- **Offline English–Chinese dictionary.** The built-in dictionary contains 405,538 entries. Look up `bank` to see Chinese explanations and bilingual examples for both 銀行 (a financial institution) and 河岸 (a riverbank). Some entries also show the base form, such as `run` for `ran`.
 - **Long-press to select.** Hold a book to enter selection; the top bar becomes a count with share and delete. Sharing sends the original file itself — no re-encoding and no temporary copy — and works for several books at once. Deleting always goes through selection, so cards keep the same height when you press them.
 - **Bookshelf layouts.** Switch between a grid and a list. Hiding covers preserves your chosen cover style for the next time you show them.
 
@@ -137,7 +140,7 @@ A release build (`./gradlew assembleRelease`) is signed with the debug keystore 
 | Category | Technology |
 |---|---|
 | Language | [Kotlin](https://kotlinlang.org) 2.2.10 |
-| UI | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Mochi Compose](https://github.com/feice11/mochi-compose) 0.5.0 |
+| UI | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Mochi Compose](https://github.com/feice11/mochi-compose) 0.6.6 |
 | Navigation | MochiNavigator + MochiNavHost |
 | Architecture | MVVM, `ViewModel` + `StateFlow` |
 | Markdown rendering | [markdown-it](https://github.com/markdown-it/markdown-it) 14 + [highlight.js](https://highlightjs.org) + [MathJax](https://www.mathjax.org), bundled into a WebView preview engine |

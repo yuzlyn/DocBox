@@ -61,8 +61,7 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.list.MochiLazyItemDefaults
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.rememberMochiSheetState
+import com.yuzlyn.mdeditor.ui.theme.AppSheet
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.list.MochiListRow
@@ -312,12 +311,7 @@ fun MainScreen(
     )
 
     if (showSortSheet) {
-        // Mochi 的 `MochiSheet` 需要一個 `MochiSheetState`（M3 的 `ModalBottomSheet`
-        // 會自己建一個）。狀態用 remember 留在組合裡，`onDismiss` 仍由呼叫端決定關閉。
-        val sortSheetState = rememberMochiSheetState()
-        // `MochiSheet` 是受控元件：只傳 state 不會顯示，必須在條件成立時 show()。
-        LaunchedEffect(Unit) { sortSheetState.show() }
-        MochiSheet(onDismiss = { showSortSheet = false }, state = sortSheetState, hideNavigationBar = false) {
+        AppSheet(onDismiss = { showSortSheet = false }) { sortSheetState ->
             // 面板本體走 AppSheetBody：它會避開 48dp 的面板圓角與頂端抓握條。
             // 不要再自己 navigationBarsPadding()（MochiSheet 已補底部安全區）。
             AppSheetBody(title = strings.sortTitle) {

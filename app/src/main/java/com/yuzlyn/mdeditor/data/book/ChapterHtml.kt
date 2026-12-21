@@ -287,46 +287,22 @@ data class ReaderStyle(
               max-height: 100%;
               object-fit: contain;
             }
-            /* 選取層：固定定位、完全不接收觸控，只是把 Range 的每一段矩形畫成底色。
-               放在 fixed 圖層而不是包進正文，是因為直排的選取會跨欄、跨頁，
-               一旦跟著捲動容器走，頁一翻就整片錯位。 */
+            /* 字形、混排和換欄由 WebView 依同一個 Range 畫。舊版才使用矩形底色。 */
+            ::highlight(docbox-selection) { background-color: var(--rd-sel); }
+            /* 出版物的 div 規則也會套進把手和端點，外距會把它們推到兩欄之間。 */
+            #__sel, #__sel > div {
+              margin: 0 !important; padding: 0 !important; border: 0 !important;
+              transform: none !important; box-sizing: border-box !important;
+              writing-mode: horizontal-tb !important; direction: ltr !important;
+              pointer-events: none;
+            }
             #__sel {
               position: fixed; top: 0; right: 0; bottom: 0; left: 0;
-              margin: 0; padding: 0; border: 0;
-              pointer-events: none;
-              z-index: 2147483000;
-              display: none;
-              /* 覆蓋層永遠用橫排座標：直排書的 body 是 vertical-rl，
-                 繼承下來會讓 left/top 的語意跟著轉，矩形就對不上字。 */
-              writing-mode: horizontal-tb;
-              direction: ltr;
+              z-index: 2147483000; display: none;
             }
-            /* 同一欄（直排）／同一行（橫排）只畫一個連續矩形；
-               圓角只給整個選取的最前與最後，中間相接處保持直角。
-               舊版每個 client rect 都收 3px 圓角，跨行或跨欄時就變成一節一節的拼貼。 */
-            /* 一定要 !important：上面那條 `body div { background-color: transparent
-               !important }` 是為了蓋掉書本自己的白底，卻也把覆蓋層的 div 一起清成
-               透明——選取一直有畫，只是從來看不見。ID + class 的優先級高過 body div。 */
             #__sel .__h {
               position: absolute;
               background: var(--rd-sel) !important;
-              border-radius: 0;
-            }
-            html.rd-vertical #__sel .__h.rd-start {
-              border-top-left-radius: 3px;
-              border-top-right-radius: 3px;
-            }
-            html.rd-vertical #__sel .__h.rd-end {
-              border-bottom-left-radius: 3px;
-              border-bottom-right-radius: 3px;
-            }
-            html:not(.rd-vertical) #__sel .__h.rd-start {
-              border-top-left-radius: 3px;
-              border-bottom-left-radius: 3px;
-            }
-            html:not(.rd-vertical) #__sel .__h.rd-end {
-              border-top-right-radius: 3px;
-              border-bottom-right-radius: 3px;
             }
             #__sel .__e {
               position: absolute;
@@ -1466,6 +1442,7 @@ object ChapterHtml {
   // 所以這裡自己用 Range + 覆蓋層畫：JS 只回答「選到哪個詞、矩形在哪」，
   // 選單本身是 Kotlin 的 Compose 浮層（見 ReaderSelectionMenu）。
   var SEL_HOLD_MS = 420;
+  var highlights = window.CSS && CSS.highlights && window.Highlight ? CSS.highlights : null;
   var SEL_MOVE_TOLERANCE = 8;
 
   function selBox() {
@@ -1491,6 +1468,7 @@ object ChapterHtml {
     if (selTimer) { clearTimeout(selTimer); selTimer = 0; }
     var had = SEL.on || (SEL.box && SEL.box.firstChild);
     SEL.on = false;
+    if (highlights) highlights.delete('docbox-selection');
     SEL.range = null;
     SEL.text = '';
     selAnchor = null;
@@ -1511,13 +1489,50 @@ object ChapterHtml {
     }
   }
 
-  /** 點擊位置 → 文字節點裡的插入點。只認文字節點：元素節點代表點在留白上。 */
-  function caretRangeAt(x, y) {
-    if (document.caretRangeFromPoint) {
-      var range = document.caretRangeFromPoint(x, y);
-      if (range && range.startContainer && range.startContainer.nodeType === 3) return range;
+  // caret 是插入點，按字的後半部會指向下一字。用兩側實際字框驗證命中，
+  // 包含行尾、混合字級和跨 span 的邊界。座標全程為 client CSS px。
+  function characterAtPoint(x, y) {
+    var pos = document.caretPositionFromPoint && document.caretPositionFromPoint(x, y);
+    var caret = !pos && document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+    var node = pos ? pos.offsetNode : caret && caret.startContainer;
+    if (!node || !stage.contains(node)) return null;
+    var offset = pos ? pos.offset : caret.startOffset;
+    var probe = document.createRange();
+    var best = null, distance = Infinity;
+    function check(textNode, index) {
+      var text = textNode.data;
+      if (index < 0 || index >= text.length) return;
+      if (index && /[\uDC00-\uDFFF]/.test(text[index])) index--;
+      probe.setStart(textNode, index);
+      probe.setEnd(textNode, index + (text.codePointAt(index) > 65535 ? 2 : 1));
+      var rects = probe.getClientRects();
+      for (var i = 0; i < rects.length; i++) {
+        var r = rects[i];
+        if (!r.width || !r.height) continue;
+        var dx = Math.max(r.left - x, 0, x - r.right);
+        var dy = Math.max(r.top - y, 0, y - r.bottom);
+        var d = dx * dx + dy * dy;
+        if (d < distance) {
+          distance = d;
+          best = { node: textNode, index: index };
+        }
+      }
     }
-    return null;
+    if (node.nodeType === 3) {
+      check(node, offset);
+      check(node, offset - 1);
+    }
+    if (distance > 0 && (node.nodeType !== 3 || !offset || offset === node.length)) {
+      var walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+      walker.currentNode = node;
+      var prev = walker.previousNode();
+      if (prev) check(prev, prev.length - 1);
+      walker.currentNode = node;
+      var next = walker.nextNode();
+      if (next) check(next, 0);
+    }
+    // 行距內仍可選到最近一欄，頁邊大塊空白不吸附到遠處的字。
+    return distance <= SEL_MOVE_TOLERANCE * SEL_MOVE_TOLERANCE ? best : null;
   }
 
   function isWordChar(c) {
@@ -1562,13 +1577,9 @@ object ChapterHtml {
    * 拉丁文字仍以空白／標點為界。
    */
   function wordRangeAt(x, y) {
-    var caret = caretRangeAt(x, y);
-    if (!caret) return null;
-    var node = caret.startContainer;
-    var text = node.data || '';
-    if (!text) return null;
-    var at = Math.min(caret.startOffset, text.length - 1);
-    if (at < 0) return null;
+    var hit = characterAtPoint(x, y);
+    if (!hit) return null;
+    var node = hit.node, text = node.data, at = hit.index;
     var range = document.createRange();
     var seg = wordBoundsAt(text, at);
     if (seg) {
@@ -1607,52 +1618,20 @@ object ChapterHtml {
     return range;
   }
 
-  /** 點是否落在矩形內（含 1px 容差：次像素換算會有零點幾的誤差）。 */
-  function pointInRect(r, x, y) {
-    return x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1;
-  }
-
-  /**
-   * 把相接的矩形併成一塊：直排併同一欄、橫排併同一行。
-   *
-   * `Range.getClientRects()` 會把跨段落、跨行、跨欄的選取拆成很多小矩形；
-   * 每一個都畫一個圓角矩形，畫面就是一節一節的拼貼。先併掉相鄰的，
-   * 一欄／一行只剩一個底，圓角才只需要給整體的頭尾。
-   */
-  function mergeSelectionRects(list, vertical) {
-    var merged = [];
-    for (var i = 0; i < list.length; i++) {
-      var r = list[i];
-      var target = null;
-      for (var j = 0; j < merged.length; j++) {
-        var m = merged[j];
-        if (vertical) {
-          if (Math.abs(m.left - r.left) < 1.5 && Math.abs(m.width - r.width) < 1.5 &&
-              r.top <= m.bottom + 1 && r.bottom >= m.top - 1) { target = m; break; }
-        } else {
-          if (Math.abs(m.top - r.top) < 1.5 && Math.abs(m.height - r.height) < 1.5 &&
-              r.left <= m.right + 1 && r.right >= m.left - 1) { target = m; break; }
-        }
-      }
-      if (target) {
-        target.left = Math.min(target.left, r.left);
-        target.top = Math.min(target.top, r.top);
-        target.right = Math.max(target.right, r.right);
-        target.bottom = Math.max(target.bottom, r.bottom);
-      } else {
-        merged.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
-      }
+  // 跨節點的 Range 會包含整個段落或 section 的盒子，只保留文字片段。
+  function selectionRects(range) {
+    if (range.commonAncestorContainer.nodeType === 3) return range.getClientRects();
+    var rects = [], part = document.createRange();
+    var walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!range.intersectsNode(node)) continue;
+      part.setStart(node, node === range.startContainer ? range.startOffset : 0);
+      part.setEnd(node, node === range.endContainer ? range.endOffset : node.length);
+      if (!part.collapsed) rects.push.apply(rects, part.getClientRects());
     }
-    return merged;
+    return rects;
   }
 
-  /**
-   * 把 Range 的每一段矩形畫成底色，並在頭尾各加一條實色端點。
-   *
-   * 直排的每一欄都很窄很高，端點要畫成橫條；橫排則畫成豎條。
-   * 這是「看得出從哪裡開始、到哪裡結束」的關鍵——只有半透明底色，
-   * 長按跨欄時根本分不清是選了一欄還是三欄。
-   */
   function selPaint(range) {
     var box = selBox();
     // 只清底色與端點；把手是常駐元素，拖曳中不能被清掉。
@@ -1660,102 +1639,24 @@ object ChapterHtml {
     for (var k = 0; k < old.length; k++) {
       if (old[k].parentNode) old[k].parentNode.removeChild(old[k]);
     }
-    // 直排的欄寬由 fitVerticalPage() 校正成能整除版心的固定值（--rd-lh 會變成 px）。
-    // getClientRects 回傳的卻是「字身」寬度：40px 的標題比欄寬還寬，照它畫底色
-    // 就會溢出到隔壁欄，看起來就是「選取錯位」。選取要對齊的是欄，不是字身。
-    var colW = 0;
-    if (V) {
-      var lhRaw = getComputedStyle(document.documentElement).getPropertyValue('--rd-lh');
-      var parsedLh = parseFloat(lhRaw);
-      if (parsedLh > 4) colW = parsedLh;
-    }
-    var rects = range.getClientRects();
-    var list = [];
-    var minL = 1e9, minT = 1e9, maxR = -1e9, maxB = -1e9;
+    var rects = selectionRects(range);
+    var startRect, endRect;
+    var minL = vw(), minT = vh(), maxR = 0, maxB = 0;
     for (var i = 0; i < rects.length; i++) {
       var r = rects[i];
-      if (r.width < 1 || r.height < 1) continue;
-      // Range 選到整個 section 時會夾帶一個整頁大小的「區塊盒」矩形；
-      // 直排看寬度、橫排看高度，超過半個視口就是它，畫上去會整片染色。
-      if (V ? (r.width > vw() * 0.5) : (r.height > vh() * 0.5)) continue;
-      list.push(r);
-      if (r.left < minL) minL = r.left;
-      if (r.top < minT) minT = r.top;
-      if (r.right > maxR) maxR = r.right;
-      if (r.bottom > maxB) maxB = r.bottom;
+      if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 ||
+          r.left >= vw() || r.top >= vh()) continue;
+      if (!startRect) startRect = r;
+      endRect = r;
+      minL = Math.min(minL, r.left);
+      minT = Math.min(minT, r.top);
+      maxR = Math.max(maxR, r.right);
+      maxB = Math.max(maxB, r.bottom);
+      if (!highlights) selRect(box, '__h', r.left, r.top, r.width, r.height);
     }
-    if (!list.length) { selClear(false); return; }
-    var first = list[0], last = list[list.length - 1];
-    // 起點／終點用第一個與最後一個原始矩形的中心認，不能靠合併後的順序：
-    // 直排的欄是由右往左，排序方向與閱讀順序相反。
-    var startX = (first.left + first.right) / 2;
-    var startY = (first.top + first.bottom) / 2;
-    var endX = (last.left + last.right) / 2;
-    var endY = (last.top + last.bottom) / 2;
-    // 先把**每一段字身**各自還原成一欄寬，再合併——順序不能反。
-    //
-    // 舊版先合併、再按合併後的外框中心校正。只要那一次的合併跨到了隔壁欄
-    // （字身重疊、或選取剛好跨欄），外框中心就落在兩欄**之間**，
-    // 校正出來的底色於是蓋在欄與欄的縫上：真機截圖量到高亮中心比字形中心
-    // 偏了約半個欄寬，看起來就是「高亮不在同一行」。
-    // 逐段校正的話，中心永遠是那一段字身的中心，不會被別段污染；
-    // 順帶的好處是同欄不同字級的幾段校正後 left/width 相同，合併得更乾淨。
-    if (V && colW > 4) {
-      var half = colW / 2;
-      for (var ri = 0; ri < list.length; ri++) {
-        var mid0 = (list[ri].left + list[ri].right) / 2;
-        list[ri] = {
-          left: mid0 - half,
-          right: mid0 + half,
-          top: list[ri].top,
-          bottom: list[ri].bottom
-        };
-      }
-    }
-    var merged = mergeSelectionRects(list, V);
-    // 直排：欄寬就是行高。`--rd-lh` 拿不到 px 值時（fitVerticalPage 走 fallback、
-    // 或書自己的 CSS 蓋掉），舊版會直接跳過校正，於是 32px 的標題底色畫成 36px 寬、
-    // 兩側各溢出到隔壁欄——看起來就是「高亮不在同一行」。
-    // 這裡改用**文字矩形自己推**欄寬：相鄰兩欄的中心的差就是欄距，
-    // 取中位數避開標題那種特別寬的一欄。推不出來才退回 --rd-lh。
-    if (V) {
-      var derived = 0;
-      if (list.length > 2) {
-        var mids = [];
-        for (var mi = 0; mi < list.length; mi++) {
-          mids.push((list[mi].left + list[mi].right) / 2);
-        }
-        mids.sort(function (a, b) { return a - b; });
-        var gaps = [];
-        var prevMid = mids[0];
-        for (var gi = 1; gi < mids.length; gi++) {
-          var gap = mids[gi] - prevMid;
-          // 同一欄會有重複的中心（不同字級的文段），只收真正換欄的距離。
-          if (gap > 4) { gaps.push(gap); prevMid = mids[gi]; }
-        }
-        if (gaps.length) {
-          gaps.sort(function (a, b) { return a - b; });
-          derived = gaps[Math.floor((gaps.length - 1) / 2)];
-        }
-      }
-      // 兩者都有且差很多，以實測為準：它反映的是實際排出來的欄，不是設定值。
-      if (derived > 4 && (colW <= 4 || Math.abs(derived - colW) > colW * 0.25)) {
-        colW = derived;
-      }
-    }
+    if (!startRect) { selClear(true); return; }
+    if (highlights) highlights.set('docbox-selection', new Highlight(range));
     box.style.display = 'block';
-    var startRect = merged[0], endRect = merged[merged.length - 1];
-    for (var j = 0; j < merged.length; j++) {
-      var q = merged[j];
-      var isStart = pointInRect(q, startX, startY);
-      var isEnd = pointInRect(q, endX, endY);
-      if (isStart) startRect = q;
-      if (isEnd) endRect = q;
-      var cls = '__h';
-      if (isStart) cls += ' rd-start';
-      if (isEnd) cls += ' rd-end';
-      selRect(box, cls, q.left, q.top, q.right - q.left, q.bottom - q.top);
-    }
     if (V) {
       selRect(box, '__e', startRect.left, startRect.top,
         startRect.right - startRect.left, 3);
@@ -1794,7 +1695,9 @@ object ChapterHtml {
     SEL.text = String(range);
     // 只送前 4000 字：選取通常是一個詞，但「全選」可能是整章。
     var text = SEL.text.length > 4000 ? SEL.text.substring(0, 4000) : SEL.text;
-    selLast = { text: text, l: minL, t: minT, r: maxR, b: maxB };
+    // 僅在跨到 Android 前換算一次，座標相對於 WebView 本身。
+    var scale = window.devicePixelRatio || 1;
+    selLast = { text: text, l: minL * scale, t: minT * scale, r: maxR * scale, b: maxB * scale };
   }
 
   /**

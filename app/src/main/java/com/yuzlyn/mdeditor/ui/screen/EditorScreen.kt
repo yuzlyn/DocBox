@@ -64,7 +64,7 @@ import ui.feice.mochi.basic.MochiChip
 import com.yuzlyn.mdeditor.ui.theme.AppDivider
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSheet
+import com.yuzlyn.mdeditor.ui.theme.AppSheet
 import ui.feice.mochi.basic.MochiSheetDetent
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.MochiSwitch
@@ -679,7 +679,6 @@ fun EditorScreen(
     val taskTransformation = remember(taskLines, taskCheckedColor) {
         TaskListTransformation(tasks = taskLines, checkedColor = taskCheckedColor)
     }
-    var bodyLayout by remember(noteId, verticalLayout, writingGuide) { mutableStateOf<TextLayoutResult?>(null) }
     var bodyFocused by remember(noteId, verticalLayout) { mutableStateOf(false) }
     var editorOrigin by remember { mutableStateOf(Offset.Zero) }
     var menuAnchor by remember(noteId, isPreview, verticalLayout) { mutableStateOf<Offset?>(null) }
@@ -1201,9 +1200,8 @@ fun EditorScreen(
     )
 
     activeSheet?.let { sheet ->
-        MochiSheet(
-            state = sheetState,
-            hideNavigationBar = false,
+        AppSheet(
+            controlledState = sheetState,
             onDismiss = {
                 activeSheet = null
                 val action = afterSheet
@@ -1866,10 +1864,12 @@ fun EditorScreen(
                                 // 作文格的橫排改由我們自己排：一格一字、自己決定換行與位置。
                                 // 交給文字引擎就永遠差一點——它按比例排，格子是等寬的，
                                 // 兩套座標系放一起，誤差必定逐字累積。
-                                val gridActive = writingGuide == WritingGuide.GRID
                                 BoxWithConstraints(
                                     modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()
                                 ) {
+                                    // 無與分隔線共用文字排版。只換底線時 BasicTextField 不一定會再次回呼 onTextLayout。
+                                    val gridActive = writingGuide == WritingGuide.GRID
+                                    var bodyLayout by remember(noteId, gridActive) { mutableStateOf<TextLayoutResult?>(null) }
                                     // 版心只套在正文；背景、輔助線外框與工具列仍填滿視窗。
                                     // 三個尺寸分開：字身（1em）、列距（比字身寬）、行距（比格高）。
                                     val fontPx = with(density) { bodyTextStyle.fontSize.toPx() }

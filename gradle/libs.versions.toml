@@ -20,7 +20,7 @@ materialKolor = "4.0.5"
 pdfboxAndroid = "2.0.27.0"
 commonsCompress = "1.27.1"
 xz = "1.10"
-mochiCompose = "0.5.0"
+mochiCompose = "0.6.6"
 
 [libraries]
 android-lint-api = { module = "com.android.tools.lint:lint-api", version.ref = "lint" }
