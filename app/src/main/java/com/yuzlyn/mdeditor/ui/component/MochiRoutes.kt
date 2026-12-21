@@ -21,6 +21,7 @@ import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.WordEditor
 import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
 import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Search
@@ -63,6 +64,7 @@ object MochiRoutes {
 
     private const val NOTE_PREFIX = "note/"
     private const val READER_PREFIX = "reader/"
+    private const val WORD_PREFIX = "word/"
     private const val PDF_PREFIX = "pdf/"
 
     /** `NavKey` → route 字符串。 */
@@ -90,6 +92,7 @@ object MochiRoutes {
         is NoteEditor -> NOTE_PREFIX + enc(key.noteId)
         is Reader -> READER_PREFIX + enc(key.uri) +
                 (key.displayName?.let { "?name=" + enc(it) } ?: "")
+        is WordEditor -> WORD_PREFIX + enc(key.uri)
         is PdfViewer -> PDF_PREFIX + enc(key.uri)
     }
 
@@ -130,6 +133,8 @@ object MochiRoutes {
                     ?.let { dec(it) }
                 Reader(dec(uriPart), namePart)
             }
+
+        route.startsWith(WORD_PREFIX) -> WordEditor(dec(route.removePrefix(WORD_PREFIX)))
 
         route.startsWith(PDF_PREFIX) ->
             route.removePrefix(PDF_PREFIX).let { PdfViewer(dec(it)) }

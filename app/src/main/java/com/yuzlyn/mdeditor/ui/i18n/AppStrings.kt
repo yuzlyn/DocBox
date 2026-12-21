@@ -516,6 +516,7 @@ class AppStrings {
     /** 編輯頁工具列與選單上的動作。 */
     lateinit var editorUndo: String
     lateinit var editorRedo: String
+    lateinit var wordDiscard: String
     lateinit var editorSaveCopy: String
     lateinit var editorMathSymbols: String
     /** 把筆記與原始 PDF 關聯起來、以及關聯後開啟它。 */
@@ -1067,6 +1068,7 @@ val ZhTwStrings = AppStrings().apply {
     editorFormatMathBlock = "獨立數學"
     editorUndo = "撤銷"
     editorRedo = "重做"
+    wordDiscard = "放棄未儲存的 Word 修改？"
     editorSaveCopy = "保存副本"
     editorMathSymbols = "數學符號"
     editorLinkPdf = "關聯原始 PDF"
@@ -1589,6 +1591,7 @@ val ZhCnStrings = AppStrings().apply {
     editorFormatMathBlock = "独立数学"
     editorUndo = "撤销"
     editorRedo = "重做"
+    wordDiscard = "放弃未保存的 Word 修改？"
     editorSaveCopy = "保存副本"
     editorMathSymbols = "数学符号"
     editorLinkPdf = "关联原始 PDF"
@@ -2110,6 +2113,7 @@ val EnUsStrings = AppStrings().apply {
     editorFormatMathBlock = "Display math"
     editorUndo = "Undo"
     editorRedo = "Redo"
+    wordDiscard = "Discard unsaved Word changes?"
     editorSaveCopy = "Save a copy"
     editorMathSymbols = "Math symbols"
     editorLinkPdf = "Link original PDF"
@@ -2632,6 +2636,7 @@ val FrFrStrings = AppStrings().apply {
     editorFormatMathBlock = "Formule centrée"
     editorUndo = "Annuler"
     editorRedo = "Rétablir"
+    wordDiscard = "Abandonner les modifications non enregistrées du document Word ?"
     editorSaveCopy = "Enregistrer une copie"
     editorMathSymbols = "Symboles mathématiques"
     editorLinkPdf = "Lier le PDF d'origine"

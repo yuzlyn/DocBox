@@ -11,6 +11,8 @@ sealed interface NavKey
  */
 data object Home : NavKey
 
+data class WordEditor(val uri: String) : NavKey
+
 data class NoteEditor(val noteId: String) : NavKey
 
 data object Settings : NavKey

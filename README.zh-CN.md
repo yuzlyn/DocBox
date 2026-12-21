@@ -14,18 +14,20 @@ DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | 打开 APK，按提示选择「更新」。从 2.4.7 或 2.4.8 测试版升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | 打开 APK，按提示选择「更新」。从 2.4.8 或 2.4.9 测试版升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
 
-Android 版本代码为 256，沿用 2.4.7 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 261，沿用 2.4.8 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
 
-## 2.4.8 更新内容 (Android)
+## 2.4.9 更新内容 (Android)
 
-- **切换排版后移动光标。** 编辑笔记时，从竖排切换成横排后，轻点正文就能将光标移到点击的位置并调出键盘。
-- **收起键盘后继续编辑。** 再点一下正文即可重新调出键盘。「无」「分隔线」和「作文格」三种模式都适用。
+- **修复大型 TXT 引发的闪退。** 如果旧版曾将整本书导入为笔记，更新后即可重新打开 DocBox，无需清除数据。大型笔记和草稿会分段读取。
+- **直接阅读 TXT。** 在其他应用选择「用 DocBox 打开」，书籍就会加入书库并在阅读器中打开。DocBox 会识别常见章节标题并记住阅读进度。
+- **直接打开 PDF 和 Word。** PDF 保留原始版面。你可以编辑 `.docx` 的段落和表格文字，再另存副本，保留原文件。
+- **编辑页转场。** 笔记和文档页面采用 Mochi Compose 组件和转场动画。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
@@ -60,7 +62,7 @@ tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
 
 ## Android 功能
 
-笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。App 只在本机数据库里存标题、标签、排版这些元数据，无需账号，不做同步。检查更新和在线书源均可按需使用。导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
+笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。本机数据库会保存笔记内容、草稿、标题、标签和排版设置，无需账号，不做同步。检查更新和在线书源均可按需使用。导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
 
 ### 写作
 
@@ -74,17 +76,17 @@ tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
 - **撤销与重做**，光标会跟着滚回可见位置。
 - **全屏写作。** 点底栏右侧的全屏按钮即可隐藏顶栏。再点一次或按系统返回键恢复顶栏。
 
-### 导入
+### 打开与导入文件
 
-- 支持 `.docx`、`.pdf`、`.epub`、`.mobi` / `.azw3`、`.fb2`、`.html`、`.markdown` 和纯文本。先看扩展名，再看文件头，没有扩展名的文件也能认出来。
-- 每种格式各用各的读法：Word 走 OOXML，PDF 的文本层交给 PDFBox，EPUB 读 OPF／spine，HTML 转 Markdown 时保留标题、列表、链接和代码块。
-- 导入的笔记卡片上标着来源格式。从 PDF 导入的笔记会留着原文件链接，编辑器可以跳回真实版面；早先的笔记可以手动补一次链接，启动检查会清掉权限已经失效的链接。
-- **打开方式。** 清单里同时声明了型别与副档名，Word、PDF、HTML、Markdown、纯文本与电子书都会出现在其他 App 的「打开方式」里。电子书进阅读器，其余导入成笔记；`.docx` 会被认成文档，而不是压缩包形式的书。
+- **TXT 和电子书。** 从书库导入，或在其他应用选择 DocBox 打开。TXT 支持 UTF-8、GB18030 和带 BOM 的 UTF-16，可直接分段阅读，无需转成 Markdown。
+- **PDF。** 使用 Android 内置的 PDF 阅读功能查看原始版面。旧版从 PDF 导入的笔记仍可通过有效的原文件链接打开 PDF。
+- **Word。** 直接打开 `.docx`，修改段落和表格单元格中的文字，再另存为 `.docx`。目前不支持旧版 `.doc` 或整页排版编辑。
+- **Markdown 和 HTML。** `.md`、`.markdown` 和 HTML 会导入为笔记。HTML 转换时会保留标题、列表、链接和代码块。
 
 ### 书库与阅读器
 
 - DocBox 不内置书源。在「书库 → ＋ → 新增书源」粘贴 HTTPS 订阅地址、OPDS 目录地址或 JSON，也可以从文件导入。提交后自动导入所有可识别的书源，可在「设置 → 书库 → 管理书源」中管理。开启「优先搜索」后，默认选择的最多 32 个已启用书源会优先包含该来源。支持多源搜索、在线阅读、整本或分册下载，以及章节和漫画离线阅读。参见[书源说明与示例](docs/sources/README.md)。在「管理书源 → 选择书源 → 登录」核对站点，再点「浏览器验证」。搜索结果中的「在浏览器搜索」会带入关键词，「打开首页」只会打开网站首页。浏览器与 DocBox 分别登录。
-- EPUB、MOBI、FB2 放在首页书架上，阅读进度按书记住。
+- TXT、EPUB、MOBI、AZW3、FB2 放在首页书架上，阅读进度按书记住。
 - **返回书库。** 从阅读器回到列表或封面视图时，书库会保留原来的滚动位置。
 - 内置阅读器支持横排／竖排、翻页或滚动，字号、行距、留白都可调，纸色跟着 Monet 走。
 - 导入的字体和笔记背景在阅读器里同样可用。
@@ -146,6 +148,8 @@ cd DocBox
 | 文件访问 | [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider)（DocumentFile）1.0.1 |
 | 本地数据 | [Room](https://developer.android.com/training/data-storage/room) 2.8.5、[DataStore](https://developer.android.com/topic/libraries/architecture/datastore) 1.1.7 |
 | PDF 取文 | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
+| PDF 查看 | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
+| Word 编辑 | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
 | 配色 | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
 | 构建 | Gradle 9.4.1、AGP 9.2.1、KSP 2.2.10-2.0.2、version catalog |
 

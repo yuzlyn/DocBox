@@ -35,6 +35,7 @@ object BookOpener {
             BookFormat.EPUB -> EpubBook.open(file)
             BookFormat.MOBI, BookFormat.AZW3 -> MobiBook.open(file)
             BookFormat.FB2 -> Fb2Book.open(file)
+            BookFormat.TXT -> TxtBook.open(file, name ?: file.name)
             null -> {
                 // 檔名不可信時看檔頭；ZIP 也可能不是 EPUB。
                 when {

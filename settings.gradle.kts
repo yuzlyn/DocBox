@@ -19,6 +19,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        ivy {
+            url = uri("https://github.com/centic9/poi-on-android/releases/download")
+            patternLayout { artifact("[revision]/[artifact].[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("com.github.centic9", "poishadow-all") }
+        }
     }
 }
 

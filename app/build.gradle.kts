@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -94,7 +95,23 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// 上游 Android 版 POI 已處理 StAX。移除重複打包的 Commons，沿用專案版本。
+val androidPoi by configurations.creating { isTransitive = false }
+val poiLibrary = tasks.register<Jar>("poiLibrary") {
+    archiveFileName.set("poi-android.jar")
+    val archives = androidPoi.elements
+    from(archives.map { files ->
+        val jar = files.single().asFile
+        val hash = MessageDigest.getInstance("SHA-256").digest(jar.readBytes()).joinToString("") { "%02x".format(it) }
+        check(hash == "95fa47df696b43c68775d4623afccd618c375c045b6a96b9ca593d0aefcab9a3")
+        zipTree(jar)
+    })
+    exclude("org/apache/commons/io/**", "org/apache/commons/compress/**", "META-INF/versions/**")
+}
+
 dependencies {
+    androidPoi(libs.poi.android)
+    implementation(files(poiLibrary))
     lintChecks(project(":lint-checks"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

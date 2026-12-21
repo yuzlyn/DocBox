@@ -77,7 +77,8 @@ import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.source.OnlineBooks
 import com.yuzlyn.mdeditor.data.source.Listing
 import com.yuzlyn.mdeditor.data.book.BookFormat
-import com.yuzlyn.mdeditor.data.book.BookOpener
+import com.yuzlyn.mdeditor.data.importer.resolveDocument
+import com.yuzlyn.mdeditor.data.importer.DocumentTarget
 import com.yuzlyn.mdeditor.data.book.BookShare
 import com.yuzlyn.mdeditor.data.book.ShelfBook
 import com.yuzlyn.mdeditor.data.settings.CoverStyle
@@ -318,11 +319,11 @@ internal fun LibraryScreen(
         scope.launch {
             busy = true
             val entry = runCatching {
-                library.import(
-                    uri = uri,
-                    displayName = BookOpener.queryDisplayName(context, uri),
-                    fallbackName = strings.libraryUntitledBook
-                )
+                val target = withContext(Dispatchers.IO) {
+                    resolveDocument(context, uri)
+                }
+                require(target is DocumentTarget.Book)
+                library.import(uri, target.name)
             }.getOrElse {
                 message = it.bookMessage(strings, strings.libraryImportFailed)
                 null

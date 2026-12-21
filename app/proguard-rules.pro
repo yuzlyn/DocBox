@@ -24,3 +24,27 @@
 # 影響面：只有「內嵌 JPEG2000 圖片的 PDF」會走到這條路，一般 PDF 不會。
 # 真的遇到時 PDFBox 會拋異常，匯入該頁會失敗——不會讓整個 App 崩潰。
 -dontwarn com.gemalto.jp2.JP2Decoder
+
+# POI 的 StAX 工廠及 XMLBeans 的型別由名稱查找，類名要能對上 .xsb 資源。
+-keep class com.fasterxml.aalto.stax.*FactoryImpl { public <init>(); }
+-keep class org.apache.poi.schemas.ooxml.system.** { *; }
+-keep class org.apache.xmlbeans.metadata.system.** { *; }
+-keep class org.apache.xmlbeans.impl.schema.SchemaTypeSystemImpl { *; }
+-keep class org.apache.xmlbeans.impl.values.** { <init>(...); }
+-keep class org.apache.xmlbeans.impl.store.Locale { public *; }
+-keep class org.apache.logging.log4j.** { <init>(...); }
+-keepclassmembers class org.openxmlformats.schemas.** { public static ** Factory; public static ** type; }
+-keep class org.openxmlformats.schemas.** { <init>(...); }
+-keep class com.microsoft.schemas.** { <init>(...); }
+-keep class org.apache.poi.xwpf.usermodel.** { <init>(...); }
+# 只編輯 Word 文字。POI 的桌面繪圖、Saxon 查詢、OSGi 與建置用註解未使用。
+-dontwarn aQute.bnd.annotation.**
+-dontwarn edu.umd.cs.findbugs.annotations.**
+-dontwarn java.awt.color.**
+-dontwarn java.awt.geom.**
+-dontwarn java.awt.image.**
+-dontwarn java.beans.ConstructorProperties
+-dontwarn net.sf.saxon.**
+-dontwarn org.osgi.framework.**
+
+-dontwarn org.osgi.annotation.**

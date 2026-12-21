@@ -16,8 +16,11 @@ import com.yuzlyn.mdeditor.data.NoteSaveState
 import com.yuzlyn.mdeditor.data.NoteAttachments
 import com.yuzlyn.mdeditor.data.SafNoteDataSource
 import com.yuzlyn.mdeditor.data.SettingsDataStore
-import com.yuzlyn.mdeditor.data.book.BookFormat
-import com.yuzlyn.mdeditor.data.book.BookOpener
+import com.yuzlyn.mdeditor.data.importer.DocumentTarget
+import com.yuzlyn.mdeditor.data.importer.resolveDocument
+import com.yuzlyn.mdeditor.data.book.BookLibrary
+import com.yuzlyn.mdeditor.data.book.ShelfBook
+import com.yuzlyn.mdeditor.ui.i18n.bookMessage
 import com.yuzlyn.mdeditor.data.importer.DocumentImporter
 import com.yuzlyn.mdeditor.data.importer.ImportFormat
 import com.yuzlyn.mdeditor.data.importer.ImportResult
@@ -352,39 +355,31 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * 打開使用者挑的檔案：電子書走**原生閱讀**，其餘照舊匯入成筆記。
-     *
-     * 這道分岔就是「不把書轉成 Markdown」的落點。EPUB／MOBI／AZW3 由閱讀器
-     * 按章節讀，排版、目錄、圖片原樣保留；轉成筆記等於把書拆成純文字，
-     * 既慢又丟內容，所以那條路已經移除。
-     */
-    fun openDocument(
+    /** 外部開啟和檔案選擇器共用分流，只有筆記格式才需要筆記資料夾。 */
+    internal suspend fun openDocument(
         source: Uri,
-        onBook: (uri: String, displayName: String?) -> Unit,
-        onNote: (String) -> Unit
+        intentType: String?,
+        library: BookLibrary,
+        onBook: (ShelfBook) -> Unit,
+        onPdf: () -> Unit,
+        onWord: () -> Unit,
+        onNote: (String) -> Unit,
+        onFailure: (String) -> Unit
     ) {
-        viewModelScope.launch {
-            val displayName = withContext(Dispatchers.IO) { queryDisplayName(source) }
-            // 先看檔名，再問檔頭：沒有副檔名的書也要進閱讀器，不能被當純文字匯入。
-            //
-            // 但「副檔名已經說是匯入格式」時不能再問檔頭：DOCX 也是 PK 開頭的 zip，
-            // 舊的 sniff 會把它當成 EPUB 丟進閱讀器，結果只看到「這個檔案不是 EPUB」。
-            // docx/pdf/html/md/txt 一律走匯入；只有名字認不出來時才靠檔頭猜。
-            val recognizedDocument = ImportFormat.fromFileName(displayName) != null
-            val isBook = BookFormat.fromFileName(displayName) != null ||
-                    (!recognizedDocument &&
-                            withContext(Dispatchers.IO) {
-                                BookOpener.sniff(getApplication(), source)
-                            } != null)
-            if (isBook) {
-                onBook(source.toString(), displayName)
-                return@launch
+        try {
+            when (val target = withContext(Dispatchers.IO) { resolveDocument(getApplication(), source, intentType) }) {
+                is DocumentTarget.Book -> onBook(library.import(source, target.name))
+                DocumentTarget.Pdf -> onPdf()
+                DocumentTarget.Word -> onWord()
+                DocumentTarget.Note -> when (val result = importToNote(source)) {
+                    is ImportNoteResult.Success -> onNote(result.noteId)
+                    is ImportNoteResult.Failure -> onFailure(result.message)
+                }
             }
-            when (val result = importToNote(source)) {
-                is ImportNoteResult.Success -> onNote(result.noteId)
-                is ImportNoteResult.Failure -> _importError.value = result.message
-            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onFailure(e.bookMessage(strings, strings.importErrUnreadable))
         }
     }
 

@@ -29,11 +29,9 @@
         android:theme="@style/Theme.MDEditor">
         <!-- 真正的入口是下面那组 activity-alias。MainActivity 自己不再带 LAUNCHER，
              否则会同时冒出两个图标。 -->
-        <!-- exported 必须是 true，别的 App（QQ、微信、文件管理器）才能把文件递过来；
-             它只认下面几组 VIEW 筛选器：电子书进阅读器、Word／PDF／HTML／Markdown／
-             纯文本导入成笔记，没有别的入口，所以这份暴露面就只是「打开一个文件」。
-             launchMode=singleTop：已经开着的时候再递一本，走 onNewIntent 换书，
-             不会叠出第二个窗口、也不会把当前这本的阅读进度丢掉。 -->
+        <!-- 外部 VIEW 與 App 內選檔共用原生開啟流程。TXT 進書庫，PDF 看原頁，
+             DOCX 編輯原文件，HTML 和 Markdown 才匯入筆記。singleTop 讓已開啟的
+             實例在 onNewIntent 收到新檔案。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -102,11 +100,7 @@
                 <data android:pathPattern=".*\\.txt" />
                 <data android:pathPattern=".*\\.TXT" />
             </intent-filter>
-            <!-- Word／PDF／HTML：應用本身早就能把這幾種轉成筆記（data/importer），
-                 但清單沒宣告，系統的「用其他應用程式開啟」就不會把它列進來。
-                 型別組：PDF 有 application/x-pdf 這種舊寫法；DOCX 一律用 OOXML 長型別；
-                 HTML 另有 application/xhtml+xml。doc（舊版二進位格式）不宣告——
-                 匯入器只解 OOXML，宣告了只會讓使用者選到一個必然失敗的入口。 -->
+            <!-- 支援 OOXML (.docx)，不宣告舊版二進位 .doc。 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -14,18 +14,20 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | Open the APK and choose **Update** to upgrade from 2.4.7 or any 2.4.8 test build. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | Open the APK and choose **Update** to upgrade from 2.4.8 or any 2.4.9 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
 
-Android build 256 uses the same project debug certificate as 2.4.7. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 261 uses the same project debug certificate as 2.4.8. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.8 (Android)
+## What’s new in 2.4.9 (Android)
 
-- **Place the cursor after switching layouts.** When you switch a note from vertical to horizontal writing, tap the text to place the cursor where you tapped and open the keyboard.
-- **Resume editing after dismissing the keyboard.** Tap the text again to reopen the keyboard. This works with all three guide settings (**None**, **Ruled lines** and **Grid**).
+- **Recover from crashes after opening large TXT files.** If an older version imported an entire book as a note, update and reopen DocBox without clearing your data. DocBox now reads large notes and drafts in chunks.
+- **Read TXT books directly.** Choose DocBox in another app’s **Open with** menu to add the book to your library and start reading. DocBox recognizes common chapter headings and saves your place.
+- **Open PDFs and Word documents directly.** View PDFs in their original layout. Edit paragraph and table text in `.docx` files and save a copy, keeping the original intact.
+- **Editor transitions.** Note and document screens use Mochi Compose components and animated transitions.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -60,7 +62,7 @@ The [Windows source and build instructions](https://github.com/yuzlyn/DocBox/tre
 
 ## Android features
 
-Choose a notes folder with the system picker. Room stores metadata and recovery drafts locally. No account or sync is required. Update checks and online book sources are optional. Imported books stay in the app's own directory.
+Choose a notes folder with the system picker. Room stores note content, metadata and recovery drafts locally. No account or sync is required. Update checks and online book sources are optional. Imported books stay in the app's own directory.
 
 ### Writing
 
@@ -74,17 +76,17 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 - **Undo and redo** across edits, with the caret scrolled back into view.
 - **Fullscreen writing.** Tap the button on the right of the bottom toolbar to hide the top bar. Tap again or press Back to restore it.
 
-### Import
+### Opening and importing files
 
-- `.docx`, `.pdf`, `.epub`, `.mobi` / `.azw3`, `.fb2`, `.html`, `.markdown` and plain text. The format is detected from the extension first and the file header second, so a file without an extension still opens.
-- Each format has its own reader: Word's OOXML, PDFBox for the PDF text layer, OPF/spine for EPUB, and an HTML to Markdown converter that keeps headings, lists, links and code fences.
-- Imported notes carry a small badge with the source format. A note imported from a PDF keeps a link to the original file so the editor can reopen the real layout; older notes can be re-linked once, and a start-up check drops links whose permission is gone.
-- **Open with.** Word, PDF, HTML, Markdown, plain text and ebooks are declared in the manifest, both by MIME type and by extension, so DocBox shows up in another app's *Open with* menu. Ebooks go to the reader, everything else is imported as a note; a `.docx` is recognised as a document rather than a zipped book.
+- **TXT and ebooks.** Import from the library or choose DocBox in another app’s **Open with** menu. DocBox reads TXT in sections, without converting it to Markdown. Supported encodings include UTF-8, GB18030 and UTF-16 with a byte order mark (BOM).
+- **PDF.** Android’s built-in PDF renderer displays the original layout. Older notes imported from PDFs can still open the original file if the link is valid.
+- **Word.** Open a `.docx` file, edit text in paragraphs and table cells, then save a new `.docx` copy. Legacy `.doc` files and full-page layout editing are unsupported.
+- **Markdown and HTML.** DocBox imports `.md`, `.markdown` and HTML files as notes. HTML conversion keeps headings, lists, links and code blocks.
 
 ### Library and reader
 
 - **Online sources.** No sources are bundled. In **Library → + → Add source**, paste an HTTPS subscription URL, an OPDS catalog URL or JSON, or import a JSON file. Submit once to import all supported entries. Manage them in **Settings → Library → Manage sources**. Turn on **Search first** to reserve a place in the default selection of up to 32 enabled sources. Search selected sources, read online and download ebooks, individual volumes, chapters or comics. See the [source guide and examples](docs/sources/README.md). Under **Manage sources**, select a source, tap **Sign in**, check the site address and tap **Verify in browser**. **Search in browser** carries over your search term. **Open homepage** opens the site without it. The browser and DocBox have separate sign-ins.
-- EPUB, MOBI and FB2 books on a home shelf, with reading progress kept per book.
+- TXT, EPUB, MOBI, AZW3 and FB2 books on a home shelf, with reading progress kept per book.
 - **Back to the library.** Both list and cover views keep your scroll position when you return from the reader.
 - Native reader with horizontal or vertical layout, paged or scrolled, adjustable font size, line height and margins, and a Monet-derived paper tint.
 - Imported fonts and note backgrounds apply to the reader as well.
@@ -146,6 +148,8 @@ A release build (`./gradlew assembleRelease`) is signed with the debug keystore 
 | File access | [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider) (DocumentFile) 1.0.1 |
 | Local data | [Room](https://developer.android.com/training/data-storage/room) 2.8.5, [DataStore](https://developer.android.com/topic/libraries/architecture/datastore) 1.1.7 |
 | PDF text extraction | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
+| PDF viewing | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
+| Word editing | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
 | Colour | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
 | Build | Gradle 9.4.1, AGP 9.2.1, KSP 2.2.10-2.0.2, version catalog |
 

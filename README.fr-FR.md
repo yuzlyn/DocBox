@@ -14,18 +14,20 @@ DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et 
 
 | Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 8.0 ou version ultérieure | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.7 ou depuis une version de test de DocBox 2.4.8. Conservez l’application déjà installée. |
-| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
+| Android 8.0 ou version ultérieure | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.8 ou depuis une version de test de DocBox 2.4.9. Conservez l’application déjà installée. |
+| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
 
-[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
+[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
 
-La version Android 2.4.8 (code 256) utilise le même certificat de débogage que la version 2.4.7. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
+La version Android 2.4.9 (code 261) utilise le même certificat de débogage que la version 2.4.8. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
 
-## Nouveautés de la version 2.4.8 (Android)
+## Nouveautés de la version 2.4.9 (Android)
 
-- **Placer le curseur après un changement de mise en page.** Après avoir basculé une note de l’écriture verticale à l’écriture horizontale, touchez le texte à l’endroit souhaité pour y placer le curseur et afficher le clavier.
-- **Reprendre la saisie après avoir masqué le clavier.** Touchez à nouveau le texte pour faire réapparaître le clavier. Cela fonctionne avec les trois réglages (**Aucun**, **Lignes** et **Grille**).
+- **Correction du plantage après l’ouverture d’un gros fichier TXT.** Si une ancienne version a importé un livre entier dans une note, mettez DocBox à jour et relancez l’application sans effacer vos données. DocBox lit désormais les notes et les brouillons volumineux par blocs.
+- **Lecture directe des livres TXT.** Choisissez DocBox dans le menu **Ouvrir avec** d’une autre application. Le livre rejoint la bibliothèque et s’ouvre dans la liseuse. DocBox reconnaît les titres de chapitre courants et mémorise votre progression.
+- **Ouverture directe des fichiers PDF et Word.** Les PDF conservent leur mise en page. Modifiez le texte des paragraphes et des tableaux d’un fichier `.docx`, puis enregistrez une copie pour conserver l’original.
+- **Transitions dans l’éditeur.** Les écrans des notes et des documents utilisent les composants et les transitions animées de Mochi Compose.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Recherche en ligne et bouton Page suivante sur Android">
@@ -60,7 +62,7 @@ Le [code Windows et les instructions de compilation](https://github.com/yuzlyn/D
 
 ## Fonctionnalités Android
 
-Choisissez un dossier de notes avec le sélecteur du système. Room conserve les métadonnées et les brouillons sur l’appareil. Aucun compte ni synchronisation ne sont nécessaires. La recherche de mises à jour et les sources en ligne sont facultatives. Les livres importés restent dans le répertoire de l’application.
+Choisissez un dossier de notes avec le sélecteur du système. Room conserve le contenu des notes, les métadonnées et les brouillons sur l’appareil. Aucun compte ni synchronisation ne sont nécessaires. La recherche de mises à jour et les sources en ligne sont facultatives. Les livres importés restent dans le répertoire de l’application.
 
 ### Écriture
 
@@ -74,17 +76,17 @@ Choisissez un dossier de notes avec le sélecteur du système. Room conserve les
 - **Annuler et rétablir.** Après chaque opération, l’éditeur ramène le curseur dans la zone visible.
 - **Plein écran.** Touchez le bouton à droite de la barre inférieure pour masquer la barre du haut. Touchez-le à nouveau ou utilisez Retour pour la rétablir.
 
-### Importation
+### Ouverture et importation de fichiers
 
-- Formats acceptés : `.docx`, `.pdf`, `.epub`, `.mobi`, `.azw3`, `.fb2`, `.html`, `.markdown` et texte brut. DocBox lit d’abord l’extension, puis l’en-tête du fichier si nécessaire.
-- Chaque format dispose de son lecteur. DocBox utilise OOXML pour Word, PDFBox pour le texte des PDF et OPF/spine pour EPUB. La conversion HTML vers Markdown préserve les titres, les listes, les liens et les blocs de code.
-- Une étiquette indique le format d’origine. Les notes importées depuis un PDF gardent un lien vers sa mise en page originale. Vous pouvez rattacher les anciennes notes à leur PDF. Au démarrage, DocBox retire les liens dont l’accès a été révoqué.
-- **Ouvrir avec.** Les types MIME et les extensions déclarés dans le manifeste permettent d’ouvrir des documents depuis d’autres applications. Les livres s’ouvrent dans la liseuse. Les fichiers Word, PDF, HTML, Markdown et texte deviennent des notes. DocBox reconnaît les documents `.docx` même si leur contenu est compressé.
+- **TXT et livres numériques.** Importez un livre depuis la bibliothèque ou choisissez DocBox dans le menu **Ouvrir avec** d’une autre application. DocBox lit les fichiers TXT par sections, sans conversion en Markdown. Les encodages pris en charge sont UTF-8, GB18030 et UTF-16 avec indicateur d’ordre des octets (BOM).
+- **PDF.** Le moteur PDF intégré à Android affiche la mise en page originale. Les anciennes notes issues d’un PDF permettent toujours d’ouvrir le fichier source si le lien est valide.
+- **Word.** Ouvrez un fichier `.docx`, modifiez le texte des paragraphes et des cellules de tableau, puis enregistrez une copie au format `.docx`. L’ancien format `.doc` et la modification de la mise en page ne sont pas pris en charge.
+- **Markdown et HTML.** DocBox importe les fichiers `.md`, `.markdown` et HTML sous forme de notes. La conversion HTML conserve les titres, les listes, les liens et les blocs de code.
 
 ### Bibliothèque et liseuse
 
 - **Sources en ligne.** Aucune source n’est préinstallée. Dans **Bibliothèque → ＋ → Ajouter une source**, collez une adresse HTTPS d’abonnement, un catalogue OPDS ou du JSON, ou importez un fichier JSON. Confirmez pour ajouter toutes les entrées compatibles. Dans **Paramètres → Bibliothèque → Gérer les sources**, activez la recherche prioritaire pour inclure une source parmi les 32 sélectionnées par défaut. Vous pouvez rechercher des livres, lire en ligne et télécharger des livres entiers, des volumes, des chapitres ou des bandes dessinées. Consultez le [guide et les exemples](docs/sources/README.md). Dans **Gérer les sources**, choisissez une source, touchez **Connexion**, vérifiez l’adresse, puis touchez **Vérifier dans le navigateur**. **Rechercher dans le navigateur** reprend votre recherche. **Ouvrir l’accueil** ouvre le site sans transmettre les mots-clés. Les connexions au navigateur et à DocBox sont indépendantes.
-- La bibliothèque affiche les livres EPUB, MOBI et FB2 et mémorise la progression pour chacun.
+- La bibliothèque affiche les livres TXT, EPUB, MOBI, AZW3 et FB2 et mémorise la progression pour chacun.
 - **Retour à la bibliothèque.** À la fermeture du livre, vous retrouvez votre position dans la liste ou la grille de couvertures.
 - La liseuse propose une lecture horizontale ou verticale, par pages ou par défilement. Réglez la taille du texte, l’interligne, les marges et la teinte du papier issue de Monet.
 - Les polices et les fonds importés sont aussi disponibles dans la liseuse.
@@ -146,6 +148,8 @@ La compilation `./gradlew assembleRelease` utilise le magasin de clés de débog
 | Accès aux fichiers | [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider) (DocumentFile) 1.0.1 |
 | Données locales | [Room](https://developer.android.com/training/data-storage/room) 2.8.5, [DataStore](https://developer.android.com/topic/libraries/architecture/datastore) 1.1.7 |
 | Extraction de texte PDF | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
+| Affichage PDF | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
+| Édition Word | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
 | Couleurs | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
 | Compilation | Gradle 9.4.1, AGP 9.2.1, KSP 2.2.10-2.0.2, catalogue de versions |
 

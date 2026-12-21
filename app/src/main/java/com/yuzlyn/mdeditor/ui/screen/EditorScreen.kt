@@ -17,7 +17,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurTransitions
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
@@ -834,10 +835,6 @@ fun EditorScreen(
         }
     }
 
-    // 直排／橫排切換用的是 effects spring（只改透明度，不動幾何）。
-    // M3 的寫法是 `motion.slowEffectsSpec<Float>()`；Mochi 的 token 是屬性，
-    // 一律經 AppMotion 轉成目標型別（同一組阻尼比／勁度重建的 spring）。
-    val modeChangeSpec = AppMotion.slowEffects<Float>()
     val selection = titleValue.selection
     val fadeStart = if (titleOverflow && selection.start > 0) 1f else 0f
     val fadeEnd = if (titleOverflow && selection.end < titleValue.text.length) 1f else 0f
@@ -1741,11 +1738,10 @@ fun EditorScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            Crossfade(
+            MochiBlurCrossfade(
                 targetState = isPreview,
                 modifier = Modifier.fillMaxSize(),
-                animationSpec = modeChangeSpec,
-                label = "edit-preview"
+                transition = MochiBlurTransitions.Subtle
             ) { preview ->
             if (preview) {
                 MarkdownPreview(

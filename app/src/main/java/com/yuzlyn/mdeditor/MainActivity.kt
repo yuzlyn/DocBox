@@ -26,7 +26,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.core.net.toUri
+import android.widget.Toast
+import com.yuzlyn.mdeditor.ui.navigation.WordEditor
+import com.yuzlyn.mdeditor.ui.screen.WordEditorScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -169,7 +171,8 @@ class MainActivity : ComponentActivity() {
      * 讀取授權；這裡先把 Uri 接住，Compose 那邊一收到就複製進書庫，
      * 之後從書庫打開才不會因為授權失效而開不起來。
      */
-    private val externalOpen = mutableStateOf<Uri?>(null)
+    private data class OpenRequest(val uri: Uri, val mime: String?)
+    private val externalOpen = mutableStateOf<OpenRequest?>(null)
 
     /**
      * 已經開著的時候又遞來一本書：清單裡的 `singleTop` 會把 Intent 送到這裡。
@@ -182,8 +185,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /** `ACTION_VIEW` 帶的那個檔案；不是「用其他應用程式開啟」就回 null。 */
-    private fun viewedFile(intent: Intent?): Uri? =
-        intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
+    private fun viewedFile(intent: Intent?): OpenRequest? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        val uri = intent.data ?: return null
+        if (uri.scheme != "content" && uri.scheme != "file") return null
+        return OpenRequest(uri, intent.type)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -435,38 +442,31 @@ class MainActivity : ComponentActivity() {
                     val bookLibrary = remember { BookLibrary(this@MainActivity) }
                     val libraryShelf = rememberLibraryShelf(bookLibrary)
                     val navScope = rememberCoroutineScope()
-                    // 從別的 App 遞進來的檔案（QQ／微信／檔案管理器）。
-                    // 走跟書庫匯入完全一樣的一條路：Intent 只給一次性授權，
-                    // 不在這一刻複製一份進 App 目錄，下次啟動就再也打不開了。
+                    fun openFile(uri: Uri, mime: String? = null) {
+                        fun show(key: NavKey) = noteNavigator.push(MochiRoutes.encode(key), from = null)
+                        navScope.launch {
+                            fileViewModel.openDocument(
+                                source = uri,
+                                intentType = mime,
+                                library = bookLibrary,
+                                onBook = { entry ->
+                                    libraryShelf.recordOpened(entry)
+                                    libraryShelf.reload()
+                                    goHomeFromAnywhere(HomeTarget.LIBRARY)
+                                    show(Reader(bookLibrary.uriOf(entry).toString(), entry.displayName))
+                                },
+                                onPdf = { show(PdfViewer(uri.toString())) },
+                                onWord = { show(WordEditor(uri.toString())) },
+                                onNote = { show(NoteEditor(it)) },
+                                onFailure = { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
+                            )
+                        }
+                    }
                     val externalPending = externalOpen.value
                     LaunchedEffect(externalPending) {
-                        val source = externalPending ?: return@LaunchedEffect
-                        // 先清掉再處理：重組時不能因為同一個 Uri 再開一次。
+                        val request = externalPending ?: return@LaunchedEffect
                         externalOpen.value = null
-                        fileViewModel.openDocument(
-                            source = source,
-                            onBook = { bookUri, name ->
-                                navScope.launch {
-                                    val entry = runCatching {
-                                        bookLibrary.import(bookUri.toUri(), name)
-                                    }.getOrNull()
-                                    noteNavigator.push(
-                                        MochiRoutes.encode(
-                                            Reader(
-                                                uri = entry?.let {
-                                                    bookLibrary.uriOf(it).toString()
-                                                } ?: bookUri,
-                                                displayName = entry?.displayName ?: name
-                                            )
-                                        ),
-                                        from = null
-                                    )
-                                }
-                            },
-                            onNote = { noteId ->
-                                noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
-                            }
-                        )
+                        openFile(request.uri, request.mime)
                     }
                     // 書庫抽屜裡的「更換資料夾」是筆記的儲存位置，選擇器留在這裡共用。
                     val notesFolderLauncher = rememberLauncherForActivityResult(
@@ -762,41 +762,7 @@ class MainActivity : ComponentActivity() {
                                                     onImportErrorShown = {
                                                         fileViewModel.clearImportError()
                                                     },
-                                                    onImportDocument = { uri ->
-                                                        fileViewModel.openDocument(
-                                                            source = uri,
-                                                            // 電子書：開原生閱讀器，不進編輯器、也不轉成筆記。
-                                                            onBook = { bookUri, name ->
-                                                                // 先收進書庫再打開：書原本只是 SAF 的一個
-                                                                // 臨時授權，回到主頁就沒有入口，授權過期
-                                                                // 還會打不開。複製一份到 App 目錄才是持久的。
-                                                                navScope.launch {
-                                                                    val entry = runCatching {
-                                                                        bookLibrary.import(
-                                                                            bookUri.toUri(),
-                                                                            name
-                                                                        )
-                                                                    }.getOrNull()
-                                                                    noteNavigator.push(
-                                                                        MochiRoutes.encode(
-                                                                            Reader(
-                                                                                uri = entry?.let {
-                                                                                    bookLibrary.uriOf(it)
-                                                                                        .toString()
-                                                                                } ?: bookUri,
-                                                                                displayName = entry?.displayName
-                                                                                    ?: name
-                                                                            )
-                                                                        ),
-                                                                        from = null
-                                                                    )
-                                                                }
-                                                            },
-                                                            onNote = { noteId ->
-                                                                noteNavigator.push(MochiRoutes.encode(NoteEditor(noteId)), from = null)
-                                                            }
-                                                        )
-                                                    }
+                                                    onImportDocument = { openFile(it) }
                                                 )
                                             }
                                         }
@@ -993,7 +959,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                is Reader, is NoteEditor, is PdfViewer -> ImmersiveDestination(
+                                is Reader, is NoteEditor, is WordEditor, is PdfViewer -> ImmersiveDestination(
                                     key = key,
                                     editorFullscreen = key is NoteEditor && fullscreenNoteId == key.noteId,
                                     onFullscreenChange = { enabled ->
@@ -1130,7 +1096,8 @@ private fun ImmersiveDestination(
             }
         }
 
-        is PdfViewer -> PdfViewerScreen(uriString = key.uri, onBack = onPop)
+        is WordEditor -> key(key.uri) { WordEditorScreen(key.uri, onPop) }
+        is PdfViewer -> key(key.uri) { PdfViewerScreen(uriString = key.uri, onBack = onPop) }
 
         else -> Unit
     }

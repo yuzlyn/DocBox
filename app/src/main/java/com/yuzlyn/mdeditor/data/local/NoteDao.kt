@@ -4,22 +4,31 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import kotlinx.coroutines.flow.Flow
+import androidx.room.Transaction
 
 @Dao
 interface NoteDao {
 
-    @Query("SELECT * FROM ${NoteEntity.TABLE_NAME} ORDER BY lastModified DESC")
-    fun observeNotes(): Flow<List<NoteEntity>>
+    @Query("SELECT id, title, uriString, notebookTag, lastModified, createdAt, verticalLayout, writingGuide, backgroundPreset, backgroundInk, noteFont, sourceFormat, sourceUri, " +
+            "$CONTENT_COLUMNS FROM ${NoteEntity.TABLE_NAME} WHERE id = :noteId")
+    suspend fun row(noteId: String): NoteRow?
 
-    @Query("SELECT * FROM ${NoteEntity.TABLE_NAME} WHERE id = :noteId")
-    fun observeNote(noteId: String): Flow<NoteEntity?>
+    @Query("SELECT id, title, uriString, notebookTag, lastModified, createdAt, verticalLayout, writingGuide, backgroundPreset, backgroundInk, noteFont, sourceFormat, sourceUri, " +
+            "$CONTENT_COLUMNS FROM ${NoteEntity.TABLE_NAME} ORDER BY lastModified DESC")
+    suspend fun rows(): List<NoteRow>
 
-    @Query("SELECT * FROM ${NoteEntity.TABLE_NAME} WHERE id = :noteId")
-    suspend fun getNote(noteId: String): NoteEntity?
+    @Query("SELECT substr(CAST(content AS BLOB), :start, $CHUNK_BYTES) FROM ${NoteEntity.TABLE_NAME} WHERE id = :noteId")
+    suspend fun chunk(noteId: String, start: Int): ByteArray
 
-    @Query("SELECT * FROM ${NoteEntity.TABLE_NAME}")
-    suspend fun getAll(): List<NoteEntity>
+    private suspend fun complete(row: NoteRow): NoteEntity =
+        if (row.byteCount <= CHUNK_BYTES) row.note
+        else row.note.copy(content = readChunks(row.byteCount) { chunk(row.note.id, it) })
+
+    @Transaction
+    suspend fun getNote(noteId: String): NoteEntity? = row(noteId)?.let { complete(it) }
+
+    @Transaction
+    suspend fun getAll(): List<NoteEntity> = rows().map { complete(it) }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(notes: List<NoteEntity>)

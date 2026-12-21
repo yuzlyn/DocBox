@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.yuzlyn.mdeditor.data.NoteModel
 import com.yuzlyn.mdeditor.data.local.AppDatabase
 import com.yuzlyn.mdeditor.data.local.NoteDraftEntity
+import com.yuzlyn.mdeditor.data.local.NoteEntity
 import com.yuzlyn.mdeditor.data.local.toDomain
 import com.yuzlyn.mdeditor.data.local.toEntity
 import kotlinx.coroutines.flow.Flow
@@ -14,12 +15,11 @@ class NoteRepository(private val database: AppDatabase) {
     private val dao = database.noteDao()
     private val draftDao = database.noteDraftDao()
 
-    val notes: Flow<List<NoteModel>> = dao.observeNotes().map { entities ->
-        entities.map { it.toDomain() }
-    }
+    private val changes = database.invalidationTracker.createFlow(NoteEntity.TABLE_NAME)
 
-    fun observeNote(noteId: String): Flow<NoteModel?> =
-        dao.observeNote(noteId).map { it?.toDomain() }
+    val notes: Flow<List<NoteModel>> = changes.map { dao.getAll().map { it.toDomain() } }
+
+    fun observeNote(noteId: String): Flow<NoteModel?> = changes.map { getNote(noteId) }
 
     suspend fun getNote(noteId: String): NoteModel? = dao.getNote(noteId)?.toDomain()
 

@@ -96,7 +96,8 @@ class BookLibrary(context: Context) {
     fun uriOf(book: ShelfBook): Uri = if (book.online) OnlineBooks.uri(book.fileName) else Uri.fromFile(fileOf(book))
 
     internal suspend fun coverOf(book: ShelfBook): ByteArray? =
-        BookOpener.open(appContext, uriOf(book), book.displayName).use { it.cover() }
+        if (BookFormat.fromFileName(book.displayName) == BookFormat.TXT) null
+        else BookOpener.open(appContext, uriOf(book), book.displayName).use { it.cover() }
 
     fun books(): List<ShelfBook> {
         val raw = prefs.getString(KEY_BOOKS, null) ?: return emptyList()
@@ -308,14 +309,17 @@ class BookLibrary(context: Context) {
         }
 
         val target = uniqueFile(name)
-        val input = appContext.contentResolver.openInputStream(uri)
-            ?: throw BookException(BookError.FILE_UNREADABLE)
-        input.use { source ->
-            target.outputStream().use { sink -> source.copyTo(sink, 64 * 1024) }
-        }
-        if (target.length() <= 0L) {
-            target.delete()
-            throw BookException(BookError.FILE_EMPTY)
+        val temp = File.createTempFile("import-", ".part", dir)
+        try {
+            val input = appContext.contentResolver.openInputStream(uri)
+                ?: throw BookException(BookError.FILE_UNREADABLE)
+            input.use { source ->
+                temp.outputStream().use { sink -> source.copyTo(sink, 64 * 1024) }
+            }
+            if (temp.length() <= 0L) throw BookException(BookError.FILE_EMPTY)
+            if (!temp.renameTo(target)) throw BookException(BookError.FILE_UNREADABLE)
+        } finally {
+            temp.delete()
         }
         register(target, name, folderId)
     }
@@ -470,7 +474,10 @@ class BookLibrary(context: Context) {
             if (ch in "/\\:*?\"<>|" || ch.code < 32) '_' else ch
         }.joinToString("").trim().trim('.')
         val safe = cleaned.ifBlank { "未命名" }
-        return if (safe.length > 96) safe.take(92) + safe.substringAfterLast('.', "") else safe
+        val suffix = "." + safe.substringAfterLast('.', "").take(10)
+        var base = safe.substringBeforeLast('.').take(96 - suffix.length)
+        while (base.toByteArray().size > 210) base = base.dropLast(1)
+        return if (safe.length <= 96 && safe.toByteArray().size <= 255) safe else base.trimEnd { it.isHighSurrogate() } + suffix
     }
 
     private fun queryDisplayName(uri: Uri): String? = runCatching {

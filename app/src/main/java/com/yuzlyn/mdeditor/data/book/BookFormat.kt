@@ -17,6 +17,7 @@ enum class BookFormat(
     val mimeTypes: List<String>
 ) {
     ONLINE("web", "WEB", emptyList(), emptyList()),
+    TXT("txt", "TXT", listOf("txt"), listOf("text/plain")),
     EPUB(
         "epub",
         "EPUB",

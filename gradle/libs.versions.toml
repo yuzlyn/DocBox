@@ -33,6 +33,7 @@ androidx-browser = { module = "androidx.browser:browser", version = "1.9.0" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfboxAndroid" }
+poi-android = { module = "com.github.centic9:poishadow-all", version = "5.2.5-4" }
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

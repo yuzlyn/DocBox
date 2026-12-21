@@ -5,7 +5,13 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import android.provider.OpenableColumns
+import com.yuzlyn.mdeditor.data.book.BookOpener
+import java.io.File
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CancellationException
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurTransitions
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +35,6 @@ import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +64,28 @@ import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.topBarOffset
 import ui.feice.mochi.basic.MochiButtonStyle
+
+/** 聊天軟體可能只給管線。PdfRenderer 需要可跳讀的檔案描述符。 */
+internal fun openPdf(source: ParcelFileDescriptor, cacheDir: File): PdfRenderer {
+    val descriptor = if (source.statSize >= 0) source else {
+        ParcelFileDescriptor.AutoCloseInputStream(source).use { stream ->
+            val file = File.createTempFile("pdf-", ".pdf", cacheDir)
+            try {
+                file.outputStream().use { stream.copyTo(it) }
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            } finally {
+                // 已開啟的描述符仍能讀取，關閉後系統會回收空間。
+                file.delete()
+            }
+        }
+    }
+    try {
+        return PdfRenderer(descriptor)
+    } catch (e: Exception) {
+        descriptor.close()
+        throw e
+    }
+}
 
 /**
  * PDF 唯讀檢視。
@@ -91,39 +118,27 @@ fun PdfViewerScreen(
     MochiToastHost(state = toast)
     val scope = rememberCoroutineScope()
 
-    DisposableEffect(uri) {
-        var descriptor: ParcelFileDescriptor? = null
-        try {
-            descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-            if (descriptor == null) {
-                error = strings.pdfOpenFailed
-            } else {
-                val opened = PdfRenderer(descriptor)
-                renderer = opened
-                pageCount = opened.pageCount
-            }
-        } catch (e: Exception) {
-            error = e.message ?: strings.pdfOpenFailed
-        }
-        onDispose {
-            // PdfRenderer.close() 會一併釋放檔案描述符，再關一次只是保險。
-            runCatching { renderer?.close() }
-            renderer = null
-            runCatching { descriptor?.close() }
-        }
-    }
-
     LaunchedEffect(uri) {
-        title = runCatching {
-            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+        var opened: PdfRenderer? = null
+        try {
+            val (pdf, name) = withContext(Dispatchers.IO) {
+                val source = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r"))
+                val pdf = openPdf(source, context.cacheDir).also { opened = it }
+                pdf to (BookOpener.queryDisplayName(context, uri) ?: uri.lastPathSegment)
             }
-        }.getOrNull()
-            ?.substringBeforeLast(".pdf")
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: "PDF"
+            title = name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "PDF"
+            pageCount = pdf.pageCount
+            renderer = pdf
+            awaitCancellation()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = strings.pdfOpenFailed
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                opened?.let { pdf -> synchronized(pdf) { runCatching { pdf.close() } } }
+            }
+        }
     }
 
     val scroll = rememberLazyListState()
@@ -162,58 +177,58 @@ fun PdfViewerScreen(
             }
         }
     ) { topInset ->
-        // 用局部變數接住：robust smart cast，避免在重組期間 renderer 被清空後 !! 炸掉。
-        val activeRenderer = renderer
-        when {
-            error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize().padding(top = topInset)
-                    .padding(Space.s300),
-                contentAlignment = Alignment.Center
-            ) {
-                AppText(
-                    text = error ?: "",
-                    style = MochiTheme.textStyles.bodyLarge,
-                    color = MochiTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-            }
+        MochiBlurCrossfade(renderer, Modifier.fillMaxSize(), MochiBlurTransitions.Subtle) { activeRenderer ->
+            when {
+                error != null -> Box(
+                    modifier = Modifier
+                        .fillMaxSize().padding(top = topInset)
+                        .padding(Space.s300),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppText(
+                        text = error ?: "",
+                        style = MochiTheme.textStyles.bodyLarge,
+                        color = MochiTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
-            activeRenderer == null -> Box(
-                modifier = Modifier
-                    .fillMaxSize().padding(top = topInset),
-                contentAlignment = Alignment.Center
-            ) {
-                MochiProgressRing(progress = null)
-            }
+                activeRenderer == null -> Box(
+                    modifier = Modifier
+                        .fillMaxSize().padding(top = topInset),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MochiProgressRing(progress = null)
+                }
 
-            else -> LazyColumn(
-                state = scroll,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MochiTheme.colorScheme.surfaceContainerLow),
-                contentPadding = appScrollPadding(Space.s150, top = topInset + Space.s150),
-                verticalArrangement = Arrangement.spacedBy(Space.s150)
-            ) {
-                items(count = pageCount) { index ->
-                    // 寬螢幕以 960dp 為閱讀上限；量置中後的實際頁寬，
-                    // 不再用整個螢幕寬度決定點陣圖尺寸。
-                    var targetWidth by remember { mutableIntStateOf(0) }
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
+                else -> LazyColumn(
+                    state = scroll,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MochiTheme.colorScheme.surfaceContainerLow),
+                    contentPadding = appScrollPadding(Space.s150, top = topInset + Space.s150),
+                    verticalArrangement = Arrangement.spacedBy(Space.s150)
+                ) {
+                    items(count = pageCount) { index ->
+                        // 寬螢幕以 960dp 為閱讀上限；量置中後的實際頁寬，
+                        // 不再用整個螢幕寬度決定點陣圖尺寸。
+                        var targetWidth by remember { mutableIntStateOf(0) }
                         Box(
-                            modifier = Modifier
-                                .widthIn(max = 960.dp)
-                                .fillMaxWidth()
-                                .onSizeChanged { targetWidth = it.width }
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter
                         ) {
-                            PdfPage(
-                                renderer = activeRenderer,
-                                pageIndex = index,
-                                targetWidth = targetWidth
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = 960.dp)
+                                    .fillMaxWidth()
+                                    .onSizeChanged { targetWidth = it.width }
+                            ) {
+                                PdfPage(
+                                    renderer = activeRenderer,
+                                    pageIndex = index,
+                                    targetWidth = targetWidth
+                                )
+                            }
                         }
                     }
                 }

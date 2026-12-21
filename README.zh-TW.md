@@ -14,18 +14,20 @@ DocBox（文書匣子）是適用於 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平臺 | 下載 | 安裝方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.7 或 2.4.8 測試版升級無需解除安裝。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.8 或 2.4.9 測試版升級無需解除安裝。 |
+| Windows x64 | [DocBox 桌面版 0.1.12 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
 
-[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
+[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
 
-Android 建置編號為 256，沿用 2.4.7 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
+Android 建置編號為 261，沿用 2.4.8 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
 
-## 2.4.8 更新內容 (Android)
+## 2.4.9 更新內容 (Android)
 
-- **切換排版後移動游標。** 編輯筆記時，從直排切換成橫排後，輕點正文就能將游標移到點選的位置並叫出鍵盤。
-- **收起鍵盤後繼續編輯。** 再點一下正文即可重新叫出鍵盤。「無」、「分隔線」和「作文格」三種模式都適用。
+- **修正大型 TXT 引發的閃退。** 若舊版曾將整本書匯入為筆記，更新後即可重新開啟 DocBox，無需清除資料。大型筆記與草稿會分段讀取。
+- **直接閱讀 TXT。** 在其他 App 選「用 DocBox 開啟」，書籍就會加入書庫並在閱讀器開啟。DocBox 會辨識常見章節標題並記住閱讀進度。
+- **直接開啟 PDF 和 Word。** PDF 保留原始版面。你可以編輯 `.docx` 的段落和表格文字，再另存副本，保留原檔。
+- **編輯頁轉場。** 筆記與文件頁面採用 Mochi Compose 元件和轉場動畫。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 線上搜尋與下一頁按鈕">
@@ -60,7 +62,7 @@ tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
 
 ## Android 功能
 
-筆記是放在你自己資料夾裡的 `.md` 檔案，資料夾透過系統的資料夾授權選一次就行。App 只在本機資料庫裡存標題、標籤、排版這些後設資料，無需帳號，不做同步。檢查更新和線上書源均可自行選用。匯入的書留在 App 自己的目錄裡，用內建閱讀器開啟，排版與編輯器共用一套，包含直排。它同時註冊了「開啟方式」，別的 App 裡的檔案可以直接送過來。
+筆記是放在你自己資料夾裡的 `.md` 檔案，資料夾透過系統的資料夾授權選一次就行。本機資料庫會儲存筆記內容、草稿、標題、標籤和排版設定，無需帳號，不做同步。檢查更新和線上書源均可自行選用。匯入的書留在 App 自己的目錄裡，用內建閱讀器開啟，排版與編輯器共用一套，包含直排。它同時註冊了「開啟方式」，別的 App 裡的檔案可以直接送過來。
 
 ### 寫作
 
@@ -74,17 +76,17 @@ tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
 - **撤銷與重做**，游標會跟著滾回可見位置。
 - **全螢幕寫作。** 點底欄右側的全螢幕按鈕即可隱藏頂欄。再點一次或按系統返回鍵恢復頂欄。
 
-### 匯入
+### 開啟與匯入檔案
 
-- 支援 `.docx`、`.pdf`、`.epub`、`.mobi` / `.azw3`、`.fb2`、`.html`、`.markdown` 和純文字。先看副檔名，再看檔案頭，沒有副檔名的檔案也能認出來。
-- Word 使用 OOXML，PDF 以 PDFBox 擷取文字，EPUB 按 OPF 的閱讀順序載入。HTML 轉成 Markdown 時會保留標題、清單、連結和程式碼區塊。
-- 匯入的筆記卡片會標示原始檔案格式。從 PDF 匯入時會保留原檔連結，方便從編輯器回到原始版面。舊筆記可手動補上連結，啟動時會移除存取權已失效的連結。
-- **開啟方式。** 在其他 App 開啟 Word、PDF、HTML、Markdown、純文字或電子書時，可選擇用 DocBox 開啟。電子書會進入閱讀器，其他格式會匯入為筆記。`.docx` 會當作 Word 文件處理。
+- **TXT 與電子書。** 從書庫匯入，或在其他 App 選擇 DocBox 開啟。TXT 支援 UTF-8、GB18030 和帶 BOM 的 UTF-16，可直接分段閱讀，無需轉成 Markdown。
+- **PDF。** 使用 Android 內建的 PDF 閱讀功能查看原始版面。舊版從 PDF 匯入的筆記仍可透過有效的原檔連結開啟 PDF。
+- **Word。** 直接開啟 `.docx`，修改段落和表格儲存格中的文字，再另存為 `.docx`。目前不支援舊版 `.doc` 或整頁排版編輯。
+- **Markdown 與 HTML。** `.md`、`.markdown` 和 HTML 會匯入為筆記。HTML 轉換時會保留標題、清單、連結和程式碼區塊。
 
 ### 書庫與閱讀器
 
 - DocBox 不內建書源。在「書庫 → ＋ → 新增書源」貼上 HTTPS 訂閱網址、OPDS 目錄網址或 JSON，也可以從檔案匯入。提交後自動匯入所有可識別的書源，可在「設定 → 書庫 → 管理書源」中管理。開啟「優先搜尋」後，預設選擇的最多 32 個已啟用書源會優先包含該來源。支援多源搜尋、線上閱讀、整本或分冊下載，以及章節和漫畫離線閱讀。參見[書源說明與範例](docs/sources/README.md)。在「管理書源 → 選擇書源 → 登入」核對站點，再點「瀏覽器驗證」。搜尋結果中的「在瀏覽器搜尋」會帶入關鍵字，「開啟首頁」只會開啟網站首頁。瀏覽器與 DocBox 各自登入。
-- 首頁書架可存放 EPUB、MOBI 和 FB2 書籍，每本書都會分別記錄閱讀進度。
+- 首頁書架可存放 TXT、EPUB、MOBI、AZW3 和 FB2 書籍，每本書都會分別記錄閱讀進度。
 - **返回書庫。** 從閱讀器回到清單或封面檢視時，書庫會保留原本的捲動位置。
 - 內建閱讀器支援橫排／直排、翻頁或捲動，字號、行距、留白都可調，紙色跟著 Monet 走。
 - 匯入的字型和筆記背景在閱讀器裡同樣可用。
@@ -146,6 +148,8 @@ cd DocBox
 | 檔案訪問 | [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider)（DocumentFile）1.0.1 |
 | 本機資料 | [Room](https://developer.android.com/training/data-storage/room) 2.8.5、[DataStore](https://developer.android.com/topic/libraries/architecture/datastore) 1.1.7 |
 | PDF 取文 | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
+| PDF 檢視 | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
+| Word 編輯 | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
 | 配色 | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
 | 建置 | Gradle 9.4.1、AGP 9.2.1、KSP 2.2.10-2.0.2、version catalog |
 
