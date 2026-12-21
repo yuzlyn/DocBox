@@ -14,19 +14,18 @@ DocBox（文書匣子）是適用於 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平臺 | 下載 | 安裝方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.7 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-2.4.7.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.6 或 2.4.7 測試版升級無需解除安裝。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-Setup-0.1.12-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.7 或 2.4.8 測試版升級無需解除安裝。 |
+| Windows x64 | [DocBox 桌面版 0.1.12 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
 
-[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.7) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/SHA256SUMS.txt)
+[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
 
-Android 建置編號為 254，沿用 2.4.6 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
+Android 建置編號為 256，沿用 2.4.7 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
 
-## 2.4.7 更新內容 (Android)
+## 2.4.8 更新內容 (Android)
 
-- **直排選詞。** 同一頁有大小不同的字時，長按會依實際字形位置選詞。按住字的下半部也能選到指尖下的詞。拖曳把手調整反白範圍，再點「查詞」即可查詢選取的文字。
-- **底部面板。** 收起鍵盤後，書庫排序、筆記排序、閱讀排版和查詞面板都會靠近螢幕底部。選詞選單則顯示在反白文字旁。
-- **筆記分隔線。** 編輯橫排筆記時，從「無」切回「分隔線」就能立即看到橫線，無需再輸入文字。
+- **切換排版後移動游標。** 編輯筆記時，從直排切換成橫排後，輕點正文就能將游標移到點選的位置並叫出鍵盤。
+- **收起鍵盤後繼續編輯。** 再點一下正文即可重新叫出鍵盤。「無」、「分隔線」和「作文格」三種模式都適用。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 線上搜尋與下一頁按鈕">

@@ -1808,12 +1808,13 @@ fun EditorScreen(
                                 }
                             }
                     ) {
-                        // 只有正文留白能要求焦點，底欄與背景不共用點擊手勢。
-                        Box(Modifier.matchParentSize().clickable(
+                        // 留白手勢掛在編輯器父層，讓文字欄位與作文格先處理點擊。
+                        // 同層滿版 clickable 會攔走正文觸控，只聚焦而無法移動游標。
+                        val paperTap = Modifier.clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
                             onClick = ::requestEditing
-                        ))
+                        )
                         if (backgroundBitmap != null) {
                             Image(
                                 bitmap = backgroundBitmap,
@@ -1834,6 +1835,8 @@ fun EditorScreen(
                             menuAnchor = anchor - editorOrigin
                         }
                         if (verticalLayout) {
+                            // 直排字欄自訂手勢不消耗按下事件，留白仍由下層接收。
+                            Box(Modifier.matchParentSize().then(paperTap))
                             VerticalBodyEditor(
                                 value = bodyFieldValue,
                                 onValueChange = ::onBodyInput,
@@ -1853,6 +1856,7 @@ fun EditorScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .then(paperTap)
                                     .verticalScroll(bodyScroll)
                                     .padding(
                                         start = Space.s200,

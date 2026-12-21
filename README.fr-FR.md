@@ -14,19 +14,18 @@ DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et 
 
 | Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 8.0 ou version ultérieure | [DocBox 2.4.7 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-2.4.7.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.6 ou depuis une version de test de DocBox 2.4.7. Conservez l’application déjà installée. |
-| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
+| Android 8.0 ou version ultérieure | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.7 ou depuis une version de test de DocBox 2.4.8. Conservez l’application déjà installée. |
+| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
 
-[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.7) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/SHA256SUMS.txt)
+[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
 
-La version Android 2.4.7 (code 254) utilise le même certificat de débogage que la version 2.4.6. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
+La version Android 2.4.8 (code 256) utilise le même certificat de débogage que la version 2.4.7. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
 
-## Nouveautés de la version 2.4.7 (Android)
+## Nouveautés de la version 2.4.8 (Android)
 
-- **Sélection en écriture verticale.** Un appui long sur la moitié inférieure d’un caractère sélectionne le mot sous le doigt, même si la page mélange plusieurs tailles de texte. Ajustez le surlignage avec les poignées, puis touchez **Rechercher** pour consulter le dictionnaire.
-- **Volets en bas de l’écran.** Une fois le clavier fermé, les volets de tri des livres et des notes, de mise en page et du dictionnaire restent près du bord inférieur. Le menu de sélection apparaît à côté du texte surligné.
-- **Notes lignées.** Dans une note en écriture horizontale, passez de **Aucun** à **Lignes**. Les lignes réapparaissent aussitôt, sans avoir à saisir de texte.
+- **Placer le curseur après un changement de mise en page.** Après avoir basculé une note de l’écriture verticale à l’écriture horizontale, touchez le texte à l’endroit souhaité pour y placer le curseur et afficher le clavier.
+- **Reprendre la saisie après avoir masqué le clavier.** Touchez à nouveau le texte pour faire réapparaître le clavier. Cela fonctionne avec les trois réglages (**Aucun**, **Lignes** et **Grille**).
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Recherche en ligne et bouton Page suivante sur Android">

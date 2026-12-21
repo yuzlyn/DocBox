@@ -14,19 +14,18 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.7 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-2.4.7.apk) | Open the APK and choose **Update** to upgrade from 2.4.6 or any 2.4.7 test build. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | Open the APK and choose **Update** to upgrade from 2.4.7 or any 2.4.8 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.7) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
 
-Android build 254 uses the same project debug certificate as 2.4.6. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 256 uses the same project debug certificate as 2.4.7. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.7 (Android)
+## What’s new in 2.4.8 (Android)
 
-- **Vertical text selection.** Long-pressing the lower half of a character now selects the word under your finger, even on pages with mixed font sizes. Drag the handles to adjust the highlight, then tap **Look up** to search the selected text.
-- **Bottom sheets.** Library and note sorting, reading layout and dictionary results sit close to the bottom of the screen after the keyboard closes. The selection menu stays beside the highlighted text.
-- **Ruled notes.** When editing a horizontal note, switch from **None** back to **Ruled lines** to see the lines immediately, without typing another character.
+- **Place the cursor after switching layouts.** When you switch a note from vertical to horizontal writing, tap the text to place the cursor where you tapped and open the keyboard.
+- **Resume editing after dismissing the keyboard.** Tap the text again to reopen the keyboard. This works with all three guide settings (**None**, **Ruled lines** and **Grid**).
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">

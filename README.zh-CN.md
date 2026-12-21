@@ -14,19 +14,18 @@ DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.7 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-2.4.7.apk) | 打开 APK，按提示选择「更新」。从 2.4.6 或 2.4.7 测试版升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.8 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-2.4.8.apk) | 打开 APK，按提示选择「更新」。从 2.4.7 或 2.4.8 测试版升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.7) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.7/SHA256SUMS.txt)
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.8) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.8/SHA256SUMS.txt)
 
-Android 版本代码为 254，沿用 2.4.6 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 256，沿用 2.4.7 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
 
-## 2.4.7 更新内容 (Android)
+## 2.4.8 更新内容 (Android)
 
-- **竖排选词。** 同一页有大小不同的字时，长按会根据实际字形位置选词。按住字的下半部分也能选到指尖下的词。拖动手柄调整高亮范围，再点「查词」即可查询选中的文字。
-- **底部面板。** 收起键盘后，书库排序、笔记排序、阅读排版和查词面板都会靠近屏幕底部。选词菜单显示在高亮文字旁。
-- **笔记分隔线。** 编辑横排笔记时，从「无」切回「分隔线」就能立即看到横线，无需再输入文字。
+- **切换排版后移动光标。** 编辑笔记时，从竖排切换成横排后，轻点正文就能将光标移到点击的位置并调出键盘。
+- **收起键盘后继续编辑。** 再点一下正文即可重新调出键盘。「无」「分隔线」和「作文格」三种模式都适用。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
