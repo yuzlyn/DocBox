@@ -8,23 +8,23 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import kotlin.random.Random
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
+import kotlin.random.Random
 
 /**
  * 词库的文件层：内建辞书的展开、导入、列出、删除与查询。
  *
- * 与手机版的差别只在“从哪里读”：`assets` 换成磁盘上的 `dictionaries/` 目录，
- * `content://` 换成本机路径。查询语义（同类多本合查、繁简回退、前缀建议）
+ * 与手机版的差别只在“从哪里读”：`assets` 换成磁盘上的 `dictionaries/` 目录， `content://` 换成本机路径。查询语义（同类多本合查、繁简回退、前缀建议）
  * 完全保留，因为这些规则由 [DictionaryPack] / [DictionaryQuery] 决定。
  */
 class DictionaryStore(
     private val config: AppConfig,
-    private val repository: DictionaryPackRepository
+    private val repository: DictionaryPackRepository,
 ) {
 
-    private val root: Path get() = config.dictionariesDir
+    private val root: Path
+        get() = config.dictionariesDir
 
     private fun builtinId(kind: DictionaryKind): String = "builtin-${kind.id}"
 
@@ -37,8 +37,7 @@ class DictionaryStore(
     /**
      * 把随应用散布的六本词库包（手机版的 `assets/dictionaries`）复制进来。
      *
-     * 桌面版不把 80 多 MB 的词库编进 JAR；发布时放在 `bundled-dictionaries/`，
-     * 首次启动或用户手动触发时复制一次。缺哪本跳过哪本，不影响其他功能。
+     * 桌面版不把 80 多 MB 的词库编进 JAR；发布时放在 `bundled-dictionaries/`， 首次启动或用户手动触发时复制一次。缺哪本跳过哪本，不影响其他功能。
      */
     fun installBundled(sourceDir: Path): Int {
         if (!Files.isDirectory(sourceDir)) return 0
@@ -59,7 +58,11 @@ class DictionaryStore(
         val tradSimp = sourceDir.resolve("trad-simp.tsv")
         if (tradSimp.isRegularFile()) {
             runCatching {
-                Files.copy(tradSimp, root.resolve("trad-simp.tsv"), StandardCopyOption.REPLACE_EXISTING)
+                Files.copy(
+                    tradSimp,
+                    root.resolve("trad-simp.tsv"),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             }
         }
         return installed
@@ -68,8 +71,7 @@ class DictionaryStore(
     /**
      * 列出目前可用的辞书：六部内建在前，导入的依导入时间反序在后。
      *
-     * 内建辞书必须先由 [installBundled] 展开；还没展开的直接略过，
-     * 查那个语言时自然就没有结果，而不是让整个面板失败。
+     * 内建辞书必须先由 [installBundled] 展开；还没展开的直接略过， 查那个语言时自然就没有结果，而不是让整个面板失败。
      */
     fun installed(): List<DictionaryInfo> {
         Files.createDirectories(root)
@@ -81,12 +83,20 @@ class DictionaryStore(
                 DictionaryPack.readInfo(file.toFile(), builtinId(kind), true)?.let(result::add)
             }
         }
-        val users = Files.list(root).use { stream ->
-            stream.filter {
-                it.isRegularFile() && it.name.startsWith(USER_PREFIX) && it.name.endsWith(".bin")
-            }.toList()
-        }
-        users.sortedByDescending { runCatching { Files.getLastModifiedTime(it).toMillis() }.getOrDefault(0L) }
+        val users =
+            Files.list(root).use { stream ->
+                stream
+                    .filter {
+                        it.isRegularFile() &&
+                            it.name.startsWith(USER_PREFIX) &&
+                            it.name.endsWith(".bin")
+                    }
+                    .toList()
+            }
+        users
+            .sortedByDescending {
+                runCatching { Files.getLastModifiedTime(it).toMillis() }.getOrDefault(0L)
+            }
             .forEach { file ->
                 val id = file.name.removeSuffix(".bin")
                 DictionaryPack.readInfo(file.toFile(), id, false)?.let(result::add)
@@ -98,8 +108,7 @@ class DictionaryStore(
     /**
      * 查一个词。
      *
-     * 同一类底下的每一本都会查（用户自己导入的优先），全部命中一起回传；
-     * 都没有命中时才收集以这个字开头的候选词。
+     * 同一类底下的每一本都会查（用户自己导入的优先），全部命中一起回传； 都没有命中时才收集以这个字开头的候选词。
      *
      * 汉语辞书是简体，而界面是繁体：汉语查不到时会整串换成简体再试一次。
      */
@@ -125,36 +134,36 @@ class DictionaryStore(
         }
     }
 
-    private class Collected(
-        val hits: List<DictionaryHit>,
-        val suggestions: List<String>
-    )
+    private class Collected(val hits: List<DictionaryHit>, val suggestions: List<String>)
 
     private fun collect(key: String, kind: DictionaryKind): Collected {
-        val packs = installed()
-            .filter { it.kind == kind }
-            // 导入的排前面：用户特地放进来的辞书通常比内建精简版更符合期待。
-            .sortedBy { it.builtin }
+        val packs =
+            installed()
+                .filter { it.kind == kind }
+                // 导入的排前面：用户特地放进来的辞书通常比内建精简版更符合期待。
+                .sortedBy { it.builtin }
         val hits = ArrayList<DictionaryHit>()
         val suggestions = LinkedHashSet<String>()
         packs.forEach { info ->
-            val found = runCatching {
-                DictionaryPack.open(fileOf(info).toFile(), info).use { index ->
-                    val matched = index.lookup(key, 4)
-                    if (matched.isEmpty()) {
-                        val prefix = if (key.any { it.code in 0x3400..0x9FFF }) key.take(4) else key
-                        index.suggest(prefix, 4).forEach { suggestions += it }
+            val found =
+                runCatching {
+                        DictionaryPack.open(fileOf(info).toFile(), info).use { index ->
+                            val matched = index.lookup(key, 4)
+                            if (matched.isEmpty()) {
+                                val prefix =
+                                    if (key.any { it.code in 0x3400..0x9FFF }) key.take(4) else key
+                                index.suggest(prefix, 4).forEach { suggestions += it }
+                            }
+                            matched
+                        }
                     }
-                    matched
-                }
-            }.getOrElse { emptyList() }
+                    .getOrElse { emptyList() }
             if (found.isNotEmpty()) hits += DictionaryHit(info, found)
         }
         return Collected(hits, suggestions.take(8))
     }
 
-    @Volatile
-    private var tradSimp: Map<Char, Char>? = null
+    @Volatile private var tradSimp: Map<Char, Char>? = null
 
     private fun toSimplified(text: String): String {
         val map = tradSimp ?: loadTradSimp()
@@ -195,8 +204,7 @@ class DictionaryStore(
     /**
      * 导入一本辞书（或一组 StarDict 文件）。
      *
-     * [paths] 可以是一个文件、用户一次多选的三件套，或把它们打包起来的压缩档。
-     * 文件内容若宣告了 `kind`，以文件为准。
+     * [paths] 可以是一个文件、用户一次多选的三件套，或把它们打包起来的压缩档。 文件内容若宣告了 `kind`，以文件为准。
      */
     fun import(paths: List<Path>, declaredKind: DictionaryKind): DictionaryInfo {
         if (paths.isEmpty()) throw DictionaryException(DictionaryError.EMPTY)
@@ -215,11 +223,14 @@ class DictionaryStore(
             val detail = names.joinToString(", ") { it.take(60) }
 
             val unpacked = work.resolve("zip")
-            val candidates: List<Path> = if (files.size == 1 && DictionaryArchive.isArchive(files[0].toFile())) {
-                DictionaryArchive.expand(files[0].toFile(), unpacked.toFile(), detail).map { it.toPath() }
-            } else {
-                files
-            }
+            val candidates: List<Path> =
+                if (files.size == 1 && DictionaryArchive.isArchive(files[0].toFile())) {
+                    DictionaryArchive.expand(files[0].toFile(), unpacked.toFile(), detail).map {
+                        it.toPath()
+                    }
+                } else {
+                    files
+                }
 
             val ifo = candidates.firstOrNull { it.name.endsWith(".ifo", true) }
             if (ifo != null) {
@@ -239,16 +250,19 @@ class DictionaryStore(
         candidates: List<Path>,
         declaredKind: DictionaryKind,
         work: Path,
-        detail: String
+        detail: String,
     ): DictionaryInfo {
         val base = ifo.name.removeSuffix(".ifo").removeSuffix(".IFO")
-        fun sibling(vararg suffixes: String): Path? = candidates.firstOrNull { file ->
-            suffixes.any { suffix -> file.name.equals(base + suffix, ignoreCase = true) }
-        }
-        val idx = sibling(".idx", ".idx.gz")
-            ?: throw DictionaryException(DictionaryError.MISSING_FILES, "$detail .idx")
-        val dict = sibling(".dict", ".dict.dz")
-            ?: throw DictionaryException(DictionaryError.MISSING_FILES, "$detail .dict")
+        fun sibling(vararg suffixes: String): Path? =
+            candidates.firstOrNull { file ->
+                suffixes.any { suffix -> file.name.equals(base + suffix, ignoreCase = true) }
+            }
+        val idx =
+            sibling(".idx", ".idx.gz")
+                ?: throw DictionaryException(DictionaryError.MISSING_FILES, "$detail .idx")
+        val dict =
+            sibling(".dict", ".dict.dz")
+                ?: throw DictionaryException(DictionaryError.MISSING_FILES, "$detail .dict")
         val parsed = StarDictReader.parse(ifo.toFile(), idx.toFile(), dict.toFile(), work.toFile())
         if (parsed.entries.isEmpty()) {
             throw DictionaryException(DictionaryError.NO_ENTRIES, detail)
@@ -257,7 +271,7 @@ class DictionaryStore(
             kind = declaredKind,
             name = parsed.name ?: base.takeIf { it.isNotBlank() },
             entries = parsed.entries,
-            detail = detail
+            detail = detail,
         )
     }
 
@@ -265,26 +279,28 @@ class DictionaryStore(
         file: Path,
         fileName: String,
         declaredKind: DictionaryKind,
-        detail: String
+        detail: String,
     ): DictionaryInfo {
-        val text = try {
-            Files.newInputStream(file).use { stream ->
-                InputStreamReader(stream, StandardCharsets.UTF_8).use(::readCapped)
+        val text =
+            try {
+                Files.newInputStream(file).use { stream ->
+                    InputStreamReader(stream, StandardCharsets.UTF_8).use(::readCapped)
+                }
+            } catch (failure: DictionaryException) {
+                throw failure
+            } catch (failure: Exception) {
+                throw DictionaryException(DictionaryError.UNREADABLE, detail)
             }
-        } catch (failure: DictionaryException) {
-            throw failure
-        } catch (failure: Exception) {
-            throw DictionaryException(DictionaryError.UNREADABLE, detail)
-        }
 
         val parsed = DictionaryParser.parse(text, detail)
         if (parsed.entries.isEmpty()) {
             throw DictionaryException(DictionaryError.NO_ENTRIES, detail)
         }
         val kind = parsed.kind ?: declaredKind
-        val name = parsed.name
-            ?: fileName.substringBeforeLast('.')?.trim()?.takeIf { it.isNotEmpty() }
-            ?: kind.id
+        val name =
+            parsed.name
+                ?: fileName.substringBeforeLast('.')?.trim()?.takeIf { it.isNotEmpty() }
+                ?: kind.id
         return writePack(kind, name, parsed.entries, detail)
     }
 
@@ -292,10 +308,13 @@ class DictionaryStore(
         kind: DictionaryKind,
         name: String?,
         entries: List<DictionaryEntry>,
-        detail: String
+        detail: String,
     ): DictionaryInfo {
-        val id = USER_PREFIX + System.currentTimeMillis().toString(36) + "-" +
-            Random.nextInt(0x10000).toString(16)
+        val id =
+            USER_PREFIX +
+                System.currentTimeMillis().toString(36) +
+                "-" +
+                Random.nextInt(0x10000).toString(16)
         val temp = root.resolve("$id.tmp")
         try {
             DictionaryPack.write(temp.toFile(), kind, name, entries)
@@ -352,12 +371,17 @@ class DictionaryStore(
 
     private fun pruneBuiltinVersions() {
         val keep = BUILTIN_KINDS.mapTo(HashSet()) { builtinFile(it).name }
-        val stale = Files.list(root).use { stream ->
-            stream.filter {
-                it.isRegularFile() && it.name.startsWith("builtin-") &&
-                    it.name.endsWith(".bin") && it.name !in keep
-            }.toList()
-        }
+        val stale =
+            Files.list(root).use { stream ->
+                stream
+                    .filter {
+                        it.isRegularFile() &&
+                            it.name.startsWith("builtin-") &&
+                            it.name.endsWith(".bin") &&
+                            it.name !in keep
+                    }
+                    .toList()
+            }
         stale.forEach { runCatching { Files.delete(it) } }
     }
 
@@ -377,17 +401,19 @@ class DictionaryStore(
 
     private fun moveReplacing(source: Path, dest: Path) {
         try {
-            Files.move(source, dest, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(
+                source,
+                dest,
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
         } catch (_: Exception) {
             Files.move(source, dest, StandardCopyOption.REPLACE_EXISTING)
         }
     }
 
     private companion object {
-        /**
-         * 内建辞书的版本号；内容有变就 +1，档名跟着换，旧档自然被忽略。
-         * 与手机版保持一致，方便两边共用同一批 `.bin`。
-         */
+        /** 内建辞书的版本号；内容有变就 +1，档名跟着换，旧档自然被忽略。 与手机版保持一致，方便两边共用同一批 `.bin`。 */
         const val BUILTIN_VERSION = 6
         const val USER_PREFIX = "user-"
         const val MAX_IMPORT_BYTES = 512L * 1024 * 1024
@@ -395,13 +421,14 @@ class DictionaryStore(
         val BUILTIN_KINDS = DictionaryKind.entries
 
         /** `bundled-dictionaries/` 里的档名，与手机版 assets 相同。 */
-        val BUILTIN_FILES = mapOf(
-            DictionaryKind.EN_ZH to "en-zh.bin",
-            DictionaryKind.EN_EN to "en-en.bin",
-            DictionaryKind.FR_ZH to "fr-zh.bin",
-            DictionaryKind.ZH_ZH to "zh-zh.bin",
-            DictionaryKind.ZH_EN to "zh-en.bin",
-            DictionaryKind.ZH_FR to "zh-fr.bin"
-        )
+        val BUILTIN_FILES =
+            mapOf(
+                DictionaryKind.EN_ZH to "en-zh.bin",
+                DictionaryKind.EN_EN to "en-en.bin",
+                DictionaryKind.FR_ZH to "fr-zh.bin",
+                DictionaryKind.ZH_ZH to "zh-zh.bin",
+                DictionaryKind.ZH_EN to "zh-en.bin",
+                DictionaryKind.ZH_FR to "zh-fr.bin",
+            )
     }
 }

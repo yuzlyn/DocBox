@@ -1,6 +1,6 @@
-import { createContext, useContext, type ReactNode } from "react";
-import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { layoutTransition, useReducedMotion } from "@/src/cult/utils";
+import {createContext, useContext, type ReactNode} from 'react';
+import {AnimatePresence, motion, useIsPresent} from 'motion/react';
+import {layoutTransition, useReducedMotion} from '@/src/cult/utils';
 
 interface ExpandableScreenContextValue {
   expandedId?: string;
@@ -14,7 +14,7 @@ function useExpandableScreen() {
   const context = useContext(ExpandableScreenContext);
   if (!context) {
     throw new Error(
-      "useExpandableScreen must be used within an ExpandableScreen",
+      'useExpandableScreen must be used within an ExpandableScreen',
     );
   }
   return context;
@@ -46,8 +46,8 @@ export function ExpandableScreen({
 
 const ease = [0.42, 0, 0.58, 1] as const;
 
-export function ExpandableScreenTrigger({ layoutId }: { layoutId: string }) {
-  const { expandedId, animationDuration } = useExpandableScreen();
+export function ExpandableScreenTrigger({layoutId}: {layoutId: string}) {
+  const {expandedId, animationDuration} = useExpandableScreen();
   if (!animationDuration || expandedId === layoutId) return null;
   return (
     <motion.span
@@ -67,7 +67,7 @@ function ExpandedView({
   layoutId: string;
   children: ReactNode;
 }) {
-  const { animationDuration } = useExpandableScreen();
+  const {animationDuration} = useExpandableScreen();
   const present = useIsPresent();
   return (
     <div className="expandedView" inert={!present}>
@@ -75,12 +75,12 @@ function ExpandedView({
         aria-hidden
         data-slot="expandable-screen-surface"
         layoutId={animationDuration ? layoutId : undefined}
-        transition={animationDuration ? layoutTransition : { duration: 0 }}
+        transition={animationDuration ? layoutTransition : {duration: 0}}
         className="absolute inset-0 bg-background"
       />
       <motion.div
         className="relative"
-        initial={animationDuration ? { opacity: 0 } : false}
+        initial={animationDuration ? {opacity: 0} : false}
         animate={{
           opacity: 1,
           transition: {
@@ -91,7 +91,7 @@ function ExpandedView({
         }}
         exit={{
           opacity: 0,
-          transition: { duration: animationDuration * 0.55, ease },
+          transition: {duration: animationDuration * 0.55, ease},
         }}
       >
         {children}
@@ -100,8 +100,8 @@ function ExpandedView({
   );
 }
 
-export function ExpandableScreenContent({ children }: { children: ReactNode }) {
-  const { expandedId } = useExpandableScreen();
+export function ExpandableScreenContent({children}: {children: ReactNode}) {
+  const {expandedId} = useExpandableScreen();
   const view = expandedId && (
     <ExpandedView key={expandedId} layoutId={expandedId}>
       {children}

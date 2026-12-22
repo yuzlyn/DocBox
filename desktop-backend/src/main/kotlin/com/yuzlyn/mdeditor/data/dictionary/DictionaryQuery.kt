@@ -6,8 +6,7 @@ import java.util.Locale
 /**
  * 查词时的字面处理。
  *
- * 拆成一个独立对象，是因为“长按选到什么”与“辞书里拿什么当键”必须用**同一套**
- * 正规化；两边各写一份，迟早会出现“画面上明明有这个字、查不到”。
+ * 拆成一个独立对象，是因为“长按选到什么”与“辞书里拿什么当键”必须用**同一套** 正规化；两边各写一份，迟早会出现“画面上明明有这个字、查不到”。
  *
  * 这里做的三件事都不改变语意，只把外观差异收敛掉：
  * 1. NFKC：全角英数、连字、相容汉字都换成标准形。
@@ -18,9 +17,7 @@ object DictionaryQuery {
 
     /** 前后要剥掉的标点。只剥两端，词中间的连字号与缩写点一律保留。 */
     private const val EDGE_PUNCTUATION =
-        " \t\r\n\u00A0\u3000" +
-            "\"'“”‘’「」『』《》〈〉()（）[]［］{}｛｝<>" +
-            ",.;:!?、，。；：！？…—–·~～／/\\|"
+        " \t\r\n\u00A0\u3000" + "\"'“”‘’「」『』《》〈〉()（）[]［］{}｛｝<>" + ",.;:!?、，。；：！？…—–·~～／/\\|"
 
     /** 中文句子里“词到这里为止”的标点。 */
     private const val CJK_STOP = "，。；：！？、…—～「」『』《》〈〉（）"
@@ -28,14 +25,10 @@ object DictionaryQuery {
     /**
      * 把用户选取的长句收成一个可查的词。
      *
-     * 长按选取正常只会圈到一个词；但“全选”之后再按查词也必须有个合理的行为，
-     * 所以取第一行、第一个空白前的片段。中文没有空白，就在第一个标点处停。
+     * 长按选取正常只会圈到一个词；但“全选”之后再按查词也必须有个合理的行为， 所以取第一行、第一个空白前的片段。中文没有空白，就在第一个标点处停。
      */
     fun primaryTerm(raw: String): String {
-        val cleaned = raw
-            .replace('\u00AD', ' ')
-            .replace('\uFEFF', ' ')
-            .trim()
+        val cleaned = raw.replace('\u00AD', ' ').replace('\uFEFF', ' ').trim()
         if (cleaned.isEmpty()) return ""
         val line = cleaned.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
         if (line.isEmpty()) return ""
@@ -62,9 +55,7 @@ object DictionaryQuery {
     /**
      * 依“选到的字”与“书的语言”猜一个默认词典。
      *
-     * 这只是初值，面板上六个分页随时可以换；猜错不会挡住任何操作。
-     * 有汉字时：法文书先给汉法、英文书先给汉英，其他（含中文书）给汉语；
-     * 没有汉字时：法文书给法汉，其余给英汉。
+     * 这只是初值，面板上六个分页随时可以换；猜错不会挡住任何操作。 有汉字时：法文书先给汉法、英文书先给汉英，其他（含中文书）给汉语； 没有汉字时：法文书给法汉，其余给英汉。
      */
     fun guessKind(text: String, language: String?): DictionaryKind {
         val lang = language?.trim()?.lowercase(Locale.ROOT).orEmpty()

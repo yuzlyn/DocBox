@@ -10,8 +10,7 @@ import kotlin.io.path.name
 /**
  * 笔记背景图库。
  *
- * 导入的图都留在 `dataDir/note_backgrounds/`，列表本身是文件夹的内容；
- * 设定只记绝对路径，选哪张不影响其他笔记。
+ * 导入的图都留在 `dataDir/note_backgrounds/`，列表本身是文件夹的内容； 设定只记绝对路径，选哪张不影响其他笔记。
  */
 object BackgroundStore {
 
@@ -24,7 +23,8 @@ object BackgroundStore {
         val dir = directory(config)
         if (!Files.isDirectory(dir)) return emptyList()
         return Files.list(dir).use { stream ->
-            stream.filter { Files.isRegularFile(it) && Files.size(it) > 0 }
+            stream
+                .filter { Files.isRegularFile(it) && Files.size(it) > 0 }
                 .sorted(compareByDescending { it.name })
                 .toList()
         }
@@ -33,10 +33,12 @@ object BackgroundStore {
     fun import(config: AppConfig, source: Path, displayName: String? = null): String? {
         if (!Files.isRegularFile(source)) return null
         val rawName = displayName ?: source.name
-        val extension = rawName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-            .takeIf { it in SUPPORTED }
-            ?: source.name.substringAfterLast('.', "").lowercase(Locale.ROOT).takeIf { it in SUPPORTED }
-            ?: "jpg"
+        val extension =
+            rawName.substringAfterLast('.', "").lowercase(Locale.ROOT).takeIf { it in SUPPORTED }
+                ?: source.name.substringAfterLast('.', "").lowercase(Locale.ROOT).takeIf {
+                    it in SUPPORTED
+                }
+                ?: "jpg"
         val dir = directory(config)
         Files.createDirectories(dir)
         val stamp = System.currentTimeMillis()
@@ -47,9 +49,10 @@ object BackgroundStore {
             index++
         }
         return runCatching {
-            Files.copy(source, target, StandardCopyOption.COPY_ATTRIBUTES)
-            target.toAbsolutePath().normalize().toString()
-        }.getOrNull()
+                Files.copy(source, target, StandardCopyOption.COPY_ATTRIBUTES)
+                target.toAbsolutePath().normalize().toString()
+            }
+            .getOrNull()
     }
 
     fun delete(path: String): Boolean {

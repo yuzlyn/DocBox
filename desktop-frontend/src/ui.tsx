@@ -1,4 +1,4 @@
-import { Children, isValidElement } from "react";
+import {Children, isValidElement} from 'react';
 import {
   HaloSelect,
   HaloSelectContent,
@@ -6,30 +6,30 @@ import {
   HaloSelectTrigger,
   HaloSelectValue,
   HaloSelectTrailingIndicator,
-} from "@/components/ui/halo-select";
-import { HaloCard } from "@/components/ui/halo-card";
-import { useStrings } from "./i18n";
+} from '@/components/ui/halo-select';
+import {HaloCard} from '@/components/ui/halo-card';
+import {useStrings} from './i18n';
 import {
   HaloCardButton,
   type HaloCardButtonProps,
-} from "@/components/ui/halo-card";
+} from '@/components/ui/halo-card';
 
 export function Button({
-  className = "",
+  className = '',
   type,
   ...props
-}: Omit<HaloCardButtonProps, "ref">) {
+}: Omit<HaloCardButtonProps, 'ref'>) {
   return (
     <HaloCardButton
       {...props}
-      type={type ?? (props.onClick ? "button" : "submit")}
+      type={type ?? (props.onClick ? 'button' : 'submit')}
       className={className}
-      variant={className === "primary" ? "primary" : "secondary"}
+      variant={className === 'primary' ? 'primary' : 'secondary'}
     />
   );
 }
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { Dismiss20Regular } from "@fluentui/react-icons";
+import {useLayoutEffect, useRef, type ReactNode} from 'react';
+import {Dismiss20Regular} from '@fluentui/react-icons';
 export function Icon({
   label,
   onClick,
@@ -47,7 +47,7 @@ export function Icon({
 }) {
   return (
     <Button
-      className={"icon flat " + (active ? "active" : "")}
+      className={'icon flat ' + (active ? 'active' : '')}
       title={label}
       aria-label={label}
       aria-controls={controls}
@@ -81,7 +81,7 @@ export function Modal({
       ref={ref}
       aria-label={title}
       onCancel={close}
-      onClick={(e) => {
+      onClick={e => {
         if (e.target === ref.current) close();
       }}
     >
@@ -97,20 +97,14 @@ export function Modal({
     </dialog>
   );
 }
-export function Empty({ children }: { children: ReactNode }) {
+export function Empty({children}: {children: ReactNode}) {
   return <div className="empty">{children}</div>;
 }
 export type Feedback = {
   notify: (message: string) => void;
   run: (action: () => Promise<void>) => void;
 };
-export function Setting({
-  name,
-  children,
-}: {
-  name: string;
-  children: ReactNode;
-}) {
+export function Setting({name, children}: {name: string; children: ReactNode}) {
   return (
     <div className="row setting">
       <span className="grow">{name}</span>
@@ -119,17 +113,17 @@ export function Setting({
   );
 }
 export function Choice(props: {
-  "aria-label": string;
+  'aria-label': string;
   value: string | number;
   children: ReactNode;
   onValueChange: (value: string) => void;
 }) {
-  const items = Children.toArray(props.children).flatMap((option) =>
-    isValidElement<{ value: string | number; children: ReactNode }>(option)
+  const items = Children.toArray(props.children).flatMap(option =>
+    isValidElement<{value: string | number; children: ReactNode}>(option)
       ? [
           {
             value: String(option.props.value),
-            label: Children.toArray(option.props.children).join(""),
+            label: Children.toArray(option.props.children).join(''),
           },
         ]
       : [],
@@ -139,16 +133,16 @@ export function Choice(props: {
       className="halo-select"
       items={items}
       value={String(props.value)}
-      onValueChange={(next) => {
-        if (typeof next === "string") props.onValueChange(next);
+      onValueChange={next => {
+        if (typeof next === 'string') props.onValueChange(next);
       }}
     >
-      <HaloSelectTrigger aria-label={props["aria-label"]}>
+      <HaloSelectTrigger aria-label={props['aria-label']}>
         <HaloSelectValue />
         <HaloSelectTrailingIndicator />
       </HaloSelectTrigger>
       <HaloSelectContent>
-        {items.map(({ value, label }) => (
+        {items.map(({value, label}) => (
           <HaloSelectItem key={value} value={value} label={label}>
             {label}
           </HaloSelectItem>

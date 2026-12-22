@@ -1,14 +1,14 @@
 plugins {
+    id("com.diffplug.spotless") version "8.12.0"
     kotlin("jvm") version "2.2.10"
     application
 }
 
 group = "com.yuzlyn.docbox"
+
 version = "0.1.0"
 
-repositories {
-    mavenCentral()
-}
+repositories { mavenCentral() }
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
@@ -20,6 +20,9 @@ dependencies {
 
     // JSON（HTTP 层）
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.18.2")
+
+    implementation("org.jsoup:jsoup:1.24.1")
+    implementation("org.apache.commons:commons-csv:1.14.1")
 
     // 词典归档（与手机版同一组依赖）
     implementation("org.apache.commons:commons-compress:1.27.1")
@@ -34,17 +37,27 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
 
-kotlin {
-    jvmToolchain(21)
-}
+kotlin { jvmToolchain(21) }
 
-application {
-    mainClass.set("com.yuzlyn.docbox.desktop.MainKt")
-}
+application { mainClass.set("com.yuzlyn.docbox.desktop.MainKt") }
 
 tasks.test {
     useJUnit()
-    testLogging {
-        events("passed", "skipped", "failed")
+    testLogging { events("passed", "skipped", "failed") }
+}
+
+spotless {
+    lineEndings = com.diffplug.spotless.LineEnding.PRESERVE
+    kotlin {
+        target("src/**/*.kt")
+        replaceRegex("Strip UTF-8 BOM", "^\uFEFF", "")
+        ktfmt("0.58").googleStyle().configure {
+            it.setBlockIndent(4)
+            it.setContinuationIndent(4)
+        }
+    }
+    kotlinGradle {
+        target("*.gradle.kts")
+        ktfmt("0.58").kotlinlangStyle()
     }
 }

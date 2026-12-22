@@ -1,24 +1,20 @@
 package com.yuzlyn.mdeditor.data.book
 
+import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * 阅读器页面的选取层有没有被真正产出。
  *
- * JS 的语法错误在 Kotlin 编译时看不出来，只有真的把 `<script>` 交给浏览器才会炸；
- * 这个测试负责盯住“选取所需的 CSS 与函数都在”，并把样本写到 `build/tmp/`
+ * JS 的语法错误在 Kotlin 编译时看不出来，只有真的把 `<script>` 交给浏览器才会炸； 这个测试负责盯住“选取所需的 CSS 与函数都在”，并把样本写到 `build/tmp/`
  * 供 `node --check` 或真机排查（不留进版本库）。
  */
 class ChapterHtmlSelectionTest {
 
     private class FakeBook : Book {
-        override val metadata = BookMetadata(
-            title = "Test",
-            language = "fr",
-            format = BookFormat.EPUB
-        )
+        override val metadata =
+            BookMetadata(title = "Test", language = "fr", format = BookFormat.EPUB)
         override val chapterCount = 2
         override val toc = emptyList<TocEntry>()
         override val readingDirection = "ltr"
@@ -27,29 +23,35 @@ class ChapterHtmlSelectionTest {
             ChapterContent("<p>Bonjour le monde. 明月幾時有，把酒問青天。</p>", "")
 
         override fun resolveHref(basePath: String, href: String): String? = null
+
         override fun chapterOfResource(key: String): Int? = null
+
         override suspend fun readResource(key: String): BookResource? = null
+
         override suspend fun cover(): ByteArray? = null
+
         override fun close() = Unit
     }
 
     @Test
     fun `selection css and script are present in the built page`() {
         val book = FakeBook()
-        val style = ReaderStyle(
-            background = 0xFFFFFF,
-            foreground = 0x1F1D1B,
-            link = 0x2E6DA4,
-            vertical = true,
-            mode = ReaderMode.PAGED
-        )
-        val html = ChapterHtml.build(
-            book = book,
-            content = ChapterContent("<p>Bonjour le monde.</p>", ""),
-            style = style,
-            chapter = 0,
-            chapterCount = 2
-        )
+        val style =
+            ReaderStyle(
+                background = 0xFFFFFF,
+                foreground = 0x1F1D1B,
+                link = 0x2E6DA4,
+                vertical = true,
+                mode = ReaderMode.PAGED,
+            )
+        val html =
+            ChapterHtml.build(
+                book = book,
+                content = ChapterContent("<p>Bonjour le monde.</p>", ""),
+                style = style,
+                chapter = 0,
+                chapterCount = 2,
+            )
 
         assertTrue("缺少選取覆蓋層", html.contains("#__sel"))
         assertTrue("缺少選取底色變數", html.contains("--rd-sel"))

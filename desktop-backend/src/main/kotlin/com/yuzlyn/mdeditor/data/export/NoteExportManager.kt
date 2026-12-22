@@ -11,11 +11,9 @@ class ExportResult(val bytes: ByteArray, val truncated: Boolean = false)
 /**
  * 把当前笔记转成各种格式。
  *
- * 桌面版后端只负责 **Markdown / 纯文字 / Word** 三种“内容型”格式：
- * 三者都只碰字符串与 ZIP，没有图形依赖，输出与手机版逐字节一致。
+ * 桌面版后端只负责 **Markdown / 纯文字 / Word** 三种“内容型”格式： 三者都只碰字符串与 ZIP，没有图形依赖，输出与手机版逐字节一致。
  *
- * PDF 与 PNG 需要排版引擎（手机版是 Canvas 手绘稿纸），属于前端渲染的范畴，
- * 因此这里明确拒绝，而不是产出一份和编辑器所见不一致的文件。
+ * PDF 与 PNG 需要排版引擎（手机版是 Canvas 手绘稿纸），属于前端渲染的范畴， 因此这里明确拒绝，而不是产出一份和编辑器所见不一致的文件。
  */
 class NoteExportManager {
 
@@ -26,40 +24,42 @@ class NoteExportManager {
         /** 名片（含位置、字段、头像）；null 表示不附名片。 */
         card: ExportCard?,
         guide: WritingGuide = WritingGuide.NONE,
-        vertical: Boolean = false
-    ): ExportResult = when (format) {
-        NoteExportFormat.MARKDOWN ->
-            ExportResult(buildMarkdown(title, body, card).toByteArray(Charsets.UTF_8))
+        vertical: Boolean = false,
+    ): ExportResult =
+        when (format) {
+            NoteExportFormat.MARKDOWN ->
+                ExportResult(buildMarkdown(title, body, card).toByteArray(Charsets.UTF_8))
 
-        NoteExportFormat.TEXT ->
-            ExportResult(buildPlainText(title, body, card).toByteArray(Charsets.UTF_8))
+            NoteExportFormat.TEXT ->
+                ExportResult(buildPlainText(title, body, card).toByteArray(Charsets.UTF_8))
 
-        NoteExportFormat.WORD ->
-            ExportResult(DocxWriter.build(buildBlocks(title, body, card), guide, vertical))
+            NoteExportFormat.WORD ->
+                ExportResult(DocxWriter.build(buildBlocks(title, body, card), guide, vertical))
 
-        NoteExportFormat.PDF, NoteExportFormat.IMAGE ->
-            throw UnsupportedOperationException(
-                "PDF/PNG 由桌面端前端渲染；后端只提供 ${NoteExportFormat.MARKDOWN.extension}/" +
-                    "${NoteExportFormat.TEXT.extension}/${NoteExportFormat.WORD.extension}"
-            )
-    }
+            NoteExportFormat.PDF,
+            NoteExportFormat.IMAGE ->
+                throw UnsupportedOperationException(
+                    "PDF/PNG 由桌面端前端渲染；后端只提供 ${NoteExportFormat.MARKDOWN.extension}/" +
+                        "${NoteExportFormat.TEXT.extension}/${NoteExportFormat.WORD.extension}"
+                )
+        }
 
     fun fileName(title: String, format: NoteExportFormat): String =
         sanitizeFileName(title) + "." + format.extension
 
     /** 把导出内容写到指定目录（默认是 `dataDir/exports`），回传落地路径。 */
-    fun save(
-        title: String,
-        result: ExportResult,
-        format: NoteExportFormat,
-        directory: Path
-    ): Path {
+    fun save(title: String, result: ExportResult, format: NoteExportFormat, directory: Path): Path {
         Files.createDirectories(directory)
         val target = directory.resolve(fileName(title, format))
         val temp = target.resolveSibling(".${target.fileName}.tmp")
         Files.write(temp, result.bytes)
         try {
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(
+                temp,
+                target,
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
         } catch (_: Exception) {
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
         }
@@ -74,21 +74,23 @@ class NoteExportManager {
     private fun afterText(card: ExportCard?): String? =
         card?.takeIf { it.position == CardPosition.AFTER }?.text
 
-    private fun buildMarkdown(title: String, body: String, card: ExportCard?): String = buildString {
-        if (title.isNotBlank()) append("# ").append(title).append("\n\n")
-        beforeText(card)?.let { append(it).append("\n\n---\n\n") }
-        append(body.trimEnd())
-        afterText(card)?.let { append("\n\n---\n\n").append(it) }
-        append("\n")
-    }
+    private fun buildMarkdown(title: String, body: String, card: ExportCard?): String =
+        buildString {
+            if (title.isNotBlank()) append("# ").append(title).append("\n\n")
+            beforeText(card)?.let { append(it).append("\n\n---\n\n") }
+            append(body.trimEnd())
+            afterText(card)?.let { append("\n\n---\n\n").append(it) }
+            append("\n")
+        }
 
-    private fun buildPlainText(title: String, body: String, card: ExportCard? = null): String = buildString {
-        if (title.isNotBlank()) append(title).append("\n\n")
-        beforeText(card)?.let { append(it).append("\n\n———\n\n") }
-        append(markdownToPlainText(body))
-        afterText(card)?.let { append("\n\n———\n").append(it) }
-        append("\n")
-    }
+    private fun buildPlainText(title: String, body: String, card: ExportCard? = null): String =
+        buildString {
+            if (title.isNotBlank()) append(title).append("\n\n")
+            beforeText(card)?.let { append(it).append("\n\n———\n\n") }
+            append(markdownToPlainText(body))
+            afterText(card)?.let { append("\n\n———\n").append(it) }
+            append("\n")
+        }
 
     private fun buildBlocks(title: String, body: String, card: ExportCard?): List<DocxBlock> {
         val blocks = mutableListOf<DocxBlock>()

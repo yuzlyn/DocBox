@@ -14,8 +14,7 @@ import kotlin.io.path.name
 /**
  * 书库里的一本书。
  *
- * 文件本体存在应用自己的目录（`dataDir/books`），而不是记着用户当初选的路径：
- * 外部文件会被搬走、被删掉，只记路径的话“回到主页再点就开不起来”。
+ * 文件本体存在应用自己的目录（`dataDir/books`），而不是记着用户当初选的路径： 外部文件会被搬走、被删掉，只记路径的话“回到主页再点就开不起来”。
  */
 data class ShelfBook(
     val id: String,
@@ -26,10 +25,11 @@ data class ShelfBook(
     val addedAt: Long,
     val lastOpenedAt: Long = 0L,
     /** 这本书是从哪个文件夹收进来的；直接导入的单本书为 null。 */
-    val folderId: String? = null
+    val folderId: String? = null,
 ) {
     /** 去掉副档名的书名。 */
-    val title: String get() = displayName.substringBeforeLast('.', displayName)
+    val title: String
+        get() = displayName.substringBeforeLast('.', displayName)
 
     /** `EPUB` / `FB2` 之类，给列表上的小标签用。 */
     val extension: String
@@ -39,8 +39,7 @@ data class ShelfBook(
 /**
  * 书库追踪的一个文件夹。
  *
- * 桌面版直接记本机路径（手机版记的是 SAF 树 Uri）；行为不变：
- * 用户往文件夹里丢新书，下次扫描就自动收进来。
+ * 桌面版直接记本机路径（手机版记的是 SAF 树 Uri）；行为不变： 用户往文件夹里丢新书，下次扫描就自动收进来。
  */
 data class ShelfFolder(
     val id: String,
@@ -49,36 +48,36 @@ data class ShelfFolder(
     /** 文件夹显示名称。 */
     val name: String,
     val addedAt: Long,
-    val lastScanAt: Long = 0L
+    val lastScanAt: Long = 0L,
 ) {
-    val directory: Path get() = Path.of(path)
+    val directory: Path
+        get() = Path.of(path)
 }
 
 /**
  * 书库：把导入的电子书留在装置上，重开程序也还在。
  *
- * 与手机版的差别只有两处：资料来源从 SAF 树 Uri 换成本机路径，
- * 书架元资料从 SharedPreferences 换成 MySQL（见 [LibraryStore]）。
+ * 与手机版的差别只有两处：资料来源从 SAF 树 Uri 换成本机路径， 书架元资料从 SharedPreferences 换成 MySQL（见 [LibraryStore]）。
  */
-class BookLibrary(
-    private val config: AppConfig,
-    private val store: LibraryStore
-) {
+class BookLibrary(private val config: AppConfig, private val store: LibraryStore) {
 
     fun directory(): Path = config.booksDir
 
     fun fileOf(book: ShelfBook): Path = config.booksDir.resolve(book.fileName)
 
-    fun books(): List<ShelfBook> = store.books()
-        // 文件被用户在系统里删掉了就别再列出来，否则点下去只会报错。
-        .filter { Files.isRegularFile(fileOf(it)) }
-        .sortedByDescending { maxOf(it.lastOpenedAt, it.addedAt) }
+    fun books(): List<ShelfBook> =
+        store
+            .books()
+            // 文件被用户在系统里删掉了就别再列出来，否则点下去只会报错。
+            .filter { Files.isRegularFile(fileOf(it)) }
+            .sortedByDescending { maxOf(it.lastOpenedAt, it.addedAt) }
 
     // ── 文件夹 ────────────────────────────────────────────────────────────
 
     fun folders(): List<ShelfFolder> = store.folders().sortedBy { it.addedAt }
 
-    fun folderOf(id: String?): ShelfFolder? = id?.let { key -> folders().firstOrNull { it.id == key } }
+    fun folderOf(id: String?): ShelfFolder? =
+        id?.let { key -> folders().firstOrNull { it.id == key } }
 
     fun booksIn(folderId: String): List<ShelfBook> = books().filter { it.folderId == folderId }
 
@@ -89,8 +88,7 @@ class BookLibrary(
     /**
      * 登记一个文件夹并立刻扫一遍。
      *
-     * 手机版在此要 `takePersistableUriPermission`；桌面版路径本身就是长期有效的，
-     * 因此只检查目录存在。
+     * 手机版在此要 `takePersistableUriPermission`；桌面版路径本身就是长期有效的， 因此只检查目录存在。
      */
     fun addFolder(path: Path, fallbackName: String = ""): ShelfFolder {
         require(path.isDirectory()) { "資料夾不存在：$path" }
@@ -100,12 +98,13 @@ class BookLibrary(
             scanFolder(existing)
             return existing
         }
-        val folder = ShelfFolder(
-            id = digest(normalized.toString()),
-            path = normalized.toString(),
-            name = normalized.fileName?.toString()?.takeIf { it.isNotBlank() } ?: fallbackName,
-            addedAt = System.currentTimeMillis()
-        )
+        val folder =
+            ShelfFolder(
+                id = digest(normalized.toString()),
+                path = normalized.toString(),
+                name = normalized.fileName?.toString()?.takeIf { it.isNotBlank() } ?: fallbackName,
+                addedAt = System.currentTimeMillis(),
+            )
         store.upsertFolder(folder)
         scanFolder(folder)
         return folder
@@ -175,12 +174,11 @@ class BookLibrary(
         path: Path,
         displayName: String? = null,
         folderId: String? = null,
-        fallbackName: String = "untitled.epub"
+        fallbackName: String = "untitled.epub",
     ): ShelfBook {
         require(Files.isRegularFile(path)) { "檔案不存在：$path" }
-        val originalName = displayName
-            ?: path.fileName?.toString()?.takeIf { it.isNotBlank() }
-            ?: fallbackName
+        val originalName =
+            displayName ?: path.fileName?.toString()?.takeIf { it.isNotBlank() } ?: fallbackName
         val format = BookFormat.fromFileName(originalName) ?: BookFormat.sniff(path.toFile())
         if (format == null) throw BookException(BookError.UNKNOWN_FORMAT)
 
@@ -194,13 +192,14 @@ class BookLibrary(
         }
 
         val now = System.currentTimeMillis()
-        val book = ShelfBook(
-            id = digest(fileName).take(20),
-            fileName = fileName,
-            displayName = originalName,
-            addedAt = now,
-            folderId = folderId
-        )
+        val book =
+            ShelfBook(
+                id = digest(fileName).take(20),
+                fileName = fileName,
+                displayName = originalName,
+                addedAt = now,
+                folderId = folderId,
+            )
         store.upsertBook(book)
         // 用户主动导入同名文件时，代表他要这本书回来。
         store.removeIgnored(originalName)
@@ -220,8 +219,7 @@ class BookLibrary(
     /**
      * 从书架移除一本书。
      *
-     * 从文件夹来源来的书会记进 ignored，避免下次扫描又把它收回来；
-     * 用户主动删除的书不该“自己长回来”。
+     * 从文件夹来源来的书会记进 ignored，避免下次扫描又把它收回来； 用户主动删除的书不该“自己长回来”。
      */
     fun remove(book: ShelfBook, ignore: Boolean = true) {
         runCatching { Files.deleteIfExists(fileOf(book)) }
@@ -234,9 +232,8 @@ class BookLibrary(
     // ── 工具 ──────────────────────────────────────────────────────────────
 
     private fun sanitize(name: String): String {
-        val cleaned = name
-            .map { ch -> if (ch.code < 0x20 || ch in FORBIDDEN) '_' else ch }
-            .joinToString("")
+        val cleaned =
+            name.map { ch -> if (ch.code < 0x20 || ch in FORBIDDEN) '_' else ch }.joinToString("")
         val trimmed = cleaned.take(96).ifBlank { "untitled" }
         return trimmed
     }

@@ -3,9 +3,8 @@ package com.yuzlyn.mdeditor.data.book
 /**
  * 把用户导入的字体接进阅读器的 CSS。
  *
- * 为什么要 `!important`：出版转档的书十之八九在 `body`、`p` 或 `font` 标签上
- * 写死 font-family，不盖就等于没选。但 `pre`／`code` 刻意不盖——程序码区块
- * 用等宽字才对得齐，那是内容的一部分，不是“这本书的字体”。
+ * 为什么要 `!important`：出版转档的书十之八九在 `body`、`p` 或 `font` 标签上 写死 font-family，不盖就等于没选。但 `pre`／`code`
+ * 刻意不盖——程序码区块 用等宽字才对得齐，那是内容的一部分，不是“这本书的字体”。
  */
 object ReaderFontCss {
 
@@ -26,6 +25,7 @@ object ReaderFontCss {
             body blockquote, body dd, body dt, body section, body article, body font {
               font-family: "$FAMILY", serif !important;
             }
-        """.trimIndent()
+        """
+            .trimIndent()
     }
 }

@@ -1,31 +1,31 @@
-import { Manager } from "./sources/Manager";
-import { Online, BookPanel } from "./sources/Online";
-import { bookKey, shelf as savedShelf, sources } from "./sources/store";
-import { fold } from "./sources/parser";
-import type { Listing } from "./sources/engine";
-import type { Source } from "./sources/transport";
-import { BookShelf, type ShelfItem, type ShelfSort } from "./BookShelf";
-import { useText } from "./sources/platform";
-import { Button, Modal } from "./ui";
+import {Manager} from './sources/Manager';
+import {Online, BookPanel} from './sources/Online';
+import {bookKey, shelf as savedShelf, sources} from './sources/store';
+import {fold} from './sources/parser';
+import type {Listing} from './sources/engine';
+import type {Source} from './sources/transport';
+import {BookShelf, type ShelfItem, type ShelfSort} from './BookShelf';
+import {useText} from './sources/platform';
+import {Button, Modal} from './ui';
 import {
   useFileImport,
   ManagementPage,
   Group,
   AssetRow,
   Selections,
-} from "./Management";
-import { HaloCard } from "@/components/ui/halo-card";
-import { Choice, Setting } from "./ui";
-import { HaloInput } from "@/components/ui/halo-input";
-import { useStrings, format } from "./i18n";
-import { useEffect, useState, useRef, useLayoutEffect, useMemo } from "react";
+} from './Management';
+import {HaloCard} from '@/components/ui/halo-card';
+import {Choice, Setting} from './ui';
+import {HaloInput} from '@/components/ui/halo-input';
+import {useStrings, format} from './i18n';
+import {useEffect, useState, useRef, useLayoutEffect, useMemo} from 'react';
 import {
   cachePosition,
   measurePosition,
   pendingPosition,
   type Position,
-} from "./readingPosition";
-import { useWindowFullScreen } from "./useWindowFullScreen";
+} from './readingPosition';
+import {useWindowFullScreen} from './useWindowFullScreen';
 import {
   Contents,
   ReaderFont,
@@ -34,7 +34,7 @@ import {
   lookupDirection,
   type ContentsEntry,
   type ProgressHint,
-} from "./ReaderTools";
+} from './ReaderTools';
 import {
   Add20Regular,
   FullScreenMaximize20Regular,
@@ -50,7 +50,7 @@ import {
   CheckmarkCircle20Regular,
   BookLetter20Regular,
   TextBulletListLtr20Regular,
-} from "@fluentui/react-icons";
+} from '@fluentui/react-icons';
 import {
   api,
   base,
@@ -61,33 +61,32 @@ import {
   record,
   fileUrl,
   type Settings,
-  type Health,
   type Profile,
-} from "./api";
-import { Icon, Empty, type Feedback } from "./ui";
-import { sanitize } from "./Editor";
-import { LayoutPanel, ReadingOptions, readerMode } from "./Layout";
-import { useHorizontalWheel } from "./flow";
-import { motion } from "motion/react";
-import { useReducedMotion } from "./cult/utils";
+} from './api';
+import {Icon, Empty, type Feedback} from './ui';
+import {sanitize} from './Editor';
+import {LayoutPanel, ReadingOptions, readerMode} from './Layout';
+import {useHorizontalWheel} from './flow';
+import {motion} from 'motion/react';
+import {useReducedMotion} from './cult/utils';
 
 type Config = {
   settings: Settings;
   patch: (s: Partial<Settings>) => Promise<void>;
 };
-export function useData<T>(path: string, notify: Feedback["notify"]) {
+export function useData<T>(path: string, notify: Feedback['notify']) {
   const [data, set] = useState<T>();
   const [version, reload] = useState(0);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   useEffect(() => {
     if (!path) return;
-    setError("");
+    setError('');
     let live = true;
     api<T>(path)
-      .then((result) => {
+      .then(result => {
         if (live) set(result);
       })
-      .catch((e) => {
+      .catch(e => {
         if (live) {
           setError(e.message);
           notify(e.message);
@@ -97,9 +96,9 @@ export function useData<T>(path: string, notify: Feedback["notify"]) {
       live = false;
     };
   }, [path, version]);
-  return [data, () => reload((v) => v + 1), error] as const;
+  return [data, () => reload(v => v + 1), error] as const;
 }
-function Remove({ name, remove }: { name: string; remove: () => void }) {
+function Remove({name, remove}: {name: string; remove: () => void}) {
   const ui = useStrings();
   const [confirming, setConfirming] = useState(false);
   return (
@@ -157,14 +156,14 @@ export type Book = {
 };
 type Shelf = {
   books: Book[];
-  folders: { name: string; id: string; path: string }[];
+  folders: {name: string; id: string; path: string}[];
 };
 type Meta = {
-  metadata: { title: string; author: string; language?: string };
+  metadata: {title: string; author: string; language?: string};
   chapterCount: number;
   toc: ContentsEntry[];
 };
-type OpenBook = Meta & Position & { book: Book; pendingKey: string };
+type OpenBook = Meta & Position & {book: Book; pendingKey: string};
 export function Library(
   props: Feedback &
     Config & {
@@ -176,27 +175,31 @@ export function Library(
     },
 ) {
   const ui = useStrings();
-  const { notify, run } = props;
-  const [shelf, reload, shelfError] = useData<Shelf>("books", notify);
+  const {notify, run} = props;
+  const [shelf, reload, shelfError] = useData<Shelf>('books', notify);
   const sourceText = useText();
   const [saved, setSaved] = useState<Listing[]>([]);
   const [rules, setRules] = useState<Source[]>([]);
+  const sourceNames = useMemo(
+    () => new Map(rules.map(({id, name}) => [id, name])),
+    [rules],
+  );
   const [onlineBook, setOnlineBook] = useState<Listing>();
-  const [manager, setManager] = useState<"add" | "list">();
+  const [manager, setManager] = useState<'add' | 'list'>();
   useEffect(() => {
-    window.addEventListener("docbox:books-changed", reload);
-    return () => window.removeEventListener("docbox:books-changed", reload);
+    window.addEventListener('docbox:books-changed', reload);
+    return () => window.removeEventListener('docbox:books-changed', reload);
   }, [reload]);
   const [reading, set] = useState<OpenBook>();
   const [sort, setSort] = useState<ShelfSort>();
-  const returnBook = useRef("");
+  const returnBook = useRef('');
   const previousManager = useRef(manager);
   useLayoutEffect(() => {
     if (!manager && previousManager.current) {
       const selector =
-        previousManager.current === "add"
-          ? ".secondaryImport"
-          : ".manageSources";
+        previousManager.current === 'add'
+          ? '.secondaryImport'
+          : '.manageSources';
       document.querySelector<HTMLElement>(`.library ${selector}`)?.focus();
     }
     previousManager.current = manager;
@@ -205,10 +208,10 @@ export function Library(
     if (reading || !returnBook.current) return;
     const button = document.getElementById(returnBook.current);
     if (button) {
-      button.focus({ preventScroll: true });
-      button.scrollIntoView({ block: "nearest" });
+      button.focus({preventScroll: true});
+      button.scrollIntoView({block: 'nearest'});
     }
-    returnBook.current = "";
+    returnBook.current = '';
   }, [reading]);
   const [selection, setSelection] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -231,21 +234,21 @@ export function Library(
   }, [manager, onlineBook]);
   const filter = fold(props.query.trim());
   const local =
-    shelf?.books.filter((b) =>
+    shelf?.books.filter(b =>
       fold(`${b.title} ${b.displayName}`).includes(filter),
     ) ?? [];
   const remote = selection
     ? []
-    : saved.filter((b) =>
+    : saved.filter(b =>
         fold(`${b.hit.title} ${b.hit.author}`).includes(filter),
       );
-  const visibleIds = new Set(local.map((b) => b.id));
-  const selected = selection?.filter((id) => visibleIds.has(id)) ?? [];
+  const visibleIds = new Set(local.map(b => b.id));
+  const selected = selection?.filter(id => visibleIds.has(id)) ?? [];
   useEffect(() => {
     if (selection && selection.length !== selected.length)
       setSelection(selected);
   }, [filter]);
-  const list = props.settings.noteLayout === "LIST";
+  const list = props.settings.noteLayout === 'LIST';
   useEffect(() => {
     if (!props.incoming) return;
     props.consume();
@@ -253,16 +256,16 @@ export function Library(
     open(props.incoming);
   }, [props.incoming]);
   function select(id: string) {
-    setSelection((current) =>
+    setSelection(current =>
       current?.includes(id)
-        ? current.filter((key) => key !== id)
+        ? current.filter(key => key !== id)
         : [...(current ?? []), id],
     );
   }
   async function removeSelected() {
     setConfirm(false);
     try {
-      for (const id of selected) await api("books/item" + byId(id), "DELETE");
+      for (const id of selected) await api('books/item' + byId(id), 'DELETE');
     } finally {
       setSelection(null);
       reload();
@@ -271,9 +274,9 @@ export function Library(
   function open(book: Book) {
     run(async () => {
       const [meta, resp] = await Promise.all([
-        api<Meta>("books/meta" + byId(book.id)),
-        api<{ key?: string; progress: Position | null }>(
-          "books/progress" + byId(book.id),
+        api<Meta>('books/meta' + byId(book.id)),
+        api<{key?: string; progress: Position | null}>(
+          'books/progress' + byId(book.id),
         ),
       ]);
       const pendingKey = `docbox:pending-reading:${resp.key || book.id}`;
@@ -292,13 +295,13 @@ export function Library(
     run(async () => {
       const paths = await choose(
         ui,
-        folder ? "" : "epub mobi prc azw3 azw fb2",
+        folder ? '' : 'epub mobi prc azw3 azw fb2',
         folder,
         !folder,
       );
       try {
         for (const path of paths)
-          await post("books/" + (folder ? "folder" : "import"), { path });
+          await post('books/' + (folder ? 'folder' : 'import'), {path});
       } finally {
         if (paths.length) reload();
       }
@@ -306,7 +309,7 @@ export function Library(
   }
   if (manager)
     return (
-      <Manager add={manager === "add"} close={() => setManager(undefined)} />
+      <Manager add={manager === 'add'} close={() => setManager(undefined)} />
     );
   if (reading)
     return (
@@ -318,23 +321,23 @@ export function Library(
       />
     );
   const entries: ShelfItem[] = [
-    ...local.map((b) => ({
+    ...local.map(b => ({
       id: b.id,
       title:
         b.title?.trim() ||
-        b.displayName.replace(/\.(epub|fb2|mobi|azw3?|prc)$/i, "") ||
+        b.displayName.replace(/\.(epub|fb2|mobi|azw3?|prc)$/i, '') ||
         b.displayName,
       format:
         b.extension?.toUpperCase() ||
         b.displayName.match(/\.([^.]+)$/)?.[1].toUpperCase() ||
-        "—",
-      cover: base + "books/cover" + byId(b.id),
+        '—',
+      cover: base + 'books/cover' + byId(b.id),
       added: b.addedAt,
       selected: selection?.includes(b.id),
       open: () => {
         if (selection) select(b.id);
         else {
-          returnBook.current = "book-" + b.id;
+          returnBook.current = 'book-' + b.id;
           open(b);
         }
       },
@@ -343,20 +346,20 @@ export function Library(
           name={b.displayName}
           remove={() =>
             run(async () => {
-              await api("books/item" + byId(b.id), "DELETE");
+              await api('books/item' + byId(b.id), 'DELETE');
               reload();
             })
           }
         />
       ),
     })),
-    ...remote.map((b) => ({
+    ...remote.map(b => ({
       id: bookKey(b),
       title: b.hit.title,
       format: sourceText.online,
-      subtitle: [b.hit.author, rules.find((s) => s.id === b.hit.sourceId)?.name]
+      subtitle: [b.hit.author, sourceNames.get(b.hit.sourceId)]
         .filter(Boolean)
-        .join(" · "),
+        .join(' · '),
       open: () => setOnlineBook(b),
     })),
   ];
@@ -372,7 +375,7 @@ export function Library(
               className="flat secondaryImport"
               title={sourceText.add}
               aria-label={sourceText.add}
-              onClick={() => setManager("add")}
+              onClick={() => setManager('add')}
             >
               <Globe20Regular />
               <span>{sourceText.add}</span>
@@ -412,7 +415,7 @@ export function Library(
           {!selection && (
             <Button
               className="flat manageSources"
-              onClick={() => setManager("list")}
+              onClick={() => setManager('list')}
             >
               <Options20Regular />
               {sourceText.manage}
@@ -423,7 +426,7 @@ export function Library(
               <Button
                 className="flat"
                 disabled={!local.length}
-                onClick={() => setSelection(local.map((book) => book.id))}
+                onClick={() => setSelection(local.map(book => book.id))}
               >
                 {ui.selectAll}
               </Button>
@@ -431,10 +434,9 @@ export function Library(
                 disabled={!selected.length}
                 onClick={() =>
                   run(async () => {
-                    const result = await post<{ path: string }>(
-                      "books/export",
-                      { ids: selected },
-                    );
+                    const result = await post<{path: string}>('books/export', {
+                      ids: selected,
+                    });
                     notify(format(ui.exported, result.path));
                     setSelection(null);
                   })
@@ -456,14 +458,14 @@ export function Library(
             <Icon
               label={ui.grid}
               active={!list}
-              onClick={() => run(() => props.patch({ noteLayout: "MASONRY" }))}
+              onClick={() => run(() => props.patch({noteLayout: 'MASONRY'}))}
             >
               <Grid20Regular />
             </Icon>
             <Icon
               label={ui.list}
               active={list}
-              onClick={() => run(() => props.patch({ noteLayout: "LIST" }))}
+              onClick={() => run(() => props.patch({noteLayout: 'LIST'}))}
             >
               <TextBulletListLtr20Regular />
             </Icon>
@@ -473,7 +475,7 @@ export function Library(
       {confirm && selection && (
         <Confirmation
           title={ui.deleteAction}
-          message={format(ui.deleteBooks, selected.length) + "?"}
+          message={format(ui.deleteBooks, selected.length) + '?'}
           close={() => setConfirm(false)}
           accept={() => run(removeSelected)}
         />
@@ -482,7 +484,7 @@ export function Library(
         <Online
           query={props.query}
           submit={props.submit}
-          manage={() => setManager("list")}
+          manage={() => setManager('list')}
           savedBooks={saved}
           hasManageButton={
             !!(shelf?.books.length || rules.length || saved.length)
@@ -504,7 +506,7 @@ export function Library(
       )}
       {!filter &&
         !selection &&
-        shelf?.folders.map((f) => (
+        shelf?.folders.map(f => (
           <div className="bookFolder row" key={f.id}>
             <Folder20Regular />
             <span className="grow ellipsis" title={f.path}>
@@ -514,7 +516,7 @@ export function Library(
               name={f.name}
               remove={() =>
                 run(async () => {
-                  await api("books/folder" + byId(f.id), "DELETE");
+                  await api('books/folder' + byId(f.id), 'DELETE');
                   reload();
                 })
               }
@@ -553,14 +555,24 @@ function Reader({
   notify,
   close,
   run,
-}: Feedback & Config & { data: OpenBook; close: () => void }) {
+}: Feedback & Config & {data: OpenBook; close: () => void}) {
   const ui = useStrings();
   const [index, setIndex] = useState(data.chapter);
-  const [chapter, set] = useState<{ index: number; html: string }>();
+  const [chapter, set] = useState<{index: number; html: string}>();
   const [positioned, setPositioned] = useState<typeof chapter>();
+  const contents = useMemo(() => {
+    const byChapter = new Map<number, number[]>();
+    data.toc.forEach(({chapter}, position) => {
+      const positions = byChapter.get(chapter);
+      if (positions) positions.push(position);
+      else byChapter.set(chapter, [position]);
+    });
+    return byChapter;
+  }, [data.toc]);
+  const chapterEntries = contents.get(index);
   const ready = chapter?.index === index && positioned === chapter;
   const content = useMemo(
-    () => ({ __html: chapter?.index === index ? chapter.html : "" }),
+    () => ({__html: chapter?.index === index ? chapter.html : ''}),
     [chapter, index],
   );
   const viewport = useRef<HTMLDivElement>(null);
@@ -571,10 +583,10 @@ function Reader({
   const [chrome, setChrome] = useState(true);
   const [contentsIndex, setContentsIndex] = useState<number>();
   const [layoutOpen, setLayoutOpen] = useState(false);
-  const [term, setTerm] = useState("");
-  const [selection, setSelection] = useState<{ left: number; top: number }>();
+  const [term, setTerm] = useState('');
+  const [selection, setSelection] = useState<{left: number; top: number}>();
   const [lookup, setLookup] = useState<Lookup>();
-  const [direction, setDirection] = useState("en-zh");
+  const [direction, setDirection] = useState('en-zh');
   const [manage, setManage] = useState(false);
   const reduced = useReducedMotion();
   const windowMode = useWindowFullScreen(setFullScreen, reduced, notify);
@@ -582,7 +594,7 @@ function Reader({
     setChrome(!fullScreen);
     setLayoutOpen(false);
     setSelection(undefined);
-    viewport.current?.focus({ preventScroll: true });
+    viewport.current?.focus({preventScroll: true});
   }, [fullScreen]);
   useEffect(
     () => () => {
@@ -598,7 +610,7 @@ function Reader({
     setSelection(undefined);
     setDirection(kind);
     run(async () => {
-      const result = await post<Lookup>("dictionaries/lookup", {
+      const result = await post<Lookup>('dictionaries/lookup', {
         term: word,
         kind,
       });
@@ -651,9 +663,9 @@ function Reader({
   }
   const showOnLoad = useRef(false);
   const mode = readerMode(settings);
-  const paged = mode === "paged";
+  const paged = mode === 'paged';
   const vertical = settings.readerVertical;
-  const horizontal = mode !== "scroll-v";
+  const horizontal = mode !== 'scroll-v';
   const sign = vertical ? -1 : 1;
   const swipe = useRef<{
     x: number;
@@ -663,11 +675,11 @@ function Reader({
   } | null>(null);
   const lastBoundary = useRef(0);
   const image =
-    settings.readerTheme === "default" && settings.noteBackground !== "none"
+    settings.readerTheme === 'default' && settings.noteBackground !== 'none'
       ? fileUrl(settings.noteBackground)
-      : "";
+      : '';
   useHorizontalWheel(viewport, !paged && horizontal ? sign : 0);
-  const { id } = data.book;
+  const {id} = data.book;
   const progress = useRef<Position>({
     chapter: index,
     fraction: data.fraction,
@@ -682,46 +694,46 @@ function Reader({
     const committed = cachePosition(data.pendingKey, pos);
     queue.current = queue.current
       .then(async () => {
-        await api("books/progress" + byId(id), "PUT", pos);
+        await api('books/progress' + byId(id), 'PUT', pos);
         committed?.();
       })
-      .catch((e) => notify(e.message));
+      .catch(e => notify(e.message));
     return queue.current;
   }
   useEffect(() => {
     let live = true;
-    api<{ html: string }>(
-      "books/chapter" +
+    api<{html: string}>(
+      'books/chapter' +
         query({
           id,
           index: String(index),
           cornerQuotes: String(settings.readerCornerQuotes),
         }),
     )
-      .then((r) => {
+      .then(r => {
         if (live)
           set({
             index,
-            html: sanitize(r.html, (src) => {
+            html: sanitize(r.html, src => {
               const token = src.match(/\/reader\/raw\/([\w-]+)/)?.[1];
-              if (!token) return "";
+              if (!token) return '';
               const key = new TextDecoder().decode(
                 Uint8Array.from(
-                  atob(token.replaceAll("-", "+").replaceAll("_", "/")),
-                  (c) => c.charCodeAt(0),
+                  atob(token.replaceAll('-', '+').replaceAll('_', '/')),
+                  c => c.charCodeAt(0),
                 ),
               );
-              return base + "books/resource" + query({ id, key });
+              return base + 'books/resource' + query({id, key});
             }),
           });
       })
-      .catch((e) => notify(e.message));
+      .catch(e => notify(e.message));
     return () => {
       live = false;
     };
   }, [index, id, settings.readerCornerQuotes]);
   function readingPosition(view: HTMLElement) {
-    const { fraction, anchor } = progress.current;
+    const {fraction, anchor} = progress.current;
     return measurePosition(view, mode, vertical, fraction, anchor);
   }
   function seek(show: boolean, smooth = false) {
@@ -729,7 +741,7 @@ function Reader({
     if (!view) return;
     const position = readingPosition(view);
     if (!progress.current.anchor || show) {
-      progress.current = { ...progress.current, anchor: position.anchor };
+      progress.current = {...progress.current, anchor: position.anchor};
     }
     hint.current?.(position, show);
     restored.current = position.target;
@@ -738,7 +750,7 @@ function Reader({
     view.scrollTo({
       left: horizontal ? sign * restored.current : 0,
       top: horizontal ? 0 : restored.current,
-      behavior: smooth && !reduced ? "smooth" : "instant",
+      behavior: smooth && !reduced ? 'smooth' : 'instant',
     });
   }
   function locate(token: string) {
@@ -778,17 +790,16 @@ function Reader({
   }
   function openContents() {
     const view = viewport.current;
-    let active = data.toc.length
-      ? data.toc.findIndex((entry) => entry.chapter === index)
-      : index;
+    let active = data.toc.length ? (chapterEntries?.[0] ?? -1) : index;
     if (view && chapter?.index === index) {
       const distance = horizontal
         ? view.scrollWidth - view.clientWidth
         : view.scrollHeight - view.clientHeight;
       const offset = horizontal ? Math.abs(view.scrollLeft) : view.scrollTop;
       let nearest = -1;
-      data.toc.forEach((entry, entryIndex) => {
-        if (entry.chapter !== index || !entry.anchor) return;
+      chapterEntries?.forEach(entryIndex => {
+        const entry = data.toc[entryIndex];
+        if (!entry.anchor) return;
         const fraction = locate(entry.anchor);
         if (fraction === undefined) return;
         const start = fraction * distance;
@@ -835,19 +846,19 @@ function Reader({
       timeout = undefined;
       restore();
       observer.observe(view);
-      view.addEventListener("load", restore, true);
-      document.fonts.addEventListener("loadingdone", restore);
+      view.addEventListener('load', restore, true);
+      document.fonts.addEventListener('loadingdone', restore);
     }
     const resuming =
       !ready && (progress.current.fraction > 0 || anchor.current);
     const assets: Promise<unknown>[] = [];
     if (resuming) {
-      for (const image of view.querySelectorAll("img")) {
+      for (const image of view.querySelectorAll('img')) {
         if (image.complete) continue;
-        image.loading = "eager";
+        image.loading = 'eager';
         assets.push(image.decode());
       }
-      if (document.fonts.status === "loading")
+      if (document.fonts.status === 'loading')
         assets.push(document.fonts.ready);
     }
     if (assets.length) {
@@ -860,21 +871,21 @@ function Reader({
       disposed = true;
       window.clearTimeout(timeout);
       observer.disconnect();
-      view.removeEventListener("load", restore, true);
-      document.fonts.removeEventListener("loadingdone", restore);
+      view.removeEventListener('load', restore, true);
+      document.fonts.removeEventListener('loadingdone', restore);
     };
   }, [chapter, index, settings]);
   useEffect(() => {
     let seconds = 0;
     function flush() {
       if (seconds) {
-        record(settings, "r", id, data.metadata.title, seconds);
+        record(settings, 'r', id, data.metadata.title, seconds);
         seconds = 0;
       }
     }
     const interval = setInterval(() => {
       if (
-        document.visibilityState === "visible" &&
+        document.visibilityState === 'visible' &&
         document.hasFocus() &&
         ++seconds >= 30
       )
@@ -884,11 +895,11 @@ function Reader({
       save();
       flush();
     };
-    window.addEventListener("pagehide", hide);
+    window.addEventListener('pagehide', hide);
     return () => {
       clearInterval(interval);
       clearTimeout(timer.current);
-      window.removeEventListener("pagehide", hide);
+      window.removeEventListener('pagehide', hide);
       if (timer.current) save();
       flush();
     };
@@ -897,7 +908,7 @@ function Reader({
     if (chapter < 0 || chapter >= data.chapterCount || chapter === index)
       return;
     setSelection(undefined);
-    progress.current = { chapter, fraction };
+    progress.current = {chapter, fraction};
     setIndex(chapter);
     showOnLoad.current = true;
     save();
@@ -911,7 +922,7 @@ function Reader({
       return go(chapter);
     }
     const fraction = token ? (locate(token) ?? 0) : 0;
-    progress.current = { chapter, fraction };
+    progress.current = {chapter, fraction};
     seek(true);
     save();
   }
@@ -922,7 +933,7 @@ function Reader({
     if (next < 0 || next >= page.total)
       return go(index + delta, delta < 0 ? 1 : 0);
     const fraction = next / (page.total - 1);
-    progress.current = { chapter: index, fraction };
+    progress.current = {chapter: index, fraction};
     seek(true, true);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(save, 600);
@@ -942,7 +953,7 @@ function Reader({
       view.scrollBy({
         left: horizontal ? sign * delta * view.clientWidth * 0.9 : 0,
         top: horizontal ? 0 : delta * view.clientHeight * 0.9,
-        behavior: reduced ? "instant" : "smooth",
+        behavior: reduced ? 'instant' : 'smooth',
       });
     }
   }
@@ -955,12 +966,12 @@ function Reader({
         document.querySelector(
           '[role="combobox"][aria-expanded="true"],dialog[open]',
         ) ||
-        (event.target as HTMLElement).closest("input,textarea")
+        (event.target as HTMLElement).closest('input,textarea')
       )
         return;
       if (event.ctrlKey || event.metaKey) {
         if (
-          event.key.toLowerCase() === "a" &&
+          event.key.toLowerCase() === 'a' &&
           viewport.current?.contains(document.activeElement)
         ) {
           event.preventDefault();
@@ -969,21 +980,21 @@ function Reader({
         return;
       }
       if (
-        event.key === "F11" ||
-        (event.key === "Escape" &&
+        event.key === 'F11' ||
+        (event.key === 'Escape' &&
           (fullScreen || windowMode.active() || layoutOpen || selection))
       ) {
         event.preventDefault();
         if (event.repeat) return;
-        if (event.key === "Escape" && selection) {
+        if (event.key === 'Escape' && selection) {
           window.getSelection()?.removeAllRanges();
           setSelection(undefined);
-        } else if (event.key === "Escape" && layoutOpen) setLayoutOpen(false);
+        } else if (event.key === 'Escape' && layoutOpen) setLayoutOpen(false);
         else void windowMode.toggle();
         return;
       }
       if ((event.target as HTMLElement).closest('[role="combobox"]')) return;
-      if (event.key === "Tab" && !chrome) setChrome(true);
+      if (event.key === 'Tab' && !chrome) setChrome(true);
       if (event.shiftKey || event.isComposing) return;
       const delta = (
         {
@@ -998,8 +1009,8 @@ function Reader({
         scrollByPage(delta);
       }
     }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   });
   return (
     <>
@@ -1008,15 +1019,15 @@ function Reader({
         className="reader"
         data-fullscreen={fullScreen}
         data-chrome={chrome}
-        onPointerMove={(event) => {
-          if (event.pointerType !== "mouse" || event.buttons || chrome) return;
+        onPointerMove={event => {
+          if (event.pointerType !== 'mouse' || event.buttons || chrome) return;
           const rect = event.currentTarget.getBoundingClientRect();
           if (event.clientY - rect.top < 16 || rect.bottom - event.clientY < 16)
             setChrome(true);
         }}
-        initial={reduced ? false : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
+        initial={reduced ? false : {opacity: 0}}
+        animate={{opacity: 1}}
+        transition={{duration: reduced ? 0 : 0.18, ease: 'easeOut'}}
       >
         <div className="readerTop" inert={!chrome}>
           <div className="row">
@@ -1039,7 +1050,7 @@ function Reader({
               {data.metadata.title}
             </h2>
             <span className="grow ellipsis readerChapterTitle">
-              {data.toc.find((entry) => entry.chapter === index)?.title ||
+              {(chapterEntries && data.toc[chapterEntries[0]].title) ||
                 format(ui.chapterNumber, index + 1)}
             </span>
             <Button
@@ -1080,11 +1091,11 @@ function Reader({
           >
             <ReadingOptions
               settings={settings}
-              update={(change) => run(() => patch(change))}
+              update={change => run(() => patch(change))}
             />
             <ReaderFont
               value={settings.readerFont}
-              change={(readerFont) => patch({ readerFont })}
+              change={readerFont => patch({readerFont})}
               notify={notify}
               run={run}
             />
@@ -1095,14 +1106,14 @@ function Reader({
             entries={data.toc}
             active={contentsIndex}
             count={data.chapterCount}
-            jump={(entry) => jump(entry.chapter, entry.anchor)}
+            jump={entry => jump(entry.chapter, entry.anchor)}
             close={() => setContentsIndex(undefined)}
           />
         )}
         <div
           className="readerPaper panel"
           data-paper={settings.readerTheme}
-          data-ink={image ? settings.noteBackgroundInk : "auto"}
+          data-ink={image ? settings.noteBackgroundInk : 'auto'}
           style={{
             padding: settings.readerMargin,
             backgroundImage: image ? `url("${image}")` : undefined,
@@ -1118,13 +1129,13 @@ function Reader({
             onMouseDown={() => setSelection(undefined)}
             onMouseUp={selectWord}
             onKeyUp={selectWord}
-            onKeyDown={(event) => {
-              if (event.key === "Enter")
+            onKeyDown={event => {
+              if (event.key === 'Enter')
                 (event.target as HTMLElement)
-                  .closest("a[role=link]")
-                  ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+                  .closest('a[role=link]')
+                  ?.dispatchEvent(new MouseEvent('click', {bubbles: true}));
             }}
-            onTouchStart={(event) => {
+            onTouchStart={event => {
               const touch = event.touches[0];
               const view = event.currentTarget;
               const distance = horizontal
@@ -1144,7 +1155,7 @@ function Reader({
                   : null;
               setSelection(undefined);
             }}
-            onTouchEnd={(event) => {
+            onTouchEnd={event => {
               if (!window.getSelection()?.isCollapsed) return selectWord();
               const start = swipe.current;
               swipe.current = null;
@@ -1166,7 +1177,7 @@ function Reader({
               fontSize: settings.readerTextScale * 0.18,
               lineHeight: settings.readerLineHeightTenths / 10,
             }}
-            onWheel={(event) => {
+            onWheel={event => {
               if (event.ctrlKey || event.shiftKey || !ready) return;
               if (fullScreen && chrome && !layoutOpen) setChrome(false);
               const delta =
@@ -1194,10 +1205,10 @@ function Reader({
                 lastBoundary.current = now;
               }
             }}
-            onClick={(event) => {
+            onClick={event => {
               if (!window.getSelection()?.isCollapsed) return;
               const element = event.target as HTMLElement;
-              const link = element.closest<HTMLAnchorElement>("a[role=link]");
+              const link = element.closest<HTMLAnchorElement>('a[role=link]');
               if (link) {
                 const match = /^(?:\/reader\/chapter\/(\d+))?(?:#(.*))?$/.exec(
                   link.title,
@@ -1205,7 +1216,7 @@ function Reader({
                 if (match) jump(match[1] ? Number(match[1]) : index, match[2]);
                 return;
               }
-              if (element.closest("details,a")) return;
+              if (element.closest('details,a')) return;
               const rect = event.currentTarget.getBoundingClientRect();
               const fraction = (event.clientX - rect.left) / rect.width;
               if (fraction < 0.3 || fraction > 0.7)
@@ -1215,7 +1226,7 @@ function Reader({
                 setChrome(!chrome);
               }
             }}
-            onScroll={(e) => {
+            onScroll={e => {
               const v = e.currentTarget;
               setSelection(undefined);
               if (paged || !ready || progress.current.chapter !== index) return;
@@ -1250,7 +1261,7 @@ function Reader({
             <div
               className="readerSelection row"
               style={selection}
-              onMouseDown={(event) => event.preventDefault()}
+              onMouseDown={event => event.preventDefault()}
             >
               <Button
                 className="flat"
@@ -1273,7 +1284,7 @@ function Reader({
                 onClick={() =>
                   define(
                     term.trim().slice(0, 4000),
-                    lookupDirection(term, data.metadata.language ?? ""),
+                    lookupDirection(term, data.metadata.language ?? ''),
                   )
                 }
               >
@@ -1293,16 +1304,16 @@ function Reader({
           >
             <div className="lookupDirections">
               {Object.entries({
-                "en-zh": ui.enZh,
-                "en-en": ui.enEn,
-                "fr-zh": ui.frZh,
-                "zh-zh": ui.zhZh,
-                "zh-en": ui.zhEn,
-                "zh-fr": ui.zhFr,
+                'en-zh': ui.enZh,
+                'en-en': ui.enEn,
+                'fr-zh': ui.frZh,
+                'zh-zh': ui.zhZh,
+                'zh-en': ui.zhEn,
+                'zh-fr': ui.zhFr,
               }).map(([kind, name]) => (
                 <Button
                   key={kind}
-                  className={kind === direction ? "primary" : ""}
+                  className={kind === direction ? 'primary' : ''}
                   onClick={() => define(lookup.query || term, kind)}
                 >
                   {name}
@@ -1310,7 +1321,7 @@ function Reader({
               ))}
             </div>
             <Definitions result={lookup} />
-            {lookup.suggestions?.map((word) => (
+            {lookup.suggestions?.map(word => (
               <Button key={word} onClick={() => define(word, direction)}>
                 {word}
               </Button>
@@ -1354,21 +1365,21 @@ type Pack = {
 };
 type Lookup = {
   query: string;
-  hits: { info: Pack; entries: { headword: string; definition: string }[] }[];
+  hits: {info: Pack; entries: {headword: string; definition: string}[]}[];
   suggestions: string[];
 };
-function Definitions({ result }: { result: Lookup }) {
+function Definitions({result}: {result: Lookup}) {
   const ui = useStrings();
   return (
     <div className="definitions">
       {!result.hits.length && <p>{ui.noEntries}</p>}
-      {result.hits.map((hit) => (
+      {result.hits.map(hit => (
         <div key={hit.info.id}>
           <small>{hit.info.name || ui.dictionary}</small>
           {hit.entries.map((entry, index) => (
             <p key={index}>
               <b>{entry.headword}</b>
-              {"\n" + entry.definition}
+              {'\n' + entry.definition}
             </p>
           ))}
         </div>
@@ -1381,7 +1392,7 @@ export function Dictionary({
   run,
   manageOnly = false,
   close,
-  initialKind = "en-zh",
+  initialKind = 'en-zh',
 }: Feedback & {
   manageOnly?: boolean;
   close?: () => void;
@@ -1389,26 +1400,26 @@ export function Dictionary({
 }) {
   const ui = useStrings();
   const directions: Record<string, string> = {
-    "en-zh": ui.enZh,
-    "en-en": ui.enEn,
-    "fr-zh": ui.frZh,
-    "zh-zh": ui.zhZh,
-    "zh-en": ui.zhEn,
-    "zh-fr": ui.zhFr,
+    'en-zh': ui.enZh,
+    'en-en': ui.enEn,
+    'fr-zh': ui.frZh,
+    'zh-zh': ui.zhZh,
+    'zh-en': ui.zhEn,
+    'zh-fr': ui.zhFr,
   };
-  const [packs, reload] = useData<Pack[]>("dictionaries", notify);
+  const [packs, reload] = useData<Pack[]>('dictionaries', notify);
   const [kind, setKind] = useState(initialKind),
-    [term, setTerm] = useState(""),
+    [term, setTerm] = useState(''),
     [result, setResult] = useState<Lookup>();
   const request = useRef(0);
-  const builtin = packs?.filter((p) => p.builtin) ?? [];
-  const imported = packs?.filter((p) => !p.builtin) ?? [];
+  const builtin = packs?.filter(p => p.builtin) ?? [];
+  const imported = packs?.filter(p => !p.builtin) ?? [];
   function lookup(word: string) {
     const id = ++request.current;
     setTerm(word);
     if (word.trim())
       run(async () => {
-        const result = await post<Lookup>("dictionaries/lookup", {
+        const result = await post<Lookup>('dictionaries/lookup', {
           term: word.trim(),
           kind,
         });
@@ -1416,7 +1427,7 @@ export function Dictionary({
       });
   }
   function packRow(p: Pack) {
-    const direction = directions[p.kind.toLowerCase().replace("_", "-")];
+    const direction = directions[p.kind.toLowerCase().replace('_', '-')];
     const title = p.name || direction || ui.dictionary;
     const count = ui.count(p.entryCount, ui.entry, ui.entries);
     return (
@@ -1432,7 +1443,7 @@ export function Dictionary({
             ? undefined
             : () =>
                 run(async () => {
-                  await api("dictionaries/item" + byId(p.id), "DELETE");
+                  await api('dictionaries/item' + byId(p.id), 'DELETE');
                   setResult(undefined);
                   reload();
                 })
@@ -1444,8 +1455,8 @@ export function Dictionary({
   function importPack() {
     importer.start({
       multiple: true,
-      save: async (paths) => {
-        await post("dictionaries/import", { paths, kind });
+      save: async paths => {
+        await post('dictionaries/import', {paths, kind});
         reload();
       },
     });
@@ -1454,7 +1465,7 @@ export function Dictionary({
     importer.start({
       folder: true,
       save: async ([path]) => {
-        await post("dictionaries/bundled", { path });
+        await post('dictionaries/bundled', {path});
         reload();
       },
     });
@@ -1462,7 +1473,7 @@ export function Dictionary({
   return (
     <ManagementPage
       className="dictionaryPage"
-      mode={manageOnly ? "packs" : "dictionary"}
+      mode={manageOnly ? 'packs' : 'dictionary'}
       title={manageOnly ? ui.managePacks : ui.dictionary}
       count={packs?.length || undefined}
       close={close}
@@ -1481,7 +1492,7 @@ export function Dictionary({
       {!manageOnly && (
         <form
           className="row dictionarySearch"
-          onSubmit={(e) => {
+          onSubmit={e => {
             e.preventDefault();
             lookup(term);
           }}
@@ -1493,7 +1504,7 @@ export function Dictionary({
               aria-label={ui.lookupHint}
               placeholder={ui.lookupHint}
               value={term}
-              onChange={(e) => {
+              onChange={e => {
                 request.current++;
                 setTerm(e.target.value);
                 setResult(undefined);
@@ -1508,7 +1519,7 @@ export function Dictionary({
         name={ui.direction}
         items={directions}
         value={kind}
-        change={(next) => {
+        change={next => {
           request.current++;
           setKind(next);
           setResult(undefined);
@@ -1518,7 +1529,7 @@ export function Dictionary({
         <div className="lookupResult" aria-live="polite">
           <h2>{result.query}</h2>
           <Definitions result={result} />
-          {result.suggestions.map((s) => (
+          {result.suggestions.map(s => (
             <Button key={s} onClick={() => lookup(s)}>
               {s}
             </Button>
@@ -1538,7 +1549,7 @@ export function Dictionary({
     </ManagementPage>
   );
 }
-type Rank = { key: string; name: string; value: number };
+type Rank = {key: string; name: string; value: number};
 type Report = {
   totals: {
     readSeconds: number;
@@ -1548,30 +1559,30 @@ type Report = {
   };
   rankingRead: Rank[];
   rankingEdit: Rank[];
-  activity: { day: string; score: number }[];
+  activity: {day: string; score: number}[];
 };
 function dateAgo(n: number) {
   const date = new Date();
   date.setDate(date.getDate() - n);
-  return date.toLocaleDateString("sv-SE");
+  return date.toLocaleDateString('sv-SE');
 }
 export function Stats({
   notify,
   run,
   settings,
   profile,
-}: Feedback & { settings: Settings; profile: Profile }) {
+}: Feedback & {settings: Settings; profile: Profile}) {
   const ui = useStrings();
   const [days, set] = useState(90);
   const [confirming, setConfirming] = useState(false);
   const [report, reload] = useData<Report>(
-    "stats" + query({ from: dateAgo(days - 1), to: dateAgo(0) }),
+    'stats' + query({from: dateAgo(days - 1), to: dateAgo(0)}),
     notify,
   );
   const t = report?.totals;
   const numbers = new Intl.NumberFormat(ui.locale);
-  const weekday = new Intl.DateTimeFormat(ui.locale, { weekday: "short" });
-  const scores = new Map(report?.activity.map((d) => [d.day, d.score]));
+  const weekday = new Intl.DateTimeFormat(ui.locale, {weekday: 'short'});
+  const scores = new Map(report?.activity.map(d => [d.day, d.score]));
   return (
     <>
       <div className="row statsHeading">
@@ -1583,9 +1594,9 @@ export function Stats({
         <Choice
           aria-label={ui.period}
           value={days}
-          onValueChange={(next) => set(Number(next))}
+          onValueChange={next => set(Number(next))}
         >
-          {[7, 30, 90, 365].map((n) => (
+          {[7, 30, 90, 365].map(n => (
             <option value={n} key={n}>
               {format(ui.lastDays, n)}
             </option>
@@ -1599,7 +1610,7 @@ export function Stats({
             close={() => setConfirming(false)}
             accept={() => {
               run(async () => {
-                await api("stats", "DELETE");
+                await api('stats', 'DELETE');
                 reload();
               });
             }}
@@ -1638,34 +1649,34 @@ export function Stats({
               <HaloCard padding="none" interactive={false} className="panel">
                 <h2>{ui.heatmap}</h2>
                 <div className="statsDates">
-                  {new Date(dateAgo(days - 1) + "T00:00:00").toLocaleDateString(
+                  {new Date(dateAgo(days - 1) + 'T00:00:00').toLocaleDateString(
                     ui.locale,
-                  )}{" "}
-                  –{" "}
-                  {new Date(dateAgo(0) + "T00:00:00").toLocaleDateString(
+                  )}{' '}
+                  –{' '}
+                  {new Date(dateAgo(0) + 'T00:00:00').toLocaleDateString(
                     ui.locale,
                   )}
                 </div>
                 <div className="heat" data-days={days}>
                   {days > 30 &&
-                    Array.from({ length: 7 }, (_, i) => (
+                    Array.from({length: 7}, (_, i) => (
                       <span key={i} aria-hidden="true">
                         {weekday.format(
-                          new Date(dateAgo(days - i - 1) + "T00:00:00"),
+                          new Date(dateAgo(days - i - 1) + 'T00:00:00'),
                         )}
                       </span>
                     ))}
-                  {Array.from({ length: days }, (_, i) => {
+                  {Array.from({length: days}, (_, i) => {
                     const day = dateAgo(days - i - 1),
                       score = scores.get(day) || 0;
                     return (
                       <div
                         key={day}
                         title={
-                          new Date(day + "T00:00:00").toLocaleDateString(
+                          new Date(day + 'T00:00:00').toLocaleDateString(
                             ui.locale,
                           ) +
-                          " · " +
+                          ' · ' +
                           score
                         }
                         style={{
@@ -1716,22 +1727,22 @@ export function ProfilePage({
 }: {
   profile: Profile;
   saveProfile: (profile: Profile) => Promise<void>;
-  run: Feedback["run"];
+  run: Feedback['run'];
 }) {
   const ui = useStrings();
   const [draft, setDraft] = useState({
     ...profile,
-    nickname: profile.nickname ?? "",
-    email: profile.email ?? "",
-    github: profile.github ?? "",
+    nickname: profile.nickname ?? '',
+    email: profile.email ?? '',
+    github: profile.github ?? '',
   });
-  const fields = { nickname: ui.nickname, email: ui.email, github: "GitHub" };
+  const fields = {nickname: ui.nickname, email: ui.email, github: 'GitHub'};
   return (
     <div className="prefs profilePage">
       <h1>{ui.profile}</h1>
       <HaloCard padding="none" interactive={false} className="panel">
         <form
-          onSubmit={(event) => {
+          onSubmit={event => {
             event.preventDefault();
             const next = {
               ...draft,
@@ -1752,9 +1763,7 @@ export function ProfilePage({
                     alt=""
                     src={fileUrl(draft.avatarPath)}
                   />
-                  <Button
-                    onClick={() => setDraft({ ...draft, avatarPath: "" })}
-                  >
+                  <Button onClick={() => setDraft({...draft, avatarPath: ''})}>
                     {ui.deleteAction}
                   </Button>
                 </>
@@ -1762,9 +1771,9 @@ export function ProfilePage({
               <Button
                 onClick={() =>
                   run(async () => {
-                    const [path] = await choose(ui, "jpg jpeg png webp");
+                    const [path] = await choose(ui, 'jpg jpeg png webp');
                     if (path)
-                      setDraft((current) => ({ ...current, avatarPath: path }));
+                      setDraft(current => ({...current, avatarPath: path}));
                   })
                 }
               >
@@ -1772,15 +1781,15 @@ export function ProfilePage({
               </Button>
             </Setting>
           )}
-          {(["nickname", "email", "github"] as const).map((field) => (
+          {(['nickname', 'email', 'github'] as const).map(field => (
             <Setting key={field} name={fields[field]}>
               <HaloInput
                 name={field}
                 aria-label={fields[field]}
-                placeholder={field === "nickname" ? ui.localUser : undefined}
+                placeholder={field === 'nickname' ? ui.localUser : undefined}
                 value={draft[field]}
-                onChange={(event) =>
-                  setDraft({ ...draft, [field]: event.target.value })
+                onChange={event =>
+                  setDraft({...draft, [field]: event.target.value})
                 }
               />
             </Setting>

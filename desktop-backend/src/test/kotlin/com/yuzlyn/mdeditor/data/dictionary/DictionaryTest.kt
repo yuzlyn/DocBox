@@ -1,29 +1,30 @@
 package com.yuzlyn.mdeditor.data.dictionary
 
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.File
-import java.nio.file.Files
 
 /**
  * 词库的纯资料层测试：解析、正规化、排序与二分查找。
  *
- * 这一层刻意不碰 Android（文件用暂存目录），所以 `./gradlew test` 就能验证；
- * 真机只剩“SAF 导入”与“文件写入”两段。
+ * 这一层刻意不碰 Android（文件用暂存目录），所以 `./gradlew test` 就能验证； 真机只剩“SAF 导入”与“文件写入”两段。
  */
 class DictionaryTest {
 
     @Test
     fun `tsv headers and escaped newlines are parsed`() {
-        val text = """
-            # name: 我的英漢
-            # kind: en-zh
-            apple	n. 蘋果
-            book	n. 書；書籍\n第二行
-        """.trimIndent()
+        val text =
+            """
+                # name: 我的英漢
+                # kind: en-zh
+                apple	n. 蘋果
+                book	n. 書；書籍\n第二行
+            """
+                .trimIndent()
 
         val parsed = DictionaryParser.parse(text, "sample.tsv")
 
@@ -36,17 +37,19 @@ class DictionaryTest {
 
     @Test
     fun `json accepts objects arrays and maps`() {
-        val text = """
-            {
-              "name": "Mes mots",
-              "kind": "fr-zh",
-              "entries": [
-                { "headword": "bonjour", "definition": "你好" },
-                ["mer", "海"],
-                ["nuit", "夜晚", "夜色"]
-              ]
-            }
-        """.trimIndent()
+        val text =
+            """
+                {
+                  "name": "Mes mots",
+                  "kind": "fr-zh",
+                  "entries": [
+                    { "headword": "bonjour", "definition": "你好" },
+                    ["mer", "海"],
+                    ["nuit", "夜晚", "夜色"]
+                  ]
+                }
+            """
+                .trimIndent()
 
         val parsed = DictionaryParser.parse(text, "fr.json")
 
@@ -90,10 +93,12 @@ class DictionaryTest {
     @Test
     fun `cedict family files import without conversion`() {
         // CC-CEDICT／CFDICT／HanDeDict 共用的格式：传统 简体 [拼音] /释义/。
-        val text = """
-            中國 中国 [Zhong1 guo2] /China/Middle Kingdom/
-            滑鼠 滑鼠 [hua2 shu3] /mouse/
-        """.trimIndent()
+        val text =
+            """
+                中國 中国 [Zhong1 guo2] /China/Middle Kingdom/
+                滑鼠 滑鼠 [hua2 shu3] /mouse/
+            """
+                .trimIndent()
 
         val parsed = DictionaryParser.parse(text, "cfdict.u8")
 
@@ -108,12 +113,14 @@ class DictionaryTest {
 
     @Test
     fun `ecdict csv imports with quoted commas`() {
-        val csv = """
-            word,phonetic,definition,translation,pos
-            apple,ˈæpl,a fruit,"苹果, 苹果树",n
-            book,bʊk,,书,n
-            cat,kæt,,猫,n
-        """.trimIndent()
+        val csv =
+            """
+                word,phonetic,definition,translation,pos
+                apple,ˈæpl,a fruit,"苹果, 苹果树",n
+                book,bʊk,,书,n
+                cat,kæt,,猫,n
+            """
+                .trimIndent()
 
         val parsed = DictionaryParser.parse(csv, "ecdict.mini.csv")
 
@@ -134,14 +141,15 @@ class DictionaryTest {
                 dest = file,
                 kind = DictionaryKind.EN_ZH,
                 name = "Sample",
-                entries = listOf(
-                    DictionaryEntry("Apple", "n. 蘋果"),
-                    DictionaryEntry("apple", "n. 蘋果公司"),
-                    DictionaryEntry("application", "n. 應用"),
-                    DictionaryEntry("book", "n. 書"),
-                    DictionaryEntry("", "空詞頭要忽略"),
-                    DictionaryEntry("empty", "   ")
-                )
+                entries =
+                    listOf(
+                        DictionaryEntry("Apple", "n. 蘋果"),
+                        DictionaryEntry("apple", "n. 蘋果公司"),
+                        DictionaryEntry("application", "n. 應用"),
+                        DictionaryEntry("book", "n. 書"),
+                        DictionaryEntry("", "空詞頭要忽略"),
+                        DictionaryEntry("empty", "   "),
+                    ),
             )
 
             val info = DictionaryPack.readInfo(file, "sample", false)
@@ -176,11 +184,12 @@ class DictionaryTest {
                 dest = file,
                 kind = DictionaryKind.ZH_ZH,
                 name = null,
-                entries = listOf(
-                    DictionaryEntry("明月", "明亮的月亮"),
-                    DictionaryEntry("青天", "藍色的天空"),
-                    DictionaryEntry("明月幾時有", "蘇軾詞句")
-                )
+                entries =
+                    listOf(
+                        DictionaryEntry("明月", "明亮的月亮"),
+                        DictionaryEntry("青天", "藍色的天空"),
+                        DictionaryEntry("明月幾時有", "蘇軾詞句"),
+                    ),
             )
             val info = DictionaryPack.readInfo(file, "zh", true)!!
             DictionaryPack.open(file, info).use { index ->
@@ -203,5 +212,31 @@ class DictionaryTest {
         val equals = DictionaryParser.parse("run=跑\nwalk=走")
         assertEquals(2, equals.entries.size)
         assertEquals("跑", equals.entries[0].definition)
+    }
+
+    @Test
+    fun ecdictReadsQuotedNewlinesAndEscapedQuotes() {
+        val input =
+            "word,translation,definition\r\n" + "a,\"甲\r\n\"\"乙\"\"\",one\r\nb,,two\r\nc,丙,three"
+        val entries = DictionaryParser.parse(input).entries
+        assertEquals(listOf("甲\r\n\"乙\"", "two", "丙"), entries.map { it.definition })
+        val error = runCatching { DictionaryParser.parse(input, limit = 2) }.exceptionOrNull()
+        assertEquals(DictionaryError.TOO_LARGE, (error as DictionaryException).error)
+    }
+
+    @Test
+    fun starDictKeepsBlockBoundariesAndDecodesEntitiesOnce() {
+        val html = "<div>one<div>甲 &amp; 乙</div>two</div><p>&amp;lt; &copy;</p>"
+        assertEquals("one\n甲 & 乙\ntwo\n&lt; ©", StarDictReader.stripMarkup(html))
+    }
+
+    @Test
+    fun quotedCsvKeepsTheNameEmbeddedCommasAndLineBreaks() {
+        val csv = "# name: Test\r\n\"a,b\",\"one\r\n\"\"two\"\"\"\r\nc,three,four"
+        val parsed = DictionaryParser.parse(csv)
+        assertEquals("Test", parsed.name)
+        assertEquals("a,b", parsed.entries.first().headword)
+        assertEquals("one\r\n\"two\"", parsed.entries.first().definition)
+        assertEquals("three,four", parsed.entries.last().definition)
     }
 }

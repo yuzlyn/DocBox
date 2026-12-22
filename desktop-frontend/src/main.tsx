@@ -1,19 +1,19 @@
-import { labels } from "./sources/labels";
-import { Manager } from "./sources/Manager";
-import { Online } from "./sources/Online";
-import { Button } from "./ui";
-import { HaloCard } from "@/components/ui/halo-card";
-import { HaloInput } from "@/components/ui/halo-input";
-import { motion } from "motion/react";
-import { layoutTransition, useReducedMotion } from "./cult/utils";
-import { SidePanel } from "@/components/ui/side-panel";
+import {labels} from './sources/labels';
+import {Manager} from './sources/Manager';
+import {Online} from './sources/Online';
+import {Button} from './ui';
+import {HaloCard} from '@/components/ui/halo-card';
+import {HaloInput} from '@/components/ui/halo-input';
+import {motion} from 'motion/react';
+import {layoutTransition, useReducedMotion} from './cult/utils';
+import {SidePanel} from '@/components/ui/side-panel';
 import {
   ExpandableScreen,
   ExpandableScreenContent,
   ExpandableScreenTrigger,
-} from "@/components/ui/expandable-screen";
-import { sampleKey, samples, localizeSamples } from "./samples";
-import { Language, useLanguage, useStrings, format } from "./i18n";
+} from '@/components/ui/expandable-screen';
+import {sampleKey, samples, localizeSamples} from './samples';
+import {Language, useLanguage, useStrings, format} from './i18n';
 import {
   useEffect,
   useLayoutEffect,
@@ -21,9 +21,9 @@ import {
   useRef,
   useDeferredValue,
   useMemo,
-} from "react";
-import { useTheme } from "./theme";
-import { createRoot } from "react-dom/client";
+} from 'react';
+import {useTheme} from './theme';
+import {createRoot} from 'react-dom/client';
 import {
   Add20Regular,
   Navigation20Regular,
@@ -49,7 +49,7 @@ import {
   Dismiss20Regular,
   ArrowSort20Regular,
   ChevronDown16Regular,
-} from "@fluentui/react-icons";
+} from '@fluentui/react-icons';
 import {
   attachment,
   base,
@@ -67,29 +67,29 @@ import {
   type Profile,
   type Health,
   type Settings,
-} from "./api";
-import { Logo, Cover } from "./Art";
-import { Icon, Modal, Empty } from "./ui";
-import { Editor } from "./Editor";
-import type { Book } from "./Pages";
-import { Preferences } from "./Preferences";
-import { Library, Dictionary, Stats, ProfilePage } from "./Pages";
-import "./cult/theme.css";
-import "./style.css";
-import "./halo.css";
-import "./layout.css";
-import "./sources/sources.css";
-import "./management.css";
+} from './api';
+import {Logo, Cover} from './Art';
+import {Icon, Modal, Empty} from './ui';
+import {Editor} from './Editor';
+import type {Book} from './Pages';
+import {Preferences} from './Preferences';
+import {Library, Dictionary, Stats, ProfilePage} from './Pages';
+import './cult/theme.css';
+import './style.css';
+import './halo.css';
+import './layout.css';
+import './sources/sources.css';
+import './management.css';
 
 const pages = [
-  "notes",
-  "favorites",
-  "library",
-  "dictionary",
-  "stats",
-  "settings",
+  'notes',
+  'favorites',
+  'library',
+  'dictionary',
+  'stats',
+  'settings',
 ] as const;
-type Page = (typeof pages)[number] | "profile";
+type Page = (typeof pages)[number] | 'profile';
 const icons = [
   DocumentMultiple20Regular,
   Star20Regular,
@@ -98,7 +98,7 @@ const icons = [
   DataTrending20Regular,
   Settings20Regular,
 ];
-function Summary({ note, image }: { note: Note; image: string }) {
+function Summary({note, image}: {note: Note; image: string}) {
   const ui = useStrings();
   if (image) return <img className="cover" src={image} alt="" loading="lazy" />;
   if (note.cover) return <Cover name={note.cover} />;
@@ -107,10 +107,10 @@ function Summary({ note, image }: { note: Note; image: string }) {
     return (
       <div className="tasks">
         {text
-          .split("\n")
+          .split('\n')
           .slice(0, 4)
           .map((line, i) => (
-            <div key={i} className={/^..\[x\]/i.test(line) ? "done" : ""}>
+            <div key={i} className={/^..\[x\]/i.test(line) ? 'done' : ''}>
               <span>
                 <Checkmark16Regular />
               </span>
@@ -122,8 +122,8 @@ function Summary({ note, image }: { note: Note; image: string }) {
   return (
     <div className="summary">
       {text
-        .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-        .replace(/[#*`>_]/g, "")
+        .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+        .replace(/[#*`>_]/g, '')
         .trim() || ui.emptyNote}
     </div>
   );
@@ -132,8 +132,8 @@ function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<Page>("notes"),
-    [tag, setTag] = useState("");
+  const [page, setPage] = useState<Page>('notes'),
+    [tag, setTag] = useState('');
   const [storedNotes, setNotes] = useState<Note[]>([]),
     [stars, setStars] = useState<string[]>([]);
   const [savedSettings, setSettings] = useState(defaults);
@@ -144,15 +144,15 @@ function App() {
   const settings = useMemo(
     () =>
       pendingSettings.reduce<Settings>(
-        (current, next) => ({ ...current, ...next }),
+        (current, next) => ({...current, ...next}),
         savedSettings,
       ),
     [savedSettings, pendingSettings],
   );
   const [profile, setProfile] = useState<Profile>({
-    nickname: "",
-    email: "",
-    github: "",
+    nickname: '',
+    email: '',
+    github: '',
   });
   const ui = useLanguage(settings.language);
   const [editorBar, setEditorBar] = useState<HTMLDivElement | null>(null);
@@ -165,24 +165,24 @@ function App() {
   const [settingsVisit, setSettingsVisit] = useState(0);
   const [openSources, setOpenSources] = useState(false);
   const [sourceSubmit, setSourceSubmit] = useState(0);
-  const [search, setSearch] = useState(""),
+  const [search, setSearch] = useState(''),
     [compact, setCompact] = useState(false);
   const [dialog, setDialog] = useState<
-    "create" | "remove" | "connection" | "sort" | "more" | ""
-  >("");
+    'create' | 'remove' | 'connection' | 'sort' | 'more' | ''
+  >('');
   const [target, setTarget] = useState<Note>();
   const [files, setFiles] = useState<string[]>([]);
   const [incoming, setIncoming] = useState<Book>();
   const toast = useRef<HTMLDivElement>(null);
-  const [message, notify] = useState(""),
+  const [message, notify] = useState(''),
     [systemDark, setSystemDark] = useState(
-      matchMedia("(prefers-color-scheme:dark)").matches,
+      matchMedia('(prefers-color-scheme:dark)').matches,
     );
   const field = useRef<HTMLInputElement>(null);
   const noteTrigger = useRef<HTMLElement | null>(null);
   const [narrow, setNarrow] = useState(innerWidth < 1008);
   const online = !!health,
-    scope = online ? "local:" + health.notesDir : "sample";
+    scope = online ? 'local:' + health.notesDir : 'sample';
   useTheme(settings, systemDark);
   const notes = online ? storedNotes : localizeSamples(storedNotes, ui.locale);
   const counts = new Map<string, number>();
@@ -192,11 +192,11 @@ function App() {
     ui.tag(a).localeCompare(ui.tag(b), ui.locale),
   );
   const filter = useDeferredValue(search).trim().toLowerCase();
-  const starred = page === "favorites";
-  const list = settings.noteLayout === "LIST";
+  const starred = page === 'favorites';
+  const list = settings.noteLayout === 'LIST';
   const visible = notes
     .filter(
-      (n) =>
+      n =>
         (!tag || n.notebookTag === tag) &&
         (!starred || stars.includes(n.id)) &&
         (!filter ||
@@ -204,16 +204,16 @@ function App() {
           n.content.toLowerCase().includes(filter)),
     )
     .sort((a, b) =>
-      settings.noteSort === "CUSTOM"
+      settings.noteSort === 'CUSTOM'
         ? a.title.localeCompare(b.title, ui.locale, {
-            sensitivity: "base",
+            sensitivity: 'base',
             numeric: true,
           }) || a.id.localeCompare(b.id)
-        : settings.noteSort === "CREATED"
+        : settings.noteSort === 'CREATED'
           ? b.createdAt - a.createdAt
           : b.lastModified - a.lastModified,
     );
-  const isNotes = page === "notes" || starred;
+  const isNotes = page === 'notes' || starred;
   const working = useRef(false);
   async function run(action: () => Promise<void>) {
     if (working.current) return;
@@ -231,52 +231,50 @@ function App() {
   async function connect() {
     let h: Health;
     try {
-      h = await api<Health>("health");
+      h = await api<Health>('health');
     } catch {
       if (ready || window.desktop?.port) throw Error(ui.offlineError);
       const local = samples();
       store(sampleKey, local);
       setNotes(local);
-      setStars(read("sample:stars", ["example-0", "example-2"]));
-      setProfile(
-        read("sample:profile", { nickname: "", email: "", github: "" }),
-      );
+      setStars(read('sample:stars', ['example-0', 'example-2']));
+      setProfile(read('sample:profile', {nickname: '', email: '', github: ''}));
       setSettings({
         ...defaults,
-        ...read<Partial<Settings>>("sample:settings", {}),
+        ...read<Partial<Settings>>('sample:settings', {}),
       });
       setReady(true);
       return;
     }
     const [items, s, p] = await Promise.all([
-      api<Note[]>("notes?sort=modified"),
-      api<Settings>("settings"),
-      api<Profile>("profile"),
+      api<Note[]>('notes?sort=modified'),
+      api<Settings>('settings'),
+      api<Profile>('profile'),
     ]);
     setHealth(h);
     setNotes(items);
-    setSettings({ ...defaults, ...s });
+    setSettings({...defaults, ...s});
     setProfile(p);
-    setStars(read("local:" + h.notesDir + ":stars", []));
+    setStars(read('local:' + h.notesDir + ':stars', []));
     setReady(true);
     navigate(
-      s.homeTarget === "LIBRARY"
-        ? "library"
-        : s.homeTarget === "STATS" && s.statsEnabled
-          ? "stats"
-          : "notes",
+      s.homeTarget === 'LIBRARY'
+        ? 'library'
+        : s.homeTarget === 'STATS' && s.statsEnabled
+          ? 'stats'
+          : 'notes',
     );
   }
   useEffect(() => {
     run(connect);
-    const scheme = matchMedia("(prefers-color-scheme:dark)");
+    const scheme = matchMedia('(prefers-color-scheme:dark)');
     const change = () => setSystemDark(scheme.matches),
       resize = () => setNarrow(innerWidth < 1008);
-    scheme.addEventListener("change", change);
-    window.addEventListener("resize", resize);
+    scheme.addEventListener('change', change);
+    window.addEventListener('resize', resize);
     return () => {
-      scheme.removeEventListener("change", change);
-      window.removeEventListener("resize", resize);
+      scheme.removeEventListener('change', change);
+      window.removeEventListener('resize', resize);
     };
   }, []);
   useEffect(() => {
@@ -284,13 +282,13 @@ function App() {
     const loaded: FontFace[] = [];
     let live = true;
     for (const [name, file] of [
-      ["NoteFont", edit?.note.noteFont ?? settings.noteFont],
-      ["ReaderFont", settings.readerFont],
+      ['NoteFont', edit?.note.noteFont ?? settings.noteFont],
+      ['ReaderFont', settings.readerFont],
     ]) {
-      if (file && file !== "system" && /^[^/\\]+\.(ttf|otf)$/i.test(file)) {
+      if (file && file !== 'system' && /^[^/\\]+\.(ttf|otf)$/i.test(file)) {
         const font = new FontFace(
           name,
-          'url("' + fileUrl(health.dataDir + "/fonts/" + file) + '")',
+          'url("' + fileUrl(health.dataDir + '/fonts/' + file) + '")',
         );
         document.fonts.add(font);
         loaded.push(font);
@@ -301,13 +299,13 @@ function App() {
     }
     return () => {
       live = false;
-      loaded.forEach((f) => document.fonts.delete(f));
+      loaded.forEach(f => document.fonts.delete(f));
     };
   }, [health, settings.noteFont, settings.readerFont, edit?.note.noteFont]);
   useEffect(() => {
     if (message) {
       toast.current?.showPopover();
-      const id = setTimeout(() => notify(""), 4300);
+      const id = setTimeout(() => notify(''), 4300);
       return () => clearTimeout(id);
     }
   }, [message]);
@@ -319,39 +317,39 @@ function App() {
         busy ||
         !ready ||
         !e.ctrlKey ||
-        document.querySelector(".reader,dialog[open]")
+        document.querySelector('.reader,dialog[open]')
       )
         return;
-      if (e.key === "n" && isNotes && !openSources) {
+      if (e.key === 'n' && isNotes && !openSources) {
         e.preventDefault();
-        setDialog("create");
+        setDialog('create');
       }
-      if (e.key === "k") {
+      if (e.key === 'k') {
         e.preventDefault();
-        const sourcePage = document.querySelector(".src-page, .dictionaryPage");
+        const sourcePage = document.querySelector('.src-page, .dictionaryPage');
         if (sourcePage) {
           sourcePage
             .querySelector<HTMLElement>(
-              "input[type=search],textarea,#source-test",
+              'input[type=search],textarea,#source-test',
             )
             ?.focus();
           return;
         }
-        if (!isNotes && page !== "library") navigate("notes");
+        if (!isNotes && page !== 'library') navigate('notes');
         requestAnimationFrame(() => field.current?.focus());
       }
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   });
-  function navigate(p: Page, t = "") {
-    if (p === "settings" && page === p) setSettingsVisit((n) => n + 1);
+  function navigate(p: Page, t = '') {
+    if (p === 'settings' && page === p) setSettingsVisit(n => n + 1);
     setOpenSources(false);
     setTag(t);
     setPage(p);
-    setSearch("");
+    setSearch('');
     setSourceSubmit(0);
-    setDialog("");
+    setDialog('');
     if (narrow) setCompact(false);
   }
   function replace(items: Note[]) {
@@ -360,41 +358,41 @@ function App() {
   }
   function favorite(id: string) {
     const next = stars.includes(id)
-      ? stars.filter((x) => x !== id)
+      ? stars.filter(x => x !== id)
       : [...stars, id];
-    store(scope + ":stars", next);
+    store(scope + ':stars', next);
     setStars(next);
   }
   async function patch(change: Partial<Settings>) {
     if (!online) {
-      const next = { ...settings, ...change };
-      store("sample:settings", next);
+      const next = {...settings, ...change};
+      store('sample:settings', next);
       setSettings(next);
       return;
     }
     // Each PATCH returns the whole settings object. Apply writes in order and
     // keep later edits visible while an earlier response is in flight.
-    setPendingSettings((queue) => [...queue, change]);
+    setPendingSettings(queue => [...queue, change]);
     const write = writes.current.then(async () => {
       try {
-        const next = await api<Settings>("settings", "PATCH", change);
-        setSettings((current) => ({ ...current, ...next }));
+        const next = await api<Settings>('settings', 'PATCH', change);
+        setSettings(current => ({...current, ...next}));
       } finally {
-        setPendingSettings((queue) => queue.slice(1));
+        setPendingSettings(queue => queue.slice(1));
       }
     });
     writes.current = write.catch(() => {});
     return write;
   }
   async function saveProfile(p: Profile) {
-    const next = online ? await api<Profile>("profile", "PATCH", p) : p;
-    if (!online) store("sample:profile", next);
+    const next = online ? await api<Profile>('profile', 'PATCH', p) : p;
+    if (!online) store('sample:profile', next);
     setProfile(next);
     notify(ui.profileSaved);
   }
   useLayoutEffect(() => {
     if (!edit && noteTrigger.current) {
-      noteTrigger.current.focus({ preventScroll: true });
+      noteTrigger.current.focus({preventScroll: true});
       noteTrigger.current = null;
     }
   }, [edit]);
@@ -402,8 +400,8 @@ function App() {
     run(async () => {
       const [item, d] = online
         ? await Promise.all([
-            api<Note>("notes/item" + byId(n.id)),
-            api<Note | null>("notes/draft" + byId(n.id)),
+            api<Note>('notes/item' + byId(n.id)),
+            api<Note | null>('notes/draft' + byId(n.id)),
           ])
         : [n, null];
       if (item.contentUnavailable) throw Error(ui.unreadable);
@@ -413,21 +411,21 @@ function App() {
         origin: `note:${n.id}`,
         draft:
           d && (d.content !== item.content || d.title !== item.title)
-            ? { ...item, title: d.title, content: d.content }
+            ? {...item, title: d.title, content: d.content}
             : undefined,
       });
-      if (online) record(settings, "o", n.id, item.title);
+      if (online) record(settings, 'o', n.id, item.title);
     });
   }
-  function add(n: Note, origin: "create" | "import") {
-    replace([n, ...notes.filter((x) => x.id !== n.id)]);
-    setEdit({ note: n, origin });
-    navigate("notes");
+  function add(n: Note, origin: 'create' | 'import') {
+    replace([n, ...notes.filter(x => x.id !== n.id)]);
+    setEdit({note: n, origin});
+    navigate('notes');
   }
   useEffect(
     () =>
-      window.desktop?.onOpenFile?.((path) =>
-        setFiles((previous) => [...previous, path]),
+      window.desktop?.onOpenFile?.(path =>
+        setFiles(previous => [...previous, path]),
       ),
     [],
   );
@@ -446,26 +444,26 @@ function App() {
     setFiles(remaining);
     run(async () => {
       if (/\.(epub|mobi|prc|azw3?|fb2)$/i.test(path)) {
-        const book = await post<Book>("books/import", { path });
+        const book = await post<Book>('books/import', {path});
         setIncoming(book);
-        navigate("library");
+        navigate('library');
       } else {
-        add((await post<{ note: Note }>("import", { path })).note, "import");
+        add((await post<{note: Note}>('import', {path})).note, 'import');
       }
     });
   }, [online, busy, edit, dialog, incoming, files]);
   function importNote() {
     run(async () => {
       if (!online) {
-        setDialog("connection");
+        setDialog('connection');
         return;
       }
       const [path] = await choose(
         ui,
-        "docx pdf md markdown txt text log html htm xhtml epub mobi prc azw3",
+        'docx pdf md markdown txt text log html htm xhtml epub mobi prc azw3',
       );
       if (path)
-        add((await post<{ note: Note }>("import", { path })).note, "import");
+        add((await post<{note: Note}>('import', {path})).note, 'import');
     });
   }
   function nav(p: (typeof pages)[number]) {
@@ -474,9 +472,9 @@ function App() {
       <Button
         key={p}
         title={ui[p]}
-        aria-current={page === p && !tag ? "page" : undefined}
+        aria-current={page === p && !tag ? 'page' : undefined}
         aria-label={ui[p]}
-        className={"flat nav " + (page === p && !tag ? "current" : "")}
+        className={'flat nav ' + (page === p && !tag ? 'current' : '')}
         onClick={() => navigate(p)}
       >
         <I />
@@ -485,24 +483,24 @@ function App() {
     );
   }
   const searchLabel =
-    page === "library" ? labels(ui.locale).searchBooks : ui.search;
+    page === 'library' ? labels(ui.locale).searchBooks : ui.search;
   const collapsed = narrow ? !compact : compact;
   const reduceMotion = useReducedMotion();
   const hideHeader = !!edit && fullScreen;
-  const tools = { run, notify };
+  const tools = {run, notify};
   return (
     <Language.Provider value={ui}>
       <motion.header
-        className={edit && window.desktop ? "desktopEditor" : undefined}
+        className={edit && window.desktop ? 'desktopEditor' : undefined}
         inert={hideHeader}
         initial={false}
-        animate={{ height: hideHeader ? 0 : 48, opacity: hideHeader ? 0 : 1 }}
+        animate={{height: hideHeader ? 0 : 48, opacity: hideHeader ? 0 : 1}}
         transition={
           reduceMotion
-            ? { duration: 0 }
+            ? {duration: 0}
             : {
                 height: layoutTransition,
-                opacity: { duration: 0.16, ease: "easeOut" },
+                opacity: {duration: 0.16, ease: 'easeOut'},
               }
         }
       >
@@ -517,8 +515,8 @@ function App() {
           }}
           transition={
             reduceMotion
-              ? { duration: 0 }
-              : { ...layoutTransition, opacity: { duration: 0.15 } }
+              ? {duration: 0}
+              : {...layoutTransition, opacity: {duration: 0.15}}
           }
         >
           <Icon label={ui.toggleNav} onClick={() => setCompact(!compact)}>
@@ -541,25 +539,25 @@ function App() {
               placeholder={searchLabel}
               value={search}
               onFocus={() => {
-                if (!isNotes && page !== "library") navigate("notes");
+                if (!isNotes && page !== 'library') navigate('notes');
               }}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
+              onChange={e => setSearch(e.target.value)}
+              onKeyDown={e => {
                 if (
-                  e.key === "Enter" &&
-                  page === "library" &&
+                  e.key === 'Enter' &&
+                  page === 'library' &&
                   !e.nativeEvent.isComposing &&
                   search.trim()
                 )
-                  setSourceSubmit((n) => n + 1);
-                if (e.key === "Escape") {
-                  setSearch("");
+                  setSourceSubmit(n => n + 1);
+                if (e.key === 'Escape') {
+                  setSearch('');
                   field.current?.blur();
                 }
               }}
             />
             {search ? (
-              <Icon label={ui.clearSearch} onClick={() => setSearch("")}>
+              <Icon label={ui.clearSearch} onClick={() => setSearch('')}>
                 <Dismiss20Regular />
               </Icon>
             ) : (
@@ -580,7 +578,7 @@ function App() {
       ) : (
         <ExpandableScreen expandedId={edit?.origin}>
           <div
-            className={"shell " + (collapsed ? "compact" : "")}
+            className={'shell ' + (collapsed ? 'compact' : '')}
             inert={!!edit}
           >
             <SidePanel
@@ -592,14 +590,14 @@ function App() {
               <hr />
               {!!tags.length && <div className="sideLabel">{ui.notebooks}</div>}
               <div className="folders grow">
-                {tags.map((t) => (
+                {tags.map(t => (
                   <Button
                     key={t}
                     title={ui.tag(t)}
-                    aria-current={tag === t ? "page" : undefined}
+                    aria-current={tag === t ? 'page' : undefined}
                     aria-label={ui.tag(t)}
-                    className={"flat nav " + (tag === t ? "current" : "")}
-                    onClick={() => navigate("notes", t)}
+                    className={'flat nav ' + (tag === t ? 'current' : '')}
+                    onClick={() => navigate('notes', t)}
                   >
                     <Notebook20Filled />
                     <span className="grow ellipsis">{ui.tag(t)}</span>
@@ -610,7 +608,7 @@ function App() {
               <Button
                 className="flat nav"
                 title={online ? ui.service : ui.offline}
-                onClick={() => setDialog("connection")}
+                onClick={() => setDialog('connection')}
               >
                 {online ? (
                   <CheckmarkCircle20Regular color="var(--accentInk)" />
@@ -619,16 +617,16 @@ function App() {
                 )}
                 <span>{online ? ui.connected : ui.offline}</span>
               </Button>
-              {nav("settings")}
+              {nav('settings')}
               <hr />
               <Button
                 className={
-                  "flat nav person" + (page === "profile" ? " current" : "")
+                  'flat nav person' + (page === 'profile' ? ' current' : '')
                 }
                 title={ui.profile}
                 aria-label={profile.nickname || ui.localUser}
-                aria-current={page === "profile" ? "page" : undefined}
-                onClick={() => navigate("profile")}
+                aria-current={page === 'profile' ? 'page' : undefined}
+                onClick={() => navigate('profile')}
               >
                 <b>
                   {profile.avatarPath && window.desktop ? (
@@ -663,7 +661,7 @@ function App() {
                     <Button
                       className="primary"
                       title="Ctrl + N"
-                      onClick={() => setDialog("create")}
+                      onClick={() => setDialog('create')}
                     >
                       <ExpandableScreenTrigger layoutId="create" />
                       <Add20Regular />
@@ -671,11 +669,11 @@ function App() {
                     </Button>
                   </div>
                   <div className="row toolbar">
-                    <Button className="flat" onClick={() => setDialog("sort")}>
+                    <Button className="flat" onClick={() => setDialog('sort')}>
                       <ArrowSort20Regular />
-                      {settings.noteSort === "CUSTOM"
+                      {settings.noteSort === 'CUSTOM'
                         ? ui.title
-                        : settings.noteSort === "CREATED"
+                        : settings.noteSort === 'CREATED'
                           ? ui.created
                           : ui.modified}
                       <ChevronDown16Regular />
@@ -686,7 +684,7 @@ function App() {
                         label={ui.grid}
                         active={!list}
                         onClick={() =>
-                          run(() => patch({ noteLayout: "MASONRY" }))
+                          run(() => patch({noteLayout: 'MASONRY'}))
                         }
                       >
                         <Grid20Regular />
@@ -694,13 +692,13 @@ function App() {
                       <Icon
                         label={ui.list}
                         active={list}
-                        onClick={() => run(() => patch({ noteLayout: "LIST" }))}
+                        onClick={() => run(() => patch({noteLayout: 'LIST'}))}
                       >
                         <TextBulletListLtr20Regular />
                       </Icon>
                     </div>
                     <i />
-                    <Icon label={ui.more} onClick={() => setDialog("more")}>
+                    <Icon label={ui.more} onClick={() => setDialog('more')}>
                       <MoreHorizontal20Regular />
                     </Icon>
                   </div>
@@ -721,7 +719,7 @@ function App() {
                       {filter && (
                         <Button
                           className="clearSearch"
-                          onClick={() => setSearch("")}
+                          onClick={() => setSearch('')}
                         >
                           {ui.clearSearch}
                         </Button>
@@ -730,16 +728,16 @@ function App() {
                   ) : (
                     <div
                       key={settings.noteLayout + settings.noteSort}
-                      className={list ? "notes list" : "notes"}
+                      className={list ? 'notes list' : 'notes'}
                     >
-                      {visible.map((n) => {
+                      {visible.map(n => {
                         const star = stars.includes(n.id);
                         const image = attachment(
                           health,
                           n.id,
                           n.content.match(
                             /!\[[^\]]*\]\((images\/[^)]+)\)/i,
-                          )?.[1] || "",
+                          )?.[1] || '',
                         );
                         return (
                           <HaloCard
@@ -747,7 +745,7 @@ function App() {
                             padding="none"
                             role="article"
                             className={
-                              "card " + (n.cover || image ? "illustrated" : "")
+                              'card ' + (n.cover || image ? 'illustrated' : '')
                             }
                             key={n.id}
                           >
@@ -756,7 +754,7 @@ function App() {
                             />
                             <Button
                               className="open flat"
-                              onClick={(event) => open(n, event.currentTarget)}
+                              onClick={event => open(n, event.currentTarget)}
                               aria-label={n.title}
                             >
                               <h3 className="ellipsis">
@@ -781,7 +779,7 @@ function App() {
                                 label={ui.deleteNote}
                                 onClick={() => {
                                   setTarget(n);
-                                  setDialog("remove");
+                                  setDialog('remove');
                                 }}
                               >
                                 <Delete20Regular />
@@ -803,13 +801,13 @@ function App() {
                     </div>
                   )}
                 </>
-              ) : page === "profile" ? (
+              ) : page === 'profile' ? (
                 <ProfilePage
                   profile={profile}
                   saveProfile={saveProfile}
                   run={run}
                 />
-              ) : !online && page !== "settings" ? (
+              ) : !online && page !== 'settings' ? (
                 <>
                   <h1>{ui[page]}</h1>
                   <Empty>
@@ -818,10 +816,10 @@ function App() {
                     <Button onClick={() => run(connect)}>{ui.reconnect}</Button>
                   </Empty>
                 </>
-              ) : page === "library" ? (
+              ) : page === 'library' ? (
                 <Library
                   query={search}
-                  clearSearch={() => setSearch("")}
+                  clearSearch={() => setSearch('')}
                   submit={sourceSubmit}
                   incoming={incoming}
                   consume={() => setIncoming(undefined)}
@@ -829,16 +827,16 @@ function App() {
                   patch={patch}
                   {...tools}
                 />
-              ) : page === "dictionary" ? (
+              ) : page === 'dictionary' ? (
                 <Dictionary {...tools} />
-              ) : page === "stats" ? (
+              ) : page === 'stats' ? (
                 <Stats settings={settings} profile={profile} {...tools} />
               ) : (
                 <Preferences
                   key={settingsVisit}
                   settings={settings}
-                  update={(changes) =>
-                    void patch(changes).catch((e) => notify(e.message))
+                  update={changes =>
+                    void patch(changes).catch(e => notify(e.message))
                   }
                   health={health}
                   {...tools}
@@ -859,18 +857,16 @@ function App() {
                 profile={profile}
                 settings={settings}
                 patch={patch}
-                onFontChange={(noteFont) =>
+                onFontChange={noteFont =>
                   setEdit(
-                    (current) =>
+                    current =>
                       current && {
                         ...current,
-                        note: { ...current.note, noteFont },
+                        note: {...current.note, noteFont},
                       },
                   )
                 }
-                onSaved={(n) =>
-                  replace(notes.map((x) => (x.id === n.id ? n : x)))
-                }
+                onSaved={n => replace(notes.map(x => (x.id === n.id ? n : x)))}
                 close={() => setEdit(undefined)}
                 {...tools}
               />
@@ -889,15 +885,15 @@ function App() {
               more: ui.options,
             }[dialog]
           }
-          close={() => setDialog("")}
+          close={() => setDialog('')}
         >
-          {dialog === "create" ? (
+          {dialog === 'create' ? (
             <form
-              onSubmit={(e) => {
+              onSubmit={e => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
-                const title = String(data.get("title")).trim() || ui.untitled,
-                  inputTag = String(data.get("tag")).trim(),
+                const title = String(data.get('title')).trim() || ui.untitled,
+                  inputTag = String(data.get('tag')).trim(),
                   notebookTag =
                     !inputTag || inputTag === ui.defaultNotebook
                       ? defaultTag
@@ -905,16 +901,16 @@ function App() {
                 run(async () =>
                   add(
                     online
-                      ? await post<Note>("notes/create", { title, notebookTag })
+                      ? await post<Note>('notes/create', {title, notebookTag})
                       : {
                           id: crypto.randomUUID(),
                           title,
-                          content: "",
+                          content: '',
                           notebookTag,
                           createdAt: Date.now(),
                           lastModified: Date.now(),
                         },
-                    "create",
+                    'create',
                   ),
                 );
               }}
@@ -931,13 +927,13 @@ function App() {
                   defaultValue={ui.tag(tag || defaultTag)}
                 />
                 <datalist id="tags">
-                  {tags.map((t) => (
+                  {tags.map(t => (
                     <option key={t}>{ui.tag(t)}</option>
                   ))}
                 </datalist>
               </label>
               <footer>
-                <Button type="button" onClick={() => setDialog("")}>
+                <Button type="button" onClick={() => setDialog('')}>
                   {ui.cancel}
                 </Button>
                 <Button disabled={busy} className="primary">
@@ -945,24 +941,24 @@ function App() {
                 </Button>
               </footer>
             </form>
-          ) : dialog === "remove" && target ? (
+          ) : dialog === 'remove' && target ? (
             <>
               <p>{format(ui.deletePrompt, target.title)}</p>
               <footer>
-                <Button onClick={() => setDialog("")}>{ui.cancel}</Button>
+                <Button onClick={() => setDialog('')}>{ui.cancel}</Button>
                 <Button
                   className="danger"
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
                       if (online)
-                        await api("notes/item" + byId(target.id), "DELETE");
-                      const next = notes.filter((n) => n.id !== target.id);
+                        await api('notes/item' + byId(target.id), 'DELETE');
+                      const next = notes.filter(n => n.id !== target.id);
                       replace(next);
                       if (stars.includes(target.id)) favorite(target.id);
-                      if (tag && !next.some((n) => n.notebookTag === tag))
-                        setTag("");
-                      setDialog("");
+                      if (tag && !next.some(n => n.notebookTag === tag))
+                        setTag('');
+                      setDialog('');
                     })
                   }
                 >
@@ -970,16 +966,16 @@ function App() {
                 </Button>
               </footer>
             </>
-          ) : dialog === "sort" ? (
+          ) : dialog === 'sort' ? (
             <>
-              {["MODIFIED", "CREATED", "CUSTOM"].map((v, i) => (
+              {['MODIFIED', 'CREATED', 'CUSTOM'].map((v, i) => (
                 <Button
                   key={v}
                   className="choice flat"
                   onClick={() =>
                     run(async () => {
-                      await patch({ noteSort: v });
-                      setDialog("");
+                      await patch({noteSort: v});
+                      setDialog('');
                     })
                   }
                 >
@@ -989,18 +985,18 @@ function App() {
                 </Button>
               ))}
             </>
-          ) : dialog === "more" ? (
+          ) : dialog === 'more' ? (
             <Button
               className="choice flat"
               onClick={() =>
                 run(async () => {
                   if (!online) {
-                    setDialog("connection");
+                    setDialog('connection');
                     return;
                   }
-                  await post("notes/scan");
-                  setNotes(await api<Note[]>("notes"));
-                  setDialog("");
+                  await post('notes/scan');
+                  setNotes(await api<Note[]>('notes'));
+                  setDialog('');
                   notify(ui.scanned);
                 })
               }
@@ -1013,11 +1009,11 @@ function App() {
               <p>
                 {health
                   ? ui.appName +
-                    " " +
+                    ' ' +
                     health.version +
-                    " · " +
-                    (health.database ?? "MySQL") +
-                    "\n" +
+                    ' · ' +
+                    (health.database ?? 'MySQL') +
+                    '\n' +
                     health.notesDir
                   : ui.demoInfo}
               </p>
@@ -1026,7 +1022,7 @@ function App() {
                 <Button
                   className="primary"
                   onClick={() => {
-                    setDialog("");
+                    setDialog('');
                     run(connect);
                   }}
                 >
@@ -1047,7 +1043,7 @@ function App() {
           className="toast"
         >
           {message}
-          <Icon label={ui.closeToast} onClick={() => notify("")}>
+          <Icon label={ui.closeToast} onClick={() => notify('')}>
             <Dismiss20Regular />
           </Icon>
         </HaloCard>
@@ -1055,4 +1051,4 @@ function App() {
     </Language.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById('root')!).render(<App />);

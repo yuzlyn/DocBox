@@ -50,14 +50,14 @@
   height: auto;
   border-radius: 3px 6px 6px 3px;
   box-shadow: var(--shadow-sm);
-  color: #f5e9d6;
+  color: var(--cover-ink-light);
   --cloth: #355e63;
   --foil: #ebc499;
 }
 .jacket[data-design="1"] {
   --cloth: #b6cadd;
   --foil: #fff4df;
-  color: #355775;
+  color: var(--cover-ink-blue);
 }
 .jacket[data-design="2"] {
   --cloth: #9b4a37;
@@ -66,7 +66,7 @@
 .jacket[data-design="3"] {
   --cloth: #dfd8bb;
   --foil: #c86d52;
-  color: #485e55;
+  color: var(--cover-ink-green);
 }
 .jacket[data-design="4"] {
   --cloth: #324460;

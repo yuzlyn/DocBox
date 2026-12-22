@@ -3,20 +3,20 @@ import {
   type ComponentProps,
   type HTMLAttributes,
   type ReactNode,
-} from "react";
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { motion } from "motion/react";
+} from 'react';
+import {Button as ButtonPrimitive} from '@base-ui/react/button';
+import {motion} from 'motion/react';
 
-import { cn, layoutTransition, useReducedMotion } from "@/src/cult/utils";
+import {cn, layoutTransition, useReducedMotion} from '@/src/cult/utils';
 
 const paddingClass = {
-  none: "",
-  sm: "p-4",
-  md: "p-6",
-  lg: "p-8",
+  none: '',
+  sm: 'p-4',
+  md: 'p-6',
+  lg: 'p-8',
 } as const;
 
-export interface HaloCardProps extends ComponentProps<"div"> {
+export interface HaloCardProps extends ComponentProps<'div'> {
   children: ReactNode;
 
   interactive?: boolean;
@@ -31,7 +31,7 @@ const HaloCard = forwardRef<HTMLDivElement, HaloCardProps>(function HaloCard(
     className,
     interactive = true,
     fadeIn = false,
-    padding = "md",
+    padding = 'md',
     ...props
   },
   ref,
@@ -39,20 +39,20 @@ const HaloCard = forwardRef<HTMLDivElement, HaloCardProps>(function HaloCard(
   const reduceMotion = useReducedMotion();
   return (
     <div
-      className={cn("relative w-full max-w-full", className)}
+      className={cn('relative w-full max-w-full', className)}
       data-slot="halo-card"
       ref={ref}
       role="group"
       {...props}
     >
       <motion.div
-        initial={reduceMotion || !fadeIn ? false : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={reduceMotion ? { duration: 0 } : layoutTransition}
+        initial={reduceMotion || !fadeIn ? false : {opacity: 0}}
+        animate={{opacity: 1}}
+        transition={reduceMotion ? {duration: 0} : layoutTransition}
         className={cn(
-          "relative flex flex-col rounded-[10px] border border-border bg-background transition-colors duration-150",
-          interactive && "hover:border-ring/50 focus-within:border-ring",
-          padding !== "none" && paddingClass[padding],
+          'relative flex flex-col rounded-[10px] border border-border bg-background transition-colors duration-150',
+          interactive && 'hover:border-ring/50 focus-within:border-ring',
+          padding !== 'none' && paddingClass[padding],
         )}
         data-slot="halo-card-surface"
       >
@@ -61,15 +61,15 @@ const HaloCard = forwardRef<HTMLDivElement, HaloCardProps>(function HaloCard(
     </div>
   );
 });
-HaloCard.displayName = "HaloCard";
+HaloCard.displayName = 'HaloCard';
 
-function HaloCardHeader({ className, ...props }: ComponentProps<"div">) {
+function HaloCardHeader({className, ...props}: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        "grid auto-rows-min items-start gap-x-4 gap-y-1.5",
-        "has-[>[data-slot=halo-card-action]]:grid-cols-[1fr_auto]",
-        "has-[>[data-slot=halo-card-description]]:grid-rows-[auto_auto]",
+        'grid auto-rows-min items-start gap-x-4 gap-y-1.5',
+        'has-[>[data-slot=halo-card-action]]:grid-cols-[1fr_auto]',
+        'has-[>[data-slot=halo-card-description]]:grid-rows-[auto_auto]',
         className,
       )}
       data-slot="halo-card-header"
@@ -77,14 +77,14 @@ function HaloCardHeader({ className, ...props }: ComponentProps<"div">) {
     />
   );
 }
-HaloCardHeader.displayName = "HaloCardHeader";
+HaloCardHeader.displayName = 'HaloCardHeader';
 
-const HaloCardTitle = forwardRef<HTMLHeadingElement, ComponentProps<"h3">>(
-  function HaloCardTitle({ className, ...props }, ref) {
+const HaloCardTitle = forwardRef<HTMLHeadingElement, ComponentProps<'h3'>>(
+  function HaloCardTitle({className, ...props}, ref) {
     return (
       <h3
         className={cn(
-          "col-start-1 row-start-1 text-balance font-semibold text-foreground text-lg leading-tight tracking-tight antialiased",
+          'col-start-1 row-start-1 text-balance font-semibold text-foreground text-lg leading-tight tracking-tight antialiased',
           className,
         )}
         data-slot="halo-card-title"
@@ -94,16 +94,16 @@ const HaloCardTitle = forwardRef<HTMLHeadingElement, ComponentProps<"h3">>(
     );
   },
 );
-HaloCardTitle.displayName = "HaloCardTitle";
+HaloCardTitle.displayName = 'HaloCardTitle';
 
 const HaloCardDescription = forwardRef<
   HTMLParagraphElement,
-  ComponentProps<"p">
->(function HaloCardDescription({ className, ...props }, ref) {
+  ComponentProps<'p'>
+>(function HaloCardDescription({className, ...props}, ref) {
   return (
     <p
       className={cn(
-        "col-start-1 row-start-2 text-pretty text-muted-foreground text-sm leading-relaxed",
+        'col-start-1 row-start-2 text-pretty text-muted-foreground text-sm leading-relaxed',
         className,
       )}
       data-slot="halo-card-description"
@@ -112,13 +112,13 @@ const HaloCardDescription = forwardRef<
     />
   );
 });
-HaloCardDescription.displayName = "HaloCardDescription";
+HaloCardDescription.displayName = 'HaloCardDescription';
 
-function HaloCardAction({ className, ...props }: ComponentProps<"div">) {
+function HaloCardAction({className, ...props}: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+        'col-start-2 row-span-2 row-start-1 self-start justify-self-end',
         className,
       )}
       data-slot="halo-card-action"
@@ -126,7 +126,7 @@ function HaloCardAction({ className, ...props }: ComponentProps<"div">) {
     />
   );
 }
-HaloCardAction.displayName = "HaloCardAction";
+HaloCardAction.displayName = 'HaloCardAction';
 
 function HaloCardContent({
   className,
@@ -134,33 +134,33 @@ function HaloCardContent({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex min-h-0 flex-col gap-3", className)}
+      className={cn('flex min-h-0 flex-col gap-3', className)}
       data-slot="halo-card-content"
       {...props}
     />
   );
 }
-HaloCardContent.displayName = "HaloCardContent";
+HaloCardContent.displayName = 'HaloCardContent';
 
-function HaloCardFooter({ className, ...props }: ComponentProps<"div">) {
+function HaloCardFooter({className, ...props}: ComponentProps<'div'>) {
   return (
     <div
-      className={cn("flex flex-wrap items-center justify-end gap-2", className)}
+      className={cn('flex flex-wrap items-center justify-end gap-2', className)}
       data-slot="halo-card-footer"
       {...props}
     />
   );
 }
-HaloCardFooter.displayName = "HaloCardFooter";
+HaloCardFooter.displayName = 'HaloCardFooter';
 
 export interface HaloCardButtonProps extends Omit<
   ComponentProps<typeof ButtonPrimitive>,
-  "children"
+  'children'
 > {
   children: ReactNode;
 
-  variant?: "primary" | "secondary";
-  size?: "default" | "icon";
+  variant?: 'primary' | 'secondary';
+  size?: 'default' | 'icon';
 }
 
 const HaloCardButton = forwardRef<HTMLButtonElement, HaloCardButtonProps>(
@@ -168,8 +168,8 @@ const HaloCardButton = forwardRef<HTMLButtonElement, HaloCardButtonProps>(
     {
       children,
       className,
-      variant = "primary",
-      size = "default",
+      variant = 'primary',
+      size = 'default',
       type,
       ...props
     },
@@ -178,14 +178,14 @@ const HaloCardButton = forwardRef<HTMLButtonElement, HaloCardButtonProps>(
     return (
       <ButtonPrimitive
         className={cn(
-          "relative min-w-0 rounded-lg transition-colors duration-150 disabled:opacity-50",
-          size === "icon" && "size-11 p-0",
+          'relative min-w-0 rounded-lg transition-colors duration-150 disabled:opacity-50',
+          size === 'icon' && 'size-11 p-0',
           className,
         )}
         data-slot="halo-card-button"
         data-variant={variant}
         ref={ref}
-        type={type ?? "button"}
+        type={type ?? 'button'}
         {...props}
       >
         {children}
@@ -193,7 +193,7 @@ const HaloCardButton = forwardRef<HTMLButtonElement, HaloCardButtonProps>(
     );
   },
 );
-HaloCardButton.displayName = "HaloCardButton";
+HaloCardButton.displayName = 'HaloCardButton';
 
 const HaloCardPolished = HaloCard;
 

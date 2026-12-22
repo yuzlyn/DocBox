@@ -19,10 +19,11 @@ class CellTextLayoutTest {
 
     @Test
     fun `裝滿一列就換到下一列`() {
-        val lines = packCellLines(
-            listOf(atom("一"), atom("二"), atom("三"), atom("四"), atom("五")),
-            cellsPerLine = 2
-        )
+        val lines =
+            packCellLines(
+                listOf(atom("一"), atom("二"), atom("三"), atom("四"), atom("五")),
+                cellsPerLine = 2,
+            )
 
         assertEquals(3, lines.size)
         assertEquals(listOf("一", "二"), lines[0].map { it.text })
@@ -33,10 +34,8 @@ class CellTextLayoutTest {
     @Test
     fun `單詞按格數佔位`() {
         // 一个四格的英文单词＋两个汉字，一列五格：单词先占四格，第二个汉字就得换列。
-        val lines = packCellLines(
-            listOf(atom("word", cells = 4), atom("甲"), atom("乙")),
-            cellsPerLine = 5
-        )
+        val lines =
+            packCellLines(listOf(atom("word", cells = 4), atom("甲"), atom("乙")), cellsPerLine = 5)
 
         assertEquals(2, lines.size)
         assertEquals(listOf("word", "甲"), lines[0].map { it.text })
@@ -45,10 +44,7 @@ class CellTextLayoutTest {
 
     @Test
     fun `換段一定換列`() {
-        val lines = packCellLines(
-            listOf(atom("上"), CellAtom.Break, atom("下")),
-            cellsPerLine = 10
-        )
+        val lines = packCellLines(listOf(atom("上"), CellAtom.Break, atom("下")), cellsPerLine = 10)
 
         assertEquals(2, lines.size)
         assertEquals(listOf("上"), lines[0].map { it.text })
@@ -58,10 +54,8 @@ class CellTextLayoutTest {
     @Test
     fun `比一列還長的單詞不切開`() {
         // 宁可让它溢出，也不要把一个单词劈成两半——那是读不下去，不是不好看。
-        val lines = packCellLines(
-            listOf(atom("extraordinarily", cells = 9), atom("字")),
-            cellsPerLine = 6
-        )
+        val lines =
+            packCellLines(listOf(atom("extraordinarily", cells = 9), atom("字")), cellsPerLine = 6)
 
         assertEquals(2, lines.size)
         assertEquals("extraordinarily", lines[0].single().text)

@@ -1,26 +1,26 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
-import { Action, Group, useText, Filter } from "./platform";
-import { sources, saveSources, mergeRules, togglePriority } from "./store";
-import { parseSources, fold } from "./parser";
-import { signed, login, logout, site, type Source } from "./transport";
-import { search } from "./engine";
-import { explain, labels } from "./labels";
+import {useState, useRef, useEffect, useLayoutEffect} from 'react';
+import {Action, Group, useText, Filter} from './platform';
+import {sources, saveSources, mergeRules, togglePriority} from './store';
+import {parseSources, fold} from './parser';
+import {signed, login, logout, site, type Source} from './transport';
+import {search} from './engine';
+import {explain, labels} from './labels';
 import {
   Add20Regular,
   DocumentArrowUp20Regular,
   Globe20Regular,
   Delete20Regular,
-} from "@fluentui/react-icons";
-import { ManagementPage } from "../Management";
-import { Button } from "../ui";
-type Mode = "list" | "detail" | "add" | "login" | "remove" | "update";
+} from '@fluentui/react-icons';
+import {ManagementPage} from '../Management';
+import {Button} from '../ui';
+type Mode = 'list' | 'detail' | 'add' | 'login' | 'remove' | 'update';
 export function status(s: Source, t: ReturnType<typeof labels>) {
   return [
-    s.priority ? t.priority : "",
+    s.priority ? t.priority : '',
     !s.enabled
       ? t.off
       : !s.auth
-        ? ""
+        ? ''
         : signed(s)
           ? t.signed
           : s.auth.optional
@@ -28,7 +28,7 @@ export function status(s: Source, t: ReturnType<typeof labels>) {
             : t.AUTH,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(' · ');
 }
 export function Manager({
   close,
@@ -39,29 +39,29 @@ export function Manager({
 }) {
   const t = useText();
   const [items, setItems] = useState<Source[]>([]),
-    [mode, setMode] = useState<Mode>(add ? "add" : "list"),
-    [filter, setFilter] = useState(""),
+    [mode, setMode] = useState<Mode>(add ? 'add' : 'list'),
+    [filter, setFilter] = useState(''),
     [loading, setLoading] = useState(true),
     [current, select] = useState<Source>(),
-    [text, input] = useState(""),
-    [msg, message] = useState(""),
+    [text, input] = useState(''),
+    [msg, message] = useState(''),
     [busy, setBusy] = useState(false),
-    [account, user] = useState(""),
-    [password, pass] = useState(""),
-    [address, setAddress] = useState(""),
+    [account, user] = useState(''),
+    [password, pass] = useState(''),
+    [address, setAddress] = useState(''),
     [pending, preview] = useState<Source[]>([]),
     [selected, pick] = useState<string[]>([]);
   const fromLibrary = useRef(add);
-  const origin = useRef<{ top: number; id: string } | undefined>(undefined);
+  const origin = useRef<{top: number; id: string} | undefined>(undefined);
   useLayoutEffect(() => {
-    if (mode !== "list" || !origin.current) return;
-    const main = document.querySelector("main");
+    if (mode !== 'list' || !origin.current) return;
+    const main = document.querySelector('main');
     main?.scrollTo(0, origin.current.top);
     main
       ?.querySelector<HTMLElement>(
         `[data-source="${CSS.escape(origin.current.id)}"]`,
       )
-      ?.focus({ preventScroll: true });
+      ?.focus({preventScroll: true});
     origin.current = undefined;
   }, [mode]);
   const file = useRef<HTMLInputElement>(null);
@@ -72,42 +72,42 @@ export function Manager({
       .finally(() => setLoading(false));
   }, []);
   function go(next: Mode) {
-    if (next === "list") fromLibrary.current = false;
-    input("");
-    message("");
-    user("");
-    pass("");
+    if (next === 'list') fromLibrary.current = false;
+    input('');
+    message('');
+    user('');
+    pass('');
     setMode(next);
   }
   function back() {
     if (busy) return;
-    if (mode === "list" || (fromLibrary.current && mode === "add")) close();
-    else go(["login", "remove", "update"].includes(mode) ? "detail" : "list");
+    if (mode === 'list' || (fromLibrary.current && mode === 'add')) close();
+    else go(['login', 'remove', 'update'].includes(mode) ? 'detail' : 'list');
   }
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
-    message("");
+    message('');
     try {
       await fn();
     } catch (e) {
       message(
-        mode === "login" && e instanceof Error && e.message === "AUTH"
+        mode === 'login' && e instanceof Error && e.message === 'AUTH'
           ? t.loginError
           : explain(e, t),
       );
     } finally {
-      pass("");
+      pass('');
       setBusy(false);
     }
   }
   async function save(entries: Source[], skipped = 0) {
     await saveSources(mergeRules(await sources(), entries));
     setItems(await sources());
-    setFilter("");
-    go("list");
+    setFilter('');
+    go('list');
     message(
-      `${t.imported} ${entries.length}${skipped ? ` · ${t.skip} ${skipped}` : ""}`,
+      `${t.imported} ${entries.length}${skipped ? ` · ${t.skip} ${skipped}` : ''}`,
     );
   }
   function submit(value: string) {
@@ -130,7 +130,7 @@ export function Manager({
         select(changed);
       }
       await login(changed, account, password);
-      go("detail");
+      go('detail');
     });
   }
   function testSource() {
@@ -144,16 +144,16 @@ export function Manager({
     });
   }
   const title =
-    mode === "list"
+    mode === 'list'
       ? t.manage
-      : mode === "add"
+      : mode === 'add'
         ? t.add
-        : mode === "login"
+        : mode === 'login'
           ? t.login
-          : mode === "update"
+          : mode === 'update'
             ? t.update
             : s?.name || t.manage;
-  const filtered = items.filter((v) =>
+  const filtered = items.filter(v =>
     fold(`${v.name} ${v.base}`).includes(fold(filter.trim())),
   );
   return (
@@ -161,7 +161,7 @@ export function Manager({
       className="src-page"
       title={title}
       count={
-        mode === "list" && !loading && items.length
+        mode === 'list' && !loading && items.length
           ? filter.trim()
             ? `${filtered.length} / ${items.length}`
             : items.length
@@ -171,23 +171,23 @@ export function Manager({
       mode={mode}
       disabled={busy}
       subtitle={
-        s && !["add", "list", "login"].includes(mode) ? s.base : undefined
+        s && !['add', 'list', 'login'].includes(mode) ? s.base : undefined
       }
       actions={
-        mode === "list" ? (
-          <Action primary onClick={() => go("add")} disabled={busy}>
+        mode === 'list' ? (
+          <Action primary onClick={() => go('add')} disabled={busy}>
             <Add20Regular />
             {t.add}
           </Action>
-        ) : mode === "add" && fromLibrary.current ? (
-          <Action onClick={() => go("list")} disabled={busy}>
+        ) : mode === 'add' && fromLibrary.current ? (
+          <Action onClick={() => go('list')} disabled={busy}>
             {t.manage}
           </Action>
         ) : null
       }
     >
       <fieldset disabled={busy} className="src-stack" aria-busy={busy}>
-        {mode === "list" && (
+        {mode === 'list' && (
           <>
             {items.length > 0 && <Filter value={filter} change={setFilter} />}
             {msg && <output>{msg}</output>}
@@ -201,25 +201,25 @@ export function Manager({
             ) : (
               <Group
                 kind="sources"
-                items={filtered.map((v) => ({
+                items={filtered.map(v => ({
                   id: v.id,
                   title: v.name,
                   subtitle: new URL(v.base).hostname,
                   note: status(v, t),
                   onClick: () => {
                     origin.current = {
-                      top: document.querySelector("main")?.scrollTop ?? 0,
+                      top: document.querySelector('main')?.scrollTop ?? 0,
                       id: v.id,
                     };
                     select(v);
-                    go("detail");
+                    go('detail');
                   },
                 }))}
               />
             )}
           </>
         )}
-        {mode === "add" && (
+        {mode === 'add' && (
           <>
             <div className="src-field">
               <label htmlFor="source-data">{t.sourceData}</label>
@@ -229,10 +229,10 @@ export function Manager({
                 aria-label="HTTPS / JSON"
                 placeholder="https://…  ·  OPDS  ·  JSON"
                 value={text}
-                onChange={(e) => input(e.target.value)}
-                onKeyDown={(e) => {
+                onChange={e => input(e.target.value)}
+                onKeyDown={e => {
                   if (
-                    e.key === "Enter" &&
+                    e.key === 'Enter' &&
                     !e.shiftKey &&
                     !e.nativeEvent.isComposing &&
                     text.trim()
@@ -262,12 +262,12 @@ export function Manager({
               ref={file}
               type="file"
               accept=".json,.txt,application/json"
-              onChange={(e) => {
+              onChange={e => {
                 const f = e.target.files?.[0];
-                e.target.value = "";
+                e.target.value = '';
                 if (f)
                   void run(async () => {
-                    if (f.size > 33554432) throw Error("LIMIT");
+                    if (f.size > 33554432) throw Error('LIMIT');
                     const data = await parseSources(await f.text());
                     await save(data.entries, data.skipped);
                   });
@@ -275,7 +275,7 @@ export function Manager({
             />
           </>
         )}
-        {mode === "detail" && s && (
+        {mode === 'detail' && s && (
           <>
             <Group
               items={[
@@ -284,7 +284,7 @@ export function Manager({
                   checked: s.enabled,
                   onClick: () =>
                     run(async () => {
-                      const changed = { ...s, enabled: !s.enabled };
+                      const changed = {...s, enabled: !s.enabled};
                       await saveSources([changed]);
                       select(changed);
                       setItems(await sources());
@@ -315,9 +315,9 @@ export function Manager({
                               setItems(await sources());
                             });
                           setAddress(
-                            s.base.endsWith(".invalid/") ? "" : s.base,
+                            s.base.endsWith('.invalid/') ? '' : s.base,
                           );
-                          go("login");
+                          go('login');
                         },
                       },
                     ]
@@ -332,10 +332,10 @@ export function Manager({
                             preview(batch.entries);
                             pick(
                               batch.entries
-                                .filter((v) => items.some((o) => o.id === v.id))
-                                .map((v) => v.id),
+                                .filter(v => items.some(o => o.id === v.id))
+                                .map(v => v.id),
                             );
-                            go("update");
+                            go('update');
                           }),
                       },
                     ]
@@ -347,14 +347,14 @@ export function Manager({
                 <div className="src-line">
                   <input
                     id="source-test"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing)
                         testSource();
                     }}
                     aria-label={t.keyword}
                     placeholder={t.title}
                     value={text}
-                    onChange={(e) => input(e.target.value)}
+                    onChange={e => input(e.target.value)}
                   />
                   <Action disabled={!text.trim()} onClick={testSource}>
                     {t.check}
@@ -365,14 +365,14 @@ export function Manager({
             )}
             {!s.enabled && (msg || busy) && <output>{msg || t.busy}</output>}
             <div className="src-delete">
-              <Button className="flat" onClick={() => go("remove")}>
+              <Button className="flat" onClick={() => go('remove')}>
                 <Delete20Regular />
                 {t.remove}
               </Button>
             </div>
           </>
         )}
-        {mode === "remove" && s && (
+        {mode === 'remove' && s && (
           <div className="src-stack">
             <h2>{t.removeSource}</h2>
             <p>{t.removeHint}</p>
@@ -384,7 +384,7 @@ export function Manager({
                   run(async () => {
                     await saveSources([s], true);
                     setItems(await sources());
-                    go("list");
+                    go('list');
                     message(t.removed);
                   })
                 }
@@ -394,7 +394,7 @@ export function Manager({
             </div>
           </div>
         )}
-        {mode === "login" && s && (
+        {mode === 'login' && s && (
           <>
             <small>{t.verifySite}</small>
             <label className="src-field">
@@ -405,7 +405,7 @@ export function Manager({
                 placeholder={t.address}
                 readOnly={!s.auth?.userOrigin}
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={e => setAddress(e.target.value)}
               />
             </label>
             <label className="src-field">
@@ -415,7 +415,7 @@ export function Manager({
                 aria-label={t.account}
                 value={account}
                 autoComplete="username"
-                onChange={(e) => user(e.target.value)}
+                onChange={e => user(e.target.value)}
               />
             </label>
             <label className="src-field">
@@ -425,11 +425,11 @@ export function Manager({
                 aria-label={t.password}
                 type="password"
                 autoComplete="current-password"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) signIn();
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) signIn();
                 }}
                 value={password}
-                onChange={(e) => pass(e.target.value)}
+                onChange={e => pass(e.target.value)}
               />
             </label>
             <Action
@@ -441,20 +441,20 @@ export function Manager({
             </Action>
           </>
         )}
-        {mode === "update" && (
+        {mode === 'update' && (
           <>
             <Action
               primary
               disabled={!selected.length}
               onClick={() =>
-                run(() => save(pending.filter((v) => selected.includes(v.id))))
+                run(() => save(pending.filter(v => selected.includes(v.id))))
               }
             >
               {t.update} ({selected.length})
             </Action>
             <Group
               kind="choose"
-              items={pending.map((v) => ({
+              items={pending.map(v => ({
                 id: v.id,
                 title: v.name,
                 subtitle: new URL(v.base).hostname,
@@ -462,15 +462,15 @@ export function Manager({
                 onClick: () =>
                   pick(
                     selected.includes(v.id)
-                      ? selected.filter((id) => id !== v.id)
+                      ? selected.filter(id => id !== v.id)
                       : [...selected, v.id],
                   ),
               }))}
             />
           </>
         )}
-        {mode !== "list" && mode !== "detail" && msg && <output>{msg}</output>}
-        {mode !== "detail" && busy && <output>{t.busy}</output>}
+        {mode !== 'list' && mode !== 'detail' && msg && <output>{msg}</output>}
+        {mode !== 'detail' && busy && <output>{t.busy}</output>}
       </fieldset>
     </ManagementPage>
   );

@@ -1,12 +1,12 @@
 package com.yuzlyn.mdeditor.data.importer
 
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 /**
  * 导入前的格式判断。
@@ -69,12 +69,8 @@ class DocumentImporterTest {
 
     @Test
     fun `EPUB 不再被當成可匯入的文件`() {
-        val bytes = zip(
-            mapOf(
-                "META-INF/container.xml" to "<container/>",
-                "OEBPS/a.xhtml" to "<html/>"
-            )
-        )
+        val bytes =
+            zip(mapOf("META-INF/container.xml" to "<container/>", "OEBPS/a.xhtml" to "<html/>"))
 
         // 书要走原生阅读器；这里若回报格式，就会被拆成 Markdown 笔记。
         assertNull(DocumentImporter.detect(bytes))

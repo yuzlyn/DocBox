@@ -1,0 +1,39 @@
+{
+  "rules": {
+    "color-no-invalid-hex": true,
+    "declaration-block-no-duplicate-properties": [
+      true,
+      {
+        "ignore": [
+          "consecutive-duplicates-with-different-values"
+        ]
+      }
+    ],
+    "keyframe-declaration-no-important": true,
+    "property-no-unknown": true,
+    "function-disallowed-list": [
+      "/^(?:-\\w+-)?(?:linear-gradient|radial-gradient|conic-gradient|blur|drop-shadow)$/i"
+    ],
+    "property-disallowed-list": [
+      "backdrop-filter",
+      "-webkit-backdrop-filter",
+      "text-shadow"
+    ],
+    "declaration-property-value-disallowed-list": {
+      "/^(?:background(?:-color)?|color|border(?:-color)?|fill|stroke)$/": [
+        "/#[a-f0-9]{3,8}\\b/i"
+      ],
+      "/^(?:transition|transition-duration|--(?:dur|motion-dur|mochi)-[a-z-]+)$/": [
+        "/\\b(?:20[1-9]|2[1-9]\\d|[3-9]\\d\\d|\\d{4,})ms\\b/i",
+        "/^all\\b/"
+      ]
+    },
+    "declaration-property-value-allowed-list": {
+      "box-shadow": [
+        "none",
+        "/^var\\(--shadow-[\\w-]+\\)$/",
+        "/^(?:inset )?0 (?:0 0|-[1-2]px) /"
+      ]
+    }
+  }
+}

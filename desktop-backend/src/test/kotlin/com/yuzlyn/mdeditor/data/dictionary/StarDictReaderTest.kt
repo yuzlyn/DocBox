@@ -1,22 +1,20 @@
 package com.yuzlyn.mdeditor.data.dictionary
 
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.zip.GZIPOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.util.zip.GZIPOutputStream
 
 /**
  * StarDict 三件套的解析。
  *
- * 这里的样本是自己造的（`.ifo` + `.idx` + `.dict`），不是抓真的辞书：
- * 真实词库几十 MB，放进版控不现实，而真正容易写错的是“索引位移怎么算”、
- * “sametypesequence 的字段怎么切”、“标签怎么去”这三件事——用最小的样本
- * 就能把它们钉住。
+ * 这里的样本是自己造的（`.ifo` + `.idx` + `.dict`），不是抓真的辞书： 真实词库几十 MB，放进版控不现实，而真正容易写错的是“索引位移怎么算”、
+ * “sametypesequence 的字段怎么切”、“标签怎么去”这三件事——用最小的样本 就能把它们钉住。
  */
 class StarDictReaderTest {
 
@@ -24,11 +22,12 @@ class StarDictReaderTest {
 
     @Before
     fun setUp() {
-        dir = File.createTempFile("stardict", "dir").let { file ->
-            file.delete()
-            file.mkdirs()
-            file
-        }
+        dir =
+            File.createTempFile("stardict", "dir").let { file ->
+                file.delete()
+                file.mkdirs()
+                file
+            }
     }
 
     @After
@@ -39,16 +38,18 @@ class StarDictReaderTest {
     @Test
     fun `純文字辭書的詞頭與釋義`() {
         val dict = dir.resolve("sample.dict")
-        val blocks = listOf(
-            "a fruit".toByteArray(StandardCharsets.UTF_8),
-            "無線滑鼠".toByteArray(StandardCharsets.UTF_8)
-        )
+        val blocks =
+            listOf(
+                "a fruit".toByteArray(StandardCharsets.UTF_8),
+                "無線滑鼠".toByteArray(StandardCharsets.UTF_8),
+            )
         val offsets = writeDict(dict, blocks)
-        val idx = writeIndex(
-            dir.resolve("sample.idx"),
-            listOf("apple" to offsets[0], "mouse" to offsets[1]),
-            blocks
-        )
+        val idx =
+            writeIndex(
+                dir.resolve("sample.idx"),
+                listOf("apple" to offsets[0], "mouse" to offsets[1]),
+                blocks,
+            )
         val ifo = writeIfo(dir.resolve("sample.ifo"), "Sample", 2, "m")
 
         val parsed = StarDictReader.parse(ifo, idx, dict, dir)
@@ -80,9 +81,10 @@ class StarDictReaderTest {
     @Test
     fun `多欄位用 NUL 分隔，音標放進方括號`() {
         val dict = dir.resolve("multi.dict")
-        val block = "n. 老鼠".toByteArray(StandardCharsets.UTF_8) +
-            byteArrayOf(0) +
-            "maʊs".toByteArray(StandardCharsets.UTF_8)
+        val block =
+            "n. 老鼠".toByteArray(StandardCharsets.UTF_8) +
+                byteArrayOf(0) +
+                "maʊs".toByteArray(StandardCharsets.UTF_8)
         val blocks = listOf(block)
         val offsets = writeDict(dict, blocks)
         val idx = writeIndex(dir.resolve("multi.idx"), listOf("mouse" to offsets[0]), blocks)
@@ -104,9 +106,7 @@ class StarDictReaderTest {
         val ifo = writeIfo(dir.resolve("zipped.ifo"), null, 1, "m")
 
         val dz = dir.resolve("zipped.dict.dz")
-        GZIPOutputStream(dz.outputStream()).use { out ->
-            out.write(raw.readBytes())
-        }
+        GZIPOutputStream(dz.outputStream()).use { out -> out.write(raw.readBytes()) }
         raw.delete()
 
         val parsed = StarDictReader.parse(ifo, idx, dz, dir)
@@ -137,7 +137,7 @@ class StarDictReaderTest {
         ifo.writeText(
             "StarDict's dict ifo file\nversion=2.4.2\nwordcount=1\n" +
                 "idxoffsetbits=64\nsametypesequence=m\n",
-            StandardCharsets.UTF_8
+            StandardCharsets.UTF_8,
         )
 
         val parsed = StarDictReader.parse(ifo, idx, dict, dir)
@@ -155,8 +155,10 @@ class StarDictReaderTest {
         val ifo = writeIfo(dir.resolve("broken.ifo"), null, 1, "m")
         // 索引指向文件尾端之外：这一条要跳过，不能抛例外、也不能回空字典。
         idx.writeBytes(
-            "ghost".toByteArray(StandardCharsets.UTF_8) + byteArrayOf(0) +
-                byteArrayOf(0x7F, 0, 0, 0) + byteArrayOf(0, 0, 0, 4) +
+            "ghost".toByteArray(StandardCharsets.UTF_8) +
+                byteArrayOf(0) +
+                byteArrayOf(0x7F, 0, 0, 0) +
+                byteArrayOf(0, 0, 0, 4) +
                 idx.readBytes()
         )
 
@@ -168,16 +170,18 @@ class StarDictReaderTest {
     @Test
     fun `解析結果可以直接寫成詞庫包並查回來`() {
         val dict = dir.resolve("round.dict")
-        val blocks = listOf(
-            "n. 無線滑鼠".toByteArray(StandardCharsets.UTF_8),
-            "n. 鍵盤".toByteArray(StandardCharsets.UTF_8)
-        )
+        val blocks =
+            listOf(
+                "n. 無線滑鼠".toByteArray(StandardCharsets.UTF_8),
+                "n. 鍵盤".toByteArray(StandardCharsets.UTF_8),
+            )
         val offsets = writeDict(dict, blocks)
-        val idx = writeIndex(
-            dir.resolve("round.idx"),
-            listOf("mouse" to offsets[0], "keyboard" to offsets[1]),
-            blocks
-        )
+        val idx =
+            writeIndex(
+                dir.resolve("round.idx"),
+                listOf("mouse" to offsets[0], "keyboard" to offsets[1]),
+                blocks,
+            )
         val ifo = writeIfo(dir.resolve("round.ifo"), "Round Trip", 2, "m")
 
         val parsed = StarDictReader.parse(ifo, idx, dict, dir)
@@ -198,13 +202,14 @@ class StarDictReaderTest {
     /**
      * 用真实辞书验一次（可选）。
      *
-     * 自己造的样本只能证明“格式照我理解的方式运作”；真实文件会夹着
-     * `.idx.gz`、`.dict.dz`、`sametypesequence=h` 这种组合，还有带 `<ol>`／`<font>`
-     * 的长 HTML。这条测试不进版控的资料，改成由环境变量指定文件夹：
+     * 自己造的样本只能证明“格式照我理解的方式运作”；真实文件会夹着 `.idx.gz`、`.dict.dz`、`sametypesequence=h` 这种组合，还有带
+     * `<ol>`／`<font>` 的长 HTML。这条测试不进版控的资料，改成由环境变量指定文件夹：
+     *
      * ```
      * SD_SAMPLE=/path/to/eng-zho ./gradlew testDebugUnitTest \
      *   --tests "com.yuzlyn.mdeditor.data.dictionary.StarDictReaderTest"
      * ```
+     *
      * 没给变量就直接略过，平常的 `./gradlew test` 不受影响。
      */
     @Test
@@ -213,16 +218,18 @@ class StarDictReaderTest {
         val source = File(path)
         val ifo = source.listFiles()!!.firstOrNull { it.name.endsWith(".ifo") }!!
         val base = ifo.name.removeSuffix(".ifo")
-        fun find(vararg suffixes: String) = source.listFiles()!!.first { file ->
-            suffixes.any { file.name.equals(base + it, ignoreCase = true) }
-        }
+        fun find(vararg suffixes: String) =
+            source.listFiles()!!.first { file ->
+                suffixes.any { file.name.equals(base + it, ignoreCase = true) }
+            }
 
-        val parsed = StarDictReader.parse(
-            ifo = ifo,
-            idx = find(".idx", ".idx.gz"),
-            dictFile = find(".dict", ".dict.dz"),
-            workDir = dir
-        )
+        val parsed =
+            StarDictReader.parse(
+                ifo = ifo,
+                idx = find(".idx", ".idx.gz"),
+                dictFile = find(".dict", ".dict.dz"),
+                workDir = dir,
+            )
 
         assertTrue("詞條數應該接近 wordcount", parsed.entries.size > 20_000)
         val first = parsed.entries.first()
@@ -230,7 +237,7 @@ class StarDictReaderTest {
         // 这本的 sametypesequence 是 h：读完必须是纯文字，不能残留角括号。
         assertTrue(
             "釋義裡不該還有 HTML 標籤：${first.definition.take(120)}",
-            !first.definition.contains("<font") && !first.definition.contains("<div")
+            !first.definition.contains("<font") && !first.definition.contains("<div"),
         )
         assertEquals("'s", first.headword)
     }
@@ -255,7 +262,7 @@ class StarDictReaderTest {
     private fun writeIndex(
         target: File,
         entries: List<Pair<String, Long>>,
-        blocks: List<ByteArray>
+        blocks: List<ByteArray>,
     ): File {
         val out = ByteArrayOutputStream()
         entries.forEachIndexed { index, (word, offset) ->

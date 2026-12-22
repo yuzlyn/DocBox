@@ -5,39 +5,39 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
+} from 'react';
 import {
   Checkmark20Regular,
   ChevronLeft20Regular,
   ChevronRight16Regular,
   Delete20Regular,
-} from "@fluentui/react-icons";
-import { Button, Icon, type Feedback } from "./ui";
-import { choose } from "./api";
-import { format, useStrings } from "./i18n";
+} from '@fluentui/react-icons';
+import {Button, Icon, type Feedback} from './ui';
+import {choose} from './api';
+import {format, useStrings} from './i18n';
 
 /** Remember the list position independently for each level of a settings flow. */
 export function useSubpage<T extends string>() {
   const [route, setRoute] = useState<T>();
-  const origin = useRef<{ id: T; top: number } | undefined>(undefined);
+  const origin = useRef<{id: T; top: number} | undefined>(undefined);
   function open(id: T) {
     origin.current = {
       id,
-      top: document.querySelector("main")?.scrollTop ?? 0,
+      top: document.querySelector('main')?.scrollTop ?? 0,
     };
     setRoute(id);
   }
   useLayoutEffect(() => {
     if (route || !origin.current) return;
-    const { id, top } = origin.current;
-    const main = document.querySelector("main");
+    const {id, top} = origin.current;
+    const main = document.querySelector('main');
     main?.scrollTo(0, top);
     main
       ?.querySelector<HTMLElement>(`[data-route="${id}"]`)
-      ?.focus({ preventScroll: true });
+      ?.focus({preventScroll: true});
     origin.current = undefined;
   }, [route]);
-  return { route, open, back: () => setRoute(undefined) };
+  return {route, open, back: () => setRoute(undefined)};
 }
 
 type PageProps = {
@@ -54,7 +54,7 @@ type PageProps = {
 export function ManagementPage({
   title,
   mode,
-  className = "",
+  className = '',
   close,
   disabled,
   subtitle,
@@ -66,32 +66,32 @@ export function ManagementPage({
   const screen = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = screen.current!;
-    el.closest("main")?.scrollTo(0, 0);
+    el.closest('main')?.scrollTo(0, 0);
     (
       el.querySelector<HTMLElement>(
-        "textarea,input[type=search],input[autocomplete=username],input[type=url]:not([readonly]),#source-test",
-      ) ?? el.querySelector("h1")!
-    ).focus({ preventScroll: true });
+        'textarea,input[type=search],input[autocomplete=username],input[type=url]:not([readonly]),#source-test',
+      ) ?? el.querySelector('h1')!
+    ).focus({preventScroll: true});
   }, [mode]);
   useEffect(() => {
     if (!close) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector('dialog[open]')) return;
       if (!close || event.defaultPrevented || event.isComposing || event.repeat)
         return;
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         if (
           event.target instanceof HTMLInputElement &&
-          event.target.type === "search" &&
+          event.target.type === 'search' &&
           event.target.value
         )
           return;
-      } else if (!(event.altKey && event.key === "ArrowLeft")) return;
+      } else if (!(event.altKey && event.key === 'ArrowLeft')) return;
       event.preventDefault();
       if (!disabled) close();
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [close, disabled]);
   return (
     <div
@@ -123,7 +123,7 @@ export function ManagementPage({
 export function Group({
   title,
   children,
-  className = "",
+  className = '',
 }: {
   title?: string;
   children: ReactNode;
@@ -136,13 +136,7 @@ export function Group({
     </section>
   );
 }
-export function RowText({
-  title,
-  value,
-}: {
-  title: string;
-  value?: ReactNode;
-}) {
+export function RowText({title, value}: {title: string; value?: ReactNode}) {
   return (
     <span className="rowText">
       <span>{title}</span>
@@ -201,12 +195,12 @@ export function Selections({
   return (
     <section className="managementGroup" role="radiogroup" aria-label={name}>
       {!hideTitle && <h2>{name}</h2>}
-      <div className={compact ? "segments" : "managementRows"}>
+      <div className={compact ? 'segments' : 'managementRows'}>
         {Object.entries(items).map(([key, label]) => (
           <label
             key={key}
             className="choiceRow"
-            lang={lang && key !== "system" ? key : undefined}
+            lang={lang && key !== 'system' ? key : undefined}
           >
             <input
               type="radio"
@@ -247,14 +241,14 @@ export function AssetRow({
   const row = useRef<HTMLDivElement>(null);
   function cancel() {
     ask(false);
-    requestAnimationFrame(() => row.current?.querySelector("button")?.focus());
+    requestAnimationFrame(() => row.current?.querySelector('button')?.focus());
   }
   return (
     <div
       className="assetRow"
       ref={row}
-      onKeyDown={(e) => {
-        if (confirm && e.key === "Escape") {
+      onKeyDown={e => {
+        if (confirm && e.key === 'Escape') {
           e.preventDefault();
           cancel();
         }
@@ -315,7 +309,7 @@ type ImportRequest = {
   multiple?: boolean;
   save: (paths: string[]) => Promise<void>;
 };
-export function useFileImport(run: Feedback["run"]) {
+export function useFileImport(run: Feedback['run']) {
   const ui = useStrings();
   const [entry, setEntry] = useState<ImportRequest>();
   function start(request: ImportRequest) {
@@ -336,22 +330,22 @@ export function useFileImport(run: Feedback["run"]) {
   const hint = entry?.folder
     ? ui.folderPath
     : ui.filePath +
-      (entry?.multiple ? ui.separatePaths.replace("{sep}", "|") : "");
+      (entry?.multiple ? ui.separatePaths.replace('{sep}', '|') : '');
   const form = entry && (
     <form
       key={hint}
       className="fileEntry"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
+      onKeyDown={e => {
+        if (e.key === 'Escape') {
           e.preventDefault();
           setEntry(undefined);
         }
       }}
-      onSubmit={(e) => {
+      onSubmit={e => {
         e.preventDefault();
-        const value = String(new FormData(e.currentTarget).get("path") ?? "");
-        const paths = (entry.multiple ? value.split("|") : [value])
-          .map((path) => path.trim().replace(/^"|"$/g, ""))
+        const value = String(new FormData(e.currentTarget).get('path') ?? '');
+        const paths = (entry.multiple ? value.split('|') : [value])
+          .map(path => path.trim().replace(/^"|"$/g, ''))
           .filter(Boolean);
         if (paths.length)
           run(async () => {
@@ -373,5 +367,5 @@ export function useFileImport(run: Feedback["run"]) {
       </Button>
     </form>
   );
-  return { start, form };
+  return {start, form};
 }

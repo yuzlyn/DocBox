@@ -1,5 +1,10 @@
 package com.yuzlyn.mdeditor.data.dictionary
 
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.zip.GZIPOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.junit.After
@@ -8,17 +13,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.util.zip.GZIPOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 /**
  * 压缩包的展开。
  *
- * 这一段特别值得钉住：FreeDict 这个最大的免费多语辞书站**只**发布 `.tar.xz`，
- * 手机内建工具打不开；如果这里坏了，等于整条导入路在手机上走不通，
+ * 这一段特别值得钉住：FreeDict 这个最大的免费多语辞书站**只**发布 `.tar.xz`， 手机内建工具打不开；如果这里坏了，等于整条导入路在手机上走不通，
  * 而且错误会表现成“格式不认得”，看不出是解压的问题。
  */
 class DictionaryArchiveTest {
@@ -27,11 +26,12 @@ class DictionaryArchiveTest {
 
     @Before
     fun setUp() {
-        dir = File.createTempFile("dict-archive", "dir").let { file ->
-            file.delete()
-            file.mkdirs()
-            file
-        }
+        dir =
+            File.createTempFile("dict-archive", "dir").let { file ->
+                file.delete()
+                file.mkdirs()
+                file
+            }
     }
 
     @After
@@ -44,23 +44,24 @@ class DictionaryArchiveTest {
         val zip = dir.resolve("pack.zip")
         ZipOutputStream(zip.outputStream()).use { out ->
             listOf(
-                "pack/sample.ifo" to "StarDict's dict ifo file\n",
-                "pack/sample.idx" to "idx",
-                "pack/sample.dict" to "dict",
-                "pack/res/click.wav" to "wav",
-                "pack/README" to "readme"
-            ).forEach { (name, body) ->
-                out.putNextEntry(ZipEntry(name))
-                out.write(body.toByteArray(StandardCharsets.UTF_8))
-                out.closeEntry()
-            }
+                    "pack/sample.ifo" to "StarDict's dict ifo file\n",
+                    "pack/sample.idx" to "idx",
+                    "pack/sample.dict" to "dict",
+                    "pack/res/click.wav" to "wav",
+                    "pack/README" to "readme",
+                )
+                .forEach { (name, body) ->
+                    out.putNextEntry(ZipEntry(name))
+                    out.write(body.toByteArray(StandardCharsets.UTF_8))
+                    out.closeEntry()
+                }
         }
 
         val files = DictionaryArchive.expand(zip, dir.resolve("out"))
 
         assertEquals(
             listOf("sample.dict", "sample.idx", "sample.ifo"),
-            files.map { it.name }.sorted()
+            files.map { it.name }.sorted(),
         )
         // 档名必须原样保留：三件套就是靠同名配对的。
         assertEquals("idx", files.first { it.name == "sample.idx" }.readText())
@@ -71,7 +72,8 @@ class DictionaryArchiveTest {
         val tarGz = dir.resolve("pack.tar.gz")
         GZIPOutputStream(tarGz.outputStream()).use { gz ->
             TarArchiveOutputStream(gz).use { tar ->
-                listOf("a.ifo" to "ifo", "a.idx" to "idx", "a.dict" to "dict").forEach { (name, body) ->
+                listOf("a.ifo" to "ifo", "a.idx" to "idx", "a.dict" to "dict").forEach {
+                    (name, body) ->
                     val bytes = body.toByteArray(StandardCharsets.UTF_8)
                     tar.putArchiveEntry(TarArchiveEntry(name).apply { size = bytes.size.toLong() })
                     tar.write(bytes)
@@ -94,8 +96,8 @@ class DictionaryArchiveTest {
             out.closeEntry()
         }
 
-        val failure = runCatching { DictionaryArchive.expand(zip, dir.resolve("out")) }
-            .exceptionOrNull()
+        val failure =
+            runCatching { DictionaryArchive.expand(zip, dir.resolve("out")) }.exceptionOrNull()
 
         assertTrue(failure is DictionaryException)
         assertEquals(DictionaryError.MISSING_FILES, (failure as DictionaryException).error)

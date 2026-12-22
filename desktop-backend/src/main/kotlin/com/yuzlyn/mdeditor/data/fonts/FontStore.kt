@@ -12,9 +12,8 @@ import kotlin.io.path.name
 /**
  * 用户导入的字体。
  *
- * 文件放在 `dataDir/fonts/`，档名就是识别码（存在 AppSettings 的
- * `noteFont` / `readerFont` 里）；文件夹内容即字体库，另有 `fonts` 表记录
- * 显示名与导入时间，两边以档名对齐。
+ * 文件放在 `dataDir/fonts/`，档名就是识别码（存在 AppSettings 的 `noteFont` / `readerFont` 里）；文件夹内容即字体库，另有 `fonts`
+ * 表记录 显示名与导入时间，两边以档名对齐。
  */
 object FontStore {
 
@@ -33,7 +32,8 @@ object FontStore {
         val dir = directory(config)
         if (!Files.isDirectory(dir)) return emptyList()
         return Files.list(dir).use { stream ->
-            stream.filter { it.isRegularFile() && it.extension.lowercase() in SUPPORTED }
+            stream
+                .filter { it.isRegularFile() && it.extension.lowercase() in SUPPORTED }
                 .sorted(compareBy { it.name.lowercase() })
                 .map { FontFile(it.name, it.name.substringBeforeLast('.'), Files.size(it)) }
                 .toList()
@@ -53,23 +53,25 @@ object FontStore {
      */
     fun import(config: AppConfig, source: Path, displayName: String? = null): String? {
         if (!source.isRegularFile()) return null
-        val rawName = displayName
-            ?: source.fileName?.toString()?.takeIf { it.isNotBlank() }
-            ?: return null
-        val extension = rawName.substringAfterLast('.', "").lowercase()
-            .takeIf { it in SUPPORTED } ?: source.extension.lowercase().takeIf { it in SUPPORTED } ?: "ttf"
+        val rawName =
+            displayName ?: source.fileName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val extension =
+            rawName.substringAfterLast('.', "").lowercase().takeIf { it in SUPPORTED }
+                ?: source.extension.lowercase().takeIf { it in SUPPORTED }
+                ?: "ttf"
         val base = sanitize(rawName.substringBeforeLast('.'))
         Files.createDirectories(directory(config))
         val target = uniqueFile(config, base, extension)
         return runCatching {
-            Files.copy(source, target, StandardCopyOption.COPY_ATTRIBUTES)
-            if (Files.size(target) == 0L) {
-                Files.deleteIfExists(target)
-                null
-            } else {
-                target.name
+                Files.copy(source, target, StandardCopyOption.COPY_ATTRIBUTES)
+                if (Files.size(target) == 0L) {
+                    Files.deleteIfExists(target)
+                    null
+                } else {
+                    target.name
+                }
             }
-        }.getOrNull()
+            .getOrNull()
     }
 
     fun delete(config: AppConfig, fileName: String): Boolean {
@@ -78,10 +80,7 @@ object FontStore {
     }
 
     private fun sanitize(name: String): String {
-        val cleaned = name
-            .replace(Regex("""[\\/:*?"<>|\s]+"""), "-")
-            .trim('-', '.')
-            .take(48)
+        val cleaned = name.replace(Regex("""[\\/:*?"<>|\s]+"""), "-").trim('-', '.').take(48)
         return cleaned.ifBlank { "font" }
     }
 

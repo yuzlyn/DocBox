@@ -1,5 +1,5 @@
-import { animate, type AnimationPlaybackControls } from "motion/react";
-import { useEffect, useRef } from "react";
+import {animate, type AnimationPlaybackControls} from 'motion/react';
+import {useEffect, useRef} from 'react';
 
 function viewport() {
   return {
@@ -16,7 +16,7 @@ export function useWindowFullScreen(
   notify: (message: string) => void,
 ) {
   const entering = useRef<Promise<void> | null>(null);
-  const phase = useRef<"opening" | "full" | "closing" | "restoring" | null>(
+  const phase = useRef<'opening' | 'full' | 'closing' | 'restoring' | null>(
     null,
   );
   const windowed = useRef<ReturnType<typeof viewport> | null>(null);
@@ -25,30 +25,30 @@ export function useWindowFullScreen(
   function resetFrame() {
     animation.current?.cancel();
     animation.current = null;
-    document.getElementById("root")!.style.removeProperty("transform");
+    document.getElementById('root')!.style.removeProperty('transform');
   }
 
   function moveFrame(expand: boolean) {
     const previous = windowed.current;
     if (!previous || reduced) return;
-    const frame = document.getElementById("root")!;
+    const frame = document.getElementById('root')!;
     const offset = `translate(${previous.left - screenX}px, ${previous.top - screenY}px)`;
     const scale = `scale(${previous.width / innerWidth}, ${previous.height / innerHeight})`;
     const small = `${offset} ${scale}`;
-    const large = "translate(0px, 0px) scale(1, 1)";
+    const large = 'translate(0px, 0px) scale(1, 1)';
     animation.current?.stop();
     const start = frame.style.transform || (expand ? small : large);
     frame.style.transform = start;
     animation.current = animate(
       frame,
-      { transform: [start, expand ? large : small] },
+      {transform: [start, expand ? large : small]},
       {
         duration: expand ? 0.3 : 0.18,
         ease: expand ? [0.2, 0.8, 0.2, 1] : [0.4, 0, 0.8, 1],
         onComplete: () => {
           if (expand) resetFrame();
           else {
-            phase.current = "restoring";
+            phase.current = 'restoring';
             window.desktop?.setFullScreen(false);
           }
         },
@@ -60,11 +60,11 @@ export function useWindowFullScreen(
     if (!window.desktop) {
       const sync = () => changed(!!document.fullscreenElement);
       sync();
-      document.addEventListener("fullscreenchange", sync);
-      return () => document.removeEventListener("fullscreenchange", sync);
+      document.addEventListener('fullscreenchange', sync);
+      return () => document.removeEventListener('fullscreenchange', sync);
     }
-    if (reduced && phase.current === "closing") {
-      phase.current = "restoring";
+    if (reduced && phase.current === 'closing') {
+      phase.current = 'restoring';
       window.desktop.setFullScreen(false);
     }
     function sync(enabled: boolean) {
@@ -73,21 +73,21 @@ export function useWindowFullScreen(
         windowed.current = null;
         phase.current = null;
       } else {
-        if (phase.current === "closing" || phase.current === "restoring")
+        if (phase.current === 'closing' || phase.current === 'restoring')
           return;
-        if (phase.current === "opening") moveFrame(true);
-        phase.current = "full";
+        if (phase.current === 'opening') moveFrame(true);
+        phase.current = 'full';
       }
       changed(enabled);
     }
     function resize() {
-      if (phase.current === "opening") sync(true);
-      else if (phase.current === "restoring") sync(false);
+      if (phase.current === 'opening') sync(true);
+      else if (phase.current === 'restoring') sync(false);
     }
-    window.addEventListener("resize", resize);
+    window.addEventListener('resize', resize);
     const unsubscribe = window.desktop.onFullScreenChanged(sync);
     return () => {
-      window.removeEventListener("resize", resize);
+      window.removeEventListener('resize', resize);
       unsubscribe();
       resetFrame();
     };
@@ -101,7 +101,7 @@ export function useWindowFullScreen(
           if (document.fullscreenElement) await document.exitFullscreen();
         } else {
           entering.current = document.documentElement.requestFullscreen({
-            navigationUI: "hide",
+            navigationUI: 'hide',
           });
           await entering.current;
         }
@@ -113,22 +113,22 @@ export function useWindowFullScreen(
       }
       return;
     }
-    if (phase.current === "full" || phase.current === "opening") {
-      if (reduced || !windowed.current || phase.current === "opening") {
-        phase.current = "restoring";
+    if (phase.current === 'full' || phase.current === 'opening') {
+      if (reduced || !windowed.current || phase.current === 'opening') {
+        phase.current = 'restoring';
         window.desktop.setFullScreen(false);
       } else {
-        phase.current = "closing";
+        phase.current = 'closing';
         moveFrame(false);
       }
     } else if (!phase.current) {
       windowed.current = viewport();
-      phase.current = "opening";
+      phase.current = 'opening';
       window.desktop.setFullScreen(true);
     }
   }
   function active() {
     return !!(phase.current || entering.current || document.fullscreenElement);
   }
-  return { active, toggle };
+  return {active, toggle};
 }

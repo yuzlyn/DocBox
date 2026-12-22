@@ -1,4 +1,9 @@
 :root {
+  --dialog-scrim: #0004;
+  --export-ink: #202020;
+  --cover-ink-light: #f5e9d6;
+  --cover-ink-blue: #355775;
+  --cover-ink-green: #485e55;
   --accent: #0969da;
   --accentText: white;
   --ink: #1d1d1f;
@@ -449,7 +454,7 @@ main > :not(.notes, .reader, .management, .src-online),
 .panel {
   background: var(--surface);
   border: 1px solid var(--stroke);
-  border-radius: 10px;
+  border-radius: 12px;
   min-width: 0;
 }
 .card {
@@ -642,7 +647,7 @@ dialog {
   width: 398px;
 }
 dialog::backdrop {
-  background: #0004;
+  background: var(--dialog-scrim);
   animation: fade 167ms;
 }
 .dialogBody {
@@ -835,7 +840,7 @@ header.desktopEditor {
   left: -200vw;
   top: 0;
   background: white;
-  color: #202020;
+  color: var(--export-ink);
   width: 820px;
   padding: 48px;
   font-size: 16px;

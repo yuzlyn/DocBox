@@ -5,7 +5,7 @@ data class ProfileData(
     val nickname: String = "",
     val email: String = "",
     val github: String = "",
-    val avatarPath: String = ""
+    val avatarPath: String = "",
 ) {
     /**
      * 用户只会填“用户名称”，名片上要的是完整网址。

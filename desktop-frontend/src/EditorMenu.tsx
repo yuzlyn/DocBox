@@ -1,9 +1,9 @@
-import { ContextMenu as Menu } from "@base-ui/react/context-menu";
-import { ChevronRight16Regular } from "@fluentui/react-icons";
-import { useState, type ReactNode, type RefObject } from "react";
-import { HaloCard } from "@/components/ui/halo-card";
-import { Button } from "./ui";
-import { useStrings } from "./i18n";
+import {ContextMenu as Menu} from '@base-ui/react/context-menu';
+import {ChevronRight16Regular} from '@fluentui/react-icons';
+import {useState, type ReactNode, type RefObject} from 'react';
+import {HaloCard} from '@/components/ui/halo-card';
+import {Button} from './ui';
+import {useStrings} from './i18n';
 
 type Field = RefObject<HTMLTextAreaElement | null>;
 type Item = [
@@ -13,7 +13,7 @@ type Item = [
   disabled?: boolean,
 ];
 
-function Popup({ children, area }: { children: ReactNode; area?: Field }) {
+function Popup({children, area}: {children: ReactNode; area?: Field}) {
   return (
     <Menu.Portal>
       <Menu.Positioner className="editorMenu" collisionPadding={8}>
@@ -27,7 +27,7 @@ function Popup({ children, area }: { children: ReactNode; area?: Field }) {
   );
 }
 
-function Items({ entries }: { entries: Item[] }) {
+function Items({entries}: {entries: Item[]}) {
   return entries.map(([label, hint, action, disabled]) => (
     <Menu.Item
       key={label}
@@ -45,7 +45,7 @@ function Items({ entries }: { entries: Item[] }) {
   ));
 }
 
-function Submenu({ label, entries }: { label: string; entries: Item[] }) {
+function Submenu({label, entries}: {label: string; entries: Item[]}) {
   return (
     <Menu.SubmenuRoot>
       <Menu.SubmenuTrigger
@@ -94,29 +94,29 @@ export function EditorMenu({
     try {
       const text = await navigator.clipboard.readText();
       if (text && field === document.activeElement)
-        replaceSelection(text.replace(/\r\n?/g, "\n"));
+        replaceSelection(text.replace(/\r\n?/g, '\n'));
     } catch (error) {
       notify(String(error));
     }
   }
   function prefix(marker: string) {
     const field = area.current!;
-    const { value, selectionStart, selectionEnd } = field;
-    const start = value.slice(0, selectionStart).lastIndexOf("\n") + 1;
+    const {value, selectionStart, selectionEnd} = field;
+    const start = value.slice(0, selectionStart).lastIndexOf('\n') + 1;
     const last =
-      selectionEnd > selectionStart && value[selectionEnd - 1] === "\n"
+      selectionEnd > selectionStart && value[selectionEnd - 1] === '\n'
         ? selectionEnd - 1
         : selectionEnd;
-    const next = value.indexOf("\n", last);
+    const next = value.indexOf('\n', last);
     const end = next === -1 ? value.length : next;
     const lines = value.slice(start, end) || ui.text;
     const result = lines
-      .split("\n")
+      .split('\n')
       .map((line, index) => {
-        if (marker.startsWith("#")) line = line.replace(/^#{1,6} +/, "");
-        return (marker === "1. " ? `${index + 1}. ` : marker) + line;
+        if (marker.startsWith('#')) line = line.replace(/^#{1,6} +/, '');
+        return (marker === '1. ' ? `${index + 1}. ` : marker) + line;
       })
-      .join("\n");
+      .join('\n');
     field.focus();
     field.setSelectionRange(start, end);
     replaceSelection(result, marker.length, result.length - marker.length);
@@ -129,43 +129,43 @@ export function EditorMenu({
     );
     const right = field.value.slice(field.selectionEnd, field.selectionEnd + 2);
     const leading =
-      !left || left === "\n\n" ? "" : left.endsWith("\n") ? "\n" : "\n\n";
+      !left || left === '\n\n' ? '' : left.endsWith('\n') ? '\n' : '\n\n';
     const trailing =
-      !right || right === "\n\n" ? "" : right.startsWith("\n") ? "\n" : "\n\n";
-    if (!placeholder) replaceSelection(leading + before + (trailing || "\n\n"));
+      !right || right === '\n\n' ? '' : right.startsWith('\n') ? '\n' : '\n\n';
+    if (!placeholder) replaceSelection(leading + before + (trailing || '\n\n'));
     else wrap(leading + before, after + trailing, placeholder);
   }
-  const columns = [1, 2, 3].map((index) => `${ui.column} ${index}`).join(" | ");
+  const columns = [1, 2, 3].map(index => `${ui.column} ${index}`).join(' | ');
   const inserts: Item[] = [
-    [ui.link, "[ ]( )", () => wrap("[", "](https://)")],
+    [ui.link, '[ ]( )', () => wrap('[', '](https://)')],
     [
       ui.table,
-      "| … |",
-      () => block(`| ${columns} |\n| --- | --- | --- |\n| `, " |  |  |"),
+      '| … |',
+      () => block(`| ${columns} |\n| --- | --- | --- |\n| `, ' |  |  |'),
     ],
-    [ui.codeBlock, "```", () => block("```\n", "\n```", ui.code)],
-    [ui.equation, "$$", () => block("$$\n", "\n$$", "E = mc^2")],
-    [ui.divider, "---", () => block("---", "", "")],
+    [ui.codeBlock, '```', () => block('```\n', '\n```', ui.code)],
+    [ui.equation, '$$', () => block('$$\n', '\n$$', 'E = mc^2')],
+    [ui.divider, '---', () => block('---', '', '')],
     [
       ui.details,
-      "<…>",
+      '<…>',
       () =>
         block(
           `<details>\n<summary>${ui.title}</summary>\n\n`,
-          "\n\n</details>",
+          '\n\n</details>',
         ),
     ],
     [
       ui.timestamp,
-      "",
+      '',
       () => replaceSelection(new Date().toLocaleString(ui.locale)),
     ],
   ];
-  if (insertImage) inserts.splice(1, 0, [ui.insertImage, "![ ]", insertImage]);
+  if (insertImage) inserts.splice(1, 0, [ui.insertImage, '![ ]', insertImage]);
   return (
     <Menu.Root
       disabled={hidden}
-      onOpenChange={(open) => {
+      onOpenChange={open => {
         const field = area.current;
         if (open && field)
           setSelected(field.selectionStart !== field.selectionEnd);
@@ -184,33 +184,33 @@ export function EditorMenu({
         <Menu.Separator />
         <Submenu
           label={ui.heading}
-          entries={Array.from({ length: 6 }, (_, index) => [
+          entries={Array.from({length: 6}, (_, index) => [
             `${ui.title} ${index + 1}`,
             `H${index + 1}`,
-            () => prefix("#".repeat(index + 1) + " "),
+            () => prefix('#'.repeat(index + 1) + ' '),
           ])}
         />
         <Submenu
           label={ui.formatText}
           entries={[
-            [ui.bold, "Ctrl+B", () => wrap("**")],
-            [ui.italic, "Ctrl+I", () => wrap("*")],
-            [ui.strike, "~~", () => wrap("~~")],
-            [ui.highlight, "==", () => wrap("==")],
-            [ui.code, "`", () => wrap("`")],
-            [ui.quote, ">", () => prefix("> ")],
-            [ui.bulletList, "-", () => prefix("- ")],
-            [ui.orderedList, "1.", () => prefix("1. ")],
-            [ui.taskList, "[ ]", () => prefix("- [ ] ")],
+            [ui.bold, 'Ctrl+B', () => wrap('**')],
+            [ui.italic, 'Ctrl+I', () => wrap('*')],
+            [ui.strike, '~~', () => wrap('~~')],
+            [ui.highlight, '==', () => wrap('==')],
+            [ui.code, '`', () => wrap('`')],
+            [ui.quote, '>', () => prefix('> ')],
+            [ui.bulletList, '-', () => prefix('- ')],
+            [ui.orderedList, '1.', () => prefix('1. ')],
+            [ui.taskList, '[ ]', () => prefix('- [ ] ')],
           ]}
         />
         <Menu.Separator />
         <Items
           entries={[
-            [ui.cut, "Ctrl+X", () => edit("cut"), !selected],
-            [ui.copy, "Ctrl+C", () => edit("copy"), !selected],
-            [ui.paste, "Ctrl+V", paste],
-            [ui.selectAll, "Ctrl+A", () => edit("selectAll")],
+            [ui.cut, 'Ctrl+X', () => edit('cut'), !selected],
+            [ui.copy, 'Ctrl+C', () => edit('copy'), !selected],
+            [ui.paste, 'Ctrl+V', paste],
+            [ui.selectAll, 'Ctrl+A', () => edit('selectAll')],
           ]}
         />
       </Popup>

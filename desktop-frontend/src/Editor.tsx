@@ -1,19 +1,19 @@
-import { Button } from "./ui";
-import { createPortal } from "react-dom";
-import { useIsPresent, motion } from "motion/react";
-import { useReducedMotion } from "./cult/utils";
-import { useWindowFullScreen } from "./useWindowFullScreen";
-import { EditorMenu } from "./EditorMenu";
-import { SmoothCaret } from "./SmoothCaret";
-import { LayoutPanel, WritingOptions } from "./Layout";
+import {Button} from './ui';
+import {createPortal} from 'react-dom';
+import {useIsPresent, motion} from 'motion/react';
+import {useReducedMotion} from './cult/utils';
+import {useWindowFullScreen} from './useWindowFullScreen';
+import {EditorMenu} from './EditorMenu';
+import {SmoothCaret} from './SmoothCaret';
+import {LayoutPanel, WritingOptions} from './Layout';
 import {
   guidePattern,
   manuscriptHtml,
   useHorizontalWheel,
   verticalPages,
-} from "./flow";
-import { HaloInput, HaloTextarea } from "@/components/ui/halo-input";
-import { useStrings, format as interpolate } from "./i18n";
+} from './flow';
+import {HaloInput, HaloTextarea} from '@/components/ui/halo-input';
+import {useStrings, format as interpolate} from './i18n';
 import {
   useState,
   useEffect,
@@ -21,7 +21,7 @@ import {
   useDeferredValue,
   useMemo,
   useLayoutEffect,
-} from "react";
+} from 'react';
 import {
   ArrowLeft20Regular,
   TextBold20Regular,
@@ -43,9 +43,9 @@ import {
   Highlight20Regular,
   TaskListLtr20Regular,
   Options20Regular,
-} from "@fluentui/react-icons";
-import { renderMarkdown, typeset } from "./markdown";
-import DOMPurify from "dompurify";
+} from '@fluentui/react-icons';
+import {renderMarkdown, typeset} from './markdown';
+import DOMPurify from 'dompurify';
 import {
   attachment,
   api,
@@ -59,8 +59,8 @@ import {
   type Settings,
   type Health,
   type Profile,
-} from "./api";
-import { Icon, Modal, type Feedback } from "./ui";
+} from './api';
+import {Icon, Modal, type Feedback} from './ui';
 
 export function sanitize(
   html: string,
@@ -69,60 +69,60 @@ export function sanitize(
 ) {
   const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
-    USE_PROFILES: { html: true },
+    USE_PROFILES: {html: true},
     FORBID_TAGS: [
-      "style",
-      "form",
-      "button",
-      "textarea",
-      "select",
-      "audio",
-      "video",
-      "source",
-      "object",
+      'style',
+      'form',
+      'button',
+      'textarea',
+      'select',
+      'audio',
+      'video',
+      'source',
+      'object',
     ],
     FORBID_ATTR: [
-      "style",
-      "srcset",
-      "class",
-      ...(markdown ? ["name", "id"] : []),
-      "autofocus",
-      "tabindex",
+      'style',
+      'srcset',
+      'class',
+      ...(markdown ? ['name', 'id'] : []),
+      'autofocus',
+      'tabindex',
     ],
   });
-  if (!fragment) return "";
+  if (!fragment) return '';
   if (!markdown) {
-    for (const item of fragment.querySelectorAll("[id],[name]")) {
+    for (const item of fragment.querySelectorAll('[id],[name]')) {
       item.setAttribute(
-        "data-book-anchor",
-        item.id || item.getAttribute("name") || "",
+        'data-book-anchor',
+        item.id || item.getAttribute('name') || '',
       );
-      item.removeAttribute("id");
-      item.removeAttribute("name");
+      item.removeAttribute('id');
+      item.removeAttribute('name');
     }
   }
-  for (const item of fragment.querySelectorAll("li")) {
-    if (item.firstChild?.nodeName === "INPUT")
+  for (const item of fragment.querySelectorAll('li')) {
+    if (item.firstChild?.nodeName === 'INPUT')
       (item.firstChild as HTMLInputElement).replaceWith(
-        (item.firstChild as HTMLInputElement).checked ? "☑ " : "☐ ",
+        (item.firstChild as HTMLInputElement).checked ? '☑ ' : '☐ ',
       );
   }
-  for (const input of fragment.querySelectorAll("input")) input.remove();
-  for (const img of fragment.querySelectorAll("img")) {
-    const src = resolve(img.getAttribute("src") || "");
+  for (const input of fragment.querySelectorAll('input')) input.remove();
+  for (const img of fragment.querySelectorAll('img')) {
+    const src = resolve(img.getAttribute('src') || '');
     if (src) img.src = src;
     else img.remove();
   }
-  for (const a of fragment.querySelectorAll("a")) {
-    a.title = a.getAttribute("href") || "";
-    a.removeAttribute("href");
+  for (const a of fragment.querySelectorAll('a')) {
+    a.title = a.getAttribute('href') || '';
+    a.removeAttribute('href');
     if (!markdown && /^(?:\/reader\/chapter\/\d+(?:#.*)?|#.+)$/.test(a.title)) {
-      a.setAttribute("role", "link");
+      a.setAttribute('role', 'link');
       a.tabIndex = 0;
     }
   }
   if (markdown) typeset(fragment);
-  const box = document.createElement("div");
+  const box = document.createElement('div');
   box.append(fragment);
   return box.innerHTML;
 }
@@ -162,8 +162,8 @@ export function Editor({
     [recover, setRecover] = useState(!!draft),
     [exporting, setExport] = useState(false);
   const [mode, setMode] = useState(0),
-    [status, setStatus] = useState<"saved" | "saving" | "unsaved" | "failed">(
-      "saved",
+    [status, setStatus] = useState<'saved' | 'saving' | 'unsaved' | 'failed'>(
+      'saved',
     );
   const preview = useRef<HTMLDivElement>(null);
   const [layoutOpen, setLayoutOpen] = useState(false);
@@ -174,21 +174,21 @@ export function Editor({
   const preset = value.backgroundPreset ?? settings.noteBackgroundPreset;
   const image =
     health &&
-    settings.noteBackground !== "none" &&
+    settings.noteBackground !== 'none' &&
     settings.noteBackground &&
     !value.backgroundPreset
       ? fileUrl(settings.noteBackground)
-      : "";
+      : '';
   const ink = image
     ? (value.backgroundInk ?? settings.noteBackgroundInk)
-    : "auto";
+    : 'auto';
   const dark =
-    ink === "light" ||
-    (ink === "auto" &&
-      (preset === "ink" ||
-        preset === "graphite" ||
-        (preset === "default" &&
-          document.documentElement.classList.contains("dark"))));
+    ink === 'light' ||
+    (ink === 'auto' &&
+      (preset === 'ink' ||
+        preset === 'graphite' ||
+        (preset === 'default' &&
+          document.documentElement.classList.contains('dark'))));
   const guides = guidePattern(guide, vertical, dark);
   const ruler = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null),
@@ -223,7 +223,7 @@ export function Editor({
     const observer = new ResizeObserver(([entry]) => {
       if (ruler.current) {
         const height =
-          guide === "grid"
+          guide === 'grid'
             ? entry.contentRect.height
             : source.clientHeight - 16;
         ruler.current.style.height = `${height}px`;
@@ -241,7 +241,7 @@ export function Editor({
       .then(async () => {
         const n = latest.current;
         if (!dirty()) return;
-        setStatus("saving");
+        setStatus('saving');
         const textChanged =
           n.title !== saved.current.title ||
           n.content !== saved.current.content;
@@ -252,18 +252,18 @@ export function Editor({
         };
         if (health) {
           const keys = [
-            "verticalLayout",
-            "writingGuide",
-            "backgroundPreset",
-            "backgroundInk",
-            "noteFont",
+            'verticalLayout',
+            'writingGuide',
+            'backgroundPreset',
+            'backgroundInk',
+            'noteFont',
           ] as const;
-          const changes = keys.filter((key) => n[key] !== saved.current[key]);
+          const changes = keys.filter(key => n[key] !== saved.current[key]);
           if (changes.length)
             result = await api<Note>(
-              "notes/layout" + id,
-              "PATCH",
-              Object.fromEntries(changes.map((key) => [key, n[key] ?? null])),
+              'notes/layout' + id,
+              'PATCH',
+              Object.fromEntries(changes.map(key => [key, n[key] ?? null])),
             );
           if (textChanged) {
             result = {
@@ -271,22 +271,22 @@ export function Editor({
               title: n.title.trim() || ui.untitled,
               content: n.content,
             };
-            const payload = { title: result.title, content: result.content };
-            await api("notes/draft" + id, "PUT", payload);
-            const response = await api<{ state: string; note: Note }>(
-              "notes/item" + id,
-              "PUT",
+            const payload = {title: result.title, content: result.content};
+            await api('notes/draft' + id, 'PUT', payload);
+            const response = await api<{state: string; note: Note}>(
+              'notes/item' + id,
+              'PUT',
               payload,
             );
             if (
-              !["SAVED", "IDLE"].includes(response.state) ||
+              !['SAVED', 'IDLE'].includes(response.state) ||
               !response.note ||
               response.note.title !== result.title ||
               response.note.content !== n.content
             )
               throw Error(ui.saveError);
             result = response.note;
-            record(settings, "e", n.id, result.title);
+            record(settings, 'e', n.id, result.title);
           }
         }
         onSaved(result);
@@ -295,10 +295,10 @@ export function Editor({
           latest.current = saved.current = result;
           setValue(result);
         }
-        setStatus(dirty() ? "unsaved" : "saved");
+        setStatus(dirty() ? 'unsaved' : 'saved');
       })
-      .catch((e) => {
-        setStatus("failed");
+      .catch(e => {
+        setStatus('failed');
         throw e;
       });
     return pending.current;
@@ -306,10 +306,10 @@ export function Editor({
   function change(n: Note) {
     latest.current = n;
     setValue(n);
-    setStatus("unsaved");
+    setStatus('unsaved');
     clearTimeout(timer.current);
     timer.current = window.setTimeout(
-      () => save().catch((e) => notify(e.message)),
+      () => save().catch(e => notify(e.message)),
       650,
     );
   }
@@ -320,10 +320,10 @@ export function Editor({
     });
   }
   function changeLayout(changes: Layout) {
-    if ("noteFont" in changes) onFontChange(changes.noteFont);
-    change({ ...latest.current, ...changes });
+    if ('noteFont' in changes) onFontChange(changes.noteFont);
+    change({...latest.current, ...changes});
   }
-  function history(command: "undo" | "redo") {
+  function history(command: 'undo' | 'redo') {
     area.current?.focus();
     document.execCommand(command);
   }
@@ -334,10 +334,10 @@ export function Editor({
         e.returnValue = true;
       }
     };
-    window.addEventListener("beforeunload", prevent);
+    window.addEventListener('beforeunload', prevent);
     return () => {
       clearTimeout(timer.current);
-      window.removeEventListener("beforeunload", prevent);
+      window.removeEventListener('beforeunload', prevent);
     };
   }, []);
   useEffect(() => {
@@ -350,7 +350,7 @@ export function Editor({
         e.defaultPrevented
       )
         return;
-      if (e.key === "Escape") {
+      if (e.key === 'Escape') {
         if (e.repeat) return;
         if (document.querySelector('[role="combobox"][aria-expanded="true"]'))
           return;
@@ -358,30 +358,30 @@ export function Editor({
         else if (fullScreen || windowMode.active()) void windowMode.toggle();
         else back();
       }
-      if (e.ctrlKey && e.key === "s") {
+      if (e.ctrlKey && e.key === 's') {
         e.preventDefault();
         run(save);
       }
       if (
         e.ctrlKey &&
-        ["b", "i"].includes(e.key) &&
+        ['b', 'i'].includes(e.key) &&
         document.activeElement === area.current
       ) {
         e.preventDefault();
-        wrap(e.key === "b" ? "**" : "*");
+        wrap(e.key === 'b' ? '**' : '*');
       }
     }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   });
   function replaceSelection(text: string, offset = text.length, length = 0) {
     const field = area.current;
     if (!field) return;
-    const { selectionStart, selectionEnd } = field;
+    const {selectionStart, selectionEnd} = field;
     field.focus();
-    if (!document.execCommand("insertText", false, text)) {
-      field.setRangeText(text, selectionStart, selectionEnd, "end");
-      change({ ...latest.current, content: field.value });
+    if (!document.execCommand('insertText', false, text)) {
+      field.setRangeText(text, selectionStart, selectionEnd, 'end');
+      change({...latest.current, content: field.value});
     }
     const start = selectionStart + offset;
     field.setSelectionRange(start, start + length);
@@ -396,11 +396,11 @@ export function Editor({
   }
   function insertImage() {
     run(async () => {
-      const [path] = await choose(ui, "png jpg jpeg webp gif");
+      const [path] = await choose(ui, 'png jpg jpeg webp gif');
       if (!path) return;
-      const result = await post<{ alt: string; markdownPath: string }>(
-        "notes/image" + id,
-        { path },
+      const result = await post<{alt: string; markdownPath: string}>(
+        'notes/image' + id,
+        {path},
       );
       replaceSelection(`![${result.alt}](${encodeURI(result.markdownPath)})`);
     });
@@ -410,25 +410,25 @@ export function Editor({
   const html = useMemo(
     () =>
       mode === 0 && !exporting
-        ? ""
+        ? ''
         : sanitize(
             renderMarkdown(deferred),
-            (src) => attachment(health, note.id, src),
+            src => attachment(health, note.id, src),
             true,
           ),
     [deferred, mode, exporting],
   );
   useLayoutEffect(syncScroll, [html, vertical, mode]);
   const printHtml = useMemo(
-    () => (exporting && guide === "grid" ? manuscriptHtml(html) : html),
+    () => (exporting && guide === 'grid' ? manuscriptHtml(html) : html),
     [exporting, guide, html],
   );
   const lines = useMemo(
     () =>
       vertical && settings.showLineNumbers
-        ? value.content.split("\n").map((line, index) => (
+        ? value.content.split('\n').map((line, index) => (
             <div key={index} data-line={index + 1}>
-              {line || "\u200b"}
+              {line || '\u200b'}
             </div>
           ))
         : null,
@@ -441,8 +441,8 @@ export function Editor({
         settings.cardShowGithub !== false && profile.github,
       ]
         .filter(Boolean)
-        .join("\n")
-    : "";
+        .join('\n')
+    : '';
   const avatar =
     settings.cardEnabled &&
     settings.cardShowAvatar &&
@@ -457,13 +457,13 @@ export function Editor({
   async function exportTo(format: string) {
     await save();
     await Promise.all(
-      Array.from(paper.current?.querySelectorAll("img") || [], (im) =>
+      Array.from(paper.current?.querySelectorAll('img') || [], im =>
         im.decode().catch(() => {}),
       ),
     );
     const title = latest.current.title.trim() || ui.untitled;
     await document.fonts.ready;
-    if (format === "pdf") {
+    if (format === 'pdf') {
       const pages =
         vertical && paper.current ? verticalPages(paper.current) : null;
       try {
@@ -474,13 +474,13 @@ export function Editor({
       } finally {
         pages?.remove();
       }
-    } else if (format === "png") {
-      const { toPng } = await import("html-to-image");
-      const link = document.createElement("a");
-      link.download = title + ".png";
+    } else if (format === 'png') {
+      const {toPng} = await import('html-to-image');
+      const link = document.createElement('a');
+      link.download = title + '.png';
       link.href = await toPng(paper.current!, {
         pixelRatio: 1.5,
-        style: { position: "static", left: "0", right: "auto" },
+        style: {position: 'static', left: '0', right: 'auto'},
       });
       if (window.desktop) {
         const path = await window.desktop.png(title, link.href);
@@ -488,7 +488,7 @@ export function Editor({
       } else link.click();
     } else if (health) {
       const card = signature || undefined;
-      const out = await post<{ path: string }>("export", {
+      const out = await post<{path: string}>('export', {
         id: note.id,
         format,
         card,
@@ -496,22 +496,22 @@ export function Editor({
       });
       notify(interpolate(ui.exported, out.path));
     } else {
-      const a = document.createElement("a");
+      const a = document.createElement('a');
       a.href = URL.createObjectURL(
         new Blob(
           [
-            signature && settings.cardPosition === "before"
+            signature && settings.cardPosition === 'before'
               ? `${signature}\n\n---\n\n`
-              : "",
+              : '',
             latest.current.content,
-            signature && settings.cardPosition !== "before"
+            signature && settings.cardPosition !== 'before'
               ? `\n\n---\n\n${signature}`
-              : "",
+              : '',
           ],
-          { type: "text/markdown" },
+          {type: 'text/markdown'},
         ),
       );
-      a.download = title + ".md";
+      a.download = title + '.md';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
@@ -523,9 +523,9 @@ export function Editor({
         createPortal(
           <motion.div
             className="row editorHead"
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: reduced ? 0 : 0.15 }}
+            initial={reduced ? false : {opacity: 0}}
+            animate={{opacity: 1}}
+            transition={{duration: reduced ? 0 : 0.15}}
           >
             <Icon label={ui.backNotes} onClick={back}>
               <ArrowLeft20Regular />
@@ -537,14 +537,12 @@ export function Editor({
               title={value.title}
               value={value.title}
               placeholder={ui.untitled}
-              onChange={(event) =>
-                change({ ...value, title: event.target.value })
-              }
+              onChange={event => change({...value, title: event.target.value})}
             />
             <div className="grow" />
             <small aria-live="polite">{ui[status]}</small>
             {window.desktop &&
-              value.sourceFormat === "pdf" &&
+              value.sourceFormat === 'pdf' &&
               value.sourceUri && (
                 <Icon
                   label={ui.originalPdf}
@@ -597,12 +595,12 @@ export function Editor({
             )}
             <HaloTextarea
               ref={area}
-              style={{ backgroundImage: guides }}
+              style={{backgroundImage: guides}}
               onScroll={syncScroll}
               autoFocus
               placeholder={ui.startWriting}
               value={value.content}
-              onChange={(e) => change({ ...value, content: e.target.value })}
+              onChange={e => change({...value, content: e.target.value})}
             />
             {mode !== 2 && present && (
               <SmoothCaret
@@ -619,8 +617,8 @@ export function Editor({
             <div
               ref={preview}
               className="prose"
-              style={{ backgroundImage: guides }}
-              dangerouslySetInnerHTML={{ __html: html }}
+              style={{backgroundImage: guides}}
+              dangerouslySetInnerHTML={{__html: html}}
             />
           )}
         </div>
@@ -632,8 +630,8 @@ export function Editor({
       >
         <WritingOptions
           settings={settings}
-          update={(changes) => run(() => patch(changes))}
-          note={{ value, change: changeLayout, online: !!health, notify }}
+          update={changes => run(() => patch(changes))}
+          note={{value, change: changeLayout, online: !!health, notify}}
         />
       </LayoutPanel>
       <div className="row status">
@@ -641,31 +639,31 @@ export function Editor({
         <div className="row format">
           {mode !== 2 && (
             <>
-              <Icon label={ui.undo} onClick={() => history("undo")}>
+              <Icon label={ui.undo} onClick={() => history('undo')}>
                 <ArrowUndo20Regular />
               </Icon>
-              <Icon label={ui.redo} onClick={() => history("redo")}>
+              <Icon label={ui.redo} onClick={() => history('redo')}>
                 <ArrowRedo20Regular />
               </Icon>
-              <Icon label={ui.bold} onClick={() => wrap("**")}>
+              <Icon label={ui.bold} onClick={() => wrap('**')}>
                 <TextBold20Regular />
               </Icon>
-              <Icon label={ui.italic} onClick={() => wrap("*")}>
+              <Icon label={ui.italic} onClick={() => wrap('*')}>
                 <TextItalic20Regular />
               </Icon>
-              <Icon label={ui.bulletList} onClick={() => wrap("- ", "")}>
+              <Icon label={ui.bulletList} onClick={() => wrap('- ', '')}>
                 <TextBulletListLtr20Regular />
               </Icon>
-              <Icon label={ui.quote} onClick={() => wrap("> ", "")}>
+              <Icon label={ui.quote} onClick={() => wrap('> ', '')}>
                 <TextQuote20Regular />
               </Icon>
-              <Icon label={ui.code} onClick={() => wrap("`")}>
+              <Icon label={ui.code} onClick={() => wrap('`')}>
                 <Code20Regular />
               </Icon>
-              <Icon label={ui.highlight} onClick={() => wrap("==")}>
+              <Icon label={ui.highlight} onClick={() => wrap('==')}>
                 <Highlight20Regular />
               </Icon>
-              <Icon label={ui.taskList} onClick={() => wrap("- [ ] ", "")}>
+              <Icon label={ui.taskList} onClick={() => wrap('- [ ] ', '')}>
                 <TaskListLtr20Regular />
               </Icon>
               {health && (
@@ -715,14 +713,14 @@ export function Editor({
       {present && recover && draft && (
         <Modal title={ui.foundDraft} close={close}>
           <p>
-            {draft.title} ·{" "}
+            {draft.title} ·{' '}
             {ui.count(draft.content.length, ui.character, ui.characters)}
           </p>
           <footer>
             <Button
               onClick={() =>
                 run(async () => {
-                  await api("notes/draft" + id, "DELETE");
+                  await api('notes/draft' + id, 'DELETE');
                   setRecover(false);
                 })
               }
@@ -748,24 +746,24 @@ export function Editor({
             className="print prose"
             data-paper={preset}
             data-ink={ink}
-            style={{ backgroundImage: image ? `url("${image}")` : undefined }}
+            style={{backgroundImage: image ? `url("${image}")` : undefined}}
             data-vertical={vertical}
             data-guide={guide}
           >
             <h1>{value.title}</h1>
-            {settings.cardPosition === "before" && cardView}
+            {settings.cardPosition === 'before' && cardView}
             <div
-              className={guide === "grid" ? "manuscript" : undefined}
-              style={{ backgroundImage: guides }}
-              dangerouslySetInnerHTML={{ __html: printHtml }}
+              className={guide === 'grid' ? 'manuscript' : undefined}
+              style={{backgroundImage: guides}}
+              dangerouslySetInnerHTML={{__html: printHtml}}
             />
-            {settings.cardPosition !== "before" && cardView}
+            {settings.cardPosition !== 'before' && cardView}
           </div>
           <Modal title={ui.exportNote} close={() => setExport(false)}>
             {(health
-              ? ["markdown", "txt", "docx", "pdf", "png"]
-              : ["markdown", "pdf", "png"]
-            ).map((x) => (
+              ? ['markdown', 'txt', 'docx', 'pdf', 'png']
+              : ['markdown', 'pdf', 'png']
+            ).map(x => (
               <Button
                 key={x}
                 className="flat choice"

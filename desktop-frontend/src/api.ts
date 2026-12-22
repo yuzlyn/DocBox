@@ -1,4 +1,4 @@
-import type { Locale, Strings } from "./i18n";
+import type {Locale, Strings} from './i18n';
 declare global {
   interface Window {
     desktop?: {
@@ -50,7 +50,7 @@ export type Settings = {
   verticalLayout: boolean;
   writingGuide: string;
   showLineNumbers: boolean;
-  caretShape: "BAR" | "UNDERLINE" | "FILLED" | "OUTLINE";
+  caretShape: 'BAR' | 'UNDERLINE' | 'FILLED' | 'OUTLINE';
   caretBlink: boolean;
   caretDuration: number;
   noteBackgroundPreset: string;
@@ -98,18 +98,18 @@ export type Health = {
 };
 export const base = `http://127.0.0.1:${window.desktop?.port || 8765}/api/`;
 export const query = (p: Record<string, string>) =>
-  "?" + new URLSearchParams(p);
-export const byId = (id: string) => query({ id });
+  '?' + new URLSearchParams(p);
+export const byId = (id: string) => query({id});
 export async function api<T>(
   path: string,
-  method = "GET",
+  method = 'GET',
   body?: object,
 ): Promise<T> {
   const response = await fetch(base + path, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers: body ? {'Content-Type': 'application/json'} : {},
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(path === "health" ? 3000 : 60000),
+    signal: AbortSignal.timeout(path === 'health' ? 3000 : 60000),
   });
   const json = await response.json();
   if (!response.ok || !json.ok)
@@ -117,30 +117,30 @@ export async function api<T>(
   return json.data;
 }
 export const post = <T>(path: string, body: object = {}) =>
-  api<T>(path, "POST", body);
-export const defaultTag = "默認筆記本";
+  api<T>(path, 'POST', body);
+export const defaultTag = '默認筆記本';
 export const defaults: Settings = {
   verticalLayout: false,
-  writingGuide: "none",
+  writingGuide: 'none',
   showLineNumbers: true,
-  caretShape: "BAR",
+  caretShape: 'BAR',
   caretBlink: true,
   caretDuration: 90,
-  noteBackgroundPreset: "default",
-  noteBackgroundInk: "auto",
+  noteBackgroundPreset: 'default',
+  noteBackgroundInk: 'auto',
   readerVertical: false,
-  readerMode: "paged",
-  readerTheme: "default",
+  readerMode: 'paged',
+  readerTheme: 'default',
   readerLineHeightTenths: 17,
   readerMargin: 20,
-  homeTarget: "NOTES",
-  cardPosition: "after",
-  language: "system",
-  darkMode: "FOLLOW_SYSTEM",
-  themeMode: "WINDOWS",
-  seedColor: "BLUE",
-  noteLayout: "MASONRY",
-  noteSort: "MODIFIED",
+  homeTarget: 'NOTES',
+  cardPosition: 'after',
+  language: 'system',
+  darkMode: 'FOLLOW_SYSTEM',
+  themeMode: 'WINDOWS',
+  seedColor: 'BLUE',
+  noteLayout: 'MASONRY',
+  noteSort: 'MODIFIED',
   statsEnabled: true,
   statsTrackReading: true,
   statsTrackDocuments: true,
@@ -148,9 +148,9 @@ export const defaults: Settings = {
   statsShowRanking: true,
   readerTextScale: 100,
   readerCornerQuotes: true,
-  noteFont: "system",
-  readerFont: "system",
-  noteBackground: "",
+  noteFont: 'system',
+  readerFont: 'system',
+  noteBackground: '',
 };
 export function read<T>(key: string, fallback: T): T {
   const data = localStorage.getItem(key);
@@ -161,14 +161,14 @@ export function store(key: string, data: unknown) {
 }
 export async function choose(
   ui: Strings,
-  extensions = "",
+  extensions = '',
   folder = false,
   multiple = false,
 ) {
   if (window.desktop)
     return window.desktop.choose(
-      folder ? "folder" : "file",
-      extensions ? extensions.split(" ") : [],
+      folder ? 'folder' : 'file',
+      extensions ? extensions.split(' ') : [],
       multiple,
     );
   return (
@@ -177,45 +177,45 @@ export async function choose(
         folder
           ? ui.folderPath
           : ui.filePath +
-              (multiple ? ui.separatePaths.replace("{sep}", "|") : ""),
+              (multiple ? ui.separatePaths.replace('{sep}', '|') : ''),
       )
-      ?.split("|")
-      .map((x) => x.trim().replace(/^"|"$/g, ""))
+      ?.split('|')
+      .map(x => x.trim().replace(/^"|"$/g, ''))
       .filter(Boolean) || []
   );
 }
 export function fileUrl(path: string) {
-  if (!window.desktop || !path) return "";
-  const slash = path.replaceAll("\\", "/");
+  if (!window.desktop || !path) return '';
+  const slash = path.replaceAll('\\', '/');
   return (
-    "file://" +
-    (slash.startsWith("/") ? "" : "/") +
-    encodeURI(slash).replaceAll("#", "%23").replaceAll("?", "%3F")
+    'file://' +
+    (slash.startsWith('/') ? '' : '/') +
+    encodeURI(slash).replaceAll('#', '%23').replaceAll('?', '%3F')
   );
 }
 export function attachment(health: Health | null, id: string, src: string) {
-  if (!health) return "";
+  if (!health) return '';
   try {
     const filename = decodeURIComponent(src);
     if (!/^images\/[^/\\]+\.(?:png|jpe?g|gif|webp|bmp)$/i.test(filename))
-      return "";
+      return '';
     return fileUrl(
-      health.notesDir + "/" + id.slice(0, id.lastIndexOf("/") + 1) + filename,
+      health.notesDir + '/' + id.slice(0, id.lastIndexOf('/') + 1) + filename,
     );
   } catch {
-    return "";
+    return '';
   }
 }
 export function record(
   s: Settings,
-  kind: "r" | "e" | "o",
+  kind: 'r' | 'e' | 'o',
   key: string,
   name: string,
   value = 1,
 ) {
   if (
     s.statsEnabled &&
-    (kind === "r" ? s.statsTrackReading : s.statsTrackDocuments)
+    (kind === 'r' ? s.statsTrackReading : s.statsTrackDocuments)
   )
-    return post("stats/record", { kind, key, name, value }).catch(console.warn);
+    return post('stats/record', {kind, key, name, value}).catch(console.warn);
 }

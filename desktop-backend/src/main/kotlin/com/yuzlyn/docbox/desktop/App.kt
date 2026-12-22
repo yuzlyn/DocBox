@@ -23,15 +23,14 @@ import com.yuzlyn.mdeditor.data.importer.ImportFormat
 import com.yuzlyn.mdeditor.data.importer.ImportResult
 import com.yuzlyn.mdeditor.data.repository.NoteRepository
 import com.yuzlyn.mdeditor.data.stats.StatsStore
+import java.io.Closeable
 import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
-import java.io.Closeable
 
 /**
  * 桌面后端的依赖装配。
  *
- * 手机版由 `MainActivity` + `ViewModel` 组装这些对象；桌面版没有 Activity，
- * 全部集中在这里，HTTP 层只调用本类暴露的门面。
+ * 手机版由 `MainActivity` + `ViewModel` 组装这些对象；桌面版没有 Activity， 全部集中在这里，HTTP 层只调用本类暴露的门面。
  */
 class DocBoxApp(val config: AppConfig) : Closeable {
 
@@ -70,8 +69,11 @@ class DocBoxApp(val config: AppConfig) : Closeable {
             autoSaver.recoverPendingDrafts()
         }
         val bundled = config.dataDir.resolve("bundled-dictionaries")
-        val installed = dictionary.installBundled(bundled) +
-            (System.getenv("DOCBOX_BUNDLED_DICTIONARIES")?.let { dictionary.installBundled(java.nio.file.Path.of(it)) } ?: 0)
+        val installed =
+            dictionary.installBundled(bundled) +
+                (System.getenv("DOCBOX_BUNDLED_DICTIONARIES")?.let {
+                    dictionary.installBundled(java.nio.file.Path.of(it))
+                } ?: 0)
         if (installed > 0) log.info("已展开 {} 本内置词典", installed)
         // 笔记扫描失败时不覆盖数据库（与手机版同一条保护）。
         scanNotes()
@@ -99,18 +101,20 @@ class DocBoxApp(val config: AppConfig) : Closeable {
             is ImportResult.Failure -> ImportedNoteResult.Failure(result.error.name, result.detail)
             is ImportResult.Success -> {
                 val title = titleFor(path.fileName?.toString(), result.text)
-                val created = runBlocking { files.createNote(title, FsNoteDataSource.DEFAULT_TAG) }
-                    ?: return ImportedNoteResult.Failure("CREATE_FAILED", "无法在笔记目录创建文件")
+                val created =
+                    runBlocking { files.createNote(title, FsNoteDataSource.DEFAULT_TAG) }
+                        ?: return ImportedNoteResult.Failure("CREATE_FAILED", "无法在笔记目录创建文件")
                 val wrote = runBlocking { files.writeContent(created.id, result.text) }
                 if (!wrote) {
                     return ImportedNoteResult.Failure("WRITE_FAILED", "写入笔记文件失败")
                 }
-                val note = created.copy(
-                    content = result.text,
-                    lastModified = System.currentTimeMillis(),
-                    sourceFormat = result.format?.id ?: ImportFormat.TEXT.id,
-                    sourceUri = path.toAbsolutePath().normalize().toString()
-                )
+                val note =
+                    created.copy(
+                        content = result.text,
+                        lastModified = System.currentTimeMillis(),
+                        sourceFormat = result.format?.id ?: ImportFormat.TEXT.id,
+                        sourceUri = path.toAbsolutePath().normalize().toString(),
+                    )
                 runBlocking { noteRepository.insert(note) }
                 ImportedNoteResult.Success(note, result.format)
             }
@@ -121,11 +125,13 @@ class DocBoxApp(val config: AppConfig) : Closeable {
     private fun titleFor(fileName: String?, content: String): String {
         val fromName = fileName?.substringBeforeLast('.')?.trim()
         if (!fromName.isNullOrBlank()) return fromName
-        val heading = content.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.startsWith("# ") }
-            ?.removePrefix("# ")
-            ?.trim()
+        val heading =
+            content
+                .lineSequence()
+                .map { it.trim() }
+                .firstOrNull { it.startsWith("# ") }
+                ?.removePrefix("# ")
+                ?.trim()
         return heading?.takeIf { it.isNotBlank() } ?: "未命名笔记"
     }
 
@@ -136,5 +142,6 @@ class DocBoxApp(val config: AppConfig) : Closeable {
 
 sealed interface ImportedNoteResult {
     data class Success(val note: NoteModel, val format: ImportFormat?) : ImportedNoteResult
+
     data class Failure(val code: String, val detail: String?) : ImportedNoteResult
 }

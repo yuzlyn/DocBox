@@ -10,7 +10,7 @@ data class BookMetadata(
     val language: String? = null,
     val publisher: String? = null,
     val description: String? = null,
-    val format: BookFormat
+    val format: BookFormat,
 )
 
 /** 目录的一项。`chapter` 是线性阅读序号，不是原始文件序号。 */
@@ -19,14 +19,11 @@ data class TocEntry(
     val chapter: Int,
     val depth: Int = 0,
     /** 章内锚点（EPUB 的 `#id`、KF8 的 `kindle:pos` 偏移），没有就是 null。 */
-    val anchor: String? = null
+    val anchor: String? = null,
 )
 
 /** 一章的内容。`basePath` 是这一章在书里的所在目录，用来解析相对路径。 */
-class ChapterContent(
-    val html: String,
-    val basePath: String
-)
+class ChapterContent(val html: String, val basePath: String)
 
 /** 一包资源（图片、CSS、字体）。 */
 class BookResource(val bytes: ByteArray, val mime: String)
@@ -34,8 +31,7 @@ class BookResource(val bytes: ByteArray, val mime: String)
 /**
  * 开书失败的种类。
  *
- * 资料层只负责说“哪一种错”，句子交给界面按语言组——以前这里直接塞中文，
- * 切成英文法文时阅读器就跳出一句中文，看起来像没翻译完。
+ * 资料层只负责说“哪一种错”，句子交给界面按语言组——以前这里直接塞中文， 切成英文法文时阅读器就跳出一句中文，看起来像没翻译完。
  */
 enum class BookError {
     /** 档名与档头都认不出来。 */
@@ -61,35 +57,29 @@ enum class BookError {
     CORRUPT_STRUCTURE,
     UNSUPPORTED_COMPRESSION,
     PARSE_FAILED,
-    OPEN_FAILED
+    OPEN_FAILED,
 }
 
 /**
  * 解析或开启书籍失败。
  *
- * [detail] 只放语言中立的技术细节（路径、章节序号、压缩编号），
- * 界面会把它放在括号里接在译文后面；不要往这里塞句子。
+ * [detail] 只放语言中立的技术细节（路径、章节序号、压缩编号）， 界面会把它放在括号里接在译文后面；不要往这里塞句子。
  */
-class BookException(
-    val error: BookError,
-    val detail: String? = null,
-    cause: Throwable? = null
-) : Exception(
-    buildString {
-        append(error.name)
-        if (detail != null) append(" (").append(detail).append(')')
-    },
-    cause
-)
+class BookException(val error: BookError, val detail: String? = null, cause: Throwable? = null) :
+    Exception(
+        buildString {
+            append(error.name)
+            if (detail != null) append(" (").append(detail).append(')')
+        },
+        cause,
+    )
 
 /**
  * 一本可以读的书。
  *
- * 设计上刻意不把整本书读进内存：章节与资源都是**按需**取，
- * 一本 200MB 的漫画 EPUB 也只会占用当前章节的量。
+ * 设计上刻意不把整本书读进内存：章节与资源都是**按需**取， 一本 200MB 的漫画 EPUB 也只会占用当前章节的量。
  *
- * 资源用“key”当识别码而不是文件路径，因为两种容器的最底层完全不同：
- * EPUB 是 ZIP 内的相对路径，AZW3 是 `kindle:embed:0001` 这种记录编号。
+ * 资源用“key”当识别码而不是文件路径，因为两种容器的最底层完全不同： EPUB 是 ZIP 内的相对路径，AZW3 是 `kindle:embed:0001` 这种记录编号。
  * 呼叫端不该知道这些差异，只要把 [resolveHref] 的结果原样丢给 [readResource] 就好。
  */
 interface Book : Closeable {
@@ -107,10 +97,7 @@ interface Book : Closeable {
     /** 取出第 [index] 章的原始标记（EPUB 是 XHTML，MOBI 是 HTML）。 */
     suspend fun readChapter(index: Int): ChapterContent
 
-    /**
-     * 把章节内的相对连结解析成资源 key。
-     * 解析不出来（外部网址、邮件连结、空的锚点）就回 null。
-     */
+    /** 把章节内的相对连结解析成资源 key。 解析不出来（外部网址、邮件连结、空的锚点）就回 null。 */
     fun resolveHref(basePath: String, href: String): String?
 
     /** 这个 key 是不是另一章的正文？是就回章节序号，用来实现章节之间的跳转。 */
@@ -168,34 +155,36 @@ internal object Xml {
         return builder.toString()
     }
 
-    private fun decodeEntity(entity: String): String? = when {
-        entity.equals("amp", true) -> "&"
-        entity.equals("lt", true) -> "<"
-        entity.equals("gt", true) -> ">"
-        entity.equals("quot", true) -> "\""
-        entity.equals("apos", true) -> "'"
-        entity.equals("nbsp", true) -> "\u00A0"
-        entity.startsWith("#x", true) || entity.startsWith("#X", true) ->
-            entity.drop(2).toIntOrNull(16)?.let(::codePoint)
-        entity.startsWith("#") -> entity.drop(1).toIntOrNull()?.let(::codePoint)
-        else -> null
-    }
+    private fun decodeEntity(entity: String): String? =
+        when {
+            entity.equals("amp", true) -> "&"
+            entity.equals("lt", true) -> "<"
+            entity.equals("gt", true) -> ">"
+            entity.equals("quot", true) -> "\""
+            entity.equals("apos", true) -> "'"
+            entity.equals("nbsp", true) -> "\u00A0"
+            entity.startsWith("#x", true) || entity.startsWith("#X", true) ->
+                entity.drop(2).toIntOrNull(16)?.let(::codePoint)
+            entity.startsWith("#") -> entity.drop(1).toIntOrNull()?.let(::codePoint)
+            else -> null
+        }
 
     private fun codePoint(value: Int): String? =
         runCatching { String(Character.toChars(value)) }.getOrNull()
 
     /** 去掉标签，留下纯文字（目录标题、描述这类场合用）。 */
     fun textOf(html: String): String =
-        unescape(html.replace(Regex("""(?s)<[^>]*>"""), " "))
-            .replace(Regex("""\s+"""), " ")
-            .trim()
+        unescape(html.replace(Regex("""(?s)<[^>]*>"""), " ")).replace(Regex("""\s+"""), " ").trim()
 
     fun attr(tag: String, name: String): String? = attrs(tag)[name.lowercase(Locale.ROOT)]
 
     /** 读 XML 宣告或 `<meta charset>` 指定的编码；认不得回 null。 */
     fun charsetOf(bytes: ByteArray): java.nio.charset.Charset? {
-        if (bytes.size >= 3 &&
-            bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()
+        if (
+            bytes.size >= 3 &&
+                bytes[0] == 0xEF.toByte() &&
+                bytes[1] == 0xBB.toByte() &&
+                bytes[2] == 0xBF.toByte()
         ) {
             return Charsets.UTF_8
         }
@@ -206,63 +195,64 @@ internal object Xml {
             return Charsets.UTF_16LE
         }
         val head = String(bytes, 0, minOf(bytes.size, 1024), Charsets.ISO_8859_1)
-        val declared = DECL.find(head)?.groupValues?.get(1)
-            ?: META.find(head)?.groupValues?.get(1)
+        val declared = DECL.find(head)?.groupValues?.get(1) ?: META.find(head)?.groupValues?.get(1)
         if (declared.isNullOrBlank()) return null
         return runCatching { java.nio.charset.Charset.forName(declared.trim()) }.getOrNull()
     }
 
     private val DECL = Regex("""(?i)encoding\s*=\s*["']([\w.:-]+)["']""")
-    private val META =
-        Regex("""(?i)<meta[^>]+charset\s*=\s*["']?([\w.:-]+)""")
+    private val META = Regex("""(?i)<meta[^>]+charset\s*=\s*["']?([\w.:-]+)""")
 
     /** 字节 → 字符串：先看宣告，再看 UTF-8 是否解得开，最后退回 GBK。 */
     fun decode(bytes: ByteArray): String {
         charsetOf(bytes)?.let { charset ->
-            return runCatching { String(bytes, charset) }.getOrDefault("")
+            return runCatching { String(bytes, charset) }
+                .getOrDefault("")
                 .ifBlank { String(bytes, Charsets.UTF_8) }
         }
         val utf8 = String(bytes, Charsets.UTF_8)
         if (!utf8.contains('\uFFFD')) return utf8
-        return runCatching {
-            String(bytes, java.nio.charset.Charset.forName("GBK"))
-        }.getOrDefault(utf8)
+        return runCatching { String(bytes, java.nio.charset.Charset.forName("GBK")) }
+            .getOrDefault(utf8)
     }
 }
 
 /** 让 `#fragment` 这种纯锚点保持原样：交给 WebView 自己卷动，不必绕一圈。 */
-internal fun isPureAnchor(href: String): Boolean =
-    href.isEmpty() || href.startsWith("#")
+internal fun isPureAnchor(href: String): Boolean = href.isEmpty() || href.startsWith("#")
 
 /** 外部链接（http/https/mailto）不进阅读器，交给系统处理。 */
 internal fun isExternal(href: String): Boolean =
     href.startsWith("http://", true) ||
-            href.startsWith("https://", true) ||
-            href.startsWith("mailto:", true) ||
-            href.startsWith("tel:", true)
+        href.startsWith("https://", true) ||
+        href.startsWith("mailto:", true) ||
+        href.startsWith("tel:", true)
 
 /** 依副档名给 MIME；书里的 manifest 常常不写，猜错会让图片显示不出来。 */
-internal fun mimeOfPath(path: String): String = when (path.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
-    "jpg", "jpeg" -> "image/jpeg"
-    "png" -> "image/png"
-    "gif" -> "image/gif"
-    "webp" -> "image/webp"
-    "bmp" -> "image/bmp"
-    "svg" -> "image/svg+xml"
-    "css" -> "text/css"
-    "xhtml", "html", "htm" -> "application/xhtml+xml"
-    "ncx" -> "application/x-dtbncx+xml"
-    "opf" -> "application/oebps-package+xml"
-    "ttf" -> "font/ttf"
-    "otf" -> "font/otf"
-    "woff" -> "font/woff"
-    "woff2" -> "font/woff2"
-    "mp3" -> "audio/mpeg"
-    "mp4" -> "video/mp4"
-    "js" -> "text/javascript"
-    "xml" -> "application/xml"
-    else -> "application/octet-stream"
-}
+internal fun mimeOfPath(path: String): String =
+    when (path.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+        "jpg",
+        "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "gif" -> "image/gif"
+        "webp" -> "image/webp"
+        "bmp" -> "image/bmp"
+        "svg" -> "image/svg+xml"
+        "css" -> "text/css"
+        "xhtml",
+        "html",
+        "htm" -> "application/xhtml+xml"
+        "ncx" -> "application/x-dtbncx+xml"
+        "opf" -> "application/oebps-package+xml"
+        "ttf" -> "font/ttf"
+        "otf" -> "font/otf"
+        "woff" -> "font/woff"
+        "woff2" -> "font/woff2"
+        "mp3" -> "audio/mpeg"
+        "mp4" -> "video/mp4"
+        "js" -> "text/javascript"
+        "xml" -> "application/xml"
+        else -> "application/octet-stream"
+    }
 
 /** 用档头补 MIME：AZW3 的资源没有附档名，只能看魔数。 */
 internal fun sniffMime(bytes: ByteArray): String? {
@@ -276,7 +266,8 @@ internal fun sniffMime(bytes: ByteArray): String? {
         at(0) == 'R'.code && at(1) == 'I'.code && at(2) == 'F'.code && at(3) == 'F'.code ->
             if (bytes.size > 11 && at(8) == 'W'.code) "image/webp" else null
         at(0) == 0x00 && at(1) == 0x01 && at(2) == 0x00 && at(3) == 0x00 -> "font/ttf"
-        at(0) == 'O'.code && at(1) == 'T'.code && at(2) == 'T'.code && at(3) == 'O'.code -> "font/otf"
+        at(0) == 'O'.code && at(1) == 'T'.code && at(2) == 'T'.code && at(3) == 'O'.code ->
+            "font/otf"
         at(0) == 'w'.code && at(1) == 'O'.code && at(2) == 'F'.code -> "font/woff"
         at(0) == '<'.code -> "image/svg+xml"
         else -> null

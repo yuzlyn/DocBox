@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
-import { animate, motion, useMotionValue } from "motion/react";
-import type { Settings } from "./api";
+import {useLayoutEffect, useRef, type RefObject} from 'react';
+import {animate, motion, useMotionValue} from 'motion/react';
+import type {Settings} from './api';
 
 export function SmoothCaret({
   area,
@@ -13,7 +13,7 @@ export function SmoothCaret({
   area: RefObject<HTMLTextAreaElement | null>;
   vertical: boolean;
   guide: string;
-  shape: Settings["caretShape"];
+  shape: Settings['caretShape'];
   blink: boolean;
   duration: number;
 }) {
@@ -26,7 +26,7 @@ export function SmoothCaret({
     const field = area.current!;
     const copy = mirror.current!;
     const cursor = caret.current!;
-    const text = document.createTextNode("");
+    const text = document.createTextNode('');
     const range = document.createRange();
     copy.replaceChildren(text);
     let composing = false;
@@ -52,14 +52,14 @@ export function SmoothCaret({
         return hide();
       const value = field.value;
       if (previous !== value) {
-        text.data = !value || value.endsWith("\n") ? value + "\u200b" : value;
+        text.data = !value || value.endsWith('\n') ? value + '\u200b' : value;
         previous = value;
       }
       copy.style.width = `${field.clientWidth}px`;
       copy.style.height = `${field.clientHeight}px`;
       const offset = field.selectionStart;
       range.setStart(text, offset);
-      range.setEnd(text, offset + (value[offset] === "\n" ? 1 : 0));
+      range.setEnd(text, offset + (value[offset] === '\n' ? 1 : 0));
       const position = range.getClientRects().item(0);
       const bounds = copy.getBoundingClientRect();
       if (!bounds.width || !bounds.height || !position) return hide();
@@ -80,27 +80,38 @@ export function SmoothCaret({
       const targetY = Math.round(
         top + (vertical ? 0 : (position.height * scaleY - 20) / 2),
       );
-      if (shape !== "BAR") {
-        let advance = guide === "grid" ? 20 : 16;
-        if (guide !== "grid" && offset < value.length && value[offset] !== "\n") {
+      if (shape !== 'BAR') {
+        let advance = guide === 'grid' ? 20 : 16;
+        if (
+          guide !== 'grid' &&
+          offset < value.length &&
+          value[offset] !== '\n'
+        ) {
           const length = value.codePointAt(offset)! > 0xffff ? 2 : 1;
           range.setEnd(text, offset + length);
           const glyph = range.getClientRects().item(0);
-          if (glyph) advance = vertical ? glyph.height * scaleY : glyph.width * scaleX;
+          if (glyph)
+            advance = vertical ? glyph.height * scaleY : glyph.width * scaleX;
         }
-        cursor.style.setProperty("--advance", `${Math.max(3, Math.round(advance))}px`);
+        cursor.style.setProperty(
+          '--advance',
+          `${Math.max(3, Math.round(advance))}px`,
+        );
       }
       if (cursor.hidden || immediate || !duration) {
         horizontal.jump(targetX);
         down.jump(targetY);
       } else {
-        const transition = { duration: duration / 1000, ease: "easeOut" } as const;
+        const transition = {
+          duration: duration / 1000,
+          ease: 'easeOut',
+        } as const;
         animate(horizontal, targetX, transition);
         animate(down, targetY, transition);
       }
       immediate = false;
       cursor.hidden = false;
-      field.dataset.smooth = "";
+      field.dataset.smooth = '';
       for (const blink of cursor.getAnimations()) blink.currentTime = 0;
     }
     function update() {
@@ -131,18 +142,18 @@ export function SmoothCaret({
     resize.observe(field);
     for (const [name, handler] of Object.entries(events))
       field.addEventListener(name, handler);
-    window.addEventListener("focus", align);
-    window.addEventListener("blur", hide);
-    document.fonts.addEventListener("loadingdone", align);
+    window.addEventListener('focus', align);
+    window.addEventListener('blur', hide);
+    document.fonts.addEventListener('loadingdone', align);
     align();
     return () => {
       resize.disconnect();
       cancelAnimationFrame(frame);
       for (const [name, handler] of Object.entries(events))
         field.removeEventListener(name, handler);
-      window.removeEventListener("focus", align);
-      window.removeEventListener("blur", hide);
-      document.fonts.removeEventListener("loadingdone", align);
+      window.removeEventListener('focus', align);
+      window.removeEventListener('blur', hide);
+      document.fonts.removeEventListener('loadingdone', align);
       hide();
     };
   }, [area, vertical, guide, horizontal, down, duration, shape]);
@@ -156,7 +167,7 @@ export function SmoothCaret({
         data-shape={shape}
         data-blink={blink}
         hidden
-        style={{ x: horizontal, y: down }}
+        style={{x: horizontal, y: down}}
       />
     </div>
   );

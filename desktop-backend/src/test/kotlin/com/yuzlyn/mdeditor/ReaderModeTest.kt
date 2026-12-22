@@ -10,16 +10,13 @@ import org.junit.Test
 /**
  * 翻页方式的三种取值。
  *
- * 这组值会写进 SharedPreferences，改动等于改存档格式，所以把“旧值怎么换算”
- * 也一并钉住：以前只有 `scroll` 一个值，轴向跟着排版方向走。
+ * 这组值会写进 SharedPreferences，改动等于改存档格式，所以把“旧值怎么换算” 也一并钉住：以前只有 `scroll` 一个值，轴向跟着排版方向走。
  */
 class ReaderModeTest {
 
     @Test
     fun `id 可以還原成同一個值`() {
-        ReaderMode.entries.forEach { mode ->
-            assertEquals(mode, ReaderMode.fromId(mode.id))
-        }
+        ReaderMode.entries.forEach { mode -> assertEquals(mode, ReaderMode.fromId(mode.id)) }
     }
 
     @Test
@@ -51,11 +48,11 @@ class ReaderModeTest {
     fun `舊存檔 scroll 依排版方向換算`() {
         assertEquals(
             ReaderMode.SCROLL_VERTICAL,
-            AppSettings(readerMode = "scroll", readerVertical = false).readingMode
+            AppSettings(readerMode = "scroll", readerVertical = false).readingMode,
         )
         assertEquals(
             ReaderMode.SCROLL_HORIZONTAL,
-            AppSettings(readerMode = "scroll", readerVertical = true).readingMode
+            AppSettings(readerMode = "scroll", readerVertical = true).readingMode,
         )
     }
 
@@ -63,11 +60,11 @@ class ReaderModeTest {
     fun `新存檔照原樣還原`() {
         assertEquals(
             ReaderMode.SCROLL_HORIZONTAL,
-            AppSettings(readerMode = "scroll-h", readerVertical = false).readingMode
+            AppSettings(readerMode = "scroll-h", readerVertical = false).readingMode,
         )
         assertEquals(
             ReaderMode.PAGED,
-            AppSettings(readerMode = "paged", readerVertical = true).readingMode
+            AppSettings(readerMode = "paged", readerVertical = true).readingMode,
         )
     }
 }

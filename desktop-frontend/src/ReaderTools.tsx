@@ -5,24 +5,24 @@ import {
   useState,
   type Ref,
   type RefObject,
-} from "react";
-import { HaloProgress } from "@/components/ui/halo-progress";
-import { HaloCard } from "@/components/ui/halo-card";
+} from 'react';
+import {HaloProgress} from '@/components/ui/halo-progress';
+import {HaloCard} from '@/components/ui/halo-card';
 import {
   ChevronLeft20Regular,
   ChevronRight20Regular,
-} from "@fluentui/react-icons";
-import { Button, Icon, Modal, Choice, type Feedback } from "./ui";
-import { format, useStrings } from "./i18n";
-import { api, choose, post } from "./api";
+} from '@fluentui/react-icons';
+import {Button, Icon, Modal, Choice, type Feedback} from './ui';
+import {format, useStrings} from './i18n';
+import {api, choose, post} from './api';
 
-export function lookupDirection(text: string, language = "") {
+export function lookupDirection(text: string, language = '') {
   const french = /^fr/i.test(language);
   if (/\p{Script=Han}/u.test(text)) {
-    if (french) return "zh-fr";
-    return /^en/i.test(language) ? "zh-en" : "zh-zh";
+    if (french) return 'zh-fr';
+    return /^en/i.test(language) ? 'zh-en' : 'zh-zh';
   }
-  return french ? "fr-zh" : "en-zh";
+  return french ? 'fr-zh' : 'en-zh';
 }
 
 function glyphAt(view: HTMLElement, touch: Touch) {
@@ -30,7 +30,7 @@ function glyphAt(view: HTMLElement, touch: Touch) {
   const node = caret?.startContainer;
   if (!caret || !(node instanceof Text) || !view.contains(node) || !node.length)
     return;
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const segmenter = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
   const segments = segmenter.segment(node.data);
   for (const offset of [caret.startOffset, caret.startOffset - 1]) {
     const part = segments.containing(offset);
@@ -135,18 +135,18 @@ export function TouchLoupe({
     function context(event: MouseEvent) {
       if (anchor) event.preventDefault();
     }
-    view.addEventListener("touchstart", begin, { passive: true });
-    view.addEventListener("touchmove", move, { passive: false });
-    view.addEventListener("touchend", finish, { passive: false });
-    view.addEventListener("touchcancel", reset);
-    view.addEventListener("contextmenu", context);
+    view.addEventListener('touchstart', begin, {passive: true});
+    view.addEventListener('touchmove', move, {passive: false});
+    view.addEventListener('touchend', finish, {passive: false});
+    view.addEventListener('touchcancel', reset);
+    view.addEventListener('contextmenu', context);
     return () => {
       window.clearTimeout(delay);
-      view.removeEventListener("touchstart", begin);
-      view.removeEventListener("touchmove", move);
-      view.removeEventListener("touchend", finish);
-      view.removeEventListener("touchcancel", reset);
-      view.removeEventListener("contextmenu", context);
+      view.removeEventListener('touchstart', begin);
+      view.removeEventListener('touchmove', move);
+      view.removeEventListener('touchend', finish);
+      view.removeEventListener('touchcancel', reset);
+      view.removeEventListener('contextmenu', context);
     };
   }, [viewport, vertical]);
   return (
@@ -156,7 +156,7 @@ export function TouchLoupe({
         interactive={false}
         aria-hidden
         className="readerLoupe"
-        style={{ left: point.left, top: point.top }}
+        style={{left: point.left, top: point.top}}
       >
         {point.glyph}
       </HaloCard>
@@ -189,11 +189,11 @@ export function Contents({
   useEffect(() => {
     list.current
       ?.querySelector('[aria-current="location"]')
-      ?.scrollIntoView({ block: "center" });
+      ?.scrollIntoView({block: 'center'});
   }, []);
   const items: ContentsEntry[] = entries.length
     ? entries
-    : Array.from({ length: count }, (_, index) => ({
+    : Array.from({length: count}, (_, index) => ({
         chapter: index,
         title: format(ui.chapterNumber, index + 1),
       }));
@@ -204,11 +204,11 @@ export function Contents({
           <Button
             key={index}
             className="flat"
-            aria-current={index === active ? "location" : undefined}
+            aria-current={index === active ? 'location' : undefined}
             onClick={() => jump(entry)}
           >
             <span
-              style={{ paddingInlineStart: Math.min(6, entry.depth ?? 0) * 14 }}
+              style={{paddingInlineStart: Math.min(6, entry.depth ?? 0) * 14}}
             >
               {entry.title || format(ui.chapterNumber, entry.chapter + 1)}
             </span>
@@ -219,7 +219,7 @@ export function Contents({
   );
 }
 
-type ReadingPosition = { current: number; total: number; fraction: number };
+type ReadingPosition = {current: number; total: number; fraction: number};
 export type ProgressHint = (position: ReadingPosition, show: boolean) => void;
 
 export function ReadingProgress({
@@ -255,7 +255,7 @@ export function ReadingProgress({
     },
     [],
   );
-  const { current, total, fraction } = position ?? {
+  const {current, total, fraction} = position ?? {
     current: 0,
     total: 0,
     fraction: 0,
@@ -296,7 +296,7 @@ export function ReadingProgress({
       <div
         className="row pageSteps"
         inert={!chrome}
-        dir={vertical ? "rtl" : "ltr"}
+        dir={vertical ? 'rtl' : 'ltr'}
       >
         <Icon
           label={ui.prevPage}
@@ -306,7 +306,7 @@ export function ReadingProgress({
           {vertical ? <ChevronRight20Regular /> : <ChevronLeft20Regular />}
         </Icon>
         <span dir="ltr">
-          {ui.chapterPage} {position ? `${current + 1} / ${total}` : "…"}
+          {ui.chapterPage} {position ? `${current + 1} / ${total}` : '…'}
         </span>
         <Icon
           label={ui.nextPage}
@@ -320,8 +320,8 @@ export function ReadingProgress({
         </Icon>
       </div>
       <div className="row readerPercent">
-        <span>{position ? chapterPercent : "…"}</span>
-        <span>{position ? bookPercent : "…"}</span>
+        <span>{position ? chapterPercent : '…'}</span>
+        <span>{position ? bookPercent : '…'}</span>
       </div>
     </div>
   );
@@ -337,17 +337,17 @@ export function ReaderFont({
   change: (name: string) => Promise<void>;
 }) {
   const ui = useStrings();
-  const [fonts, setFonts] = useState<
-    { fileName: string; displayName: string }[]
-  >([]);
+  const [fonts, setFonts] = useState<{fileName: string; displayName: string}[]>(
+    [],
+  );
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true;
-    api<{ fonts: typeof fonts }>("fonts")
-      .then((result) => {
+    api<{fonts: typeof fonts}>('fonts')
+      .then(result => {
         if (live) setFonts(result.fonts);
       })
-      .catch((error) => notify(error.message));
+      .catch(error => notify(error.message));
     return () => {
       live = false;
     };
@@ -357,10 +357,10 @@ export function ReaderFont({
       <Choice
         aria-label={ui.bookFont}
         value={value}
-        onValueChange={(name) => run(() => change(name))}
+        onValueChange={name => run(() => change(name))}
       >
         <option value="system">{ui.systemFont}</option>
-        {fonts.map((font) => (
+        {fonts.map(font => (
           <option key={font.fileName} value={font.fileName}>
             {font.displayName}
           </option>
@@ -369,13 +369,12 @@ export function ReaderFont({
       <Button
         onClick={() =>
           run(async () => {
-            const [path] = await choose(ui, "ttf otf");
+            const [path] = await choose(ui, 'ttf otf');
             if (!path) return;
-            const { fileName } = await post<{ fileName: string }>(
-              "fonts/import",
-              { path },
-            );
-            setRevision((current) => current + 1);
+            const {fileName} = await post<{fileName: string}>('fonts/import', {
+              path,
+            });
+            setRevision(current => current + 1);
             await change(fileName);
           })
         }

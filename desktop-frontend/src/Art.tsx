@@ -4,9 +4,9 @@ export function Logo() {
   );
 }
 
-export function Cover({ name }: { name: string }) {
-  const autumn = name === "kyoto",
-    sea = name === "coast";
+export function Cover({name}: {name: string}) {
+  const autumn = name === 'kyoto',
+    sea = name === 'coast';
   return (
     <svg
       className="cover"
@@ -47,29 +47,29 @@ export function Cover({ name }: { name: string }) {
       ) : (
         <>
           <path
-            fill={autumn ? "#e49b83" : "#ac97d2"}
+            fill={autumn ? '#e49b83' : '#ac97d2'}
             d="M0 59L52 73L109 55L168 88L229 68L277 80L355 38L405 67L480 48V150H0Z"
           />
           <path
-            fill={autumn ? "#b77376" : "#776bb3"}
+            fill={autumn ? '#b77376' : '#776bb3'}
             d="M0 79L117 96L177 72L258 103L357 82L387 91L480 53V150H0Z"
           />
           <path
-            fill={autumn ? "#845067" : "#474481"}
+            fill={autumn ? '#845067' : '#474481'}
             d="M0 76L107 101L192 99L290 122L440 80L480 75V150H0Z"
           />
           {autumn ? (
             <g fill="#4d3349">
               <path d="M168 19l3 24h-6zM164 37h8v99h-8z" />
-              {[0, 1, 2, 3].map((i) => (
+              {[0, 1, 2, 3].map(i => (
                 <g
                   key={i}
                   transform={
-                    "translate(168 " +
+                    'translate(168 ' +
                     (36 + i * 20) +
-                    ") scale(" +
+                    ') scale(' +
                     (1 + i * 0.23) +
-                    ")"
+                    ')'
                   }
                 >
                   <path d="M-30 10Q-13 10 0 0Q15 10 30 10L19 15H-19ZM-17 14H17V23H-17Z" />
@@ -83,13 +83,13 @@ export function Cover({ name }: { name: string }) {
                 </g>
               ))}
               <path d="M0 97l70 12 44 18 63-10 108 33H0Z" />
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => (
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => (
                 <circle
                   key={i}
                   cx={i < 6 ? i * 21 : 352 + (i - 6) * 26}
                   cy={i < 6 ? 94 + i * 11 : 147 - (i - 6) * 9}
                   r={30 + (i % 3) * 6}
-                  fill={["#992d36", "#c63b2b", "#ec5c30", "#f78434"][i % 4]}
+                  fill={['#992d36', '#c63b2b', '#ec5c30', '#f78434'][i % 4]}
                 />
               ))}
               <path

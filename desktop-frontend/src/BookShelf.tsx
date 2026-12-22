@@ -1,13 +1,13 @@
-import { useState, type ReactNode } from "react";
+import {useState, type ReactNode} from 'react';
 import {
   Checkmark16Regular,
   ChevronDown16Regular,
   ChevronUp16Regular,
-} from "@fluentui/react-icons";
-import { useStrings } from "./i18n";
-import { useText } from "./sources/platform";
-import { Button } from "./ui";
-import "./books.css";
+} from '@fluentui/react-icons';
+import {useStrings} from './i18n';
+import {useText} from './sources/platform';
+import {Button} from './ui';
+import './books.css';
 
 export type ShelfItem = {
   id: string;
@@ -22,7 +22,7 @@ export type ShelfItem = {
 };
 
 // 無封面時使用穩定的書衣圖樣，排序與切換檢視不會改變配色。
-function Jacket({ id, cover }: Pick<ShelfItem, "id" | "cover">) {
+function Jacket({id, cover}: Pick<ShelfItem, 'id' | 'cover'>) {
   const [missing, setMissing] = useState(false);
   if (cover && !missing)
     return (
@@ -32,7 +32,7 @@ function Jacket({ id, cover }: Pick<ShelfItem, "id" | "cover">) {
         alt=""
         loading="lazy"
         draggable={false}
-        onLoad={({ currentTarget: img }) => {
+        onLoad={({currentTarget: img}) => {
           // Some EPUBs use a one-pixel placeholder as their cover.
           if (img.naturalWidth <= 1 || img.naturalHeight <= 1) setMissing(true);
         }}
@@ -51,7 +51,7 @@ function Jacket({ id, cover }: Pick<ShelfItem, "id" | "cover">) {
       <rect width="120" height="168" fill="var(--cloth)" />
       <circle cx="81" cy="50" r="19" fill="var(--foil)" />
       <g stroke="currentColor" fill="none" strokeWidth="1.3">
-        {Array.from({ length: 10 }, (_, i) => (
+        {Array.from({length: 10}, (_, i) => (
           <path
             key={i}
             d={
@@ -70,8 +70,8 @@ function Jacket({ id, cover }: Pick<ShelfItem, "id" | "cover">) {
   );
 }
 
-type Key = "title" | "format" | "added";
-export type ShelfSort = { key: Key; ascending: boolean };
+type Key = 'title' | 'format' | 'added';
+export type ShelfSort = {key: Key; ascending: boolean};
 export function BookShelf({
   items,
   list,
@@ -86,22 +86,22 @@ export function BookShelf({
   const ui = useStrings(),
     t = useText();
   const date = new Intl.DateTimeFormat(ui.locale);
-  const collator = new Intl.Collator(ui.locale, { numeric: true });
-  const columns = { title: t.title, format: t.format, added: t.added };
+  const collator = new Intl.Collator(ui.locale, {numeric: true});
+  const columns = {title: t.title, format: t.format, added: t.added};
   const sorted = sort
     ? [...items].sort((a, b) => {
         const diff =
-          sort.key === "added"
+          sort.key === 'added'
             ? (a.added || 0) - (b.added || 0)
             : collator.compare(a[sort.key], b[sort.key]);
         return sort.ascending ? diff : -diff;
       })
     : items;
   return (
-    <div className={list ? "books bookList" : "books bookGrid"}>
+    <div className={list ? 'books bookList' : 'books bookGrid'}>
       {list && (
         <div className="bookColumns">
-          {(Object.keys(columns) as Key[]).map((key) => (
+          {(Object.keys(columns) as Key[]).map(key => (
             <Button
               key={key}
               className="flat"
@@ -110,7 +110,7 @@ export function BookShelf({
                 setSort({
                   key,
                   ascending:
-                    sort?.key === key ? !sort.ascending : key !== "added",
+                    sort?.key === key ? !sort.ascending : key !== 'added',
                 })
               }
             >
@@ -125,10 +125,10 @@ export function BookShelf({
           ))}
         </div>
       )}
-      {sorted.map((item) => (
+      {sorted.map(item => (
         <div className="bookEntry" key={item.id}>
           <Button
-            id={"book-" + item.id}
+            id={'book-' + item.id}
             className="book flat"
             aria-label={item.title}
             aria-description={[
@@ -137,7 +137,7 @@ export function BookShelf({
               list && item.added && date.format(item.added),
             ]
               .filter(Boolean)
-              .join(" · ")}
+              .join(' · ')}
             title={item.title}
             aria-pressed={item.selected}
             onClick={item.open}

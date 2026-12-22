@@ -4,8 +4,8 @@ import com.yuzlyn.docbox.desktop.config.DatabaseConfig
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryInfo
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryKind
 import com.yuzlyn.mdeditor.data.local.NoteEntity
-import com.yuzlyn.mdeditor.data.settings.SeedColor
 import com.yuzlyn.mdeditor.data.settings.CaretShape
+import com.yuzlyn.mdeditor.data.settings.SeedColor
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
 import com.yuzlyn.mdeditor.data.stats.StatKind
 import org.junit.Assert.assertEquals
@@ -16,7 +16,8 @@ import org.junit.rules.TemporaryFolder
 class EmbeddedDatabaseTest {
     @get:Rule val folder = TemporaryFolder()
 
-    @Test fun upgradesExistingSettingsAndKeepsCursorChoices() {
+    @Test
+    fun upgradesExistingSettingsAndKeepsCursorChoices() {
         val config = DatabaseConfig.embedded(folder.newFolder().toPath())
         Database(config).use { database ->
             database.migrate()
@@ -36,7 +37,9 @@ class EmbeddedDatabaseTest {
             assertEquals(CaretShape.BAR, defaults.caretShape)
             assertEquals(true, defaults.caretBlink)
             assertEquals(90, defaults.caretDuration)
-            store.update { it.copy(caretShape = CaretShape.FILLED, caretBlink = false, caretDuration = 0) }
+            store.update {
+                it.copy(caretShape = CaretShape.FILLED, caretBlink = false, caretDuration = 0)
+            }
         }
         Database(config).use { database ->
             database.migrate()
@@ -47,7 +50,8 @@ class EmbeddedDatabaseTest {
         }
     }
 
-    @Test fun builtInDictionariesMayUseLocalizedNames() {
+    @Test
+    fun builtInDictionariesMayUseLocalizedNames() {
         Database(DatabaseConfig.embedded(folder.newFolder().toPath())).use { database ->
             database.migrate()
             val packs = DictionaryPackRepository(database)
@@ -57,7 +61,8 @@ class EmbeddedDatabaseTest {
         }
     }
 
-    @Test fun persistsNotesPreferencesAndStatsAcrossRestarts() {
+    @Test
+    fun persistsNotesPreferencesAndStatsAcrossRestarts() {
         val config = DatabaseConfig.embedded(folder.newFolder("文書 匣子").toPath())
         val note = NoteEntity("test.md", "筆記", "test.md", "內容", "工作", 2, 1)
         Database(config).use { database ->
@@ -65,8 +70,13 @@ class EmbeddedDatabaseTest {
             val notes = NoteStore(database)
             notes.insert(note)
             notes.insert(note.copy(content = "更新"))
-            SettingsStore(database).update { it.copy(themeMode = ThemeMode.MOCHA, seedColor = SeedColor.TEAL) }
-            repeat(2) { StatsRepository(database).record(StatKind.OPEN, note.id, note.title, 1, "2026-12-18") }
+            SettingsStore(database).update {
+                it.copy(themeMode = ThemeMode.MOCHA, seedColor = SeedColor.TEAL)
+            }
+            repeat(2) {
+                StatsRepository(database)
+                    .record(StatKind.OPEN, note.id, note.title, 1, "2026-12-18")
+            }
         }
         Database(config).use { database ->
             database.migrate()
@@ -74,7 +84,10 @@ class EmbeddedDatabaseTest {
             val settings = SettingsStore(database).load()
             assertEquals(ThemeMode.MOCHA, settings.themeMode)
             assertEquals(SeedColor.TEAL, settings.seedColor)
-            assertEquals(2L, StatsRepository(database).rows("2026-12-18", "2026-12-18").single().value)
+            assertEquals(
+                2L,
+                StatsRepository(database).rows("2026-12-18", "2026-12-18").single().value,
+            )
         }
     }
 }

@@ -9,15 +9,15 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
-} from "react";
+} from 'react';
 import {
   Select as SelectPrimitive,
   type SelectRoot,
-} from "@base-ui/react/select";
-import { Check, ChevronDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+} from '@base-ui/react/select';
+import {Check, ChevronDown} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
 
-import { cn, layoutTransition, useReducedMotion } from "@/src/cult/utils";
+import {cn, layoutTransition, useReducedMotion} from '@/src/cult/utils';
 import {
   Select,
   SelectGroup,
@@ -26,7 +26,7 @@ import {
   SelectScrollUpButton,
   SelectSeparator,
   SelectContent as UiSelectContent,
-} from "@/components/ui/base-select";
+} from '@/components/ui/base-select';
 
 const TRAILING_ACTION_DURATION_SEC = 0.15;
 const SELECTION_FLASH_MS = 300;
@@ -38,7 +38,7 @@ export interface PolishedSelectItem {
 }
 
 type SelectValueChangeDetails = Parameters<
-  NonNullable<SelectRoot.Props<PolishedSelectItem>["onValueChange"]>
+  NonNullable<SelectRoot.Props<PolishedSelectItem>['onValueChange']>
 >[1];
 
 interface HaloSelectContextValue {
@@ -46,7 +46,7 @@ interface HaloSelectContextValue {
   isLoading: boolean;
   reduceMotion: boolean;
   placeholder: string;
-  trailingMode: "spinner" | "check" | "chevron";
+  trailingMode: 'spinner' | 'check' | 'chevron';
   fieldId: string;
 }
 
@@ -56,27 +56,15 @@ function useHaloSelect() {
   const ctx = useContext(HaloSelectContext);
   if (!ctx) {
     throw new Error(
-      "Animated select components must be used within <HaloSelect>.",
+      'Animated select components must be used within <HaloSelect>.',
     );
   }
   return ctx;
 }
 
-function TrailingSpinner({
-  className,
-  reduceMotion,
-}: {
-  className?: string;
-  reduceMotion: boolean;
-}) {
+function TrailingSpinner() {
   return (
-    <span
-      className={cn(
-        "inline-flex origin-center text-muted-foreground",
-
-        className,
-      )}
-    >
+    <span className="inline-flex origin-center text-muted-foreground">
       <svg
         aria-hidden="true"
         className="h-3.5 w-3.5"
@@ -109,7 +97,7 @@ function TrailingSpinner({
 
 const trailingMotionTransition = (reduceMotion: boolean) => ({
   duration: reduceMotion ? 0 : TRAILING_ACTION_DURATION_SEC,
-  ease: "easeOut" as const,
+  ease: 'easeOut' as const,
 });
 
 const trailingCrossfade = (reduceMotion: boolean) => ({
@@ -130,19 +118,19 @@ function resolveTrailingMode(
   selectionFlash: boolean,
   showSelectionFlash: boolean,
   reduceMotion: boolean,
-): "spinner" | "check" | "chevron" {
+): 'spinner' | 'check' | 'chevron' {
   if (isLoading) {
-    return "spinner";
+    return 'spinner';
   }
   if (selectionFlash && showSelectionFlash && !reduceMotion) {
-    return "check";
+    return 'check';
   }
-  return "chevron";
+  return 'chevron';
 }
 
 export type HaloSelectProps = Omit<
   ComponentProps<typeof Select>,
-  "children" | "onValueChange"
+  'children' | 'onValueChange'
 > & {
   children: ReactNode;
 
@@ -161,7 +149,7 @@ export function HaloSelect({
   children,
   isLoading = false,
   showSelectionFlash = true,
-  placeholder = "Select an option",
+  placeholder = 'Select an option',
   className,
   value: valueProp,
   defaultValue,
@@ -173,7 +161,7 @@ export function HaloSelect({
   const generatedId = useId();
   const fieldId = selectProps.id ?? generatedId;
   const [open, setOpen] = useState(false);
-  const [selectionFlash, setSelectionFlash] = useState<{ value: unknown }>();
+  const [selectionFlash, setSelectionFlash] = useState<{value: unknown}>();
   const flashTimerRef = useRef<number | null>(null);
 
   const isControlled = valueProp !== undefined;
@@ -190,7 +178,7 @@ export function HaloSelect({
       onValueChange?.(next, eventDetails);
       if (showSelectionFlash && !reduceMotion) {
         if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-        setSelectionFlash({ value: next });
+        setSelectionFlash({value: next});
         flashTimerRef.current = window.setTimeout(
           () => setSelectionFlash(undefined),
           SELECTION_FLASH_MS,
@@ -224,7 +212,7 @@ export function HaloSelect({
     <HaloSelectContext.Provider value={contextValue}>
       <div
         className={cn(
-          "relative inline-block w-max min-w-0 max-w-full",
+          'relative inline-block w-max min-w-0 max-w-full',
           className,
         )}
       >
@@ -258,14 +246,14 @@ export function HaloSelectTrigger({
   children,
   ...props
 }: HaloSelectTriggerProps) {
-  const { isLoading, fieldId } = useHaloSelect();
+  const {isLoading, fieldId} = useHaloSelect();
   return (
     <SelectPrimitive.Trigger
-      aria-busy={isLoading || props["aria-busy"]}
+      aria-busy={isLoading || props['aria-busy']}
       className={cn(
-        "relative inline-flex min-h-11 min-w-34 max-w-[min(100%,20rem)] items-center gap-2 rounded-lg py-2 pr-2 pl-3 text-left",
-        "whitespace-nowrap antialiased",
-        "border border-border bg-background transition-colors duration-150 hover:border-ring/50 focus-visible:border-ring disabled:opacity-50",
+        'relative inline-flex min-h-11 min-w-34 max-w-[min(100%,20rem)] items-center gap-2 rounded-lg py-2 pr-2 pl-3 text-left',
+        'whitespace-nowrap antialiased',
+        'border border-border bg-background transition-colors duration-150 hover:border-ring/50 focus-visible:border-ring disabled:opacity-50',
         className,
       )}
       data-slot="halo-select-trigger"
@@ -284,13 +272,13 @@ export function HaloSelectValue({
   placeholder: placeholderProp,
   ...props
 }: SelectPrimitive.Value.Props) {
-  const { placeholder: contextPlaceholder } = useHaloSelect();
+  const {placeholder: contextPlaceholder} = useHaloSelect();
 
   return (
     <div className="relative min-w-0 flex-1 text-sm/relaxed">
       <SelectPrimitive.Value
         className={cn(
-          "block min-w-0 flex-1 truncate bg-transparent text-foreground text-sm/relaxed",
+          'block min-w-0 flex-1 truncate bg-transparent text-foreground text-sm/relaxed',
           className,
         )}
         data-slot="halo-select-value"
@@ -301,20 +289,16 @@ export function HaloSelectValue({
   );
 }
 
-export function HaloSelectTrailingIndicator({
-  className,
-}: {
-  className?: string;
-}) {
-  const { open, trailingMode, reduceMotion } = useHaloSelect();
+export function HaloSelectTrailingIndicator({className}: {className?: string}) {
+  const {open, trailingMode, reduceMotion} = useHaloSelect();
   const cross = trailingCrossfade(reduceMotion);
   const transition = trailingMotionTransition(reduceMotion);
 
   return (
-    <div className={cn("relative size-8 shrink-0", className)}>
+    <div className={cn('relative size-8 shrink-0', className)}>
       <div className="absolute inset-0 flex items-center justify-center">
         <AnimatePresence initial={false} mode="sync">
-          {trailingMode === "spinner" && (
+          {trailingMode === 'spinner' && (
             <motion.span
               animate={trailingEnter}
               aria-hidden
@@ -324,10 +308,10 @@ export function HaloSelectTrailingIndicator({
               key="trail-spin"
               transition={transition}
             >
-              <TrailingSpinner reduceMotion={reduceMotion} />
+              <TrailingSpinner />
             </motion.span>
           )}
-          {trailingMode === "check" && (
+          {trailingMode === 'check' && (
             <motion.span
               animate={trailingEnter}
               aria-hidden
@@ -340,7 +324,7 @@ export function HaloSelectTrailingIndicator({
               <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
             </motion.span>
           )}
-          {trailingMode === "chevron" && (
+          {trailingMode === 'chevron' && (
             <motion.span
               animate={trailingEnter}
               aria-hidden
@@ -353,8 +337,8 @@ export function HaloSelectTrailingIndicator({
               <motion.span
                 className="inline-flex"
                 initial={false}
-                animate={{ rotate: open && !reduceMotion ? 180 : 0 }}
-                transition={reduceMotion ? { duration: 0 } : layoutTransition}
+                animate={{rotate: open && !reduceMotion ? 180 : 0}}
+                transition={reduceMotion ? {duration: 0} : layoutTransition}
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </motion.span>
@@ -368,9 +352,9 @@ export function HaloSelectTrailingIndicator({
 
 export function HaloSelectContent({
   className,
-  side = "bottom",
+  side = 'bottom',
   sideOffset = 6,
-  align = "start",
+  align = 'start',
   ...props
 }: ComponentProps<typeof UiSelectContent>) {
   return (
@@ -379,8 +363,8 @@ export function HaloSelectContent({
       align={align}
       alignItemWithTrigger={false}
       className={cn(
-        "max-h-72 w-(--anchor-width) min-w-(--anchor-width) rounded-lg border border-border bg-background shadow-sm",
-        "transition-opacity duration-150 ease-out data-starting-style:opacity-0 data-ending-style:opacity-0",
+        'max-h-72 w-(--anchor-width) min-w-(--anchor-width) rounded-lg border border-border bg-background shadow-sm',
+        'transition-opacity duration-150 ease-out data-starting-style:opacity-0 data-ending-style:opacity-0',
         className,
       )}
       side={side}
@@ -399,11 +383,11 @@ export function HaloSelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex min-h-9 w-full cursor-default select-none items-center gap-2 rounded-lg px-2.5 py-1.5",
-        "text-foreground text-sm antialiased outline-none",
-        "transition-colors duration-150 ease-out",
-        "data-disabled:pointer-events-none data-disabled:opacity-50",
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground",
+        'relative flex min-h-9 w-full cursor-default select-none items-center gap-2 rounded-lg px-2.5 py-1.5',
+        'text-foreground text-sm antialiased outline-none',
+        'transition-colors duration-150 ease-out',
+        'data-disabled:pointer-events-none data-disabled:opacity-50',
+        'data-highlighted:bg-accent data-highlighted:text-accent-foreground',
         className,
       )}
       data-slot="halo-select-item"

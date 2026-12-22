@@ -2,6 +2,10 @@
 
 Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 shadcn 安裝 [Cult UI](https://www.cult-ui.com/docs/components) 的 Halo Card（含按鈕）、Input、Select、Base Select、Switch 和 Progress，使用 Tailwind CSS v4 和 Motion。在「設定 → 外觀」可跟隨 Windows 深淺色及強調色，或選 Catppuccin Latte、Frappé、Macchiato、Mocha 及 14 種強調色。動畫尊重系統減少動態效果偏好。
 
+## 0.1.13 更新內容
+
+CSV 詞典匯入可保留跨行釋義。HTML 匯入會保留含有段落的清單項目編號。閱讀統計改為批次處理，減少整理歷史紀錄時的重複計算。
+
 ## 書源與離線閱讀
 
 Windows 需使用包含本機後端的安裝版，書籍檔案會匯入原本的書庫。DocBox 不內建書源。從「書庫 → 新增書源」貼上 HTTPS 規則網址、OPDS 目錄或 JSON，也可直接選檔。可在[獨立書源倉庫](https://github.com/yuzlyn/book-source)選擇規則，或貼上 `https://raw.githubusercontent.com/yuzlyn/book-source/main/all.json`。支援 CSS、簡單 JSON 路徑和 RE2 取代，含 JS 的規則會略過，不支援 XPath。
@@ -12,9 +16,9 @@ Windows 需使用包含本機後端的安裝版，書籍檔案會匯入原本的
 
 執行 `npm run build` 後，以 `node source-test.mjs` 在 Playwright Chromium 驗證 40 個模擬來源的優先順序、停用、更新、手動選取及離線閱讀。
 
-## Windows 0.1.12 x64 安裝版
+## Windows 0.1.13 x64 安裝版
 
-下載 [DocBox-Setup-0.1.12-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe)，執行後可在開始功能表搜尋 `DocBox` 或 `文書匣子`。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。安裝前請用 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt) 核對。
+下載 [DocBox-Setup-0.1.13-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe)，執行後可在開始功能表搜尋 `DocBox` 或 `文書匣子`。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。安裝前請用 `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt) 核對。
 
 在「設定 → 遊標」選擇細線、底線、實心方塊或空心方塊。可單獨開關閃爍，並將平滑移動設為即時、60、90 或 150 毫秒。開啟系統的減少動態效果選項後，遊標會即時移動並停止閃爍。
 
@@ -46,7 +50,7 @@ Windows 打包會從本機 Git 物件 `1b4912e9bda27579422474bd0c9f921cc5d7bfa2`
 
 安裝包包含 Electron、Kotlin 後端、Temurin 21 JRE 和 H2。程式會啟動專用的本機服務並在退出時關閉，不需使用者另裝 Java 或 MySQL。資料庫位於 `%LOCALAPPDATA%\DocBox\docbox.mv.db`，筆記預設在 `%USERPROFILE%\Documents\DocBox`。舊版示例空間及 MySQL 的資料不會自動遷移。已有 MySQL 設定時仍會沿用明確指定的 `DOCBOX_DB_URL` 或 `db.url`。
 
-建置需要 Node.js 24 及 JDK 21。在本目錄執行 `npm ci`、`npm run package:win`。首次需連網下載 Gradle、相依套件、經 SHA-256 驗證的 Windows JRE、Electron 和 NSIS。建議在 Windows 建置；Linux 交叉打包需要 Wine。Windows 打包後可用 `npm run test:win` 在隔離目錄驗證自動啟動、寫入、退出與重開。
+建置需要 Node.js 24 及 JDK 21。在本目錄執行 `npm ci`、`npm run package:win`。首次需連網下載 Gradle、相依套件、經 SHA-256 驗證的 Windows JRE、Electron 和 NSIS。建議在 Windows 建置；Linux 交叉打包需要 Wine。Windows 打包後可用 `npm run test:win -- <DocBox.exe 路徑> <Electron 顯示器 ID>` 在隔離目錄驗證自動啟動、寫入、退出與重開。顯示器 ID 取自 Electron 的 `screen.getAllDisplays()`，請依實際位置核對。
 
 ## 在 Windows 啟動開發版
 
@@ -86,8 +90,10 @@ npm start
 
 ## 自動化測試
 
+執行 `npm run lint` 檢查排版、TypeScript 與 CSS。`npm run format:fix` 可自動排版。`npm test` 會先執行檢查和建置，再跑瀏覽器測試。
+
 ```powershell
-npm run build
+npm ci
 npx playwright install chromium
 npm test
 npm run test:electron

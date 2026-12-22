@@ -1,10 +1,10 @@
 package com.yuzlyn.mdeditor.data.importer
 
-import org.w3c.dom.Element
-import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+import org.w3c.dom.Node
 
 /**
  * 把 .docx 转成 Markdown。
@@ -45,53 +45,59 @@ object DocxReader {
     private fun readDocumentXml(bytes: ByteArray): String? {
         if (!looksLikeDocx(bytes)) return null
         return runCatching {
-            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-                var found: String? = null
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    if (entry.name == "word/document.xml") {
-                        found = zip.readBytes().toString(Charsets.UTF_8)
-                        break
+                ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                    var found: String? = null
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (entry.name == "word/document.xml") {
+                            found = zip.readBytes().toString(Charsets.UTF_8)
+                            break
+                        }
                     }
+                    found
                 }
-                found
             }
-        }.getOrNull()
+            .getOrNull()
     }
 
-    private fun parseBody(xml: String): Element? = runCatching {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            // 不解析外部实体：文件来自用户选的任何地方，没必要让它去读本机路径。
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-        }
-        // XML 宣告前面不能有空白或 BOM；有些工具产生的文件会夹带，这里先削掉。
-        val cleaned = xml.trimStart('\uFEFF', ' ', '\t', '\n', '\r')
-        val document = factory.newDocumentBuilder()
-            .parse(ByteArrayInputStream(cleaned.toByteArray(Charsets.UTF_8)))
-        val bodies = document.getElementsByTagNameNS(W_NS, "body")
-        bodies.item(0) as? Element
-    }.getOrNull()
+    private fun parseBody(xml: String): Element? =
+        runCatching {
+                val factory =
+                    DocumentBuilderFactory.newInstance().apply {
+                        isNamespaceAware = true
+                        // 不解析外部实体：文件来自用户选的任何地方，没必要让它去读本机路径。
+                        runCatching {
+                            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                        }
+                    }
+                // XML 宣告前面不能有空白或 BOM；有些工具产生的文件会夹带，这里先削掉。
+                val cleaned = xml.trimStart('\uFEFF', ' ', '\t', '\n', '\r')
+                val document =
+                    factory
+                        .newDocumentBuilder()
+                        .parse(ByteArrayInputStream(cleaned.toByteArray(Charsets.UTF_8)))
+                val bodies = document.getElementsByTagNameNS(W_NS, "body")
+                bodies.item(0) as? Element
+            }
+            .getOrNull()
 
     private fun paragraphMarkdown(paragraph: Element): String {
         val properties = paragraph.firstChildElement("pPr")
-        val style = properties?.firstChildElement("pStyle")
-            ?.getAttributeNS(W_NS, "val")
-            .orEmpty()
-        val outline = properties?.firstChildElement("outlineLvl")
-            ?.getAttributeNS(W_NS, "val")
-            ?.toIntOrNull()
+        val style = properties?.firstChildElement("pStyle")?.getAttributeNS(W_NS, "val").orEmpty()
+        val outline =
+            properties?.firstChildElement("outlineLvl")?.getAttributeNS(W_NS, "val")?.toIntOrNull()
         val isListItem = properties?.firstChildElement("numPr") != null
 
         val text = runsText(paragraph)
         if (text.isBlank()) return ""
 
-        val level = when {
-            style.startsWith("Heading") -> style.removePrefix("Heading").toIntOrNull() ?: 1
-            style == "Title" -> 1
-            outline != null -> outline + 1
-            else -> 0
-        }
+        val level =
+            when {
+                style.startsWith("Heading") -> style.removePrefix("Heading").toIntOrNull() ?: 1
+                style == "Title" -> 1
+                outline != null -> outline + 1
+                else -> 0
+            }
         return when {
             level > 0 -> "#".repeat(level.coerceIn(1, 6)) + " " + text
             isListItem -> "- $text"
@@ -100,36 +106,39 @@ object DocxReader {
     }
 
     /** 逐个 run 取文字，粗体／斜体转成 Markdown 记号。 */
-    private fun runsText(paragraph: Element): String = buildString {
-        val runs = paragraph.getElementsByTagNameNS(W_NS, "r")
-        for (index in 0 until runs.length) {
-            val run = runs.item(index) as? Element ?: continue
-            val properties = run.firstChildElement("rPr")
-            val bold = properties?.flag("b") == true
-            val italic = properties?.flag("i") == true
+    private fun runsText(paragraph: Element): String =
+        buildString {
+                val runs = paragraph.getElementsByTagNameNS(W_NS, "r")
+                for (index in 0 until runs.length) {
+                    val run = runs.item(index) as? Element ?: continue
+                    val properties = run.firstChildElement("rPr")
+                    val bold = properties?.flag("b") == true
+                    val italic = properties?.flag("i") == true
 
-            val text = StringBuilder()
-            for (child in 0 until run.childNodes.length) {
-                val node = run.childNodes.item(child)
-                if (node.nodeType != Node.ELEMENT_NODE || node.namespaceURI != W_NS) continue
-                when (node.localName) {
-                    "t" -> text.append(node.textContent)
-                    "tab" -> text.append('\t')
-                    "br" -> text.append('\n')
+                    val text = StringBuilder()
+                    for (child in 0 until run.childNodes.length) {
+                        val node = run.childNodes.item(child)
+                        if (node.nodeType != Node.ELEMENT_NODE || node.namespaceURI != W_NS)
+                            continue
+                        when (node.localName) {
+                            "t" -> text.append(node.textContent)
+                            "tab" -> text.append('\t')
+                            "br" -> text.append('\n')
+                        }
+                    }
+                    if (text.isEmpty()) continue
+
+                    append(
+                        when {
+                            bold && italic -> "***$text***"
+                            bold -> "**$text**"
+                            italic -> "*$text*"
+                            else -> text
+                        }
+                    )
                 }
             }
-            if (text.isEmpty()) continue
-
-            append(
-                when {
-                    bold && italic -> "***$text***"
-                    bold -> "**$text**"
-                    italic -> "*$text*"
-                    else -> text
-                }
-            )
-        }
-    }.trim()
+            .trim()
 
     private fun tableMarkdown(table: Element): String {
         val rows = table.getElementsByTagNameNS(W_NS, "tr")
@@ -142,16 +151,18 @@ object DocxReader {
             for (cellIndex in 0 until cellNodes.length) {
                 val cell = cellNodes.item(cellIndex) as? Element ?: continue
                 val paragraphNodes = cell.getElementsByTagNameNS(W_NS, "p")
-                val text = buildString {
-                    for (p in 0 until paragraphNodes.length) {
-                        val paragraph = paragraphNodes.item(p) as? Element ?: continue
-                        val value = runsText(paragraph)
-                        if (value.isNotEmpty()) {
-                            if (isNotEmpty()) append(' ')
-                            append(value)
+                val text =
+                    buildString {
+                            for (p in 0 until paragraphNodes.length) {
+                                val paragraph = paragraphNodes.item(p) as? Element ?: continue
+                                val value = runsText(paragraph)
+                                if (value.isNotEmpty()) {
+                                    if (isNotEmpty()) append(' ')
+                                    append(value)
+                                }
+                            }
                         }
-                    }
-                }.replace("|", "\\|")
+                        .replace("|", "\\|")
                 values += text
             }
             if (values.isNotEmpty()) cells += values

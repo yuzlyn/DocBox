@@ -1,15 +1,12 @@
 package com.yuzlyn.mdeditor.data.book
 
+import java.util.Base64
+
 /**
  * 书内资源在阅读器 URL 空间里的位置。
  *
- * 为什么要把 key 编码：EPUB 的路径带中文、空格、`#`、`?`，AZW3 的 key 是
- * `embed:0001:image/jpeg` 这种带冒号的字符串。直接塞进 URL 会因为各家 WebView
- * 对百分号编码的处理不一致而 404，改用 base64url 之后字元集只剩 `[A-Za-z0-9_-]`，
- * 没有编码歧义。
- *
- * 这里自己写 base64 而不是用 `android.util.Base64`：解析层要能在纯 JVM 单元测试里跑，
- * 一碰 Android framework 就得开 Robolectric，不值得。
+ * 为什么要把 key 编码：EPUB 的路径带中文、空格、`#`、`?`，AZW3 的 key 是 `embed:0001:image/jpeg` 这种带冒号的字符串。直接塞进 URL 会因为各家
+ * WebView 对百分号编码的处理不一致而 404，改用 base64url 之后字元集只剩 `[A-Za-z0-9_-]`， 没有编码歧义。
  */
 object ReaderPaths {
 
@@ -28,8 +25,7 @@ object ReaderPaths {
     /**
      * 用户导入的字体。
      *
-     * 不放在 `raw/` 底下：那一条走的是“书里的资源”（ZIP 内部），字体在
-     * `filesDir/fonts`，来源不同，分开才不会有人以为要把它塞进 EPUB。
+     * 不放在 `raw/` 底下：那一条走的是“书里的资源”（ZIP 内部），字体在 `filesDir/fonts`，来源不同，分开才不会有人以为要把它塞进 EPUB。
      */
     fun fontFile(fileName: String): String = "${PREFIX}font/${encode(fileName)}"
 
@@ -41,8 +37,7 @@ object ReaderPaths {
     /**
      * 去掉 `/reader/` 前缀。
      *
-     * WebView 给的是完整路径（`/reader/raw/xxx`），单元测试与内部呼叫用相对路径
-     * （`raw/xxx`）；这里两种都收，两边才不会各说各话。
+     * WebView 给的是完整路径（`/reader/raw/xxx`），单元测试与内部呼叫用相对路径 （`raw/xxx`）；这里两种都收，两边才不会各说各话。
      */
     private fun relative(path: String): String {
         val trimmed = path.trimStart('/')
@@ -71,43 +66,10 @@ object ReaderPaths {
         return trimmed.removePrefix("chapter/").substringBefore('/').toIntOrNull()
     }
 
-    private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    private val encoder = Base64.getUrlEncoder().withoutPadding()
+    private val decoder = Base64.getUrlDecoder()
 
-    fun base64UrlEncode(bytes: ByteArray): String {
-        val out = StringBuilder((bytes.size + 2) / 3 * 4)
-        var index = 0
-        while (index < bytes.size) {
-            val b0 = bytes[index].toInt() and 0xFF
-            val b1 = if (index + 1 < bytes.size) bytes[index + 1].toInt() and 0xFF else -1
-            val b2 = if (index + 2 < bytes.size) bytes[index + 2].toInt() and 0xFF else -1
-            out.append(ALPHABET[b0 shr 2])
-            out.append(ALPHABET[((b0 and 0x03) shl 4) or (if (b1 >= 0) b1 shr 4 else 0)])
-            if (b1 >= 0) {
-                out.append(ALPHABET[((b1 and 0x0F) shl 2) or (if (b2 >= 0) b2 shr 6 else 0)])
-            }
-            if (b2 >= 0) {
-                out.append(ALPHABET[b2 and 0x3F])
-            }
-            index += 3
-        }
-        return out.toString()
-    }
+    fun base64UrlEncode(bytes: ByteArray): String = encoder.encodeToString(bytes)
 
-    fun base64UrlDecode(text: String): ByteArray {
-        val cleaned = text.trimEnd('=')
-        val out = java.io.ByteArrayOutputStream(cleaned.length * 3 / 4)
-        var buffer = 0
-        var bits = 0
-        for (char in cleaned) {
-            val value = ALPHABET.indexOf(char)
-            if (value < 0) continue
-            buffer = (buffer shl 6) or value
-            bits += 6
-            if (bits >= 8) {
-                bits -= 8
-                out.write((buffer shr bits) and 0xFF)
-            }
-        }
-        return out.toByteArray()
-    }
+    fun base64UrlDecode(text: String): ByteArray = decoder.decode(text)
 }

@@ -11,15 +11,15 @@ export function measurePosition(
   fraction: number,
   anchor?: string | null,
 ) {
-  const paged = mode === "paged";
-  const horizontal = mode !== "scroll-v";
+  const paged = mode === 'paged';
+  const horizontal = mode !== 'scroll-v';
   const extent = horizontal ? view.scrollWidth : view.scrollHeight;
   const size = Math.max(1, horizontal ? view.clientWidth : view.clientHeight);
   const distance = Math.max(0, extent - size);
   const total = Math.max(1, Math.ceil((extent - 1) / size));
-  const layout = `docbox:${mode}:${vertical ? "rtl" : "ltr"}:`;
+  const layout = `docbox:${mode}:${vertical ? 'rtl' : 'ltr'}:`;
   const saved = anchor?.startsWith(layout)
-    ? anchor.slice(layout.length).split(":").map(Number)
+    ? anchor.slice(layout.length).split(':').map(Number)
     : [];
   const [page, pages, offset, range] = saved;
   let amount = Math.max(0, Math.min(1, fraction));
@@ -61,7 +61,7 @@ export function pendingPosition(key: string): Position | undefined {
       Number.isInteger(saved.chapter) &&
       saved.chapter >= 0 &&
       Number.isFinite(saved.fraction) &&
-      (saved.anchor == null || typeof saved.anchor === "string")
+      (saved.anchor == null || typeof saved.anchor === 'string')
     )
       return saved;
   } catch {

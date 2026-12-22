@@ -1,8 +1,8 @@
-import { useMemo, type ComponentProps, type ReactNode } from "react";
-import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
-import { motion } from "motion/react";
+import {useMemo, type ComponentProps, type ReactNode} from 'react';
+import {Progress as ProgressPrimitive} from '@base-ui/react/progress';
+import {motion} from 'motion/react';
 
-import { cn, layoutTransition, useReducedMotion } from "@/src/cult/utils";
+import {cn, layoutTransition, useReducedMotion} from '@/src/cult/utils';
 
 function IndeterminateBar({
   className,
@@ -14,24 +14,24 @@ function IndeterminateBar({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]",
+        'pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]',
         className,
       )}
     >
       <motion.div
         animate={
           reduceMotion
-            ? { x: "0%" }
+            ? {x: '0%'}
             : {
-                x: ["-45%", "145%"],
+                x: ['-45%', '145%'],
               }
         }
         aria-hidden
         className="absolute inset-y-0 left-0 h-full w-2/5 bg-ring"
-        style={{ willChange: reduceMotion ? undefined : "transform" }}
+        style={{willChange: reduceMotion ? undefined : 'transform'}}
         transition={{
           duration: reduceMotion ? 0.01 : 1.15,
-          ease: "easeInOut",
+          ease: 'easeInOut',
           repeat: reduceMotion ? 0 : Number.POSITIVE_INFINITY,
         }}
       />
@@ -41,7 +41,7 @@ function IndeterminateBar({
 
 export interface HaloProgressProps extends Omit<
   ProgressPrimitive.Root.Props,
-  "children"
+  'children'
 > {
   /** Optional label wired to Base UI progress label + `aria-labelledby`. */
   label?: ReactNode;
@@ -78,7 +78,7 @@ export function HaloProgress({
 
   return (
     <ProgressPrimitive.Root
-      className={cn("flex w-full min-w-[8rem] flex-wrap gap-2", className)}
+      className={cn('flex w-full min-w-[8rem] flex-wrap gap-2', className)}
       max={max}
       min={min}
       value={value}
@@ -102,7 +102,7 @@ export function HaloProgress({
       <div className="relative w-full">
         <ProgressPrimitive.Track
           className={cn(
-            "relative h-2 w-full overflow-hidden bg-border",
+            'relative h-2 w-full overflow-hidden bg-border',
             trackClassName,
           )}
         >
@@ -110,16 +110,16 @@ export function HaloProgress({
             <IndeterminateBar reduceMotion={reduceMotion} />
           ) : (
             <motion.div
-              animate={{ scaleX: pct }}
+              animate={{scaleX: pct}}
               aria-hidden
               className={cn(
-                "absolute inset-y-0 left-0 h-full w-full origin-left rounded-[inherit]",
-                "bg-ring",
+                'absolute inset-y-0 left-0 h-full w-full origin-left rounded-[inherit]',
+                'bg-ring',
                 indicatorClassName,
               )}
               initial={false}
-              style={{ willChange: reduceMotion ? undefined : "transform" }}
-              transition={reduceMotion ? { duration: 0 } : layoutTransition}
+              style={{willChange: reduceMotion ? undefined : 'transform'}}
+              transition={reduceMotion ? {duration: 0} : layoutTransition}
             />
           )}
         </ProgressPrimitive.Track>

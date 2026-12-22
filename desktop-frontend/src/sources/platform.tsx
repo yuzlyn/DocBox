@@ -1,16 +1,16 @@
-import type { ReactNode } from "react";
-import { RowText } from "../Management";
-import { Button, Modal } from "../ui";
-import { HaloSwitch } from "@/components/ui/halo-switch";
+import type {ReactNode} from 'react';
+import {RowText} from '../Management';
+import {Button, Modal} from '../ui';
+import {HaloSwitch} from '@/components/ui/halo-switch';
 import {
   ChevronRight16Regular,
   BookOpen20Regular,
   Globe20Regular,
   ArrowDownload20Regular,
   Search20Regular,
-} from "@fluentui/react-icons";
-import { useStrings } from "../i18n";
-import { labels } from "./labels";
+} from '@fluentui/react-icons';
+import {useStrings} from '../i18n';
+import {labels} from './labels';
 export function useText() {
   return labels(useStrings().locale);
 }
@@ -29,7 +29,7 @@ export function Action({
 }) {
   return (
     <Button
-      className={danger ? "danger" : primary ? "primary" : ""}
+      className={danger ? 'danger' : primary ? 'primary' : ''}
       disabled={disabled}
       onClick={onClick}
     >
@@ -52,21 +52,21 @@ export function Group({
   kind,
 }: {
   items: Item[];
-  kind?: "sources" | "books" | "files" | "choose";
+  kind?: 'sources' | 'books' | 'files' | 'choose';
 }) {
   const Glyph =
-    kind === "sources"
+    kind === 'sources'
       ? Globe20Regular
-      : kind === "books"
+      : kind === 'books'
         ? BookOpen20Regular
         : null;
   return (
     <div className="src-group managementRows">
       {items.map(
-        ({ id, title, subtitle, note, checked, disabled, onClick }, i) => {
+        ({id, title, subtitle, note, checked, disabled, onClick}, i) => {
           const content = <RowText title={title} value={subtitle} />;
           const key = id ?? i;
-          if (checked !== undefined && kind !== "choose")
+          if (checked !== undefined && kind !== 'choose')
             return (
               <div key={key} className="src-row src-toggle">
                 <button
@@ -91,21 +91,21 @@ export function Group({
               key={key}
               className="flat src-row"
               data-source={id}
-              role={kind === "choose" ? "checkbox" : undefined}
+              role={kind === 'choose' ? 'checkbox' : undefined}
               aria-checked={checked}
               disabled={disabled}
               onClick={onClick}
             >
-              {kind === "choose" && (
+              {kind === 'choose' && (
                 <span className="src-check" aria-hidden>
-                  {checked ? "✓" : ""}
+                  {checked ? '✓' : ''}
                 </span>
               )}
               {Glyph && <Glyph className="src-symbol" aria-hidden />}
               {content}
               {note && <small className="src-note">{note}</small>}
-              {kind !== "choose" &&
-                (kind === "files" ? (
+              {kind !== 'choose' &&
+                (kind === 'files' ? (
                   <ArrowDownload20Regular aria-hidden />
                 ) : (
                   <ChevronRight16Regular className="rowChevron" aria-hidden />
@@ -133,7 +133,7 @@ export function Filter({
         aria-label={t.filter}
         placeholder={t.filter}
         value={value}
-        onChange={(event) => change(event.target.value)}
+        onChange={event => change(event.target.value)}
       />
     </div>
   );
@@ -158,7 +158,7 @@ export async function addFile(
   ext: string,
   bytes: Uint8Array<ArrayBuffer>,
 ) {
-  if (!window.desktop?.importSource) throw Error("SERVICE");
+  if (!window.desktop?.importSource) throw Error('SERVICE');
   await window.desktop.importSource(title, ext, bytes);
-  window.dispatchEvent(new Event("docbox:books-changed"));
+  window.dispatchEvent(new Event('docbox:books-changed'));
 }

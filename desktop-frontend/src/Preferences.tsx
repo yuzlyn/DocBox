@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type {ReactNode} from 'react';
 import {
   Color20Regular,
   DarkTheme20Regular,
@@ -18,18 +18,18 @@ import {
   Add20Regular,
   TextNumberListLtr20Regular,
   PaintBrush20Regular,
-} from "@fluentui/react-icons";
-import { HaloSwitch } from "@/components/ui/halo-switch";
-import { homepage, version } from "../package.json";
-import { api, fileUrl, post, query, type Health, type Settings } from "./api";
-import { languages, preference, useStrings } from "./i18n";
-import { themeFor, themes } from "./theme";
-import { Button, Setting, type Feedback } from "./ui";
-import { ReadingOptions, WritingOptions } from "./Layout";
-import { Support } from "./Support";
-import { Dictionary, useData } from "./Pages";
-import { Manager } from "./sources/Manager";
-import { useText } from "./sources/platform";
+} from '@fluentui/react-icons';
+import {HaloSwitch} from '@/components/ui/halo-switch';
+import {homepage, version} from '../package.json';
+import {api, fileUrl, post, query, type Health, type Settings} from './api';
+import {languages, preference, useStrings} from './i18n';
+import {themeFor, themes} from './theme';
+import {Button, Setting, type Feedback} from './ui';
+import {ReadingOptions, WritingOptions} from './Layout';
+import {Support} from './Support';
+import {Dictionary, useData} from './Pages';
+import {Manager} from './sources/Manager';
+import {useText} from './sources/platform';
 import {
   ManagementPage,
   Group,
@@ -38,7 +38,7 @@ import {
   AssetRow,
   useSubpage,
   useFileImport,
-} from "./Management";
+} from './Management';
 
 type Props = Feedback & {
   settings: Settings;
@@ -47,22 +47,16 @@ type Props = Feedback & {
 };
 const basename = (path: string) => path.split(/[\\/]/).pop() || path;
 function imagePath(file: string) {
-  return file.startsWith("file:")
+  return file.startsWith('file:')
     ? decodeURIComponent(new URL(file).pathname)
-        .replace(/^\/([A-Z]:)/i, "$1")
-        .replace(/^([A-Z]:.*)/i, (v) => v.replaceAll("/", "\\"))
+        .replace(/^\/([A-Z]:)/i, '$1')
+        .replace(/^([A-Z]:.*)/i, v => v.replaceAll('/', '\\'))
     : file;
 }
-export function Preferences({
-  settings: s,
-  update,
-  health,
-  run,
-  notify,
-}: Props) {
+export function Preferences({settings: s, update, health, run, notify}: Props) {
   const ui = useStrings();
   const sourceText = useText();
-  const { theme, accents, accent } = themeFor(s);
+  const {theme, accents, accent} = themeFor(s);
   const titles = {
     palette: ui.palette,
     theme: ui.theme,
@@ -82,7 +76,7 @@ export function Preferences({
     about: ui.about,
   };
   type Route = keyof typeof titles;
-  const { route, open, back } = useSubpage<Route>();
+  const {route, open, back} = useSubpage<Route>();
   function toggle(key: keyof Settings, name: string, icon?: ReactNode) {
     return (
       <div className="toggleRow">
@@ -94,7 +88,7 @@ export function Preferences({
           id={`toggle-${key}`}
           aria-label={name}
           checked={!!s[key]}
-          onCheckedChange={(checked) => update({ [key]: checked })}
+          onCheckedChange={checked => update({[key]: checked})}
         />
       </div>
     );
@@ -113,7 +107,7 @@ export function Preferences({
   const palettes = {
     WINDOWS: `Windows · ${ui.system}`,
     ...Object.fromEntries(
-      themes.map(({ id, flavor }) => [id, `Catppuccin ${flavor.name}`]),
+      themes.map(({id, flavor}) => [id, `Catppuccin ${flavor.name}`]),
     ),
   } as Record<string, string>;
   const modes: Record<string, string> = {
@@ -126,72 +120,72 @@ export function Preferences({
     library: ui.library,
     stats: ui.stats,
   };
-  const locales = { system: ui.system, ...languages };
+  const locales = {system: ui.system, ...languages};
   if (!route)
     return (
       <ManagementPage className="prefs" mode="settings" title={ui.settings}>
         <Group title={ui.appearance}>
           {link(
-            "palette",
+            'palette',
             <Color20Regular />,
-            palettes[theme?.id ?? "WINDOWS"],
+            palettes[theme?.id ?? 'WINDOWS'],
           )}
           {theme
             ? link(
-                "accent",
+                'accent',
                 <PaintBrush20Regular />,
                 <>
                   <span className="swatch" aria-hidden />
                   {accent.name}
                 </>,
               )
-            : link("theme", <DarkTheme20Regular />, modes[s.darkMode])}
-          {health && link("fonts", <TextFont20Regular />)}
+            : link('theme', <DarkTheme20Regular />, modes[s.darkMode])}
+          {health && link('fonts', <TextFont20Regular />)}
           {health &&
             link(
-              "backgrounds",
+              'backgrounds',
               <Image20Regular />,
-              s.noteBackground && s.noteBackground !== "none"
+              s.noteBackground && s.noteBackground !== 'none'
                 ? basename(s.noteBackground)
                 : ui.noBackground,
             )}
         </Group>
         <Group title={ui.editing}>
           {link(
-            "writing",
+            'writing',
             <TextAlignLeft20Regular />,
             s.verticalLayout ? ui.vertical : ui.horizontal,
           )}
           {toggle(
-            "showLineNumbers",
+            'showLineNumbers',
             ui.numbers,
             <TextNumberListLtr20Regular />,
           )}
-          {link("caret", <Cursor20Regular />)}
-          {health && link("export", <Share20Regular />)}
+          {link('caret', <Cursor20Regular />)}
+          {health && link('export', <Share20Regular />)}
         </Group>
         <Group title={ui.reading}>
-          {link("reader", <BookOpen20Regular />, `${s.readerTextScale}%`)}
-          {link("sources", <Globe20Regular />)}
-          {health && link("packs", <BookLetter20Regular />)}
+          {link('reader', <BookOpen20Regular />, `${s.readerTextScale}%`)}
+          {link('sources', <Globe20Regular />)}
+          {health && link('packs', <BookLetter20Regular />)}
         </Group>
         <Group title={ui.general}>
           {link(
-            "language",
+            'language',
             <LocalLanguage20Regular />,
             locales[preference(s.language)],
           )}
           {health &&
-            link("home", <Home20Regular />, homes[s.homeTarget.toLowerCase()])}
-          {health && link("stats", <DataTrending20Regular />)}
-          {link("support", <Heart20Regular />)}
-          {link("about", <Info20Regular />, version)}
+            link('home', <Home20Regular />, homes[s.homeTarget.toLowerCase()])}
+          {health && link('stats', <DataTrending20Regular />)}
+          {link('support', <Heart20Regular />)}
+          {link('about', <Info20Regular />, version)}
         </Group>
       </ManagementPage>
     );
-  if (route === "support") return <Support close={back} />;
-  if (route === "sources") return <Manager close={back} />;
-  if (route === "packs")
+  if (route === 'support') return <Support close={back} />;
+  if (route === 'sources') return <Manager close={back} />;
+  if (route === 'packs')
     return <Dictionary manageOnly close={back} run={run} notify={notify} />;
   const title = titles[route];
   function page(children: ReactNode, actions?: ReactNode) {
@@ -208,73 +202,72 @@ export function Preferences({
     );
   }
   switch (route) {
-    case "palette":
+    case 'palette':
       return page(
         <Selections
           hideTitle
           name={title}
-          value={theme?.id ?? "WINDOWS"}
+          value={theme?.id ?? 'WINDOWS'}
           items={palettes}
-          change={(themeMode) => update({ themeMode })}
-          preview={(id) => {
-            const colors = themes.find((t) => t.id === id)?.flavor.colors;
+          change={themeMode => update({themeMode})}
+          preview={id => {
+            const colors = themes.find(t => t.id === id)?.flavor.colors;
             return (
               <span className="themePreview" aria-hidden>
                 {[
-                  colors?.crust.hex ?? "var(--mica)",
-                  colors?.surface1.hex ?? "var(--muted)",
-                  colors?.blue.hex ?? "var(--accent)",
+                  colors?.crust.hex ?? 'var(--mica)',
+                  colors?.surface1.hex ?? 'var(--muted)',
+                  colors?.blue.hex ?? 'var(--accent)',
                 ].map((color, i) => (
-                  <i key={i} style={{ background: color }} />
+                  <i key={i} style={{background: color}} />
                 ))}
               </span>
             );
           }}
         />,
       );
-    case "theme":
+    case 'theme':
       return page(
         <Selections
           hideTitle
           name={title}
           value={s.darkMode}
           items={modes}
-          change={(darkMode) => update({ darkMode })}
+          change={darkMode => update({darkMode})}
         />,
       );
-    case "accent":
+    case 'accent':
       return page(
         <Selections
           hideTitle
           name={title}
           value={accent.name.toUpperCase()}
           items={Object.fromEntries(
-            accents.map(({ name }) => [name.toUpperCase(), name]),
+            accents.map(({name}) => [name.toUpperCase(), name]),
           )}
-          change={(seedColor) => update({ seedColor })}
-          preview={(id) => (
+          change={seedColor => update({seedColor})}
+          preview={id => (
             <span
               className="swatch"
               aria-hidden
               style={{
-                background: accents.find((c) => c.name.toUpperCase() === id)
-                  ?.hex,
+                background: accents.find(c => c.name.toUpperCase() === id)?.hex,
               }}
             />
           )}
         />,
       );
-    case "home":
+    case 'home':
       return page(
         <Selections
           hideTitle
           name={title}
           value={s.homeTarget.toLowerCase()}
           items={homes}
-          change={(homeTarget) => update({ homeTarget })}
+          change={homeTarget => update({homeTarget})}
         />,
       );
-    case "language":
+    case 'language':
       return page(
         <Selections
           hideTitle
@@ -282,14 +275,14 @@ export function Preferences({
           name={title}
           value={preference(s.language)}
           items={locales}
-          change={(language) => update({ language })}
+          change={language => update({language})}
         />,
       );
-    case "writing":
+    case 'writing':
       return page(<WritingOptions settings={s} update={update} />);
-    case "reader":
+    case 'reader':
       return page(<ReadingOptions page settings={s} update={update} />);
-    case "caret":
+    case 'caret':
       return page(
         <>
           <Selections
@@ -298,11 +291,11 @@ export function Preferences({
             value={s.caretDuration}
             items={{
               0: ui.caretInstant,
-              60: "60 ms",
-              90: "90 ms",
-              150: "150 ms",
+              60: '60 ms',
+              90: '90 ms',
+              150: '150 ms',
             }}
-            change={(value) => update({ caretDuration: Number(value) })}
+            change={value => update({caretDuration: Number(value)})}
           />
           <Selections
             name={ui.caretShape}
@@ -313,55 +306,55 @@ export function Preferences({
               FILLED: ui.caretFilled,
               OUTLINE: ui.caretOutline,
             }}
-            preview={(shape) => (
+            preview={shape => (
               <i aria-hidden className="caretSample" data-shape={shape} />
             )}
-            change={(shape) =>
-              update({ caretShape: shape as Settings["caretShape"] })
+            change={shape =>
+              update({caretShape: shape as Settings['caretShape']})
             }
           />
-          <Group>{toggle("caretBlink", ui.caretBlink)}</Group>
+          <Group>{toggle('caretBlink', ui.caretBlink)}</Group>
         </>,
       );
-    case "stats":
+    case 'stats':
       return page(
         <>
           <Group>
-            {toggle("statsEnabled", ui.track)}
-            {toggle("statsTrackReading", ui.trackReading)}
-            {toggle("statsTrackDocuments", ui.trackNotes)}
+            {toggle('statsEnabled', ui.track)}
+            {toggle('statsTrackReading', ui.trackReading)}
+            {toggle('statsTrackDocuments', ui.trackNotes)}
           </Group>
           <Group>
-            {toggle("statsShowHeatmap", ui.showHeat)}
-            {toggle("statsShowRanking", ui.showRanking)}
+            {toggle('statsShowHeatmap', ui.showHeat)}
+            {toggle('statsShowRanking', ui.showRanking)}
           </Group>
         </>,
       );
-    case "export":
+    case 'export':
       return page(
         <>
-          <Group>{toggle("cardEnabled", ui.card)}</Group>
+          <Group>{toggle('cardEnabled', ui.card)}</Group>
           {s.cardEnabled && (
             <>
               <Selections
                 compact
                 name={ui.position}
                 value={s.cardPosition}
-                items={{ before: ui.before, after: ui.after }}
-                change={(cardPosition) => update({ cardPosition })}
+                items={{before: ui.before, after: ui.after}}
+                change={cardPosition => update({cardPosition})}
               />
               <Group>
-                {toggle("cardShowAvatar", ui.showAvatar)}
-                {toggle("cardShowNickname", ui.showNickname)}
-                {toggle("cardShowEmail", ui.showEmail)}
-                {toggle("cardShowGithub", ui.showGithub)}
+                {toggle('cardShowAvatar', ui.showAvatar)}
+                {toggle('cardShowNickname', ui.showNickname)}
+                {toggle('cardShowEmail', ui.showEmail)}
+                {toggle('cardShowGithub', ui.showGithub)}
               </Group>
             </>
           )}
         </>,
       );
-    case "fonts":
-    case "backgrounds":
+    case 'fonts':
+    case 'backgrounds':
       return (
         <AssetsPage
           kind={route}
@@ -372,13 +365,13 @@ export function Preferences({
           close={back}
         />
       );
-    case "about":
+    case 'about':
       return page(
         <Group>
           <Setting name={ui.appName}>Windows · {version}</Setting>
           <Setting name={ui.projectLink}>
             <a href={homepage} target="_blank" rel="noopener noreferrer">
-              {homepage.replace("https://", "")}
+              {homepage.replace('https://', '')}
             </a>
           </Setting>
         </Group>,
@@ -393,25 +386,25 @@ function AssetsPage({
   run,
   notify,
   close,
-}: Omit<Props, "health"> & {
-  kind: "fonts" | "backgrounds";
+}: Omit<Props, 'health'> & {
+  kind: 'fonts' | 'backgrounds';
   close: () => void;
 }) {
   const ui = useStrings();
   const importer = useFileImport(run);
-  const background = kind === "backgrounds";
+  const background = kind === 'backgrounds';
   const [assets, reload] = useData<{
-    fonts?: { fileName: string; displayName: string }[];
+    fonts?: {fileName: string; displayName: string}[];
     files?: string[];
   }>(kind, notify);
   const fontChoices: Record<string, string> = {
     system: ui.systemFont,
     ...Object.fromEntries(
-      (assets?.fonts ?? []).map((f) => [f.fileName, f.displayName]),
+      (assets?.fonts ?? []).map(f => [f.fileName, f.displayName]),
     ),
   };
-  const { route, open, back } = useSubpage<"noteFont" | "readerFont">();
-  const names = { noteFont: ui.noteFont, readerFont: ui.bookFont };
+  const {route, open, back} = useSubpage<'noteFont' | 'readerFont'>();
+  const names = {noteFont: ui.noteFont, readerFont: ui.bookFont};
   if (route)
     return (
       <ManagementPage
@@ -425,15 +418,15 @@ function AssetsPage({
           name={names[route]}
           value={s[route]}
           items={fontChoices}
-          change={(next) => update({ [route]: next })}
+          change={next => update({[route]: next})}
         />
       </ManagementPage>
     );
   function importFile() {
     importer.start({
-      extensions: background ? "png jpg jpeg webp" : "ttf otf",
+      extensions: background ? 'png jpg jpeg webp' : 'ttf otf',
       save: async ([path]) => {
-        await post(kind + "/import", { path });
+        await post(kind + '/import', {path});
         reload();
       },
     });
@@ -443,8 +436,8 @@ function AssetsPage({
       if ([s.readerFont, s.noteFont, s.noteBackground].includes(path))
         throw Error(ui.inUse);
       await api(
-        kind + "/item" + query(background ? { path } : { file: path }),
-        "DELETE",
+        kind + '/item' + query(background ? {path} : {file: path}),
+        'DELETE',
       );
       reload();
     });
@@ -465,8 +458,8 @@ function AssetsPage({
       {importer.form}
       {background ? (
         <Group>
-          {["none", ...(assets?.files ?? []).map(imagePath)].map((path) => {
-            const none = path === "none";
+          {['none', ...(assets?.files ?? []).map(imagePath)].map(path => {
+            const none = path === 'none';
             return (
               <AssetRow
                 key={path}
@@ -478,8 +471,8 @@ function AssetsPage({
                     <img loading="lazy" alt="" src={fileUrl(path)} />
                   )
                 }
-                checked={(s.noteBackground || "none") === path}
-                select={() => update({ noteBackground: path })}
+                checked={(s.noteBackground || 'none') === path}
+                select={() => update({noteBackground: path})}
                 remove={none ? undefined : () => remove(path)}
               />
             );
@@ -488,12 +481,12 @@ function AssetsPage({
       ) : (
         <>
           <Group>
-            {(["noteFont", "readerFont"] as const).map((id) => (
+            {(['noteFont', 'readerFont'] as const).map(id => (
               <PageLink
                 key={id}
                 id={id}
                 icon={
-                  id === "noteFont" ? (
+                  id === 'noteFont' ? (
                     <TextFont20Regular />
                   ) : (
                     <BookOpen20Regular />
@@ -507,7 +500,7 @@ function AssetsPage({
           </Group>
           {!!assets?.fonts?.length && (
             <Group title={ui.importedAssets}>
-              {assets.fonts.map((f) => (
+              {assets.fonts.map(f => (
                 <AssetRow
                   key={f.fileName}
                   title={f.displayName}

@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from "react";
-import { useText, Action, Group, Panel, addFile, Filter } from "./platform";
+import {useEffect, useState, useRef} from 'react';
+import {useText, Action, Group, Panel, addFile, Filter} from './platform';
 import {
   bookKey,
   content,
@@ -7,12 +7,12 @@ import {
   removeBook,
   sources,
   searchLimit,
-} from "./store";
-import { details, download, search, type Hit, type Listing } from "./engine";
-import { fold } from "./parser";
-import { status } from "./Manager";
-import { explain } from "./labels";
-import type { Source } from "./transport";
+} from './store';
+import {details, download, search, type Hit, type Listing} from './engine';
+import {fold} from './parser';
+import {status} from './Manager';
+import {explain} from './labels';
+import type {Source} from './transport';
 import {
   ArrowDownload20Regular,
   BookOpen20Regular,
@@ -20,9 +20,9 @@ import {
   ChevronRight20Regular,
   Globe20Regular,
   CheckmarkCircle20Regular,
-} from "@fluentui/react-icons";
-import { Icon, Button } from "../ui";
-import { useStrings } from "../i18n";
+} from '@fluentui/react-icons';
+import {Icon, Button} from '../ui';
+import {useStrings} from '../i18n';
 export function Online({
   query,
   manage,
@@ -41,7 +41,7 @@ export function Online({
   const t = useText();
   const [list, setList] = useState<Source[]>([]),
     [ready, setReady] = useState(false),
-    [filter, setFilter] = useState(""),
+    [filter, setFilter] = useState(''),
     [selected, pick] = useState<string[]>(),
     [choosing, choose] = useState(false),
     [hits, results] = useState<Hit[]>([]),
@@ -50,8 +50,8 @@ export function Online({
     [number, setNumber] = useState(0),
     [opened, open] = useState<Hit[]>();
   const generation = useRef(0);
-  const enabled = list.filter((s) => s.enabled);
-  const ids = selected ?? enabled.slice(0, searchLimit).map((s) => s.id);
+  const enabled = list.filter(s => s.enabled);
+  const ids = selected ?? enabled.slice(0, searchLimit).map(s => s.id);
   useEffect(() => {
     sources()
       .then(setList)
@@ -71,7 +71,7 @@ export function Online({
   async function run(n = 1) {
     if (!query.trim() || loading) return;
     const queue = enabled.filter(
-      (s) =>
+      s =>
         ids.includes(s.id) &&
         (n === 1 || /\{\{(page|startIndex)\}\}/.test(s.searchUrl)),
     );
@@ -91,22 +91,20 @@ export function Online({
         try {
           const found = await search(s, query, n);
           if (generation.current === current)
-            results((old) => [
+            results(old => [
               ...old,
               ...found.filter(
-                (h) =>
-                  !old.some(
-                    (o) => o.sourceId === h.sourceId && o.url === h.url,
-                  ),
+                h =>
+                  !old.some(o => o.sourceId === h.sourceId && o.url === h.url),
               ),
             ]);
         } catch (e) {
           if (generation.current === current)
-            report((old) => [...old, `${s.name} · ${explain(e, t)}`]);
+            report(old => [...old, `${s.name} · ${explain(e, t)}`]);
         }
       }
     };
-    await Promise.all(Array.from({ length: 4 }, worker));
+    await Promise.all(Array.from({length: 4}, worker));
     if (generation.current === current) {
       busy(false);
       setNumber(n);
@@ -127,19 +125,19 @@ export function Online({
   const grouped = new Map<string, Hit[]>();
   const shown = new Set(
     savedBooks
-      .filter((b) =>
+      .filter(b =>
         fold(`${b.hit.title} ${b.hit.author}`).includes(fold(query.trim())),
       )
       .map(bookKey),
   );
   for (const h of hits) {
     if (shown.has(JSON.stringify([h.sourceId, h.url]))) continue;
-    const key = fold(h.title + "\n" + h.author);
+    const key = fold(h.title + '\n' + h.author);
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key)!.push(h);
   }
-  const source = (id: string) => list.find((s) => s.id === id);
-  const filtered = enabled.filter((s) =>
+  const source = (id: string) => list.find(s => s.id === id);
+  const filtered = enabled.filter(s =>
     fold(`${s.name} ${s.base}`).includes(fold(filter.trim())),
   );
   return (
@@ -159,7 +157,7 @@ export function Online({
             <Action
               disabled={!ready}
               onClick={() => {
-                setFilter("");
+                setFilter('');
                 choose(true);
               }}
             >
@@ -176,15 +174,15 @@ export function Online({
           </h3>
           <Group
             kind="books"
-            items={[...grouped.values()].map((group) => ({
+            items={[...grouped.values()].map(group => ({
               id: group[0].sourceId + group[0].url,
               title: group[0].title,
               subtitle: [
                 group[0].author,
-                ...new Set(group.map((h) => source(h.sourceId)?.name)),
+                ...new Set(group.map(h => source(h.sourceId)?.name)),
               ]
                 .filter(Boolean)
-                .join(" · "),
+                .join(' · '),
               onClick: () => open(group),
             }))}
           />
@@ -199,7 +197,7 @@ export function Online({
       {!loading &&
         hits.length > 0 &&
         enabled.some(
-          (s) =>
+          s =>
             ids.includes(s.id) && /\{\{(page|startIndex)\}\}/.test(s.searchUrl),
         ) && <Action onClick={() => run(number + 1)}>{t.more}</Action>}
       {errors.length > 0 && (
@@ -224,7 +222,7 @@ export function Online({
                     pick(
                       ids.length
                         ? []
-                        : enabled.slice(0, searchLimit).map((s) => s.id),
+                        : enabled.slice(0, searchLimit).map(s => s.id),
                     )
                   }
                 >
@@ -246,7 +244,7 @@ export function Online({
             ) : (
               <Group
                 kind="choose"
-                items={filtered.map((s) => ({
+                items={filtered.map(s => ({
                   id: s.id,
                   title: s.name,
                   subtitle: new URL(s.base).hostname,
@@ -256,7 +254,7 @@ export function Online({
                   onClick: () =>
                     pick(
                       ids.includes(s.id)
-                        ? ids.filter((id) => id !== s.id)
+                        ? ids.filter(id => id !== s.id)
                         : ids.length < searchLimit
                           ? [...ids, s.id]
                           : ids,
@@ -296,10 +294,10 @@ export function BookPanel({
   const t = useText();
   const [hit, select] = useState(hits[0]);
   const saved = savedBooks.find(
-    (b) => b.hit.url === hit.url && b.hit.sourceId === hit.sourceId,
+    b => b.hit.url === hit.url && b.hit.sourceId === hit.sourceId,
   );
   const [book, setBook] = useState(saved),
-    [msg, message] = useState(""),
+    [msg, message] = useState(''),
     [busy, setBusy] = useState(false),
     [added, mark] = useState(!!saved),
     [confirm, ask] = useState(false),
@@ -308,10 +306,10 @@ export function BookPanel({
       text: string;
       pictures: Blob[];
     }>();
-  const source = sources.find((s) => s.id === hit.sourceId);
+  const source = sources.find(s => s.id === hit.sourceId);
   const op = useRef<AbortController | null>(null);
   const id = book && bookKey(book);
-  const position = "reading:" + id;
+  const position = 'reading:' + id;
   const progress = localStorage.getItem(position);
   const start = Math.min(
     Number(progress) || 0,
@@ -322,7 +320,7 @@ export function BookPanel({
     const controller = new AbortController();
     op.current = controller;
     setBusy(true);
-    message("");
+    message('');
     try {
       await fn(controller.signal);
     } catch (e) {
@@ -332,8 +330,8 @@ export function BookPanel({
     }
   }
   function update() {
-    void run(async (signal) => {
-      if (!source) throw Error("DISABLED");
+    void run(async signal => {
+      if (!source) throw Error('DISABLED');
       const b = await details(source, hit);
       signal.throwIfAborted();
       if (added) await saveBook(b);
@@ -348,7 +346,7 @@ export function BookPanel({
       setBook(saved);
       mark(true);
       setBusy(false);
-      message("");
+      message('');
     }
     return () => op.current?.abort();
   }, [hit]);
@@ -359,7 +357,7 @@ export function BookPanel({
     }
   }
   function fetchChapters(indices: number[]) {
-    void run(async (signal) => {
+    void run(async signal => {
       if (!book) return;
       await save();
       let i = 0;
@@ -372,7 +370,7 @@ export function BookPanel({
     });
   }
   function open(index: number) {
-    void run(async (signal) => {
+    void run(async signal => {
       if (!book) return;
       const body = await content(
         book,
@@ -383,12 +381,12 @@ export function BookPanel({
       );
       signal.throwIfAborted();
       localStorage.setItem(position, String(index));
-      read({ ...body, index });
+      read({...body, index});
     });
   }
   function files(items: Hit[]) {
-    void run(async (signal) => {
-      if (!source) throw Error("DISABLED");
+    void run(async signal => {
+      if (!source) throw Error('DISABLED');
       let i = 0;
       for (const file of items) {
         signal.throwIfAborted();
@@ -402,7 +400,7 @@ export function BookPanel({
   }
   const bodyRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    bodyRef.current?.focus({ preventScroll: true });
+    bodyRef.current?.focus({preventScroll: true});
     bodyRef.current?.scrollTo(0, 0);
   }, [reading]);
   const chapters = book?.chapters ?? [];
@@ -416,7 +414,7 @@ export function BookPanel({
             read(undefined);
             requestAnimationFrame(() =>
               document
-                .querySelector<HTMLElement>(".src-chapter [aria-current]")
+                .querySelector<HTMLElement>('.src-chapter [aria-current]')
                 ?.focus(),
             );
           }}
@@ -469,18 +467,18 @@ export function BookPanel({
             <div className="src-byline">
               {[
                 hit.author,
-                hits.length === 1 ? source?.name : "",
-                added ? t.saved : "",
+                hits.length === 1 ? source?.name : '',
+                added ? t.saved : '',
               ]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(' · ')}
             </div>
             {!busy && !book && msg && (
               <Action onClick={update}>{t.retry}</Action>
             )}
             {hits.length > 1 && (
               <div className="src-line">
-                {hits.map((h) => (
+                {hits.map(h => (
                   <Action
                     key={h.sourceId + h.url}
                     primary={hit === h}
@@ -494,7 +492,7 @@ export function BookPanel({
                       }
                     }}
                   >
-                    {sources.find((s) => s.id === h.sourceId)?.name}
+                    {sources.find(s => s.id === h.sourceId)?.name}
                   </Action>
                 ))}
               </div>
@@ -516,7 +514,7 @@ export function BookPanel({
                 {book.files.length > 1 && (
                   <Group
                     kind="files"
-                    items={book.files.map((v) => ({
+                    items={book.files.map(v => ({
                       id: v.url,
                       disabled: busy,
                       title: v.title,
@@ -584,7 +582,7 @@ export function BookPanel({
                 {!single && (
                   <>
                     <h3>
-                      {ui.contents}{" "}
+                      {ui.contents}{' '}
                       <span className="count">{chapters.length}</span>
                     </h3>
                     <div className="src-chapters">
@@ -595,7 +593,7 @@ export function BookPanel({
                             disabled={busy}
                             aria-current={
                               progress !== null && start === i
-                                ? "location"
+                                ? 'location'
                                 : undefined
                             }
                             onClick={() => open(i)}
@@ -625,8 +623,8 @@ export function BookPanel({
     </Panel>
   );
 }
-function Picture({ blob, index }: { blob: Blob; index: number }) {
-  const [url, set] = useState("");
+function Picture({blob, index}: {blob: Blob; index: number}) {
+  const [url, set] = useState('');
   useEffect(() => {
     const src = URL.createObjectURL(blob);
     set(src);

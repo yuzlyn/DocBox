@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { HaloSwitch } from "@/components/ui/halo-switch";
-import { layoutTransition, useReducedMotion } from "./cult/utils";
-import { api, type Layout, type Settings } from "./api";
-import { useStrings } from "./i18n";
-import { Selections, Group, type SelectionProps } from "./Management";
-import { Choice, Setting } from "./ui";
+import {useEffect, useState, type ReactNode} from 'react';
+import {AnimatePresence, motion} from 'motion/react';
+import {HaloSwitch} from '@/components/ui/halo-switch';
+import {layoutTransition, useReducedMotion} from './cult/utils';
+import {api, type Layout, type Settings} from './api';
+import {useStrings} from './i18n';
+import {Selections, Group, type SelectionProps} from './Management';
+import {Choice, Setting} from './ui';
 
 export function LayoutPanel({
   id,
@@ -34,8 +34,8 @@ export function LayoutPanel({
       )
         close();
     }
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
   }, [open, id, close]);
   return (
     <div className="layoutAnchor" id={id} inert={!open}>
@@ -43,13 +43,13 @@ export function LayoutPanel({
         {open && (
           <motion.div
             className="layoutPanel"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            initial={{height: 0, opacity: 0}}
+            animate={{height: 'auto', opacity: 1}}
+            exit={{height: 0, opacity: 0}}
             transition={
               reduced
-                ? { duration: 0 }
-                : { height: layoutTransition, opacity: { duration: 0.15 } }
+                ? {duration: 0}
+                : {height: layoutTransition, opacity: {duration: 0.15}}
             }
           >
             <div>{children}</div>
@@ -66,13 +66,13 @@ export function Options({
   items,
   change,
   inherit,
-}: SelectionProps & { inherit?: boolean }) {
+}: SelectionProps & {inherit?: boolean}) {
   const ui = useStrings();
   return (
     <Setting name={name}>
       <Choice
         aria-label={name}
-        value={value ?? "inherit"}
+        value={value ?? 'inherit'}
         onValueChange={change}
       >
         {inherit && <option value="inherit">{ui.inherit}</option>}
@@ -101,16 +101,16 @@ export function WritingOptions({
   settings,
   update,
   note,
-}: Preferences & { note?: NoteLayout }) {
+}: Preferences & {note?: NoteLayout}) {
   const ui = useStrings();
-  const [fonts, setFonts] = useState<
-    { displayName: string; fileName: string }[]
-  >([]);
+  const [fonts, setFonts] = useState<{displayName: string; fileName: string}[]>(
+    [],
+  );
   useEffect(() => {
     if (note?.online)
-      api<{ fonts: typeof fonts }>("fonts")
-        .then((result) => setFonts(result.fonts))
-        .catch((error) => note.notify(error.message));
+      api<{fonts: typeof fonts}>('fonts')
+        .then(result => setFonts(result.fonts))
+        .catch(error => note.notify(error.message));
   }, [note?.online]);
   const Control = note ? Options : PageOptions;
   const select = (
@@ -126,31 +126,31 @@ export function WritingOptions({
         items={items}
         value={current?.toString()}
         inherit={!!note}
-        change={(next) => {
+        change={next => {
           const value =
-            next === "inherit"
+            next === 'inherit'
               ? null
-              : key === "verticalLayout"
-                ? next === "true"
+              : key === 'verticalLayout'
+                ? next === 'true'
                 : next;
-          if (note) note.change({ [key]: value });
-          else update({ [keyDefault]: value });
+          if (note) note.change({[key]: value});
+          else update({[keyDefault]: value});
         }}
       />
     );
   };
   return (
     <>
-      {select("verticalLayout", "verticalLayout", ui.orientation, {
+      {select('verticalLayout', 'verticalLayout', ui.orientation, {
         false: ui.horizontal,
         true: ui.vertical,
       })}
-      {select("writingGuide", "writingGuide", ui.guide, {
+      {select('writingGuide', 'writingGuide', ui.guide, {
         none: ui.none,
         ruled: ui.ruled,
         grid: ui.squares,
       })}
-      {select("backgroundPreset", "noteBackgroundPreset", ui.paperTone, {
+      {select('backgroundPreset', 'noteBackgroundPreset', ui.paperTone, {
         default: ui.followTheme,
         paper: ui.paper,
         sepia: ui.sepia,
@@ -161,17 +161,17 @@ export function WritingOptions({
         ink: ui.ink,
       })}
       {settings.noteBackground &&
-        settings.noteBackground !== "none" &&
-        select("backgroundInk", "noteBackgroundInk", ui.inkColor, {
+        settings.noteBackground !== 'none' &&
+        select('backgroundInk', 'noteBackgroundInk', ui.inkColor, {
           auto: ui.followTheme,
           dark: ui.dark,
           light: ui.light,
         })}
       {note?.online &&
-        select("noteFont", "noteFont", ui.noteFont, {
+        select('noteFont', 'noteFont', ui.noteFont, {
           system: ui.systemFont,
           ...Object.fromEntries(
-            fonts.map((font) => [font.fileName, font.displayName]),
+            fonts.map(font => [font.fileName, font.displayName]),
           ),
         })}
       {note && (
@@ -179,7 +179,7 @@ export function WritingOptions({
           <HaloSwitch
             aria-label={ui.numbers}
             checked={settings.showLineNumbers}
-            onCheckedChange={(showLineNumbers) => update({ showLineNumbers })}
+            onCheckedChange={showLineNumbers => update({showLineNumbers})}
           />
         </Setting>
       )}
@@ -188,11 +188,11 @@ export function WritingOptions({
 }
 
 export function readerMode(settings: Settings) {
-  const { readerMode: mode, readerVertical: vertical } = settings;
-  return mode === "scroll" || (vertical && mode === "scroll-v")
+  const {readerMode: mode, readerVertical: vertical} = settings;
+  return mode === 'scroll' || (vertical && mode === 'scroll-v')
     ? vertical
-      ? "scroll-h"
-      : "scroll-v"
+      ? 'scroll-h'
+      : 'scroll-v'
     : mode;
 }
 
@@ -204,7 +204,7 @@ function PageOptions(props: SelectionProps) {
       compact
       preview={
         props.name === ui.paperTone
-          ? (key) => (
+          ? key => (
               <span aria-hidden className="paperSample" data-paper={key}>
                 Aa
               </span>
@@ -216,7 +216,7 @@ function PageOptions(props: SelectionProps) {
 }
 
 /** Keep a local preview while dragging. Only persist a completed adjustment. */
-function RangeOption({ name, value, items, change }: SelectionProps) {
+function RangeOption({name, value, items, change}: SelectionProps) {
   const keys = Object.keys(items);
   const [draft, setDraft] = useState<string>();
   const selected = draft ?? String(value);
@@ -234,7 +234,7 @@ function RangeOption({ name, value, items, change }: SelectionProps) {
         max={keys.length - 1}
         value={Math.max(0, keys.indexOf(selected))}
         aria-valuetext={items[selected]}
-        onChange={(e) => setDraft(keys[e.target.valueAsNumber])}
+        onChange={e => setDraft(keys[e.target.valueAsNumber])}
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
@@ -244,14 +244,14 @@ function RangeOption({ name, value, items, change }: SelectionProps) {
     </label>
   );
 }
-function Rows({ page, children }: { page: boolean; children: ReactNode }) {
+function Rows({page, children}: {page: boolean; children: ReactNode}) {
   return page ? <Group>{children}</Group> : <>{children}</>;
 }
 export function ReadingOptions({
   settings,
   update,
   page = false,
-}: Preferences & { page?: boolean }) {
+}: Preferences & {page?: boolean}) {
   const Select = page ? PageOptions : Options;
   const NumberOption = page ? RangeOption : Options;
   const ui = useStrings();
@@ -263,9 +263,9 @@ export function ReadingOptions({
   ) =>
     Object.fromEntries(
       Array.from(
-        { length: 1 + (end - start) / step },
+        {length: 1 + (end - start) / step},
         (_, index) => start + index * step,
-      ).map((value) => [value, label(value)]),
+      ).map(value => [value, label(value)]),
     );
   return (
     <>
@@ -274,44 +274,44 @@ export function ReadingOptions({
           <HaloSwitch
             aria-label={ui.vertical}
             checked={settings.readerVertical}
-            onCheckedChange={(readerVertical) => update({ readerVertical })}
+            onCheckedChange={readerVertical => update({readerVertical})}
           />
         </Setting>
       </Rows>
       <Select
         name={ui.readingMode}
         value={readerMode(settings)}
-        change={(readerMode) => update({ readerMode })}
+        change={readerMode => update({readerMode})}
         items={{
           paged: ui.paged,
-          "scroll-h": ui.scrollH,
-          ...(!settings.readerVertical && { "scroll-v": ui.scrollV }),
+          'scroll-h': ui.scrollH,
+          ...(!settings.readerVertical && {'scroll-v': ui.scrollV}),
         }}
       />
       <Rows page={page}>
         <NumberOption
           name={ui.readerSize}
           value={settings.readerTextScale}
-          change={(next) => update({ readerTextScale: Number(next) })}
-          items={numbers(70, 200, 5, (value) => `${value}%`)}
+          change={next => update({readerTextScale: Number(next)})}
+          items={numbers(70, 200, 5, value => `${value}%`)}
         />
         <NumberOption
           name={ui.spacing}
           value={settings.readerLineHeightTenths}
-          change={(next) => update({ readerLineHeightTenths: Number(next) })}
-          items={numbers(13, 21, 1, (value) => (value / 10).toFixed(1))}
+          change={next => update({readerLineHeightTenths: Number(next)})}
+          items={numbers(13, 21, 1, value => (value / 10).toFixed(1))}
         />
         <NumberOption
           name={ui.margins}
           value={settings.readerMargin}
-          change={(next) => update({ readerMargin: Number(next) })}
-          items={numbers(12, 40, 1, (value) => `${value} px`)}
+          change={next => update({readerMargin: Number(next)})}
+          items={numbers(12, 40, 1, value => `${value} px`)}
         />
       </Rows>
       <Select
         name={ui.paperTone}
         value={settings.readerTheme}
-        change={(readerTheme) => update({ readerTheme })}
+        change={readerTheme => update({readerTheme})}
         items={{
           default: ui.followTheme,
           paper: ui.plain,
@@ -325,9 +325,7 @@ export function ReadingOptions({
           <HaloSwitch
             aria-label={ui.corners}
             checked={settings.readerCornerQuotes}
-            onCheckedChange={(readerCornerQuotes) =>
-              update({ readerCornerQuotes })
-            }
+            onCheckedChange={readerCornerQuotes => update({readerCornerQuotes})}
           />
         </Setting>
       </Rows>

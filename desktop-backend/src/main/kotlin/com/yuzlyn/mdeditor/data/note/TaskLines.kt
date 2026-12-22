@@ -3,8 +3,7 @@ package com.yuzlyn.mdeditor.data.note
 /**
  * 一行待办：Markdown 的 `- [ ] 文字`（未完成）或 `- [x] 文字`（已完成）。
  *
- * 只描述位置，不改字符串——编辑器靠这些 offset 把方框画在文字上、把已完成那行变灰，
- * 真正翻状态是 [TaskLines.toggle] 换掉方框里的那一个字元。
+ * 只描述位置，不改字符串——编辑器靠这些 offset 把方框画在文字上、把已完成那行变灰， 真正翻状态是 [TaskLines.toggle] 换掉方框里的那一个字元。
  */
 data class TaskLine(
     /** 行首（含缩排）在整篇文字里的 offset。 */
@@ -17,14 +16,13 @@ data class TaskLine(
     val contentStart: Int,
     /** 行尾，不含换行符。 */
     val lineEnd: Int,
-    val checked: Boolean
+    val checked: Boolean,
 )
 
 /**
  * 待办清单的解析与翻状态。
  *
- * 为什么不另存一份清单：笔记本体就是 `.md`，`- [ ]` 是标准写法，预览、导出、
- * 别的编辑器都认得。勾选状态只存在文字里，不引入第二份会走样的资料。
+ * 为什么不另存一份清单：笔记本体就是 `.md`，`- [ ]` 是标准写法，预览、导出、 别的编辑器都认得。勾选状态只存在文字里，不引入第二份会走样的资料。
  */
 object TaskLines {
 
@@ -38,20 +36,20 @@ object TaskLines {
         while (lineStart <= text.length) {
             val newline = text.indexOf('\n', lineStart)
             val lineEnd = if (newline < 0) text.length else newline
-            val match = PATTERN.find(text.substring(lineStart, lineEnd))?.takeIf {
-                it.range.first == 0
-            }
+            val match =
+                PATTERN.find(text.substring(lineStart, lineEnd))?.takeIf { it.range.first == 0 }
             if (match != null) {
                 val boxStart = lineStart + match.groups[2]!!.range.first
                 val boxEnd = lineStart + match.groups[4]!!.range.last + 1
-                result += TaskLine(
-                    lineStart = lineStart,
-                    boxStart = boxStart,
-                    boxEnd = boxEnd,
-                    contentStart = lineStart + match.range.last + 1,
-                    lineEnd = lineEnd,
-                    checked = match.groups[3]!!.value != " "
-                )
+                result +=
+                    TaskLine(
+                        lineStart = lineStart,
+                        boxStart = boxStart,
+                        boxEnd = boxEnd,
+                        contentStart = lineStart + match.range.last + 1,
+                        lineEnd = lineEnd,
+                        checked = match.groups[3]!!.value != " ",
+                    )
             }
             if (newline < 0) break
             lineStart = newline + 1
@@ -62,8 +60,7 @@ object TaskLines {
     /**
      * 翻转 [task] 的勾选状态，只改方框里那一个字元。
      *
-     * 只动一个字元是刻意的：游标、选取、复原堆叠都只是一个正常的文字编辑步骤，
-     * 不会因为“重排整行”把游标甩到别处。
+     * 只动一个字元是刻意的：游标、选取、复原堆叠都只是一个正常的文字编辑步骤， 不会因为“重排整行”把游标甩到别处。
      */
     fun toggle(text: String, task: TaskLine): String {
         val index = task.boxStart + 1

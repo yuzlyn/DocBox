@@ -3,17 +3,13 @@ package com.yuzlyn.mdeditor.data.book
 /**
  * 弯引号 “” 改排成直角引号“”。
  *
- * 中文排版的引号传统上是“”与‘’；弯引号是西文标点，夹在汉字里会留出半形空白、
- * 行首行尾也对不齐。这里只改**显示**这一步：书档一个字节都不动，
+ * 中文排版的引号传统上是“”与‘’；弯引号是西文标点，夹在汉字里会留出半形空白、 行首行尾也对不齐。这里只改**显示**这一步：书档一个字节都不动，
  * 关掉设定就回到原样，导出、复制、搜寻也都不受影响。
  *
  * 三条必须守住的边界：
- *
- * 1. **只碰文字**。`alt="说“”"` 这种属性值、`<style>` 里的 `content: ""`、
- *    注解、脚本都不是正文，改了会让替代文字、锚点或样式跑掉。所以这里用一个
+ * 1. **只碰文字**。`alt="说“”"` 这种属性值、`<style>` 里的 `content: ""`、 注解、脚本都不是正文，改了会让替代文字、锚点或样式跑掉。所以这里用一个
  *    最小标签扫描器，而不是直接对整份 HTML 做字符串替换。
- * 2. **只碰中文**。判断以**整章**为单位：这一章里有汉字（或日文假名）才动手，
- *    纯西文书整章原样放过。不逐节点判断，是因为中文书里引用英文原句很常见，
+ * 2. **只碰中文**。判断以**整章**为单位：这一章里有汉字（或日文假名）才动手， 纯西文书整章原样放过。不逐节点判断，是因为中文书里引用英文原句很常见，
  *    逐节点会出现“同一段前一个引号换了、后一个没换”的半吊子结果。
  * 3. **实体也算**。EPUB 很常见 `&ldquo;` / `&#8220;` 这种写法，与字面引号一视同仁。
  */
@@ -25,10 +21,8 @@ internal object CornerQuotes {
     private const val CORNER_CLOSE = '」'
 
     /** 两个成对的引号实体，含十进制与十六进制写法。 */
-    private val QUOTE_ENTITY = Regex(
-        """&(ldquo|rdquo|#8220|#8221|#x201c|#x201d);""",
-        RegexOption.IGNORE_CASE
-    )
+    private val QUOTE_ENTITY =
+        Regex("""&(ldquo|rdquo|#8220|#8221|#x201c|#x201d);""", RegexOption.IGNORE_CASE)
 
     /**
      * 转换 [html] 里的正文引号；标签、属性、`<style>` / `<script>` 区块原样保留。
@@ -46,15 +40,16 @@ internal object CornerQuotes {
                 break
             }
             if (tagStart > index) appendText(out, html, index, tagStart)
-            index = when {
-                html.startsWith("<!--", tagStart) -> {
-                    val end = html.indexOf("-->", tagStart)
-                    val stop = if (end < 0) html.length else end + 3
-                    out.append(html, tagStart, stop)
-                    stop
+            index =
+                when {
+                    html.startsWith("<!--", tagStart) -> {
+                        val end = html.indexOf("-->", tagStart)
+                        val stop = if (end < 0) html.length else end + 3
+                        out.append(html, tagStart, stop)
+                        stop
+                    }
+                    else -> copyTag(out, html, tagStart)
                 }
-                else -> copyTag(out, html, tagStart)
-            }
         }
         return out.toString()
     }
@@ -114,9 +109,7 @@ internal object CornerQuotes {
     /** 一个文本节点：只换引号本身，其余字元原样写回。 */
     private fun appendText(out: StringBuilder, html: String, start: Int, end: Int) {
         val raw = html.substring(start, end)
-        val converted = raw
-            .replace(CURLY_OPEN, CORNER_OPEN)
-            .replace(CURLY_CLOSE, CORNER_CLOSE)
+        val converted = raw.replace(CURLY_OPEN, CORNER_OPEN).replace(CURLY_CLOSE, CORNER_CLOSE)
         if (!QUOTE_ENTITY.containsMatchIn(converted)) {
             out.append(converted)
             return
@@ -138,11 +131,12 @@ internal object CornerQuotes {
      *
      * 假名也算：日文的标准引号本来就是“”，换过去只会更对，不会更错。
      */
-    private fun hasEastAsian(text: String): Boolean = text.any { ch ->
-        val code = ch.code
-        code in 0x3400..0x4DBF || // 扩充 A
-            code in 0x4E00..0x9FFF || // 基本区
-            code in 0xF900..0xFAFF || // 相容表意文字
-            code in 0x3040..0x30FF // 平假名、片假名
-    }
+    private fun hasEastAsian(text: String): Boolean =
+        text.any { ch ->
+            val code = ch.code
+            code in 0x3400..0x4DBF || // 扩充 A
+                code in 0x4E00..0x9FFF || // 基本区
+                code in 0xF900..0xFAFF || // 相容表意文字
+                code in 0x3040..0x30FF // 平假名、片假名
+        }
 }

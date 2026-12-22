@@ -18,7 +18,8 @@ Windows 安装版由 [桌面前端打包脚本](../desktop-frontend/README.md) �
 | 语言 | Kotlin 2.2.10 / JVM 21 | 同手机版，领域代码可直接复用 |
 | HTTP | JDK 内建 `com.sun.net.httpserver` | 无（手机版是 Activity/ViewModel） |
 | 存储 | MySQL 8.0 + JDBC（HikariCP） | Room + SharedPreferences + DataStore |
-| JSON | Jackson | 无 |
+| JSON | Jackson | Gson |
+| HTML / CSV | jsoup / Apache Commons CSV | 同 |
 | 文件 | `java.nio.file` | SAF / `content://` |
 | PDF 文本 | Apache PDFBox 2.0 | PDFBox-Android |
 | 词典归档 | commons-compress + xz | 同 |
@@ -188,8 +189,10 @@ MySQL 里存的是元数据：`notes`、`note_drafts`、`app_settings`、`profil
 
 ## 测试
 
+使用 JDK 21。`check` 同时运行 Spotless 和单元测试。只检查格式可用 `.\gradlew.bat spotlessCheck`，自动排版可用 `.\gradlew.bat spotlessApply`。
+
 ```powershell
-.\gradlew.bat test
+.\gradlew.bat check --continue
 ```
 
 复用手机版的 JVM 单测：笔记合并规则、统计聚合、DOCX/HTML 导入、EPUB/MOBI/FB2 解析、

@@ -10,30 +10,30 @@ import java.sql.ResultSet
 /**
  * MySQL 连接池 + 结构迁移。
  *
- * 手机版用 Room 管理 schema（版本 8）；桌面版是另一套规范化的表，
- * 由 `db/schema.sql` 一次建好幂等的结构，再用 `schema_version` 记录版本，
+ * 手机版用 Room 管理 schema（版本 8）；桌面版是另一套规范化的表， 由 `db/schema.sql` 一次建好幂等的结构，再用 `schema_version` 记录版本，
  * 后续要加字段时在这里追加迁移即可。
  */
 class Database(config: DatabaseConfig) : Closeable {
 
     private val embedded = config.embedded
 
-    private val dataSource = HikariDataSource(
-        HikariConfig().apply {
-            jdbcUrl = config.url
-            username = config.user
-            password = config.password
-            maximumPoolSize = 8
-            minimumIdle = 1
-            connectionTimeout = 10_000
-            poolName = "docbox-desktop"
-            if (!embedded) {
-                addDataSourceProperty("cachePrepStmts", "true")
-                addDataSourceProperty("prepStmtCacheSize", "256")
-                addDataSourceProperty("prepStmtCacheSqlLimit", "2048")
+    private val dataSource =
+        HikariDataSource(
+            HikariConfig().apply {
+                jdbcUrl = config.url
+                username = config.user
+                password = config.password
+                maximumPoolSize = 8
+                minimumIdle = 1
+                connectionTimeout = 10_000
+                poolName = "docbox-desktop"
+                if (!embedded) {
+                    addDataSourceProperty("cachePrepStmts", "true")
+                    addDataSourceProperty("prepStmtCacheSize", "256")
+                    addDataSourceProperty("prepStmtCacheSqlLimit", "2048")
+                }
             }
-        }
-    )
+        )
 
     fun <T> withConnection(block: (Connection) -> T): T = dataSource.connection.use(block)
 
@@ -54,49 +54,59 @@ class Database(config: DatabaseConfig) : Closeable {
 
     /** 建表 + 记录版本；重复调用是安全的。 */
     fun migrate() {
-        val sql = javaClass.classLoader.getResourceAsStream("db/schema.sql")
-            ?.bufferedReader(Charsets.UTF_8)
-            ?.use { it.readText() }
-            ?: error("classpath 中缺少 db/schema.sql")
+        val sql =
+            javaClass.classLoader
+                .getResourceAsStream("db/schema.sql")
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() } ?: error("classpath 中缺少 db/schema.sql")
 
-        val statements = sqlStatements(if (embedded) sql
-            .replace("path(191)", "path")
-            .replace("UNIX_TIMESTAMP() * 1000", "UNIX_TIMESTAMP() * 1000.0")
-        else sql)
+        val statements =
+            sqlStatements(
+                if (embedded)
+                    sql.replace("path(191)", "path")
+                        .replace("UNIX_TIMESTAMP() * 1000", "UNIX_TIMESTAMP() * 1000.0")
+                else sql
+            )
         transaction { connection ->
-            connection.createStatement().use { statement ->
-                statements.forEach(statement::execute)
-            }
+            connection.createStatement().use { statement -> statements.forEach(statement::execute) }
         }
         withConnection { connection ->
-            val applied = connection.prepareStatement(
-                "SELECT 1 FROM schema_version WHERE version = ?"
-            ).use { ps ->
-                ps.setInt(1, SCHEMA_VERSION)
-                ps.executeQuery().use(ResultSet::next)
-            }
+            val applied =
+                connection.prepareStatement("SELECT 1 FROM schema_version WHERE version = ?").use {
+                    ps ->
+                    ps.setInt(1, SCHEMA_VERSION)
+                    ps.executeQuery().use(ResultSet::next)
+                }
             if (!applied) {
                 connection.createStatement().use { statement ->
-                    val existing = statement.executeQuery("SELECT * FROM app_settings WHERE 1 = 0").use { rows ->
-                        val metadata = rows.metaData
-                        (1..metadata.columnCount).map { metadata.getColumnName(it).lowercase() }.toSet()
-                    }
-                    val columns = mapOf(
-                        "caret_shape" to "VARCHAR(16) NOT NULL DEFAULT 'BAR'",
-                        "caret_blink" to "TINYINT(1) NOT NULL DEFAULT 1",
-                        "caret_duration" to "INT NOT NULL DEFAULT 90"
-                    )
+                    val existing =
+                        statement.executeQuery("SELECT * FROM app_settings WHERE 1 = 0").use { rows
+                            ->
+                            val metadata = rows.metaData
+                            (1..metadata.columnCount)
+                                .map { metadata.getColumnName(it).lowercase() }
+                                .toSet()
+                        }
+                    val columns =
+                        mapOf(
+                            "caret_shape" to "VARCHAR(16) NOT NULL DEFAULT 'BAR'",
+                            "caret_blink" to "TINYINT(1) NOT NULL DEFAULT 1",
+                            "caret_duration" to "INT NOT NULL DEFAULT 90",
+                        )
                     for ((name, type) in columns) {
-                        if (name !in existing) statement.execute("ALTER TABLE app_settings ADD COLUMN $name $type")
+                        if (name !in existing)
+                            statement.execute("ALTER TABLE app_settings ADD COLUMN $name $type")
                     }
                 }
-                connection.prepareStatement(
-                    "INSERT INTO schema_version (version, applied_at) VALUES (?, ?)"
-                ).use { ps ->
-                    ps.setInt(1, SCHEMA_VERSION)
-                    ps.setLong(2, System.currentTimeMillis())
-                    ps.executeUpdate()
-                }
+                connection
+                    .prepareStatement(
+                        "INSERT INTO schema_version (version, applied_at) VALUES (?, ?)"
+                    )
+                    .use { ps ->
+                        ps.setInt(1, SCHEMA_VERSION)
+                        ps.setLong(2, System.currentTimeMillis())
+                        ps.executeUpdate()
+                    }
             }
         }
     }
@@ -115,8 +125,7 @@ class Database(config: DatabaseConfig) : Closeable {
  * - `--`、`#` 行注释与斜杠星号块注释不参与分句；
  * - 单引号/双引号/反引号内的分号、注释符号原样保留；
  * - 支持 mysql 客户端的 `DELIMITER $$` 指令；
- * - 没有写 DELIMITER 时，按 `BEGIN/CASE ... END` 嵌套识别存储程序体，
- *   不会把程序体内部的 `;` 误当成分句符。
+ * - 没有写 DELIMITER 时，按 `BEGIN/CASE ... END` 嵌套识别存储程序体， 不会把程序体内部的 `;` 误当成分句符。
  */
 internal fun sqlStatements(sql: String): List<String> {
     val statements = mutableListOf<String>()
@@ -150,9 +159,11 @@ internal fun sqlStatements(sql: String): List<String> {
         val c = sql[i]
 
         // 行注释：-- 或 #（引号内不会走到这里）
-        if ((c == '-' && i + 1 < sql.length && sql[i + 1] == '-' &&
-                (i + 2 >= sql.length || sql[i + 2].isWhitespace())) ||
-            c == '#'
+        if (
+            (c == '-' &&
+                i + 1 < sql.length &&
+                sql[i + 1] == '-' &&
+                (i + 2 >= sql.length || sql[i + 2].isWhitespace())) || c == '#'
         ) {
             while (i < sql.length && sql[i] != '\n') i++
             continue
@@ -215,7 +226,8 @@ internal fun sqlStatements(sql: String): List<String> {
             val word = sql.substring(start, i)
             current.append(word)
             when (word.uppercase()) {
-                "BEGIN", "CASE" -> depth++
+                "BEGIN",
+                "CASE" -> depth++
                 "END" -> {
                     val next = nextSqlWord(sql, i).uppercase()
                     // END IF / END LOOP / END WHILE / END REPEAT 结束的是控制结构，不是 BEGIN/CASE 块
