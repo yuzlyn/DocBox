@@ -12,12 +12,12 @@
  * 而 DocBox 的筆記全存在本機，也沒有「分享連結給別人」的需求，
  * hash 的成本只是網址多一個 `#`。
  */
-import { lazy, Suspense, useEffect, type ComponentType } from 'react';
-import { useApp } from './state/app';
-import { useRoute, navigate, type Route } from './shell';
-import { HomeScreen } from './screens/HomeScreen';
-import { Spinner } from './ui/components';
-import { AppSidebar, useSidebarVisible } from './ui/AppSidebar';
+import {lazy, Suspense, useEffect, type ComponentType} from 'react';
+import {useApp} from './state/app';
+import {useRoute, navigate, type Route} from './shell';
+import {HomeScreen} from './screens/HomeScreen';
+import {Spinner} from './ui/components';
+import {AppSidebar, useSidebarVisible} from './ui/AppSidebar';
 
 /**
  * 延遲載入一個模組裡的「具名」匯出。
@@ -30,7 +30,7 @@ function lazyNamed<K extends string>(
   loader: () => Promise<Record<K, ComponentType>>,
   name: K,
 ) {
-  return lazy(async () => ({ default: (await loader())[name] }));
+  return lazy(async () => ({default: (await loader())[name]}));
 }
 
 /**
@@ -44,7 +44,10 @@ const EditorScreen = lazyNamed(
   () => import('./screens/EditorScreen'),
   'EditorScreen',
 );
-const SourcePage = lazyNamed(() => import('./sources/SourcePage'), 'SourcePage');
+const SourcePage = lazyNamed(
+  () => import('./sources/SourcePage'),
+  'SourcePage',
+);
 const SettingsScreen = lazyNamed(
   () => import('./screens/SettingsScreen'),
   'SettingsScreen',
@@ -111,13 +114,22 @@ const SearchScreen = lazyNamed(
   () => import('./screens/SearchScreen'),
   'SearchScreen',
 );
-const StatsScreen = lazyNamed(() => import('./screens/StatsScreen'), 'StatsScreen');
+const StatsScreen = lazyNamed(
+  () => import('./screens/StatsScreen'),
+  'StatsScreen',
+);
 const ProfileScreen = lazyNamed(
   () => import('./screens/ProfileScreen'),
   'ProfileScreen',
 );
-const AuthorScreen = lazyNamed(() => import('./screens/AuthorScreen'), 'AuthorScreen');
-const HelpScreen = lazyNamed(() => import('./screens/HelpScreen'), 'HelpScreen');
+const AuthorScreen = lazyNamed(
+  () => import('./screens/AuthorScreen'),
+  'AuthorScreen',
+);
+const HelpScreen = lazyNamed(
+  () => import('./screens/HelpScreen'),
+  'HelpScreen',
+);
 const SupportScreen = lazyNamed(
   () => import('./screens/SupportScreen'),
   'SupportScreen',
@@ -203,7 +215,7 @@ function screenFor(route: Route) {
 
 export function App() {
   const route = useRoute();
-  const { loaded, lang } = useApp();
+  const {loaded, lang} = useApp();
   const sidebarVisible = useSidebarVisible();
 
   /**
@@ -252,7 +264,11 @@ export function App() {
       */}
       <div className="app-shell-content">
         <Suspense fallback={<RouteFallback />}>
-          <div key={route.noteId ?? route.bookId ?? route.path} className="page-enter app-shell-page" data-path={route.path}>
+          <div
+            key={route.noteId ?? route.bookId ?? route.path}
+            className="page-enter app-shell-page"
+            data-path={route.path}
+          >
             {screenFor(route)}
           </div>
         </Suspense>
@@ -261,4 +277,4 @@ export function App() {
   );
 }
 
-export { App as default };
+export {App as default};

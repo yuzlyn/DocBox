@@ -46,21 +46,21 @@ export interface TypeStyle {
 }
 
 export const Typography: Record<string, TypeStyle> = {
-  displayLarge: { size: 57, lineHeight: 64, weight: 700, letterSpacing: -0.5 },
-  displayMedium: { size: 45, lineHeight: 52, weight: 700, letterSpacing: -0.25 },
-  displaySmall: { size: 36, lineHeight: 44, weight: 700, letterSpacing: 0 },
-  headlineLarge: { size: 32, lineHeight: 40, weight: 600, letterSpacing: 0 },
-  headlineMedium: { size: 28, lineHeight: 36, weight: 600, letterSpacing: 0 },
-  headlineSmall: { size: 24, lineHeight: 32, weight: 600, letterSpacing: 0 },
-  titleLarge: { size: 22, lineHeight: 28, weight: 600, letterSpacing: 0 },
-  titleMedium: { size: 16, lineHeight: 24, weight: 500, letterSpacing: 0.15 },
-  titleSmall: { size: 14, lineHeight: 20, weight: 500, letterSpacing: 0.1 },
-  bodyLarge: { size: 16, lineHeight: 24, weight: 400, letterSpacing: 0.5 },
-  bodyMedium: { size: 14, lineHeight: 20, weight: 400, letterSpacing: 0.25 },
-  bodySmall: { size: 12, lineHeight: 16, weight: 400, letterSpacing: 0.4 },
-  labelLarge: { size: 14, lineHeight: 20, weight: 500, letterSpacing: 0.1 },
-  labelMedium: { size: 12, lineHeight: 16, weight: 500, letterSpacing: 0.5 },
-  labelSmall: { size: 11, lineHeight: 16, weight: 500, letterSpacing: 0.5 },
+  displayLarge: {size: 57, lineHeight: 64, weight: 700, letterSpacing: -0.5},
+  displayMedium: {size: 45, lineHeight: 52, weight: 700, letterSpacing: -0.25},
+  displaySmall: {size: 36, lineHeight: 44, weight: 700, letterSpacing: 0},
+  headlineLarge: {size: 32, lineHeight: 40, weight: 600, letterSpacing: 0},
+  headlineMedium: {size: 28, lineHeight: 36, weight: 600, letterSpacing: 0},
+  headlineSmall: {size: 24, lineHeight: 32, weight: 600, letterSpacing: 0},
+  titleLarge: {size: 22, lineHeight: 28, weight: 600, letterSpacing: 0},
+  titleMedium: {size: 16, lineHeight: 24, weight: 500, letterSpacing: 0.15},
+  titleSmall: {size: 14, lineHeight: 20, weight: 500, letterSpacing: 0.1},
+  bodyLarge: {size: 16, lineHeight: 24, weight: 400, letterSpacing: 0.5},
+  bodyMedium: {size: 14, lineHeight: 20, weight: 400, letterSpacing: 0.25},
+  bodySmall: {size: 12, lineHeight: 16, weight: 400, letterSpacing: 0.4},
+  labelLarge: {size: 14, lineHeight: 20, weight: 500, letterSpacing: 0.1},
+  labelMedium: {size: 12, lineHeight: 16, weight: 500, letterSpacing: 0.5},
+  labelSmall: {size: 11, lineHeight: 16, weight: 500, letterSpacing: 0.5},
 };
 
 /** 首頁瀑布流的欄寬規則。同 `ui/component/MasonryColumns.kt`。 */
@@ -79,14 +79,20 @@ export function listColumns(width: number): number {
   return width >= MinTwoColumnListWidth ? 2 : 1;
 }
 
-export function noteGridColumns(layout: 'masonry' | 'list', width: number): number {
+export function noteGridColumns(
+  layout: 'masonry' | 'list',
+  width: number,
+): number {
   return layout === 'list' ? listColumns(width) : masonryColumns(width);
 }
 
 /** 側欄斷點：寬度 ≥ 840 且高度 ≥ 480。 */
 export const SideBarWidth = 256;
 
-export function useExpandedSideBar(screenWidth: number, screenHeight: number): boolean {
+export function useExpandedSideBar(
+  screenWidth: number,
+  screenHeight: number,
+): boolean {
   return screenWidth >= 840 && screenHeight >= 480;
 }
 

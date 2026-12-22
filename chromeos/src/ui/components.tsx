@@ -23,7 +23,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { Icon, type IconName } from './Icon';
+import {Icon, type IconName} from './Icon';
 import './components.css';
 
 // ---------------------------------------------------------------- 漣漪 / 按壓
@@ -34,21 +34,30 @@ interface PressableProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /** 有漣漪與縮放回饋的可按區域。 */
-export function Pressable({ scale = true, style, children, ...rest }: PressableProps) {
+export function Pressable({
+  scale = true,
+  style,
+  children,
+  ...rest
+}: PressableProps) {
   return (
     <button
       {...rest}
-      className={`pressable ripple ${scale?'deform':''} ${rest.className ?? ''}`.trim()}
+      className={`pressable ripple ${scale ? 'deform' : ''} ${rest.className ?? ''}`.trim()}
       style={style}
-      onPointerDown={event=>{
+      onPointerDown={event => {
         rest.onPointerDown?.(event);
         const el = event.currentTarget;
         const rect = el.getBoundingClientRect();
-        const x = event.clientX-rect.left, y = event.clientY-rect.top;
-        const radius = Math.hypot(Math.max(x,rect.width-x),Math.max(y,rect.height-y));
-        el.style.setProperty('--rx',x+'px');
-        el.style.setProperty('--ry',y+'px');
-        el.style.setProperty('--reach',radius+'px');
+        const x = event.clientX - rect.left,
+          y = event.clientY - rect.top;
+        const radius = Math.hypot(
+          Math.max(x, rect.width - x),
+          Math.max(y, rect.height - y),
+        );
+        el.style.setProperty('--rx', x + 'px');
+        el.style.setProperty('--ry', y + 'px');
+        el.style.setProperty('--reach', radius + 'px');
       }}
     >
       {children}
@@ -67,7 +76,11 @@ export function Button({
   children,
   fullWidth,
   ...rest
-}: PressableProps & { variant?: ButtonVariant; icon?: IconName; fullWidth?: boolean }) {
+}: PressableProps & {
+  variant?: ButtonVariant;
+  icon?: IconName;
+  fullWidth?: boolean;
+}) {
   return (
     <Pressable
       {...rest}
@@ -86,7 +99,12 @@ export function IconButton({
   size = 24,
   tonal = false,
   ...rest
-}: PressableProps & { icon: IconName | string; label: string; size?: number; tonal?: boolean }) {
+}: PressableProps & {
+  icon: IconName | string;
+  label: string;
+  size?: number;
+  tonal?: boolean;
+}) {
   return (
     <Pressable
       {...rest}
@@ -157,7 +175,9 @@ export function TopAppBar({
       ) : null}
       <div className="topbar-title-wrap">
         <h1 className="t-title-large topbar-title">{title}</h1>
-        {subtitle ? <div className="t-body-small topbar-subtitle">{subtitle}</div> : null}
+        {subtitle ? (
+          <div className="t-body-small topbar-subtitle">{subtitle}</div>
+        ) : null}
       </div>
       {actions ? <div className="topbar-actions">{actions}</div> : null}
     </header>
@@ -177,10 +197,24 @@ export function Switch({
   disabled?: boolean;
   label?: string;
 }) {
-  const track = <span aria-hidden className={`m3-switch ${checked?'on':''}`}><span className="switch-thumb"/></span>;
+  const track = (
+    <span aria-hidden className={`m3-switch ${checked ? 'on' : ''}`}>
+      <span className="switch-thumb" />
+    </span>
+  );
   if (!onChange) return track;
-  return <button className="switch-target" role="switch" aria-checked={checked}
-    aria-label={label} disabled={disabled} onClick={()=>onChange(!checked)}>{track}</button>;
+  return (
+    <button
+      className="switch-target"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      {track}
+    </button>
+  );
 }
 
 /**
@@ -215,7 +249,7 @@ export function RadioRow({
       onClick={() => {
         if (!disabled && !selected) onClick();
       }}
-      onKeyDown={(e) => {
+      onKeyDown={e => {
         if ((e.key === 'Enter' || e.key === ' ') && !disabled && !selected) {
           e.preventDefault();
           onClick();
@@ -233,7 +267,9 @@ export function RadioRow({
         在整齊的列表裡 4px 就看得出來。
       */}
       <span className="segmented-icon-slot">
-        {icon ? <Icon name={icon} size={20} className="segmented-icon" /> : null}
+        {icon ? (
+          <Icon name={icon} size={20} className="segmented-icon" />
+        ) : null}
       </span>
       <span className="segmented-text">
         {/*
@@ -243,8 +279,14 @@ export function RadioRow({
           對齊的基準是「列標題」這個語意角色，不是「單選鈕」這個元件種類——
           兩者在畫面上是同一種東西。
         */}
-        <span className="t-title-medium segmented-item-title radio-label">{label}</span>
-        {subtitle ? <span className="t-body-small segmented-item-subtitle">{subtitle}</span> : null}
+        <span className="t-title-medium segmented-item-title radio-label">
+          {label}
+        </span>
+        {subtitle ? (
+          <span className="t-body-small segmented-item-subtitle">
+            {subtitle}
+          </span>
+        ) : null}
       </span>
       <Switch checked={selected} disabled={disabled} />
     </div>
@@ -281,16 +323,30 @@ export function SegmentedListGroup({
 }) {
   return (
     <section className={`segmented-group ${className}`.trim()}>
-      {title ? <div className="t-label-large segmented-title">{title}</div> : null}
+      {title ? (
+        <div className="t-label-large segmented-title">{title}</div>
+      ) : null}
       <div className="segmented-items">
         {rows.map((row, index) => {
           const pos =
-            rows.length === 1 ? 'only' : index === 0 ? 'first' : index === rows.length - 1 ? 'last' : 'middle';
+            rows.length === 1
+              ? 'only'
+              : index === 0
+                ? 'first'
+                : index === rows.length - 1
+                  ? 'last'
+                  : 'middle';
           const enabled = row.enabled !== false;
           return (
             <div
               key={index}
-              role={row.checked!==undefined?'switch':row.onClick?'button':'listitem'}
+              role={
+                row.checked !== undefined
+                  ? 'switch'
+                  : row.onClick
+                    ? 'button'
+                    : 'listitem'
+              }
               aria-checked={row.checked}
               aria-disabled={!enabled}
               data-pos={pos}
@@ -301,25 +357,45 @@ export function SegmentedListGroup({
                 if (enabled) row.onClick?.();
               }}
               tabIndex={row.onClick && enabled ? 0 : -1}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && enabled && row.onClick) {
+              onKeyDown={e => {
+                if (
+                  (e.key === 'Enter' || e.key === ' ') &&
+                  enabled &&
+                  row.onClick
+                ) {
                   e.preventDefault();
                   row.onClick();
                 }
               }}
             >
               <div className="row-face">
-              {row.icon ? <Icon name={row.icon} size={20} className="segmented-icon" /> : null}
-              <div className="segmented-text">
-                <div className="t-title-medium segmented-item-title">{row.title}</div>
-                {row.subtitle ? (
-                  <div className="t-body-small segmented-item-subtitle">{row.subtitle}</div>
+                {row.icon ? (
+                  <Icon name={row.icon} size={20} className="segmented-icon" />
                 ) : null}
-              </div>
-              {row.checked!==undefined ? <Switch checked={row.checked}/> : row.trailing}
-              {row.checked===undefined && row.showChevron !== false && row.onClick ? (
-                <Icon name="chevron_right" size={20} className="segmented-chevron" />
-              ) : null}
+                <div className="segmented-text">
+                  <div className="t-title-medium segmented-item-title">
+                    {row.title}
+                  </div>
+                  {row.subtitle ? (
+                    <div className="t-body-small segmented-item-subtitle">
+                      {row.subtitle}
+                    </div>
+                  ) : null}
+                </div>
+                {row.checked !== undefined ? (
+                  <Switch checked={row.checked} />
+                ) : (
+                  row.trailing
+                )}
+                {row.checked === undefined &&
+                row.showChevron !== false &&
+                row.onClick ? (
+                  <Icon
+                    name="chevron_right"
+                    size={20}
+                    className="segmented-chevron"
+                  />
+                ) : null}
               </div>
             </div>
           );
@@ -344,17 +420,30 @@ export function Dialog({
   children?: ReactNode;
   actions?: ReactNode;
 }) {
-  const ref=useModal(open);
-  const heading=useId();
+  const ref = useModal(open);
+  const heading = useId();
   if (!open) return null;
   return (
-    <dialog ref={ref} className="dialog-scrim" aria-labelledby={heading}
-      onCancel={event=>{event.preventDefault();onClose();}}
-      onClick={event=>{if(event.target===event.currentTarget) onClose();}}>
+    <dialog
+      ref={ref}
+      className="dialog-scrim"
+      aria-labelledby={heading}
+      onCancel={event => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div className="m3-dialog">
         <div className="dialog-scroll">
-          <h2 id={heading} className="t-headline-small dialog-title">{title}</h2>
-          {children ? <div className="dialog-body t-body-medium">{children}</div> : null}
+          <h2 id={heading} className="t-headline-small dialog-title">
+            {title}
+          </h2>
+          {children ? (
+            <div className="dialog-body t-body-medium">{children}</div>
+          ) : null}
         </div>
         {actions ? <div className="dialog-actions">{actions}</div> : null}
       </div>
@@ -362,14 +451,14 @@ export function Dialog({
   );
 }
 
-function useModal(open:boolean) {
-  const ref=useRef<HTMLDialogElement>(null);
-  useLayoutEffect(()=>{
+function useModal(open: boolean) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
     if (!open) return;
-    const dialog=ref.current!;
+    const dialog = ref.current!;
     dialog.showModal();
-    return ()=>dialog.close();
-  },[open]);
+    return () => dialog.close();
+  }, [open]);
   return ref;
 }
 
@@ -389,25 +478,51 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const ref = useModal(open);
-  const [expanded,setExpanded]=useState(false);
+  const [expanded, setExpanded] = useState(false);
   const start = useRef(0);
   const heading = useId();
   if (!open) return null;
   return (
-    <dialog ref={ref} className="sheet-scrim" aria-labelledby={title?heading:undefined}
-      onCancel={event=>{event.preventDefault();onClose();}}
-      onClick={event=>{if(event.target===event.currentTarget) onClose();}}>
-      <div className="m3-sheet" data-source-size={expandable?(expanded?"large":"medium"):undefined}>
-        <div className="sheet-handle" onPointerDown={e=>{
-          start.current=e.clientY;
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }} onPointerUp={e=>{const dy=e.clientY-start.current;
-          if(expandable&&dy < -40)setExpanded(true);
-          if(dy>48){if(expandable&&expanded)setExpanded(false);else onClose()}
-          if(expandable&&Math.abs(dy)<6)setExpanded(v=>!v);
-        }}/>
+    <dialog
+      ref={ref}
+      className="sheet-scrim"
+      aria-labelledby={title ? heading : undefined}
+      onCancel={event => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="m3-sheet"
+        data-source-size={
+          expandable ? (expanded ? 'large' : 'medium') : undefined
+        }
+      >
+        <div
+          className="sheet-handle"
+          onPointerDown={e => {
+            start.current = e.clientY;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerUp={e => {
+            const dy = e.clientY - start.current;
+            if (expandable && dy < -40) setExpanded(true);
+            if (dy > 48) {
+              if (expandable && expanded) setExpanded(false);
+              else onClose();
+            }
+            if (expandable && Math.abs(dy) < 6) setExpanded(v => !v);
+          }}
+        />
         <div className="sheet-body">
-          {title ? <div id={heading} className="t-title-large sheet-title">{title}</div> : null}
+          {title ? (
+            <div id={heading} className="t-title-large sheet-title">
+              {title}
+            </div>
+          ) : null}
           {children}
         </div>
       </div>
@@ -420,26 +535,32 @@ export function BottomSheet({
 interface SnackbarMessage {
   id: number;
   text: string;
-  action?: { label: string; onClick: () => void };
+  action?: {label: string; onClick: () => void};
 }
 
-const SnackbarContext = createContext<((text: string, action?: SnackbarMessage['action']) => void) | null>(
-  null,
-);
+const SnackbarContext = createContext<
+  ((text: string, action?: SnackbarMessage['action']) => void) | null
+>(null);
 
-export function SnackbarProvider({ children }: { children: ReactNode }) {
+export function SnackbarProvider({children}: {children: ReactNode}) {
   const [queue, setQueue] = useState<SnackbarMessage[]>([]);
 
-  const show = useCallback((text: string, action?: SnackbarMessage['action']) => {
-    setQueue((prev) => [...prev, { id: Date.now() + Math.random(), text, action }]);
-  }, []);
+  const show = useCallback(
+    (text: string, action?: SnackbarMessage['action']) => {
+      setQueue(prev => [
+        ...prev,
+        {id: Date.now() + Math.random(), text, action},
+      ]);
+    },
+    [],
+  );
 
   const current = queue[0];
 
   useEffect(() => {
     if (!current) return;
     const timer = window.setTimeout(() => {
-      setQueue((prev) => prev.slice(1));
+      setQueue(prev => prev.slice(1));
     }, 4000);
     return () => window.clearTimeout(timer);
   }, [current]);
@@ -455,7 +576,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
               className="snackbar-action t-label-large"
               onClick={() => {
                 current.action?.onClick();
-                setQueue((prev) => prev.slice(1));
+                setQueue(prev => prev.slice(1));
               }}
             >
               {current.action.label}
@@ -476,13 +597,17 @@ export function useSnackbar() {
 // ---------------------------------------------------------------- 其他小件
 
 /** 內容寬度限制。設定/個人檔案/統計三頁的寬度不同，用同一支元件收斂。 */
-export function Constrained({ maxWidth, children, className = '' }: {
+export function Constrained({
+  maxWidth,
+  children,
+  className = '',
+}: {
   maxWidth: number;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={`constrained ${className}`.trim()} style={{ maxWidth }}>
+    <div className={`constrained ${className}`.trim()} style={{maxWidth}}>
       {children}
     </div>
   );
@@ -506,14 +631,14 @@ export function Avatar({
   const content = src ? (
     <img src={src} alt="" className="avatar-img" />
   ) : initial ? (
-    <span className="avatar-initial" style={{ fontSize: size * 0.42 }}>
+    <span className="avatar-initial" style={{fontSize: size * 0.42}}>
       {initial}
     </span>
   ) : (
     <Icon name="person" size={Math.round(size * 0.55)} />
   );
 
-  const style = { width: size, height: size };
+  const style = {width: size, height: size};
   if (onClick) {
     return (
       <Pressable
@@ -535,7 +660,7 @@ export function Avatar({
 }
 
 /** 空狀態。統計、書櫃、字型、字典都用同一種版式。 */
-export function EmptyState({ text, hint }: { text: string; hint?: string }) {
+export function EmptyState({text, hint}: {text: string; hint?: string}) {
   return (
     <div className="empty-state">
       <div className="t-title-medium empty-title">{text}</div>
@@ -545,29 +670,25 @@ export function EmptyState({ text, hint }: { text: string; hint?: string }) {
 }
 
 /** 進度圈。只在真的在等東西時出現。 */
-export function Spinner({ size = 20 }: { size?: number }) {
-  return <span className="spinner" style={{ width: size, height: size }} aria-label="載入中" />;
+export function Spinner({size = 20}: {size?: number}) {
+  return (
+    <span
+      className="spinner"
+      style={{width: size, height: size}}
+      aria-label="載入中"
+    />
+  );
 }
 
-/**
- * 出現動畫。
- *
- * 首頁卡片進場用：延遲 45ms 一階，最多 10 階（450ms），之後不再延遲。
- * 上限存在的原因是一次顯示 60 篇筆記時，第 60 篇要等 2.7 秒才出現，
- * 那已經不是動畫而是當機。
- */
 export function Appear({
-  index,
   children,
   as = 'div',
   className = '',
 }: {
-  index: number;
   children: ReactNode;
   as?: 'div' | 'section';
   className?: string;
 }) {
-  const delay = 0;
   const Tag = as;
   /*
    * 進場動畫只該播一次。
@@ -588,19 +709,15 @@ export function Appear({
     const done = () => node.classList.add('appear-done');
     // animationend 在 delay 之後才觸發；動畫被停用時（prefers-reduced-motion
     // 或舊瀏覽器）也要能標記完成，所以補一個計時器當保險。
-    node.addEventListener('animationend', done, { once: true });
-    const timer = window.setTimeout(done, delay + 600);
+    node.addEventListener('animationend', done, {once: true});
+    const timer = window.setTimeout(done, 600);
     return () => {
       node.removeEventListener('animationend', done);
       window.clearTimeout(timer);
     };
-  }, [delay]);
+  }, []);
   return (
-    <Tag
-      ref={ref as never}
-      className={`appear ${className}`.trim()}
-      style={{ animationDelay: `${delay}ms` }}
-    >
+    <Tag ref={ref as never} className={`appear ${className}`.trim()}>
       {children}
     </Tag>
   );

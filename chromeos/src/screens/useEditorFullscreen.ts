@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 // 沿用 desktop-port 的瀏覽器全螢幕流程。不能使用全螢幕 API 時保留視窗內沉浸編輯。
 export function useEditorFullscreen() {
@@ -6,7 +6,8 @@ export function useEditorFullscreen() {
   const entering = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
-    const sync = () => setFullscreen(document.fullscreenElement === document.documentElement);
+    const sync = () =>
+      setFullscreen(document.fullscreenElement === document.documentElement);
     document.addEventListener('fullscreenchange', sync);
     return () => {
       document.removeEventListener('fullscreenchange', sync);
@@ -27,12 +28,12 @@ export function useEditorFullscreen() {
     setFullscreen(true);
     if (document.fullscreenEnabled) {
       entering.current = document.documentElement
-        .requestFullscreen({ navigationUI: 'hide' })
+        .requestFullscreen({navigationUI: 'hide'})
         .catch(() => {})
         .finally(() => {
           entering.current = null;
         });
     }
   }
-  return { fullscreen, toggle, leave };
+  return {fullscreen, toggle, leave};
 }

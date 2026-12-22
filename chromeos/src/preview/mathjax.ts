@@ -20,8 +20,8 @@ type MathJax = {
     displayMath?: string[][];
     processEscapes?: boolean;
   };
-  options?: { skipHtmlTags?: string[] };
-  startup?: { promise?: Promise<void>; typeset?: boolean };
+  options?: {skipHtmlTags?: string[]};
+  startup?: {promise?: Promise<void>; typeset?: boolean};
   typesetPromise?: (elements?: Element[]) => Promise<void>;
   typesetClear?: (elements?: Element[]) => void;
 };
@@ -40,7 +40,11 @@ let loading: Promise<MathJax | null> | null = null;
 /** 筆記裡有沒有「值得排版」的公式語法。用最寬鬆的判斷，寧可多載不要漏排。 */
 export function hasMath(text: string): boolean {
   // $$...$$（區塊）或 $...$（行內），或 LaTeX 的分隔符寫法。
-  return /\$\$[\s\S]+?\$\$/.test(text) || /\$[^$\n]+?\$/.test(text) || /\\\(|\\\[/.test(text);
+  return (
+    /\$\$[\s\S]+?\$\$/.test(text) ||
+    /\$[^$\n]+?\$/.test(text) ||
+    /\\\(|\\\[/.test(text)
+  );
 }
 
 /**
@@ -53,16 +57,22 @@ export function loadMathJax(): Promise<MathJax | null> {
   if (window.MathJax?.typesetPromise) return Promise.resolve(window.MathJax);
   if (loading) return loading;
 
-  loading = new Promise((resolve) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${MATHJAX_SRC}"]`);
+  loading = new Promise(resolve => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${MATHJAX_SRC}"]`,
+    );
     if (existing) {
       // 已經有人在載了，等它的 load 或直接看有沒有現成的。
       if (window.MathJax?.startup?.promise) {
-        void window.MathJax.startup.promise.then(() => resolve(window.MathJax ?? null));
+        void window.MathJax.startup.promise.then(() =>
+          resolve(window.MathJax ?? null),
+        );
         return;
       }
-      existing.addEventListener('load', () => resolve(window.MathJax ?? null), { once: true });
-      existing.addEventListener('error', () => resolve(null), { once: true });
+      existing.addEventListener('load', () => resolve(window.MathJax ?? null), {
+        once: true,
+      });
+      existing.addEventListener('error', () => resolve(null), {once: true});
       return;
     }
 
@@ -79,14 +89,27 @@ export function loadMathJax(): Promise<MathJax | null> {
      */
     window.MathJax = {
       tex: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],
-        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        inlineMath: [
+          ['$', '$'],
+          ['\\(', '\\)'],
+        ],
+        displayMath: [
+          ['$$', '$$'],
+          ['\\[', '\\]'],
+        ],
         processEscapes: true,
       },
       options: {
-        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+        skipHtmlTags: [
+          'script',
+          'noscript',
+          'style',
+          'textarea',
+          'pre',
+          'code',
+        ],
       },
-      startup: { typeset: false },
+      startup: {typeset: false},
     } as MathJax;
 
     const script = document.createElement('script');

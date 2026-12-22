@@ -10,12 +10,16 @@
  * 「還沒有筆記」的空狀態，而「選資料夾」換成「匯入檔案」。
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
-import { navigate } from '../shell';
-import { useApp } from '../state/app';
-import { summaryOf, type Note } from '../data/note';
-import { noteGridColumns, SideBarWidth, useExpandedSideBar } from '../theme/tokens';
+import {navigate} from '../shell';
+import {useApp} from '../state/app';
+import {summaryOf, type Note} from '../data/note';
+import {
+  noteGridColumns,
+  SideBarWidth,
+  useExpandedSideBar,
+} from '../theme/tokens';
 import {
   BottomSheet,
   Button,
@@ -26,8 +30,8 @@ import {
   RadioRow,
   useSnackbar,
 } from '../ui/components';
-import { Icon, formatIconName } from '../ui/Icon';
-import { NoteCard } from './NoteCard';
+import {Icon} from '../ui/Icon';
+import {NoteCard} from './NoteCard';
 import './home.css';
 
 /**
@@ -57,7 +61,11 @@ export function HomeScreen() {
 
   // `homeTarget` 決定開機首頁，進來之後就由本地狀態決定顯示哪個分區。
   // 子分區改由 store 保管：側欄可能在 HomeScreen 掛載之前就被點到。
-  const { homeSection: section, setHomeSection: setSection, sortRequest } = useApp();
+  const {
+    homeSection: section,
+    setHomeSection: setSection,
+    sortRequest,
+  } = useApp();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [fabOpen, setFabOpen] = useState(false);
@@ -73,9 +81,12 @@ export function HomeScreen() {
    * 把它拉成共用鉤子會讓兩個元件的可見性有機會不同步（例如 resize 事件
    * 只打到其中一個），所以寧可重複三行。
    */
-  const [sidebar, setSidebar] = useState(()=>useExpandedSideBar(innerWidth,innerHeight));
+  const [sidebar, setSidebar] = useState(() =>
+    useExpandedSideBar(innerWidth, innerHeight),
+  );
   useEffect(() => {
-    const check = () => setSidebar(useExpandedSideBar(window.innerWidth, window.innerHeight));
+    const check = () =>
+      setSidebar(useExpandedSideBar(window.innerWidth, window.innerHeight));
     check();
     window.addEventListener('resize', check);
     window.addEventListener('orientationchange', check);
@@ -112,19 +123,22 @@ export function HomeScreen() {
 
   const tags = useMemo(() => {
     const set = new Set<string>();
-    notes.forEach((n) => {
+    notes.forEach(n => {
       if (n.notebookTag) set.add(n.notebookTag);
     });
     return [...set];
   }, [notes]);
 
   const filtered = useMemo(
-    () => (section === 'notes' && selectedTag ? notes.filter((n) => n.notebookTag === selectedTag) : notes),
+    () =>
+      section === 'notes' && selectedTag
+        ? notes.filter(n => n.notebookTag === selectedTag)
+        : notes,
     [notes, selectedTag, section],
   );
 
   const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
+    setSelectedIds(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -143,12 +157,12 @@ export function HomeScreen() {
   };
 
   return (
-      <div className="home-root">
-        <div className="home-main">
-          {/* 側邊欄出現時整個頂欄拿掉，不留空殼。
+    <div className="home-root">
+      <div className="home-main">
+        {/* 側邊欄出現時整個頂欄拿掉，不留空殼。
               Android 版是這樣做的：側欄已經有一模一樣的搜尋、排版、排序，
               再留一條頂欄就是同一組控制項在畫面上出現兩次。 */}
-          {sidebar && !selectionMode ? null : (
+        {sidebar && !selectionMode ? null : (
           <HomeTopBar
             selectionCount={selectedIds.size}
             onCloseSelection={() => setSelectedIds(new Set())}
@@ -159,14 +173,11 @@ export function HomeScreen() {
             onSort={() => setSortOpen(true)}
             onToggleLayout={() =>
               updateSettings({
-                noteLayout: settings.noteLayout === 'masonry' ? 'list' : 'masonry',
+                noteLayout:
+                  settings.noteLayout === 'masonry' ? 'list' : 'masonry',
               })
             }
-            onMenu={() => {
-              setSection(section === 'notes' ? 'notebooks' : 'notes');
-              setSelectedTag('');
-            }}
-            onOpenSection={(next) => {
+            onOpenSection={next => {
               setSection(next);
               setSelectedTag('');
             }}
@@ -178,85 +189,93 @@ export function HomeScreen() {
             profileAvatar={profile.avatarDataUrl}
             onOpenProfile={() => navigate('/profile')}
           />
-          )}
+        )}
 
-          {section === 'notebooks' ? (
-            <div className="home-content">
-              <NotebookGrid tags={tags} onPick={(tag) => {
+        {section === 'notebooks' ? (
+          <div className="home-content">
+            <NotebookGrid
+              tags={tags}
+              onPick={tag => {
                 setSection('notes');
                 setSelectedTag(tag);
-              }} />
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="home-content">
-              <EmptyNotes />
-            </div>
-          ) : (
-            <div className="home-content">
-              <NoteGrid
-                notes={filtered}
-                entrance={entrance}
-                onOpen={openNote}
-                onLongPress={(id) => setSelectedIds((prev) => new Set(prev).add(id))}
-                selected={selectedIds}
+              }}
+            />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="home-content">
+            <EmptyNotes />
+          </div>
+        ) : (
+          <div className="home-content">
+            <NoteGrid
+              notes={filtered}
+              entrance={entrance}
+              onOpen={openNote}
+              onLongPress={id => setSelectedIds(prev => new Set(prev).add(id))}
+              selected={selectedIds}
+            />
+          </div>
+        )}
+
+        {/* FAB 只在筆記區、非多選時出現——筆記本區沒有「新增筆記本」的概念。 */}
+        {section === 'notes' && !selectionMode ? (
+          <>
+            {fabOpen ? (
+              <div className="fab-scrim" onClick={() => setFabOpen(false)} />
+            ) : null}
+            <div className="fab-dock">
+              {fabOpen ? (
+                <FabMenu
+                  onImport={() => {
+                    setFabOpen(false);
+                    importFiles(selectedTag, upsertNote, snackbar);
+                  }}
+                  onNew={() => {
+                    setFabOpen(false);
+                    setNewNoteOpen(true);
+                  }}
+                />
+              ) : null}
+              <Fab
+                expanded={fabOpen}
+                onClick={() => setFabOpen(v => !v)}
+                label={s.newNote}
               />
             </div>
-          )}
-
-          {/* FAB 只在筆記區、非多選時出現——筆記本區沒有「新增筆記本」的概念。 */}
-          {section === 'notes' && !selectionMode ? (
-            <>
-              {fabOpen ? <div className="fab-scrim" onClick={() => setFabOpen(false)} /> : null}
-              <div className="fab-dock">
-                {fabOpen ? (
-                  <FabMenu
-                    onImport={() => {
-                      setFabOpen(false);
-                      importFiles(selectedTag, upsertNote, snackbar);
-                    }}
-                    onNew={() => {
-                      setFabOpen(false);
-                      setNewNoteOpen(true);
-                    }}
-                  />
-                ) : null}
-                <Fab expanded={fabOpen} onClick={() => setFabOpen((v) => !v)} label={s.newNote} />
-              </div>
-            </>
-          ) : null}
-        </div>
-
-        <SortSheet
-          open={sortOpen}
-          onClose={() => setSortOpen(false)}
-          value={settings.noteSort}
-          onChange={(noteSort) => {
-            updateSettings({ noteSort });
-            setSortOpen(false);
-          }}
-        />
-
-        <NewNoteDialog
-          open={newNoteOpen}
-          onClose={() => setNewNoteOpen(false)}
-          tags={tags}
-          initialTag={selectedTag}
-          onCreate={(title, tag) => {
-            setNewNoteOpen(false);
-            const nowTitle = title.trim() || s.untitled;
-            // 直接建好再跳進去編輯，比「先開空白編輯器再存檔」少一次競態。
-            const note = createNote();
-            const created = { ...note, title: nowTitle, notebookTag: tag };
-            upsertNote(created);
-            navigate(`/note/${created.id}`);
-          }}
-        />
+          </>
+        ) : null}
       </div>
+
+      <SortSheet
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        value={settings.noteSort}
+        onChange={noteSort => {
+          updateSettings({noteSort});
+          setSortOpen(false);
+        }}
+      />
+
+      <NewNoteDialog
+        open={newNoteOpen}
+        onClose={() => setNewNoteOpen(false)}
+        tags={tags}
+        initialTag={selectedTag}
+        onCreate={(title, tag) => {
+          setNewNoteOpen(false);
+          const nowTitle = title.trim() || s.untitled;
+          // 直接建好再跳進去編輯，比「先開空白編輯器再存檔」少一次競態。
+          const note = createNote();
+          const created = {...note, title: nowTitle, notebookTag: tag};
+          upsertNote(created);
+          navigate(`/note/${created.id}`);
+        }}
+      />
+    </div>
   );
 }
 
 // ---------------------------------------------------------------- 版面
-
 
 /**
  * 頂欄。
@@ -270,7 +289,6 @@ function HomeTopBar({
   onDeleteSelection,
   onSort,
   onToggleLayout,
-  onMenu,
   section,
   tags,
   activeTag,
@@ -285,7 +303,6 @@ function HomeTopBar({
   onDeleteSelection: () => void;
   onSort: () => void;
   onToggleLayout: () => void;
-  onMenu: () => void;
   section: HomeSection;
   tags: string[];
   activeTag: string;
@@ -295,19 +312,21 @@ function HomeTopBar({
   onOpenProfile: () => void;
   onOpenSection: (s: HomeSection) => void;
 }) {
-  const { strings: s, settings } = useApp();
+  const {strings: s, settings} = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   if (selectionCount > 0) {
     return (
       <div className="selection-bar">
         <IconButton icon="close" label={s.cancel} onClick={onCloseSelection} />
-        <span className="t-title-medium selection-count">{s.selectedCount(selectionCount)}</span>
+        <span className="t-title-medium selection-count">
+          {s.selectedCount(selectionCount)}
+        </span>
         <IconButton
           icon="delete"
           label={s.delete}
           onClick={onDeleteSelection}
-          style={{ color: 'var(--md-error)' }}
+          style={{color: 'var(--md-error)'}}
         />
       </div>
     );
@@ -329,8 +348,12 @@ function HomeTopBar({
           role="button"
           tabIndex={0}
           onClick={() => navigate('/search')}
-          onKeyDown={(e) => {
-            if (e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')) navigate('/search');
+          onKeyDown={e => {
+            if (
+              e.target === e.currentTarget &&
+              (e.key === 'Enter' || e.key === ' ')
+            )
+              navigate('/search');
           }}
         >
           <span className="t-body-large search-pill-text">{s.searchNotes}</span>
@@ -338,12 +361,26 @@ function HomeTopBar({
             <IconButton
               icon={settings.noteLayout === 'masonry' ? 'list' : 'grid_on'}
               label={s.toggleLayout}
-              onClick={event => { event.stopPropagation(); onToggleLayout(); }}
+              onClick={event => {
+                event.stopPropagation();
+                onToggleLayout();
+              }}
             />
-            <IconButton icon="sort" label={s.sort} onClick={event => {event.stopPropagation();onSort();}} />
+            <IconButton
+              icon="sort"
+              label={s.sort}
+              onClick={event => {
+                event.stopPropagation();
+                onSort();
+              }}
+            />
           </span>
         </div>
-        <button className="topbar-avatar" onClick={onOpenProfile} aria-label={s.profileTitle}>
+        <button
+          className="topbar-avatar"
+          onClick={onOpenProfile}
+          aria-label={s.profileTitle}
+        >
           {profileAvatar ? (
             <img src={profileAvatar} alt="" />
           ) : (
@@ -397,8 +434,10 @@ function HomeTopBar({
           {tags.length > 0 ? (
             <>
               <div className="drawer-divider" />
-              <div className="drawer-section-title t-label-large">{s.notebooks}</div>
-              {tags.map((tag) => (
+              <div className="drawer-section-title t-label-large">
+                {s.notebooks}
+              </div>
+              {tags.map(tag => (
                 <DrawerEntry
                   key={tag}
                   icon="folder"
@@ -447,9 +486,15 @@ function HomeTopBar({
             }}
           >
             <span className="sidebar-avatar">
-              {profileAvatar ? <img src={profileAvatar} alt="" /> : <Icon name="person" size={20} />}
+              {profileAvatar ? (
+                <img src={profileAvatar} alt="" />
+              ) : (
+                <Icon name="person" size={20} />
+              )}
             </span>
-            <span className="t-label-large">{profileName || s.profileTitle}</span>
+            <span className="t-label-large">
+              {profileName || s.profileTitle}
+            </span>
           </button>
         </div>
       </BottomSheet>
@@ -469,7 +514,10 @@ function DrawerEntry({
   onClick: () => void;
 }) {
   return (
-    <button className={`drawer-entry ${active ? 'active' : ''}`.trim()} onClick={onClick}>
+    <button
+      className={`drawer-entry ${active ? 'active' : ''}`.trim()}
+      onClick={onClick}
+    >
       <Icon name={icon} size={20} />
       <span className="t-label-large">{label}</span>
     </button>
@@ -496,10 +544,18 @@ function NoteGrid({
   onLongPress: (id: string) => void;
   selected: Set<string>;
 }) {
-  const { settings } = useApp();
+  const {settings} = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(() =>
-    noteGridColumns(settings.noteLayout, Math.max(1, window.innerWidth - 24 - (useExpandedSideBar(innerWidth,innerHeight)?SideBarWidth:0))),
+    noteGridColumns(
+      settings.noteLayout,
+      Math.max(
+        1,
+        window.innerWidth -
+          24 -
+          (useExpandedSideBar(innerWidth, innerHeight) ? SideBarWidth : 0),
+      ),
+    ),
   );
 
   useEffect(() => {
@@ -516,22 +572,27 @@ function NoteGrid({
   // 瀑布流的做法：把卡片依序丟進「目前最矮的那一欄」。
   // CSS 沒有真正的 masonry，`grid-auto-rows` 只能做出等高格。
   const buckets = useMemo(() => {
-    const out: Note[][] = Array.from({ length: columns }, () => []);
+    const out: Note[][] = Array.from({length: columns}, () => []);
     if (settings.noteLayout === 'list') {
       // 清單模式不分流，直接依序放。
       for (let i = 0; i < notes.length; i++) out[i % columns].push(notes[i]);
       return out;
     }
     const heights = new Array(columns).fill(0);
-    notes.forEach((note) => {
+    notes.forEach(note => {
       let target = 0;
       for (let i = 1; i < columns; i++) {
         if (heights[i] < heights[target]) target = i;
       }
       out[target].push(note);
       // 估算卡片高度：標題行數 × 28 + 摘要行數 × 16 + 固定 110。
-      const titleLines = Math.min(3, Math.ceil((note.title || '無標題').length / 9));
-      const excerptLines = note.content ? Math.min(3, Math.ceil(summaryOf(note.content, 80).length / 10)) : 0;
+      const titleLines = Math.min(
+        3,
+        Math.ceil((note.title || '無標題').length / 9),
+      );
+      const excerptLines = note.content
+        ? Math.min(3, Math.ceil(summaryOf(note.content, 80).length / 10))
+        : 0;
       heights[target] += titleLines * 28 + excerptLines * 16 + 110;
     });
     return out;
@@ -550,7 +611,7 @@ function NoteGrid({
     >
       {buckets.map((column, columnIndex) => (
         <div className="masonry-column" key={columnIndex}>
-          {column.map((note) => {
+          {column.map(note => {
             const index = notes.indexOf(note);
             return (
               <NoteCard
@@ -570,8 +631,14 @@ function NoteGrid({
   );
 }
 
-function NotebookGrid({ tags, onPick }: { tags: string[]; onPick: (tag: string) => void }) {
-  const { strings: s, notes } = useApp();
+function NotebookGrid({
+  tags,
+  onPick,
+}: {
+  tags: string[];
+  onPick: (tag: string) => void;
+}) {
+  const {strings: s, notes} = useApp();
   if (tags.length === 0) {
     return (
       <div className="empty">
@@ -583,13 +650,19 @@ function NotebookGrid({ tags, onPick }: { tags: string[]; onPick: (tag: string) 
   }
   return (
     <div className="notebook-grid">
-      {tags.map((tag) => {
-        const count = notes.filter((n) => n.notebookTag === tag).length;
+      {tags.map(tag => {
+        const count = notes.filter(n => n.notebookTag === tag).length;
         return (
-          <Pressable key={tag} className="notebook-card" onClick={() => onPick(tag)}>
+          <Pressable
+            key={tag}
+            className="notebook-card"
+            onClick={() => onPick(tag)}
+          >
             <Icon name="folder" size={20} />
             <div className="t-title-large ellipsis-2">{tag}</div>
-            <div className="t-body-small notebook-count">{s.notesCount(count)}</div>
+            <div className="t-body-small notebook-count">
+              {s.notesCount(count)}
+            </div>
           </Pressable>
         );
       })}
@@ -598,7 +671,7 @@ function NotebookGrid({ tags, onPick }: { tags: string[]; onPick: (tag: string) 
 }
 
 function EmptyNotes() {
-  const { strings: s, createNote } = useApp();
+  const {strings: s, createNote} = useApp();
   return (
     <div className="empty">
       <div className="empty-icon">
@@ -626,17 +699,25 @@ function EmptyNotes() {
  * 兩列：匯入檔案、新增筆記。刻意不做「最近用過」之類的智慧排序——
  * 只有兩個選項時，固定順序比猜測意圖更好記。
  */
-function FabMenu({ onImport, onNew }: { onImport: () => void; onNew: () => void }) {
-  const { strings: s } = useApp();
+function FabMenu({onImport, onNew}: {onImport: () => void; onNew: () => void}) {
+  const {strings: s} = useApp();
   return (
     <div className="fab-menu">
       {/* --fab-index 讓每一列錯開 34ms——Android 的 FabMenuItem 用
           `delay(order * 34L)`，同時長出來會像一整塊而不是兩列。 */}
-      <Pressable className="fab-menu-item" style={{ ['--fab-index' as string]: 0 }} onClick={onImport}>
+      <Pressable
+        className="fab-menu-item"
+        style={{['--fab-index' as string]: 0}}
+        onClick={onImport}
+      >
         <Icon name="file_upload" size={20} />
         <span className="t-body-large">{s.importDocument}</span>
       </Pressable>
-      <Pressable className="fab-menu-item" style={{ ['--fab-index' as string]: 1 }} onClick={onNew}>
+      <Pressable
+        className="fab-menu-item"
+        style={{['--fab-index' as string]: 1}}
+        onClick={onNew}
+      >
         <Icon name="edit" size={20} />
         <span className="t-body-large">{s.newNote}</span>
       </Pressable>
@@ -655,13 +736,25 @@ function SortSheet({
   value: string;
   onChange: (next: 'custom' | 'created' | 'modified') => void;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   return (
     <BottomSheet open={open} onClose={onClose} title={s.sortTitle}>
       <div className="sheet-list">
-        <RadioRow selected={value === 'custom'} onClick={() => onChange('custom')} label={s.sortCustom} />
-        <RadioRow selected={value === 'created'} onClick={() => onChange('created')} label={s.sortCreated} />
-        <RadioRow selected={value === 'modified'} onClick={() => onChange('modified')} label={s.sortModified} />
+        <RadioRow
+          selected={value === 'custom'}
+          onClick={() => onChange('custom')}
+          label={s.sortCustom}
+        />
+        <RadioRow
+          selected={value === 'created'}
+          onClick={() => onChange('created')}
+          label={s.sortCreated}
+        />
+        <RadioRow
+          selected={value === 'modified'}
+          onClick={() => onChange('modified')}
+          label={s.sortModified}
+        />
       </div>
     </BottomSheet>
   );
@@ -686,7 +779,7 @@ function NewNoteDialog({
   initialTag: string;
   onCreate: (title: string, tag: string) => void;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   const [title, setTitle] = useState('');
   const [tag, setTag] = useState(initialTag);
   const [newTag, setNewTag] = useState('');
@@ -714,7 +807,10 @@ function NewNoteDialog({
           <Button variant="text" onClick={onClose}>
             {s.cancel}
           </Button>
-          <Button variant="text" onClick={() => onCreate(title, adding ? newTag : tag)}>
+          <Button
+            variant="text"
+            onClick={() => onCreate(title, adding ? newTag : tag)}
+          >
             {s.create}
           </Button>
         </>
@@ -725,13 +821,13 @@ function NewNoteDialog({
           className="text-field t-body-large"
           placeholder={s.noteTitle}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={e => setTitle(e.target.value)}
           autoFocus
         />
         <div className="t-label-large field-label">{s.notebookCategory}</div>
         {visible.length > 0 ? (
           <div className="chip-row">
-            {visible.map((item) => (
+            {visible.map(item => (
               <button
                 key={item}
                 className={`chip ${!adding && tag === item ? 'selected' : ''}`.trim()}
@@ -750,11 +846,14 @@ function NewNoteDialog({
             className="text-field t-body-large"
             placeholder={s.newCategoryName}
             value={newTag}
-            onChange={(e) => setNewTag(e.target.value)}
+            onChange={e => setNewTag(e.target.value)}
             autoFocus
           />
         ) : (
-          <button className="link-button t-label-large" onClick={() => setAdding(true)}>
+          <button
+            className="link-button t-label-large"
+            onClick={() => setAdding(true)}
+          >
             {s.newCategory}
           </button>
         )}
@@ -763,7 +862,11 @@ function NewNoteDialog({
   );
 }
 
-function importFiles(tag: string, save: (note: Note)=>Promise<boolean>, report: (text:string)=>void) {
+function importFiles(
+  tag: string,
+  save: (note: Note) => Promise<boolean>,
+  report: (text: string) => void,
+) {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
@@ -772,8 +875,9 @@ function importFiles(tag: string, save: (note: Note)=>Promise<boolean>, report: 
     const {importDocument} = await import('../data/import');
     for (const file of input.files ?? []) {
       try {
-        if (!await save(await importDocument(file,tag))) report(file.name+" · IndexedDB");
-      } catch(error) {
+        if (!(await save(await importDocument(file, tag))))
+          report(file.name + ' · IndexedDB');
+      } catch (error) {
         report(file.name + ' · ' + String(error));
       }
     }
@@ -781,4 +885,4 @@ function importFiles(tag: string, save: (note: Note)=>Promise<boolean>, report: 
   input.click();
 }
 
-export { HomeScreen as default };
+export {HomeScreen as default};

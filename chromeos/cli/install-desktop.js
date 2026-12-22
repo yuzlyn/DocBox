@@ -14,10 +14,10 @@
  * 2. `Icon` 要给绝对路径。只写名字的话要靠图标主题索引，
  *    使用者目录下的自订图标常常索引不到。
  */
-import { existsSync } from 'node:fs';
-import { mkdir, writeFile, copyFile, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import {existsSync} from 'node:fs';
+import {mkdir, writeFile, copyFile, rm} from 'node:fs/promises';
+import {homedir} from 'node:os';
+import {join} from 'node:path';
 
 const APP_ID = 'docbox-pwa';
 
@@ -40,7 +40,7 @@ export function desktopPaths() {
  * `Exec` 指向 `~/.local/bin/docbox`，它是 launcher（会自己找 node）。
  * 直接指 node 也可以，但那样就写死了一个 Node 版本。
  */
-export function desktopEntry({ launcher, port = 4477 }) {
+export function desktopEntry({launcher, port = 4477}) {
   return `[Desktop Entry]
 Type=Application
 Version=1.0
@@ -65,11 +65,17 @@ StartupNotify=false
  * 找不到就退回 launcher 自己用 xdg-open，那会开成普通分页。
  */
 function detectBrowserCommand(launcher, port) {
-  if (existsSync("/opt/google/cros-containers/bin/garcon")) return null;
-  const candidates = ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge'];
+  if (existsSync('/opt/google/cros-containers/bin/garcon')) return null;
+  const candidates = [
+    'google-chrome-stable',
+    'google-chrome',
+    'chromium',
+    'chromium-browser',
+    'microsoft-edge',
+  ];
   for (const bin of candidates) {
-    const found = ['/usr/bin', '/usr/local/bin', '/opt/google/chrome'].some((dir) =>
-      existsSync(join(dir, bin)),
+    const found = ['/usr/bin', '/usr/local/bin', '/opt/google/chrome'].some(
+      dir => existsSync(join(dir, bin)),
     );
     if (found) {
       for (const dir of ['/usr/bin', '/usr/local/bin', '/opt/google/chrome']) {
@@ -83,10 +89,10 @@ function detectBrowserCommand(launcher, port) {
   return null;
 }
 
-export async function installDesktop({ launcher, port = 4477, iconSource }) {
+export async function installDesktop({launcher, port = 4477, iconSource}) {
   const paths = desktopPaths();
-  await mkdir(join(paths.entry, '..'), { recursive: true });
-  await mkdir(join(paths.icon, '..'), { recursive: true });
+  await mkdir(join(paths.entry, '..'), {recursive: true});
+  await mkdir(join(paths.icon, '..'), {recursive: true});
 
   // 图标：优先用专案里的 512px PNG。
   let iconOk = false;
@@ -99,17 +105,25 @@ export async function installDesktop({ launcher, port = 4477, iconSource }) {
   const browserCmd = detectBrowserCommand(launcher, port);
   const exec = browserCmd ?? `${launcher} web --port ${port}`;
 
-  const content = desktopEntry({ launcher, port }).replace(/^Exec=.*$/m, `Exec=${exec}`);
+  const content = desktopEntry({launcher, port}).replace(
+    /^Exec=.*$/m,
+    `Exec=${exec}`,
+  );
   await writeFile(paths.entry, content, 'utf8');
 
-  return { ok: true, entry: paths.entry, icon: iconOk ? paths.icon : null, mode: browserCmd ? 'app-window' : 'browser-tab' };
+  return {
+    ok: true,
+    entry: paths.entry,
+    icon: iconOk ? paths.icon : null,
+    mode: browserCmd ? 'app-window' : 'browser-tab',
+  };
 }
 
 export async function uninstallDesktop() {
   const paths = desktopPaths();
-  await rm(paths.entry, { force: true });
-  await rm(paths.icon, { force: true });
-  return { ok: true };
+  await rm(paths.entry, {force: true});
+  await rm(paths.icon, {force: true});
+  return {ok: true};
 }
 
 export function desktopStatus() {

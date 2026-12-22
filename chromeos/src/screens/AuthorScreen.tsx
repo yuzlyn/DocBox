@@ -9,11 +9,11 @@
  * 比用首字更糟 —— 首字至少誠實表達「這裡沒有照片」。
  */
 
-import { Constrained, SegmentedListGroup, TopAppBar } from '../ui/components';
-import { goBack, navigate } from '../shell';
-import { ContentMaxWidthSettings } from '../theme/tokens';
-import { useApp } from '../state/app';
-import { APP_VERSION } from '../data/update';
+import {Constrained, SegmentedListGroup, TopAppBar} from '../ui/components';
+import {goBack, navigate} from '../shell';
+import {ContentMaxWidthSettings} from '../theme/tokens';
+import {useApp} from '../state/app';
+import {APP_VERSION} from '../data/update';
 import './misc.css';
 
 /** 作者名稱。與 Android 版的 `AUTHOR_GITHUB_USER` 同一個值。 */
@@ -27,16 +27,22 @@ function openExternal(url: string): void {
 }
 
 export function AuthorScreen() {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
 
   return (
     <div className="misc-page">
       <TopAppBar title={s.authorTitle} onBack={goBack} backLabel={s.back} />
 
       <div className="misc-scroll">
-        <Constrained maxWidth={ContentMaxWidthSettings} className="author-column">
+        <Constrained
+          maxWidth={ContentMaxWidthSettings}
+          className="author-column"
+        >
           <div className="author-head">
-            <div className="author-avatar t-display-small" aria-label={s.authorTitle}>
+            <div
+              className="author-avatar t-display-small"
+              aria-label={s.authorTitle}
+            >
               {AUTHOR.charAt(0).toUpperCase()}
             </div>
             <div className="t-headline-medium author-name">{AUTHOR}</div>
@@ -44,7 +50,9 @@ export function AuthorScreen() {
           </div>
 
           {/* 引言區用左側 3px 主色豎條，比整塊填色更輕，長文才不會壓迫。 */}
-          <blockquote className="author-bio t-body-medium">{s.authorBio}</blockquote>
+          <blockquote className="author-bio t-body-medium">
+            {s.authorBio}
+          </blockquote>
 
           <SegmentedListGroup
             title={s.authorTitle}

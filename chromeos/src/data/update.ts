@@ -10,7 +10,7 @@
  * 不在啟動、不在背景，請求裡也沒有任何本機資料。
  */
 
-import { version } from '../../package.json';
+import {version} from '../../package.json';
 
 export const APP_VERSION = version;
 
@@ -20,13 +20,15 @@ export const APP_VERSION = version;
  * 網頁版裝不了 APK，所以「下載」一律開版本頁；API 在部分網路環境下連不上時，
  * 網頁版通常還開得了，失敗提示也用它當替代出口。
  */
-export const PROJECT_RELEASES_URL = 'https://github.com/yuzlyn/DocBox/releases/latest';
+export const PROJECT_RELEASES_URL =
+  'https://github.com/yuzlyn/DocBox/releases/latest';
 
 /**
  * 用 `/releases/latest` 而不是列表：它會自動跳過 draft 與 prerelease，
  * 正好符合「只提示正式版」。
  */
-const LATEST_RELEASE_ENDPOINT = 'https://api.github.com/repos/yuzlyn/DocBox/releases/latest';
+const LATEST_RELEASE_ENDPOINT =
+  'https://api.github.com/repos/yuzlyn/DocBox/releases/latest';
 
 /** Android 是 connect 6s + read 8s；瀏覽器分不出這兩段，合成一個 12s 的預算。 */
 const TIMEOUT_MS = 12_000;
@@ -153,9 +155,9 @@ export interface RemoteRelease {
 }
 
 export type UpdateResult =
-  | { readonly kind: 'available'; readonly release: RemoteRelease }
-  | { readonly kind: 'upToDate' }
-  | { readonly kind: 'failed'; readonly error: UpdateError };
+  | {readonly kind: 'available'; readonly release: RemoteRelease}
+  | {readonly kind: 'upToDate'}
+  | {readonly kind: 'failed'; readonly error: UpdateError};
 
 /**
  * 從 GitHub 的 `/releases/latest` 回應取出需要的欄位。
@@ -178,19 +180,21 @@ export function parseRemoteRelease(payload: unknown): RemoteRelease | null {
   // 只接受 https：更新入口是最不該留降級空間的一條路。
   const rawPage = root.html_url;
   const pageUrl =
-    typeof rawPage === 'string' && rawPage.startsWith('https://') ? rawPage : null;
+    typeof rawPage === 'string' && rawPage.startsWith('https://')
+      ? rawPage
+      : null;
   if (!pageUrl) return null;
 
-  return { tag, version, pageUrl };
+  return {tag, version, pageUrl};
 }
 
 // ---------------------------------------------------------------- 請求
 
 type Fetched =
-  | { readonly kind: 'payload'; readonly text: string }
-  | { readonly kind: 'rateLimited' }
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'unreachable' };
+  | {readonly kind: 'payload'; readonly text: string}
+  | {readonly kind: 'rateLimited'}
+  | {readonly kind: 'missing'}
+  | {readonly kind: 'unreachable'};
 
 async function fetchLatest(): Promise<Fetched> {
   const controller = new AbortController();
@@ -200,7 +204,7 @@ async function fetchLatest(): Promise<Fetched> {
       method: 'GET',
       // `Accept` 在 CORS 安全清單內，不會觸發預檢；瀏覽器也不准設定 User-Agent，
       // 所以這裡沒有 Android 那一行（GitHub 對瀏覽器的匿名請求不會擋）。
-      headers: { Accept: 'application/vnd.github+json' },
+      headers: {Accept: 'application/vnd.github+json'},
       signal: controller.signal,
       // 更新提示最怕拿到快取裡的舊答案。
       cache: 'no-store',
@@ -209,22 +213,22 @@ async function fetchLatest(): Promise<Fetched> {
     if (response.status === 200) {
       const text = await response.text();
       return text.length > MAX_BODY_CHARS
-        ? { kind: 'unreachable' }
-        : { kind: 'payload', text };
+        ? {kind: 'unreachable'}
+        : {kind: 'payload', text};
     }
-    if (response.status === 404) return { kind: 'missing' };
-    if (response.status === 429) return { kind: 'rateLimited' };
+    if (response.status === 404) return {kind: 'missing'};
+    if (response.status === 429) return {kind: 'rateLimited'};
     // 403 有兩種：真的被限流（剩餘次數 0），或來源／權限被拒。兩者對使用者的
     // 建議不同，所以要看標頭再分類。瀏覽器沒把標頭暴露出來時當成連不上。
     if (response.status === 403) {
       return response.headers.get('x-ratelimit-remaining') === '0'
-        ? { kind: 'rateLimited' }
-        : { kind: 'unreachable' };
+        ? {kind: 'rateLimited'}
+        : {kind: 'unreachable'};
     }
-    return { kind: 'unreachable' };
+    return {kind: 'unreachable'};
   } catch {
     // 斷網、DNS 失敗、被 CORS 擋、逾時 abort 都走到這裡；對使用者而言都是「連不上」。
-    return { kind: 'unreachable' };
+    return {kind: 'unreachable'};
   } finally {
     window.clearTimeout(timer);
   }
@@ -238,27 +242,30 @@ async function fetchLatest(): Promise<Fetched> {
  *
  * @param currentVersion 目前安裝的版本，例如 `2.2.0`。
  */
-export async function checkForUpdate(currentVersion: string): Promise<UpdateResult> {
+export async function checkForUpdate(
+  currentVersion: string,
+): Promise<UpdateResult> {
   // 本機版本讀不出來就沒得比；回 MALFORMED 比隨便當成 0.0.0 誠實。
   const installed = AppVersion.parse(currentVersion);
-  if (!installed) return { kind: 'failed', error: 'malformed' };
+  if (!installed) return {kind: 'failed', error: 'malformed'};
 
   const fetched = await fetchLatest();
-  if (fetched.kind === 'rateLimited') return { kind: 'failed', error: 'rateLimited' };
-  if (fetched.kind === 'missing') return { kind: 'failed', error: 'noRelease' };
-  if (fetched.kind === 'unreachable') return { kind: 'failed', error: 'network' };
+  if (fetched.kind === 'rateLimited')
+    return {kind: 'failed', error: 'rateLimited'};
+  if (fetched.kind === 'missing') return {kind: 'failed', error: 'noRelease'};
+  if (fetched.kind === 'unreachable') return {kind: 'failed', error: 'network'};
 
   let payload: unknown;
   try {
     payload = JSON.parse(fetched.text) as unknown;
   } catch {
-    return { kind: 'failed', error: 'malformed' };
+    return {kind: 'failed', error: 'malformed'};
   }
 
   const release = parseRemoteRelease(payload);
-  if (!release) return { kind: 'failed', error: 'malformed' };
+  if (!release) return {kind: 'failed', error: 'malformed'};
 
   return release.version.compareTo(installed) > 0
-    ? { kind: 'available', release }
-    : { kind: 'upToDate' };
+    ? {kind: 'available', release}
+    : {kind: 'upToDate'};
 }

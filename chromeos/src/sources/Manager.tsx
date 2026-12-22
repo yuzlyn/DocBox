@@ -1,18 +1,18 @@
-import { useState, useRef, useEffect } from "react";
-import { Action, Group, Screen, useText } from "./platform";
-import { sources, saveSources, mergeRules, togglePriority } from "./store";
-import { parseSources, fold } from "./parser";
-import { signed, login, logout, site, type Source } from "./transport";
-import { search } from "./engine";
-import { explain, labels } from "./labels";
-import "./sources.css";
+import {useState, useRef, useEffect} from 'react';
+import {Action, Group, Screen, useText} from './platform';
+import {sources, saveSources, mergeRules, togglePriority} from './store';
+import {parseSources, fold} from './parser';
+import {signed, login, logout, site, type Source} from './transport';
+import {search} from './engine';
+import {explain, labels} from './labels';
+import './sources.css';
 export function status(s: Source, t: ReturnType<typeof labels>) {
   return [
-    s.priority ? t.priority : "",
+    s.priority ? t.priority : '',
     !s.enabled
       ? t.off
       : !s.auth
-        ? ""
+        ? ''
         : signed(s)
           ? t.signed
           : s.auth.optional
@@ -20,7 +20,7 @@ export function status(s: Source, t: ReturnType<typeof labels>) {
             : t.AUTH,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(' · ');
 }
 export function Manager({
   close,
@@ -31,14 +31,14 @@ export function Manager({
 }) {
   const t = useText();
   const [items, setItems] = useState<Source[]>([]),
-    [mode, setMode] = useState(add ? "add" : "list"),
+    [mode, setMode] = useState(add ? 'add' : 'list'),
     [current, select] = useState<Source>(),
-    [text, input] = useState(""),
-    [msg, message] = useState(""),
+    [text, input] = useState(''),
+    [msg, message] = useState(''),
     [busy, setBusy] = useState(false),
-    [account, user] = useState(""),
-    [password, pass] = useState(""),
-    [address, setAddress] = useState(""),
+    [account, user] = useState(''),
+    [password, pass] = useState(''),
+    [address, setAddress] = useState(''),
     [pending, preview] = useState<Source[]>([]),
     [selected, pick] = useState<string[]>([]);
   const file = useRef<HTMLInputElement>(null);
@@ -48,38 +48,38 @@ export function Manager({
       .catch(() => message(t.storage));
   }, []);
   function go(next: string) {
-    input("");
-    message("");
-    user("");
-    pass("");
+    input('');
+    message('');
+    user('');
+    pass('');
     setMode(next);
   }
   function back() {
     if (busy) return;
-    if (mode === "list" || (add && mode === "add")) close();
-    else go(["login", "remove", "update"].includes(mode) ? "detail" : "list");
+    if (mode === 'list' || (add && mode === 'add')) close();
+    else go(['login', 'remove', 'update'].includes(mode) ? 'detail' : 'list');
   }
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
-    message("");
+    message('');
     try {
       await fn();
     } catch (e) {
       message(
-        mode === "login" && e instanceof Error && e.message === "AUTH"
+        mode === 'login' && e instanceof Error && e.message === 'AUTH'
           ? t.loginError
           : explain(e, t),
       );
     } finally {
-      pass("");
+      pass('');
       setBusy(false);
     }
   }
   async function save(entries: Source[], skipped = 0) {
     await saveSources(mergeRules(await sources(), entries));
     setItems(await sources());
-    go("list");
+    go('list');
     message(`${t.done} ${entries.length} · ${t.skip} ${skipped}`);
   }
   function submit(value: string) {
@@ -90,22 +90,22 @@ export function Manager({
   }
   const s = current;
   const title =
-    mode === "list"
+    mode === 'list'
       ? t.manage
-      : mode === "add"
+      : mode === 'add'
         ? t.add
-        : mode === "login"
+        : mode === 'login'
           ? t.login
-          : mode === "update"
+          : mode === 'update'
             ? t.update
             : s?.name || t.manage;
-  const filtered = items.filter((v) =>
+  const filtered = items.filter(v =>
     fold(`${v.name} ${v.base}`).includes(fold(text)),
   );
   return (
     <Screen title={title} close={back}>
       <fieldset disabled={busy} className="src-stack" key={mode}>
-        {mode === "list" && (
+        {mode === 'list' && (
           <>
             <div className="src-line">
               <input
@@ -113,39 +113,39 @@ export function Manager({
                 aria-label={t.filter}
                 placeholder={t.filter}
                 value={text}
-                onChange={(e) => input(e.target.value)}
+                onChange={e => input(e.target.value)}
               />
-              <Action primary onClick={() => go("add")}>
+              <Action primary onClick={() => go('add')}>
                 {t.add}
               </Action>
             </div>
             {msg && <output>{msg}</output>}
             {filtered.length > 0 && (
               <Group
-                items={filtered.map((v) => ({
+                items={filtered.map(v => ({
                   title: v.name,
                   subtitle: [new URL(v.base).hostname, status(v, t)]
                     .filter(Boolean)
-                    .join(" · "),
+                    .join(' · '),
                   onClick: () => {
                     select(v);
-                    go("detail");
+                    go('detail');
                   },
                 }))}
               />
             )}
           </>
         )}
-        {mode === "add" && (
+        {mode === 'add' && (
           <>
             <textarea
               aria-label="HTTPS / JSON"
               placeholder="https://… / JSON"
               value={text}
-              onChange={(e) => input(e.target.value)}
-              onKeyDown={(e) => {
+              onChange={e => input(e.target.value)}
+              onKeyDown={e => {
                 if (
-                  e.key === "Enter" &&
+                  e.key === 'Enter' &&
                   !e.shiftKey &&
                   !e.nativeEvent.isComposing &&
                   text.trim()
@@ -168,21 +168,21 @@ export function Manager({
               ref={file}
               type="file"
               accept=".json,.txt,application/json"
-              onChange={(e) => {
+              onChange={e => {
                 const f = e.target.files?.[0];
-                e.target.value = "";
+                e.target.value = '';
                 if (f)
                   void run(async () => {
-                    if (f.size > 33554432) throw Error("LIMIT");
+                    if (f.size > 33554432) throw Error('LIMIT');
                     const data = await parseSources(await f.text());
                     await save(data.entries, data.skipped);
                   });
               }}
             />
-            <Group items={[{ title: t.manage, onClick: () => go("list") }]} />
+            <Group items={[{title: t.manage, onClick: () => go('list')}]} />
           </>
         )}
-        {mode === "detail" && s && (
+        {mode === 'detail' && s && (
           <>
             <Group
               items={[
@@ -191,7 +191,7 @@ export function Manager({
                   checked: s.enabled,
                   onClick: () =>
                     run(async () => {
-                      const changed = { ...s, enabled: !s.enabled };
+                      const changed = {...s, enabled: !s.enabled};
                       await saveSources([changed]);
                       select(changed);
                       setItems(await sources());
@@ -222,9 +222,9 @@ export function Manager({
                               setItems(await sources());
                             });
                           setAddress(
-                            s.base.endsWith(".invalid/") ? "" : s.base,
+                            s.base.endsWith('.invalid/') ? '' : s.base,
                           );
-                          go("login");
+                          go('login');
                         },
                       },
                     ]
@@ -239,10 +239,10 @@ export function Manager({
                             preview(batch.entries);
                             pick(
                               batch.entries
-                                .filter((v) => items.some((o) => o.id === v.id))
-                                .map((v) => v.id),
+                                .filter(v => items.some(o => o.id === v.id))
+                                .map(v => v.id),
                             );
-                            go("update");
+                            go('update');
                           }),
                       },
                     ]
@@ -255,7 +255,7 @@ export function Manager({
                   aria-label={t.keyword}
                   placeholder={t.keyword}
                   value={text}
-                  onChange={(e) => input(e.target.value)}
+                  onChange={e => input(e.target.value)}
                 />
                 <Action
                   disabled={!text.trim()}
@@ -273,10 +273,10 @@ export function Manager({
                 </Action>
               </div>
             )}
-            <Group items={[{ title: t.remove, onClick: () => go("remove") }]} />
+            <Group items={[{title: t.remove, onClick: () => go('remove')}]} />
           </>
         )}
-        {mode === "remove" && s && (
+        {mode === 'remove' && s && (
           <div className="src-line">
             <Action onClick={back}>{t.cancel}</Action>
             <Action
@@ -285,7 +285,7 @@ export function Manager({
                 run(async () => {
                   await saveSources([s], true);
                   setItems(await sources());
-                  go("list");
+                  go('list');
                 })
               }
             >
@@ -293,7 +293,7 @@ export function Manager({
             </Action>
           </div>
         )}
-        {mode === "login" && s && (
+        {mode === 'login' && s && (
           <>
             <input
               aria-label={t.address}
@@ -301,14 +301,14 @@ export function Manager({
               placeholder={t.address}
               readOnly={!s.auth?.userOrigin}
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={e => setAddress(e.target.value)}
             />
             <input
               placeholder={t.account}
               aria-label={t.account}
               value={account}
               autoComplete="username"
-              onChange={(e) => user(e.target.value)}
+              onChange={e => user(e.target.value)}
             />
             <input
               placeholder={t.password}
@@ -316,7 +316,7 @@ export function Manager({
               type="password"
               autoComplete="current-password"
               value={password}
-              onChange={(e) => pass(e.target.value)}
+              onChange={e => pass(e.target.value)}
             />
             <Action
               primary
@@ -333,7 +333,7 @@ export function Manager({
                     select(changed);
                   }
                   await login(changed, account, password);
-                  go("detail");
+                  go('detail');
                 })
               }
             >
@@ -341,32 +341,32 @@ export function Manager({
             </Action>
           </>
         )}
-        {mode === "update" && (
+        {mode === 'update' && (
           <>
             <Action
               primary
               disabled={!selected.length}
               onClick={() =>
-                run(() => save(pending.filter((v) => selected.includes(v.id))))
+                run(() => save(pending.filter(v => selected.includes(v.id))))
               }
             >
               {t.update} ({selected.length})
             </Action>
             <Group
-              items={pending.map((v) => ({
+              items={pending.map(v => ({
                 title: v.name,
                 checked: selected.includes(v.id),
                 onClick: () =>
                   pick(
                     selected.includes(v.id)
-                      ? selected.filter((id) => id !== v.id)
+                      ? selected.filter(id => id !== v.id)
                       : [...selected, v.id],
                   ),
               }))}
             />
           </>
         )}
-        {mode !== "list" && msg && <output>{msg}</output>}
+        {mode !== 'list' && msg && <output>{msg}</output>}
         {busy && <output>{t.busy}</output>}
       </fieldset>
     </Screen>

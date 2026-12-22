@@ -11,11 +11,11 @@
  * 沒有圖可以放大，就不該長出一個點了沒反應的熱區。
  */
 
-import { Constrained, SegmentedListGroup, TopAppBar } from '../ui/components';
-import { Icon } from '../ui/Icon';
-import { goBack, navigate } from '../shell';
-import { ContentMaxWidthSettings } from '../theme/tokens';
-import { useApp } from '../state/app';
+import {Constrained, SegmentedListGroup, TopAppBar} from '../ui/components';
+import {Icon} from '../ui/Icon';
+import {goBack, navigate} from '../shell';
+import {ContentMaxWidthSettings} from '../theme/tokens';
+import {useApp} from '../state/app';
 import './misc.css';
 
 /**
@@ -25,34 +25,49 @@ import './misc.css';
  * 品牌色寫在 CSS 的 `[data-code]` 上，這裡只留識別用的 id。
  */
 const SUPPORT_CODES = [
-  { id: 'wechat', labelKey: 'authorSupportWechat' },
-  { id: 'alipay', labelKey: 'authorSupportAlipay' },
+  {id: 'wechat', labelKey: 'authorSupportWechat'},
+  {id: 'alipay', labelKey: 'authorSupportAlipay'},
 ] as const satisfies ReadonlyArray<{
   id: 'wechat' | 'alipay';
   labelKey: 'authorSupportWechat' | 'authorSupportAlipay';
 }>;
 
 export function SupportScreen() {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
 
   return (
     <div className="misc-page">
-      <TopAppBar title={s.authorSupportTitle} onBack={goBack} backLabel={s.back} />
+      <TopAppBar
+        title={s.authorSupportTitle}
+        onBack={goBack}
+        backLabel={s.back}
+      />
 
       <div className="misc-scroll">
-        <Constrained maxWidth={ContentMaxWidthSettings} className="support-column">
+        <Constrained
+          maxWidth={ContentMaxWidthSettings}
+          className="support-column"
+        >
           {/* 用作者頁那條入口的文案開場，兩頁讀起來才是同一件事。 */}
           <p className="t-body-large support-lead">{s.authorSupportLead}</p>
 
           <div className="support-codes">
-            {SUPPORT_CODES.map((code) => (
-              <div key={code.id} data-code={code.id} className="support-code-card">
+            {SUPPORT_CODES.map(code => (
+              <div
+                key={code.id}
+                data-code={code.id}
+                className="support-code-card"
+              >
                 {/*
                   佔位框而不是空 div：留一個「這裡本來該有一張碼」的形狀，
                   使用者才看得出是素材缺席，不是版面壞掉。
                 */}
                 <div className="support-code-placeholder" aria-hidden="true">
-                  <Icon name="grid_on" size={40} className="support-code-glyph" />
+                  <Icon
+                    name="grid_on"
+                    size={40}
+                    className="support-code-glyph"
+                  />
                 </div>
                 <div className="t-title-small support-code-label">
                   <span className="support-code-dot" />
@@ -64,7 +79,9 @@ export function SupportScreen() {
                   （找不到這個檔案）是既有鍵裡唯一直說缺席、又不帶錯誤語氣的一句：
                   卡片代表的就是一張圖檔，圖沒跟著一起打包，就是找不到。
                 */}
-                <div className="t-body-small support-code-note">{s.bookErrFileNotFound}</div>
+                <div className="t-body-small support-code-note">
+                  {s.bookErrFileNotFound}
+                </div>
               </div>
             ))}
           </div>

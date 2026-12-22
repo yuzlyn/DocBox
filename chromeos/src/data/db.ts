@@ -12,7 +12,7 @@
  * promise 化比多一個依賴更好追。
  */
 
-import { createNote, type Note } from './note';
+import {createNote, type Note} from './note';
 
 const DB_NAME = 'docbox';
 const DB_VERSION = 1;
@@ -28,7 +28,7 @@ function openDb(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NOTES)) {
-        db.createObjectStore(STORE_NOTES, { keyPath: 'id' });
+        db.createObjectStore(STORE_NOTES, {keyPath: 'id'});
       }
       // 字型、背景圖、頭像都放這裡：key 是自訂名稱，value 是 Blob。
       if (!db.objectStoreNames.contains(STORE_BLOBS)) {
@@ -47,7 +47,7 @@ function tx<T>(
   fn: (s: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
   return openDb().then(
-    (db) =>
+    db =>
       new Promise<T>((resolve, reject) => {
         const transaction = db.transaction(store, mode);
         const request = fn(transaction.objectStore(store));
@@ -61,13 +61,21 @@ function tx<T>(
 // ---------------------------------------------------------------- 筆記
 
 export async function loadAllNotes(): Promise<Note[]> {
-  const raw = await tx<Note[]>(STORE_NOTES, 'readonly', (s) => s.getAll() as IDBRequest<Note[]>);
+  const raw = await tx<Note[]>(
+    STORE_NOTES,
+    'readonly',
+    s => s.getAll() as IDBRequest<Note[]>,
+  );
   // 舊版存下來的物件可能缺欄位，統一補齊，避免每個讀取點都要 `?? null`。
-  return raw.map((n) => createNote(n));
+  return raw.map(n => createNote(n));
 }
 
 export async function saveNote(note: Note): Promise<void> {
-  await tx(STORE_NOTES, 'readwrite', (s) => s.put(note) as IDBRequest<IDBValidKey>);
+  await tx(
+    STORE_NOTES,
+    'readwrite',
+    s => s.put(note) as IDBRequest<IDBValidKey>,
+  );
 }
 
 export async function deleteNotes(ids: string[]): Promise<void> {
@@ -82,25 +90,43 @@ export async function deleteNotes(ids: string[]): Promise<void> {
 }
 
 export async function getNote(id: string): Promise<Note | undefined> {
-  const raw = await tx<Note | undefined>(STORE_NOTES, 'readonly', (s) => s.get(id) as IDBRequest<Note | undefined>);
+  const raw = await tx<Note | undefined>(
+    STORE_NOTES,
+    'readonly',
+    s => s.get(id) as IDBRequest<Note | undefined>,
+  );
   return raw ? createNote(raw) : undefined;
 }
 
 // ---------------------------------------------------------------- 二進位資料
 
 export async function putBlob(key: string, blob: Blob): Promise<void> {
-  await tx(STORE_BLOBS, 'readwrite', (s) => s.put(blob, key) as IDBRequest<IDBValidKey>);
+  await tx(
+    STORE_BLOBS,
+    'readwrite',
+    s => s.put(blob, key) as IDBRequest<IDBValidKey>,
+  );
 }
 
 export async function getBlob(key: string): Promise<Blob | undefined> {
-  return tx<Blob | undefined>(STORE_BLOBS, 'readonly', (s) => s.get(key) as IDBRequest<Blob | undefined>);
+  return tx<Blob | undefined>(
+    STORE_BLOBS,
+    'readonly',
+    s => s.get(key) as IDBRequest<Blob | undefined>,
+  );
 }
 
 export async function deleteBlob(key: string): Promise<void> {
-  await tx(STORE_BLOBS, 'readwrite', (s) => s.delete(key) as IDBRequest<undefined>);
+  await tx(
+    STORE_BLOBS,
+    'readwrite',
+    s => s.delete(key) as IDBRequest<undefined>,
+  );
 }
 
 export async function listBlobKeys(): Promise<string[]> {
-  const keys = await tx<IDBValidKey[]>(STORE_BLOBS, 'readonly', (s) => s.getAllKeys());
+  const keys = await tx<IDBValidKey[]>(STORE_BLOBS, 'readonly', s =>
+    s.getAllKeys(),
+  );
   return keys.map(String);
 }

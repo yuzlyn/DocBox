@@ -3,7 +3,7 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.6.6-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 DocBox（文書匣子）是適用於 Android、Windows、ChromeOS 和 Linux 的本機 Markdown 筆記本和電子書閱讀器。支援橫排、直排、Markdown 預覽和本機檔案匯出。
@@ -14,20 +14,19 @@ DocBox（文書匣子）是適用於 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平臺 | 下載 | 安裝方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.4 或 2.4.5-test.20 升級無需解除安裝。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.9 或 2.4.10 測試版升級無需解除安裝。 |
+| Windows x64 | [DocBox 桌面版 0.1.13 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
 
-[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
 
-Android 建置編號為 246，沿用 2.4.4 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
+Android 建置編號為 263，沿用 2.4.9 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
 
-## 2.4.5 更新內容
+## 2.4.10 更新內容
 
-- **跨平台書源。** 從書庫匯入 JSON 或 OPDS 目錄，標記優先搜尋的書源。輸入時只搜尋本機，提交線上搜尋後才查詢所選網站。支援下載書籍、章節和漫畫供離線閱讀。
-- **Android 搜尋。** 結果和驗證提示採用相同的圓角卡片，列表底部有「下一頁」按鈕。網站要求驗證時，可用「在瀏覽器搜尋」帶入關鍵字。瀏覽器與 DocBox 各自登入。
-- **Android 離線說明。** 修正 Markdown 預覽和說明頁偶爾卡在載入中的問題。README 隨介面語言切換，可在文章頂端直接改讀繁體中文、簡體中文、英文或法文。
-- **Windows 0.1.12。** [書庫清單](docs/screenshots/windows-book-list.png)每本書只顯示一次書名。書源、詞典和設定使用一致的獨立頁面，搜尋與目錄改用底色區分區塊。設定中新增「支持作者」。
+- **詞典匯入。** Android、Windows 和 ChromeOS／Linux 都能讀取 CSV 引號內的逗號、換行和雙引號，避免把一條多行釋義拆成多個詞條。
+- **電子書與筆記。** Android 和 Windows 改善了 EPUB 圖片路徑解析，匯入 HTML 時會保留包住段落的清單項目編號。ChromeOS／Linux 可讀取使用中文檔名的 EPUB 章節，並能辨識不完整的壓縮檔。
+- **閱讀統計。** Android 和 Windows 批次整理歷史紀錄，減少載入大量紀錄時的重複計算。Android 壓縮統計紀錄時會先寫入暫存檔，成功後再替換舊檔。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 線上搜尋與下一頁按鈕">
@@ -39,8 +38,8 @@ Android 建置編號為 246，沿用 2.4.4 的專案偵錯憑證。Windows 使�
 在 ChromeOS 上先啟用 Linux 開發環境，並將壓縮包複製到「Linux 檔案」。安裝 Node.js LTS 後，在壓縮包所在目錄執行以下命令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 

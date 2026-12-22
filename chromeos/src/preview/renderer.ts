@@ -33,7 +33,7 @@ interface MdState {
   src: string;
   pos: number;
   posMax: number;
-  push: (type: string, tag: string, nesting: number) => { content: string };
+  push: (type: string, tag: string, nesting: number) => {content: string};
 }
 
 function mathInlineRule(state: MdState, silent: boolean): boolean {
@@ -50,7 +50,8 @@ function mathInlineRule(state: MdState, silent: boolean): boolean {
   }
   if (end >= state.posMax || src.charCodeAt(end) !== 36) return false;
   if (end === pos + 1) return false;
-  if (!silent) state.push('math_inline', 'span', 0).content = src.slice(pos + 1, end);
+  if (!silent)
+    state.push('math_inline', 'span', 0).content = src.slice(pos + 1, end);
   state.pos = end + 1;
   return true;
 }
@@ -60,7 +61,11 @@ interface MdBlockState {
   eMarks: number[];
   tShift: number[];
   src: string;
-  push: (type: string, tag: string, nesting: number) => { content: string; map?: number[] };
+  push: (
+    type: string,
+    tag: string,
+    nesting: number,
+  ) => {content: string; map?: number[]};
   line: number;
 }
 
@@ -128,32 +133,39 @@ const baseConfig: PreviewConfig = {
 };
 
 function buildMd(flavor: 'GITHUB' | 'COMMONMARK', syntaxHighlight: boolean) {
-  const md = new MarkdownIt(flavor === 'COMMONMARK' ? 'commonmark' : 'default', {
-    html: true,
-    linkify: true,
-    typographer: false,
-    breaks: flavor !== 'COMMONMARK',
-    highlight: syntaxHighlight
-      ? (str: string, lang: string) => {
-          if (!lang) return '';
-          const language = lang.toLowerCase().split(/\s+/)[0];
-          if (!language || !hljs.getLanguage(language)) return '';
-          try {
-            return hljs.highlight(str, { language, ignoreIllegals: true }).value;
-          } catch {
-            return '';
+  const md = new MarkdownIt(
+    flavor === 'COMMONMARK' ? 'commonmark' : 'default',
+    {
+      html: true,
+      linkify: true,
+      typographer: false,
+      breaks: flavor !== 'COMMONMARK',
+      highlight: syntaxHighlight
+        ? (str: string, lang: string) => {
+            if (!lang) return '';
+            const language = lang.toLowerCase().split(/\s+/)[0];
+            if (!language || !hljs.getLanguage(language)) return '';
+            try {
+              return hljs.highlight(str, {language, ignoreIllegals: true})
+                .value;
+            } catch {
+              return '';
+            }
           }
-        }
-      : undefined,
-  });
-  md.use(taskLists, { enabled: true, label: true });
+        : undefined,
+    },
+  );
+  md.use(taskLists, {enabled: true, label: true});
   md.use(footnote);
   md.use(mark);
   md.use(sub);
   md.use(sup);
   md.use(attrs);
   md.use(deflist);
-  md.use(anchor, { level: [1, 2, 3, 4, 5, 6], slugify: (s: string) => slugify(s) });
+  md.use(anchor, {
+    level: [1, 2, 3, 4, 5, 6],
+    slugify: (s: string) => slugify(s),
+  });
 
   md.inline.ruler.after('emphasis', 'math_inline', mathInlineRule as never);
   md.block.ruler.after('blockquote', 'math_block', mathBlockRule as never, {
@@ -198,7 +210,8 @@ function slugify(text: string): string {
 
 // ---------------------------------------------------------------- 後處理
 
-const BLOCKED_TAGS = 'script,iframe,frame,frameset,object,embed,applet,link,meta,base,form';
+const BLOCKED_TAGS =
+  'script,iframe,frame,frameset,object,embed,applet,link,meta,base,form';
 const URL_ATTRS: Record<string, 1> = {
   href: 1,
   src: 1,
@@ -209,10 +222,10 @@ const URL_ATTRS: Record<string, 1> = {
 const BAD_URL = /^\s*(javascript|vbscript|data:text\/html)/i;
 
 function sanitizeHtml(root: HTMLElement): void {
-  root.querySelectorAll(BLOCKED_TAGS).forEach((node) => {
+  root.querySelectorAll(BLOCKED_TAGS).forEach(node => {
     node.parentNode?.removeChild(node);
   });
-  root.querySelectorAll('*').forEach((el) => {
+  root.querySelectorAll('*').forEach(el => {
     const attributes = el.attributes;
     if (!attributes || !attributes.length) return;
     for (let i = attributes.length - 1; i >= 0; i--) {
@@ -241,15 +254,19 @@ export interface PostProcessOptions {
 function postProcess(root: HTMLElement, opts: PostProcessOptions): void {
   sanitizeHtml(root);
 
-  root.querySelectorAll('table').forEach((table) => {
-    if (table.parentNode && (table.parentNode as HTMLElement).classList?.contains('table-wrap')) return;
+  root.querySelectorAll('table').forEach(table => {
+    if (
+      table.parentNode &&
+      (table.parentNode as HTMLElement).classList?.contains('table-wrap')
+    )
+      return;
     const wrapper = document.createElement('div');
     wrapper.className = 'table-wrap';
     table.parentNode?.insertBefore(wrapper, table);
     wrapper.appendChild(table);
   });
 
-  const headings: { level: number; id: string; text: string }[] = [];
+  const headings: {level: number; id: string; text: string}[] = [];
   root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach((heading, i) => {
     const level = Number(heading.tagName.charAt(1));
     let id = slugify(heading.textContent || '');
@@ -260,7 +277,7 @@ function postProcess(root: HTMLElement, opts: PostProcessOptions): void {
       suffix++;
     }
     heading.id = id;
-    headings.push({ level, id, text: heading.textContent || '' });
+    headings.push({level, id, text: heading.textContent || ''});
     if (opts.headingAnchors) {
       const anchorEl = document.createElement('a');
       anchorEl.className = 'heading-anchor';
@@ -278,7 +295,7 @@ function postProcess(root: HTMLElement, opts: PostProcessOptions): void {
     title.textContent = opts.tocTitle;
     nav.appendChild(title);
     const list = document.createElement('ul');
-    headings.forEach((h) => {
+    headings.forEach(h => {
       const li = document.createElement('li');
       li.className = `toc-l${Math.min(h.level, 3)}`;
       const link = document.createElement('a');
@@ -291,7 +308,7 @@ function postProcess(root: HTMLElement, opts: PostProcessOptions): void {
     root.insertBefore(nav, root.firstChild);
   }
 
-  root.querySelectorAll('a[href]').forEach((a) => {
+  root.querySelectorAll('a[href]').forEach(a => {
     const href = a.getAttribute('href') || '';
     if (/^\s*(javascript|data|vbscript):/i.test(href)) {
       a.removeAttribute('href');
@@ -301,14 +318,14 @@ function postProcess(root: HTMLElement, opts: PostProcessOptions): void {
     if (/^https?:\/\//i.test(href)) a.setAttribute('target', '_blank');
   });
 
-  root.querySelectorAll('img').forEach((img) => {
+  root.querySelectorAll('img').forEach(img => {
     img.setAttribute('loading', 'lazy');
     img.addEventListener('error', () => img.classList.add('img-broken'));
   });
 
   // 程式碼複製鈕。Android 版靠 `window.AndroidClipboard` 橋接；PWA 直接用
   // navigator.clipboard，所以這個按鈕在這裡才真的能用。
-  root.querySelectorAll('pre').forEach((pre) => {
+  root.querySelectorAll('pre').forEach(pre => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'copy-btn';
@@ -323,7 +340,10 @@ function postProcess(root: HTMLElement, opts: PostProcessOptions): void {
         }, 1500);
       };
       if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(text).then(done).catch(() => {});
+        navigator.clipboard
+          .writeText(text)
+          .then(done)
+          .catch(() => {});
       } else {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -351,7 +371,7 @@ function postProcess(root: HTMLElement, opts: PostProcessOptions): void {
 export class MarkdownRenderer {
   private mdGithub;
   private mdCommonMark;
-  private cfg: PreviewConfig = { ...baseConfig };
+  private cfg: PreviewConfig = {...baseConfig};
 
   constructor() {
     this.mdGithub = buildMd('GITHUB', true);
@@ -359,7 +379,7 @@ export class MarkdownRenderer {
   }
 
   applyConfig(next: Partial<PreviewConfig>): void {
-    this.cfg = { ...this.cfg, ...next };
+    this.cfg = {...this.cfg, ...next};
   }
 
   /** 把 Markdown 渲染進容器。回傳渲染後的根元素，方便呼叫端補 MathJax 排版。 */
@@ -368,14 +388,15 @@ export class MarkdownRenderer {
     markdown: string,
     opts: PostProcessOptions,
   ): HTMLElement {
-    const md = this.cfg.flavor === 'COMMONMARK' ? this.mdCommonMark : this.mdGithub;
+    const md =
+      this.cfg.flavor === 'COMMONMARK' ? this.mdCommonMark : this.mdGithub;
     container.innerHTML = md.render(String(markdown || ''));
     postProcess(container, opts);
     return container;
   }
 }
 
-export { previewCss };
+export {previewCss};
 
 // ---------------------------------------------------------------- 直角引號
 

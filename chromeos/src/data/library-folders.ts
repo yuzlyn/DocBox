@@ -16,7 +16,7 @@
  * 所以這裡照它的形狀重寫一次——**共用的是 store，不是另一份資料**。
  */
 
-import { detachBooksFromFolder, importBook, loadShelf } from './books';
+import {detachBooksFromFolder, importBook, loadShelf} from './books';
 
 /** 書庫資料夾的中介資料。位元組與書目都在別的地方，這裡只記「有哪些資料夾」。 */
 export interface ShelfFolder {
@@ -74,14 +74,18 @@ function openDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       // 與 folder.ts 的升級路徑一致：不管誰先開這個資料庫，store 都會被建好。
-      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+      if (!req.result.objectStoreNames.contains(STORE))
+        req.result.createObjectStore(STORE);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-async function putHandle(key: string, handle: FileSystemDirectoryHandle): Promise<void> {
+async function putHandle(
+  key: string,
+  handle: FileSystemDirectoryHandle,
+): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -92,21 +96,26 @@ async function putHandle(key: string, handle: FileSystemDirectoryHandle): Promis
   db.close();
 }
 
-async function getHandle(key: string): Promise<FileSystemDirectoryHandle | null> {
+async function getHandle(
+  key: string,
+): Promise<FileSystemDirectoryHandle | null> {
   const db = await openDb();
-  const out = await new Promise<FileSystemDirectoryHandle | null>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readonly');
-    const req = tx.objectStore(STORE).get(key);
-    req.onsuccess = () => resolve((req.result as FileSystemDirectoryHandle) ?? null);
-    req.onerror = () => reject(req.error);
-  });
+  const out = await new Promise<FileSystemDirectoryHandle | null>(
+    (resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).get(key);
+      req.onsuccess = () =>
+        resolve((req.result as FileSystemDirectoryHandle) ?? null);
+      req.onerror = () => reject(req.error);
+    },
+  );
   db.close();
   return out;
 }
 
 async function deleteHandle(key: string): Promise<void> {
   const db = await openDb();
-  await new Promise<void>((resolve) => {
+  await new Promise<void>(resolve => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).delete(key);
     tx.oncomplete = () => resolve();
@@ -147,7 +156,7 @@ export function listFolders(): ShelfFolder[] {
 }
 
 export function findFolder(id: string): ShelfFolder | null {
-  return readFolders().find((folder) => folder.id === id) ?? null;
+  return readFolders().find(folder => folder.id === id) ?? null;
 }
 
 /** 每個資料夾收了幾本（書目只有一份，卡片上的本數由這裡算，不另外存）。 */
@@ -178,19 +187,28 @@ function folderId(name: string, addedAt: number): string {
 }
 
 function upsertFolder(folder: ShelfFolder): void {
-  writeFolders([...readFolders().filter((item) => item.id !== folder.id), folder]);
+  writeFolders([
+    ...readFolders().filter(item => item.id !== folder.id),
+    folder,
+  ]);
 }
 
 function touchScan(id: string): void {
   const now = Date.now();
-  writeFolders(readFolders().map((item) => (item.id === id ? { ...item, lastScanAt: now } : item)));
+  writeFolders(
+    readFolders().map(item =>
+      item.id === id ? {...item, lastScanAt: now} : item,
+    ),
+  );
 }
 
 // ---------------------------------------------------------------- 權限
 
 /** 讀取權限。必須在使用者手勢裡呼叫——瀏覽器只認手勢。 */
-async function ensureReadPermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
-  const options = { mode: 'read' as const };
+async function ensureReadPermission(
+  handle: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  const options = {mode: 'read' as const};
   try {
     if ((await handle.queryPermission(options)) === 'granted') return true;
     return (await handle.requestPermission(options)) === 'granted';
@@ -213,7 +231,9 @@ export async function folderPermission(id: string): Promise<FolderPermission> {
   const handle = await getHandle(`${HANDLE_PREFIX}${id}`);
   if (!handle) return 'missing';
   try {
-    return (await handle.queryPermission({ mode: 'read' })) === 'granted' ? 'granted' : 'denied';
+    return (await handle.queryPermission({mode: 'read'})) === 'granted'
+      ? 'granted'
+      : 'denied';
   } catch {
     return 'denied';
   }
@@ -242,7 +262,7 @@ async function collectFiles(
     const fileHandle = entry as FileSystemFileHandle;
     if (!SCAN_EXT.test(fileHandle.name)) continue;
     try {
-      out.push({ name: fileHandle.name, file: await fileHandle.getFile() });
+      out.push({name: fileHandle.name, file: await fileHandle.getFile()});
     } catch {
       // 單一檔案讀不到（權限、被別處寫入）不該讓整批失敗。
     }
@@ -269,7 +289,7 @@ async function importScanned(
   /** 匯入時取不到書名要用的名字（`libraryUntitledBook`）；由畫面傳進來才跟得上語言。 */
   fallbackTitle: string,
 ): Promise<ImportTally> {
-  const tally: ImportTally = { added: 0, failed: 0, firstError: null };
+  const tally: ImportTally = {added: 0, failed: 0, firstError: null};
   for (const item of files) {
     try {
       await importBook(item.file, folderIdValue, fallbackTitle);
@@ -288,7 +308,10 @@ async function importScanned(
  * 授權失效時丟 `FolderError('denied')`，介面才能說「請重新新增」而不是
  * 「掃描失敗」——前者使用者修得動，後者只會讓人不知道要按哪裡。
  */
-export async function scanFolder(id: string, fallbackTitle: string): Promise<ImportTally> {
+export async function scanFolder(
+  id: string,
+  fallbackTitle: string,
+): Promise<ImportTally> {
   const folder = findFolder(id);
   if (!folder?.persistent) throw new FolderError('missing');
   const handle = await getHandle(`${HANDLE_PREFIX}${id}`);
@@ -325,7 +348,10 @@ export interface FolderImport {
 
 /** 這個瀏覽器有沒有真正的目錄選擇器（`http://127.0.0.1` 算 secure context）。 */
 export function hasDirectoryPicker(): boolean {
-  return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.showDirectoryPicker === 'function'
+  );
 }
 
 /**
@@ -334,18 +360,25 @@ export function hasDirectoryPicker(): boolean {
  * 必須在使用者手勢裡呼叫（點按事件內）。使用者按取消時回 `null`——那不是錯誤，
  * 不該跳提示。
  */
-export async function importFolder(fallbackTitle: string): Promise<FolderImport | null> {
+export async function importFolder(
+  fallbackTitle: string,
+): Promise<FolderImport | null> {
   if (hasDirectoryPicker()) return importFolderNative(fallbackTitle);
   const files = await pickFolderFiles();
   if (files.length === 0) return null;
   return importFolderFromFiles(files, fallbackTitle);
 }
 
-async function importFolderNative(fallbackTitle: string): Promise<FolderImport | null> {
+async function importFolderNative(
+  fallbackTitle: string,
+): Promise<FolderImport | null> {
   let handle: FileSystemDirectoryHandle;
   try {
     // `mode: 'read'`：書庫只讀不寫，要求讀寫權限會讓 Chrome 跳出更嚇人的提示。
-    handle = await window.showDirectoryPicker({ mode: 'read', id: 'docbox-books' });
+    handle = await window.showDirectoryPicker({
+      mode: 'read',
+      id: 'docbox-books',
+    });
   } catch {
     // AbortError＝使用者取消；其他錯誤（被政策的 iframe 擋掉）也當成取消。
     return null;
@@ -369,7 +402,7 @@ async function importFolderNative(fallbackTitle: string): Promise<FolderImport |
   await collectFiles(handle, found, 0);
   const tally = await importScanned(found, folder.id, fallbackTitle);
   touchScan(folder.id);
-  return { folder, tally };
+  return {folder, tally};
 }
 
 /**
@@ -379,7 +412,7 @@ async function importFolderNative(fallbackTitle: string): Promise<FolderImport |
  * 所以登記的資料夾標成 `persistent: false`，介面才不會給一個按了沒反應的掃描。
  */
 function pickFolderFiles(): Promise<File[]> {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
@@ -399,9 +432,13 @@ function pickFolderFiles(): Promise<File[]> {
   });
 }
 
-function importFolderFromFiles(files: File[], fallbackTitle: string): Promise<FolderImport> {
+function importFolderFromFiles(
+  files: File[],
+  fallbackTitle: string,
+): Promise<FolderImport> {
   // `webkitRelativePath` 的第一段就是使用者選的那個資料夾名稱。
-  const relative = files.find((file) => file.webkitRelativePath)?.webkitRelativePath ?? '';
+  const relative =
+    files.find(file => file.webkitRelativePath)?.webkitRelativePath ?? '';
   const name = relative.split('/')[0] ?? '';
   const now = Date.now();
   const folder: ShelfFolder = {
@@ -413,12 +450,12 @@ function importFolderFromFiles(files: File[], fallbackTitle: string): Promise<Fo
     persistent: false,
   };
   upsertFolder(folder);
-  const books = files.filter((file) => SCAN_EXT.test(file.name));
+  const books = files.filter(file => SCAN_EXT.test(file.name));
   return importScanned(
-    books.map((file) => ({ name: file.name, file })),
+    books.map(file => ({name: file.name, file})),
     folder.id,
     fallbackTitle,
-  ).then((tally) => ({ folder, tally }));
+  ).then(tally => ({folder, tally}));
 }
 
 // ---------------------------------------------------------------- 移除
@@ -431,7 +468,7 @@ function importFolderFromFiles(files: File[], fallbackTitle: string): Promise<Fo
  * 「只移除資料夾登記，書仍留在書庫裡」的依據。真刪書要走書櫃的多選刪除。
  */
 export async function removeFolder(id: string): Promise<number> {
-  writeFolders(readFolders().filter((folder) => folder.id !== id));
+  writeFolders(readFolders().filter(folder => folder.id !== id));
   await deleteHandle(`${HANDLE_PREFIX}${id}`);
   const detached = detachBooksFromFolder(id);
   return detached;

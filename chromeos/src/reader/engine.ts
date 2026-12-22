@@ -19,7 +19,7 @@
  *    拖超過 0.28 頁或速度 ≥ 0.25 px/ms 的甩動才算翻頁。
  */
 
-import type { ReaderMode } from '../settings/model';
+import type {ReaderMode} from '../settings/model';
 
 export interface ReaderStyle {
   mode: ReaderMode;
@@ -59,7 +59,11 @@ export interface ReaderEngineOptions {
    * 把一章的內容放進舞台。預設是 `stage.innerHTML = html`；
    * 有共用 MarkdownRenderer 的呼叫端會覆寫它（一般書是現成 HTML，只有 .md 要渲染）。
    */
-  renderChapter?(stage: HTMLElement, chapter: ChapterContent, index: number): void;
+  renderChapter?(
+    stage: HTMLElement,
+    chapter: ChapterContent,
+    index: number,
+  ): void;
   onProgress?(progress: ReaderProgress): void;
   onChapterChange?(index: number, title: string): void;
   onToggleChrome?(): void;
@@ -95,10 +99,9 @@ export class ReaderEngine {
   /** 第 0 頁在捲動軸上的位置。橫排是正一頁，直排則要反推（內容從右邊開始）。 */
   private origin = 0;
 
-  private dragStart: { x: number; y: number; t: number } | null = null;
+  private dragStart: {x: number; y: number; t: number} | null = null;
   private dragAxis: 'x' | 'y' | null = null;
   private dragging = false;
-  private dragDelta = 0;
   private loadingToken = 0;
   /** 只在第一次開章時生效的「回到上次位置」比例。 */
   private pendingFraction: number | null = null;
@@ -116,7 +119,7 @@ export class ReaderEngine {
   mount(host: HTMLElement, opts: ReaderEngineOptions): void {
     this.host = host;
     this.opts = opts;
-    this.style = { ...opts.style };
+    this.style = {...opts.style};
 
     host.classList.add('reader-viewport');
     host.innerHTML = '';
@@ -127,7 +130,6 @@ export class ReaderEngine {
     this.wrap = document.createElement('div');
     this.wrap.className = 'reader-wrap';
 
-
     this.stage = document.createElement('div');
     this.stage.className = 'reader-stage';
     this.stage.id = 'content'; // preview.css 的閱讀字體規則掛在 #content 上
@@ -137,7 +139,8 @@ export class ReaderEngine {
     this.scroller.appendChild(this.wrap);
     host.appendChild(this.scroller);
 
-    this.pendingFraction = typeof opts.initialFraction === 'number' ? opts.initialFraction : null;
+    this.pendingFraction =
+      typeof opts.initialFraction === 'number' ? opts.initialFraction : null;
     this.applyStyle(this.style);
     this.attach();
 
@@ -167,7 +170,7 @@ export class ReaderEngine {
       style.lineHeightTenths !== this.style.lineHeightTenths ||
       style.margin !== this.style.margin ||
       style.font !== this.style.font;
-    this.style = { ...style };
+    this.style = {...style};
     this.applyStyle(style);
     if (needsLayout) this.repaginate();
   }
@@ -182,8 +185,16 @@ export class ReaderEngine {
 
     // 翻頁模式兩個方向都不給瀏覽器自己捲（換頁由 scrollLeft 控制）；
     // 捲動模式只開一個軸，直排時那個軸是水平的。
-    this.scroller.style.overflowX = reading ? 'hidden' : style.vertical ? 'auto' : 'hidden';
-    this.scroller.style.overflowY = reading ? 'hidden' : style.vertical ? 'hidden' : 'auto';
+    this.scroller.style.overflowX = reading
+      ? 'hidden'
+      : style.vertical
+        ? 'auto'
+        : 'hidden';
+    this.scroller.style.overflowY = reading
+      ? 'hidden'
+      : style.vertical
+        ? 'hidden'
+        : 'auto';
 
     // 字級一定要是真的 font-size，不能靠 -webkit-text-size-adjust：
     // viewport 設了 width=device-width 之後瀏覽器就忽略它了。
@@ -196,11 +207,14 @@ export class ReaderEngine {
   }
 
   /** 量測視窗並重算欄寬／頁寬。 */
-  private measureViewport(): { span: number; length: number } {
+  private measureViewport(): {span: number; length: number} {
     const rect = this.scroller.getBoundingClientRect();
     // 直排時「一頁」是橫向的一條，所以頁寬看的是寬度；橫排也一樣。
     // 兩者的差別只在文字在頁內是從上往下還是從左往右排。
-    return { span: Math.max(160, Math.round(rect.width)), length: Math.max(160, Math.round(rect.height)) };
+    return {
+      span: Math.max(160, Math.round(rect.width)),
+      length: Math.max(160, Math.round(rect.height)),
+    };
   }
 
   /**
@@ -228,7 +242,9 @@ export class ReaderEngine {
       this.stage.style.paddingBlock = '';
       this.stage.style.columnCount = '';
       this.stage.style.columnWidth = '';
-      this.stage.style.writingMode = this.style.vertical ? 'vertical-rl' : 'horizontal-tb';
+      this.stage.style.writingMode = this.style.vertical
+        ? 'vertical-rl'
+        : 'horizontal-tb';
       this.stage.style.paddingTop = '';
       this.stage.style.paddingBottom = '';
       this.side = 0;
@@ -236,7 +252,7 @@ export class ReaderEngine {
       return;
     }
 
-    const { span, length } = this.measureViewport();
+    const {span, length} = this.measureViewport();
     const margin = this.style.margin;
     const gap = margin * 2;
     const pageWidth = Math.max(80, span - gap);
@@ -248,7 +264,9 @@ export class ReaderEngine {
     this.side = margin;
 
     const stage = this.stage;
-    stage.style.writingMode = this.style.vertical ? 'vertical-rl' : 'horizontal-tb';
+    stage.style.writingMode = this.style.vertical
+      ? 'vertical-rl'
+      : 'horizontal-tb';
     stage.style.textOrientation = this.style.vertical ? 'mixed' : '';
     stage.style.columnGap = `${gap}px`;
     stage.style.columnFill = 'auto';
@@ -322,7 +340,10 @@ export class ReaderEngine {
 
   // ------------------------------------------------------------ 章節
 
-  async openChapter(index: number, at: 'start' | 'end' | number): Promise<void> {
+  async openChapter(
+    index: number,
+    at: 'start' | 'end' | number,
+  ): Promise<void> {
     const opts = this.opts;
     if (!opts || this.destroyed) return;
     if (index < 0 || index >= opts.chapterCount) return;
@@ -351,7 +372,11 @@ export class ReaderEngine {
     else this.pages = 1;
 
     let target =
-      at === 'start' ? 0 : at === 'end' ? Math.max(0, this.pages - 1) : Math.min(at, Math.max(0, this.pages - 1));
+      at === 'start'
+        ? 0
+        : at === 'end'
+          ? Math.max(0, this.pages - 1)
+          : Math.min(at, Math.max(0, this.pages - 1));
 
     // 「回到上次位置」只在第一次開章生效；之後使用者的翻頁不能被它蓋掉。
     const restore = this.pendingFraction;
@@ -361,7 +386,8 @@ export class ReaderEngine {
         const scrollable = this.style.vertical
           ? this.scroller.scrollWidth - this.scroller.clientWidth
           : this.scroller.scrollHeight - this.scroller.clientHeight;
-        if (this.style.vertical) this.scroller.scrollLeft = -(scrollable * restore);
+        if (this.style.vertical)
+          this.scroller.scrollLeft = -(scrollable * restore);
         else this.scroller.scrollTop = scrollable * restore;
       } else {
         target = Math.round(restore * Math.max(0, this.pages - 1));
@@ -392,7 +418,8 @@ export class ReaderEngine {
       return;
     }
     if (this.page < this.pages - 1) this.scrollToPage(this.page + 1, true);
-    else if (this.chapter < this.opts.chapterCount - 1) void this.openChapter(this.chapter + 1, 'start');
+    else if (this.chapter < this.opts.chapterCount - 1)
+      void this.openChapter(this.chapter + 1, 'start');
   }
 
   prev(): void {
@@ -414,7 +441,7 @@ export class ReaderEngine {
     void this.openChapter(this.chapter, 'start');
   }
 
-  state(): ReaderProgress & { chapter: number; mode: ReaderMode } {
+  state(): ReaderProgress & {chapter: number; mode: ReaderMode} {
     return {
       page: this.page + 1,
       pages: this.pages,
@@ -440,7 +467,11 @@ export class ReaderEngine {
   }
 
   private publish(): void {
-    this.opts?.onProgress?.({ page: this.page + 1, pages: this.pages, fraction: this.fractionOf() });
+    this.opts?.onProgress?.({
+      page: this.page + 1,
+      pages: this.pages,
+      fraction: this.fractionOf(),
+    });
   }
 
   /**
@@ -525,7 +556,9 @@ export class ReaderEngine {
     const vertical = this.style.vertical;
     const amount = 0.9;
     if (vertical) {
-      const target = this.scroller.scrollLeft + direction * amount * this.scroller.clientWidth;
+      const target =
+        this.scroller.scrollLeft +
+        direction * amount * this.scroller.clientWidth;
       this.glideTo(target, 'x');
     } else {
       const from = this.scroller.scrollTop;
@@ -555,8 +588,14 @@ export class ReaderEngine {
     this.cancelGlide();
     const scroller = this.scroller;
     const from = axis === 'x' ? scroller.scrollLeft : scroller.scrollTop;
-    const span = axis === 'x' ? scroller.scrollWidth - scroller.clientWidth : scroller.scrollHeight - scroller.clientHeight;
-    const to = axis === 'x' && this.rtl ? Math.min(0, target) : Math.min(span, Math.max(0, target));
+    const span =
+      axis === 'x'
+        ? scroller.scrollWidth - scroller.clientWidth
+        : scroller.scrollHeight - scroller.clientHeight;
+    const to =
+      axis === 'x' && this.rtl
+        ? Math.min(0, target)
+        : Math.min(span, Math.max(0, target));
     const distance = to - from;
     if (Math.abs(distance) < 1) return;
     const started = performance.now();
@@ -583,7 +622,7 @@ export class ReaderEngine {
     this.scroller.addEventListener('pointermove', this.onPointerMove);
     this.scroller.addEventListener('pointerup', this.onPointerUp);
     this.scroller.addEventListener('pointercancel', this.onPointerCancel);
-    this.scroller.addEventListener('scroll', this.onScroll, { passive: true });
+    this.scroller.addEventListener('scroll', this.onScroll, {passive: true});
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -627,10 +666,9 @@ export class ReaderEngine {
   private onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
     this.cancelTurn();
-    this.dragStart = { x: event.clientX, y: event.clientY, t: performance.now() };
+    this.dragStart = {x: event.clientX, y: event.clientY, t: performance.now()};
     this.dragAxis = null;
     this.dragging = false;
-    this.dragDelta = 0;
   };
 
   private onPointerMove = (event: PointerEvent): void => {
@@ -647,7 +685,6 @@ export class ReaderEngine {
     if (this.style.mode !== 'paged') return;
 
     this.dragging = true;
-    this.dragDelta = dx;
     this.wrap.style.transition = 'none';
     this.wrap.style.transform = `translate3d(${dx}px, 0, 0)`;
   };

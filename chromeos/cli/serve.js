@@ -16,11 +16,11 @@
  *    使用者永遠停在舊版，而且沒有辦法靠「重新整理」救回來。
  */
 import sources from './source-network.cjs';
-import { createReadStream } from 'node:fs';
-import { stat, readFile } from 'node:fs/promises';
-import { createServer as createHttpServer } from 'node:http';
-import { createServer as createHttpsServer } from 'node:https';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import {createReadStream} from 'node:fs';
+import {stat, readFile} from 'node:fs/promises';
+import {createServer as createHttpServer} from 'node:http';
+import {createServer as createHttpsServer} from 'node:https';
+import {extname, join, normalize, resolve, sep} from 'node:path';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -44,17 +44,27 @@ const MIME = {
   '.wasm': 'application/wasm',
 };
 
-const NO_STORE = new Set(['/', '/index.html', '/sw.js', '/manifest.webmanifest']);
+const NO_STORE = new Set([
+  '/',
+  '/index.html',
+  '/sw.js',
+  '/manifest.webmanifest',
+]);
 
 function cacheControl(pathname) {
   if (NO_STORE.has(pathname)) return 'no-cache, no-store, must-revalidate';
   // `/assets/*` 是內容雜湊檔名，可以永久快取；其餘給一小時。
-  if (pathname.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
+  if (pathname.startsWith('/assets/'))
+    return 'public, max-age=31536000, immutable';
   return 'public, max-age=3600';
 }
 
 function sendHead(res, status, type, extra = {}) {
-  res.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...extra });
+  res.writeHead(status, {
+    'Content-Type': type,
+    'X-Content-Type-Options': 'nosniff',
+    ...extra,
+  });
   res.end();
 }
 
@@ -64,7 +74,12 @@ function sendHead(res, status, type, extra = {}) {
  * `root` 是網站根目錄（通常是 `dist/`）；`host` 綁定位址；
  * `port` 給 0 就讓作業系統挑一個空閒埠（`dsh web` 的 `--port 0` 也是這樣）。
  */
-export async function startServer({ root, host = '127.0.0.1', port = 0, tls } = {}) {
+export async function startServer({
+  root,
+  host = '127.0.0.1',
+  port = 0,
+  tls,
+} = {}) {
   const ROOT = resolve(root);
   const indexPath = join(ROOT, 'index.html');
 
@@ -73,12 +88,17 @@ export async function startServer({ root, host = '127.0.0.1', port = 0, tls } = 
   try {
     await stat(indexPath);
   } catch {
-    throw new Error(`找不到 ${indexPath}。請先執行 \`docbox build\`，或確認 --root 指向正確的目錄。`);
+    throw new Error(
+      `找不到 ${indexPath}。請先執行 \`docbox build\`，或確認 --root 指向正確的目錄。`,
+    );
   }
 
   const handler = async (req, res) => {
     try {
-      const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+      const url = new URL(
+        req.url ?? '/',
+        `http://${req.headers.host ?? 'localhost'}`,
+      );
       let pathname;
       try {
         pathname = decodeURIComponent(url.pathname);
@@ -91,22 +111,35 @@ export async function startServer({ root, host = '127.0.0.1', port = 0, tls } = 
       if (pathname === '/api/book-sources') {
         const local = ['localhost', '127.0.0.1', '::1'].includes(host);
         const expected = `${tls ? 'https' : 'http'}://${host === '::1' ? '[::1]' : host}:${server.address().port}`;
-        if (!local || req.method !== 'POST' || req.headers.origin !== expected ||
-            req.headers.host !== new URL(expected).host || req.headers['content-type'] !== 'application/json') {
+        if (
+          !local ||
+          req.method !== 'POST' ||
+          req.headers.origin !== expected ||
+          req.headers.host !== new URL(expected).host ||
+          req.headers['content-type'] !== 'application/json'
+        ) {
           return sendHead(res, 403, 'text/plain');
         }
         const chunks = [];
         let count = 0;
         for await (const chunk of req) {
-          if ((count += chunk.length) > 65536) return sendHead(res, 413, 'text/plain');
+          if ((count += chunk.length) > 65536)
+            return sendHead(res, 413, 'text/plain');
           chunks.push(chunk);
         }
         let input;
-        try { input = JSON.parse(Buffer.concat(chunks).toString()); }
-        catch { return sendHead(res, 400, 'text/plain'); }
-        const { bytes, ...meta } = await sources.execute(input);
-        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store',
-          'X-Content-Type-Options': 'nosniff', 'X-DocBox-Result': encodeURIComponent(JSON.stringify(meta)) });
+        try {
+          input = JSON.parse(Buffer.concat(chunks).toString());
+        } catch {
+          return sendHead(res, 400, 'text/plain');
+        }
+        const {bytes, ...meta} = await sources.execute(input);
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'X-DocBox-Result': encodeURIComponent(JSON.stringify(meta)),
+        });
         res.end(bytes);
         return;
       }
@@ -133,7 +166,12 @@ export async function startServer({ root, host = '127.0.0.1', port = 0, tls } = 
           const s = await stat(join(filePath, 'index.html'));
           if (s.isFile()) {
             info = s;
-            return streamFile(res, join(filePath, 'index.html'), pathname === '/' ? '/' : pathname, s.size);
+            return streamFile(
+              res,
+              join(filePath, 'index.html'),
+              pathname === '/' ? '/' : pathname,
+              s.size,
+            );
           }
         } catch {
           /* 不是目錄 */
@@ -167,21 +205,22 @@ export async function startServer({ root, host = '127.0.0.1', port = 0, tls } = 
   };
 
   function streamFile(res, filePath, pathname, size) {
-    const type = MIME[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+    const type =
+      MIME[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
     res.writeHead(200, {
       'Content-Type': type,
       'Content-Length': String(size),
       'Cache-Control': cacheControl(pathname),
       'X-Content-Type-Options': 'nosniff',
       ...(pathname.startsWith('/fonts/') || pathname.startsWith('/icons/')
-        ? { 'Access-Control-Allow-Origin': '*' }
+        ? {'Access-Control-Allow-Origin': '*'}
         : {}),
     });
     createReadStream(filePath).pipe(res);
   }
 
   const server = tls
-    ? createHttpsServer({ cert: tls.cert, key: tls.key }, handler)
+    ? createHttpsServer({cert: tls.cert, key: tls.key}, handler)
     : createHttpServer(handler);
 
   await new Promise((resolveListen, rejectListen) => {
@@ -196,5 +235,9 @@ export async function startServer({ root, host = '127.0.0.1', port = 0, tls } = 
   const scheme = tls ? 'https' : 'http';
   // IPv6 字面量要加方括號，否則 URL 會解析錯。
   const hostForUrl = host.includes(':') ? `[${host}]` : host;
-  return { server, port: actualPort, url: `${scheme}://${hostForUrl}:${actualPort}/` };
+  return {
+    server,
+    port: actualPort,
+    url: `${scheme}://${hostForUrl}:${actualPort}/`,
+  };
 }

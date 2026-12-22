@@ -10,13 +10,19 @@
  * `localStorage` 走，代價是體積大一點，所以下面會限制尺寸。
  */
 
-import { useId, useRef, useState } from 'react';
+import {useId, useRef, useState} from 'react';
 
-import type { Lang } from '../i18n/strings';
-import { goBack, navigate } from '../shell';
-import { Avatar, Button, Constrained, SegmentedListGroup, TopAppBar } from '../ui/components';
-import { ContentMaxWidthProfile } from '../theme/tokens';
-import { useApp } from '../state/app';
+import type {Lang} from '../i18n/strings';
+import {goBack, navigate} from '../shell';
+import {
+  Avatar,
+  Button,
+  Constrained,
+  SegmentedListGroup,
+  TopAppBar,
+} from '../ui/components';
+import {ContentMaxWidthProfile} from '../theme/tokens';
+import {useApp} from '../state/app';
 import './misc.css';
 
 /** 字串表沒有「讀不到這張圖片」這一條（它是頭像專用的），先放本地對照表。 */
@@ -59,7 +65,7 @@ export function parseGithubHandle(input: string): string | null {
 }
 
 export function ProfileScreen() {
-  const { strings: s, lang, profile, settings, updateProfile } = useApp();
+  const {strings: s, lang, profile, settings, updateProfile} = useApp();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [avatarError, setAvatarError] = useState(false);
 
@@ -74,8 +80,8 @@ export function ProfileScreen() {
         return;
       }
       shrink(result)
-        .then((dataUrl) => {
-          updateProfile({ avatarDataUrl: dataUrl });
+        .then(dataUrl => {
+          updateProfile({avatarDataUrl: dataUrl});
           // 換頭像成功就把上一次的錯誤訊息收掉。
           setAvatarError(false);
         })
@@ -91,7 +97,10 @@ export function ProfileScreen() {
       <TopAppBar title={s.profileTitle} onBack={goBack} backLabel={s.back} />
 
       <div className="misc-scroll">
-        <Constrained maxWidth={ContentMaxWidthProfile} className="profile-column">
+        <Constrained
+          maxWidth={ContentMaxWidthProfile}
+          className="profile-column"
+        >
           <div className="profile-avatar-block">
             <Avatar
               src={profile.avatarDataUrl || undefined}
@@ -100,11 +109,17 @@ export function ProfileScreen() {
               onClick={() => fileRef.current?.click()}
               label={s.avatar}
             />
-            <Button variant="text" onClick={() => fileRef.current?.click()} aria-label={s.uploadAvatar}>
+            <Button
+              variant="text"
+              onClick={() => fileRef.current?.click()}
+              aria-label={s.uploadAvatar}
+            >
               {s.uploadAvatar}
             </Button>
             {avatarError ? (
-              <div className="t-body-small profile-avatar-error">{AVATAR_ERROR[lang]}</div>
+              <div className="t-body-small profile-avatar-error">
+                {AVATAR_ERROR[lang]}
+              </div>
             ) : null}
           </div>
 
@@ -113,7 +128,7 @@ export function ProfileScreen() {
             type="file"
             accept="image/*"
             hidden
-            onChange={(event) => {
+            onChange={event => {
               handleFile(event.target.files?.[0]);
               // 清掉 value：選同一個檔案時才會再觸發一次 onChange。
               event.target.value = '';
@@ -123,19 +138,19 @@ export function ProfileScreen() {
           <TextField
             label={s.nickname}
             value={profile.nickname}
-            onChange={(value) => updateProfile({ nickname: value })}
+            onChange={value => updateProfile({nickname: value})}
           />
           <TextField
             label={s.email}
             value={profile.email}
             type="email"
-            onChange={(value) => updateProfile({ email: value })}
+            onChange={value => updateProfile({email: value})}
           />
           <TextField
             label={s.github}
             value={profile.github}
             supporting={handle ? s.githubPreview(handle) : s.githubHint}
-            onChange={(value) => updateProfile({ github: value })}
+            onChange={value => updateProfile({github: value})}
           />
           <SegmentedListGroup
             rows={[
@@ -193,9 +208,11 @@ function TextField({
         value={value}
         autoComplete={type === 'email' ? 'email' : 'off'}
         spellCheck={false}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={event => onChange(event.target.value)}
       />
-      {supporting ? <span className="t-body-small misc-field-supporting">{supporting}</span> : null}
+      {supporting ? (
+        <span className="t-body-small misc-field-supporting">{supporting}</span>
+      ) : null}
     </label>
   );
 }

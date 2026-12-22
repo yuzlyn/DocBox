@@ -1,17 +1,4 @@
-/**
- * 統計紀錄檔。
- *
- * 榜樣是 Android 版的 `data/stats/StatsLog.kt` + `StatsStore.kt`：一行一筆，
- * TAB 分隔的 `day \t kind \t value \t key \t name`，寫進 `localStorage['docbox.stats']`。
- *
- * 為什麼是「追加一行」而不是每次重寫 JSON：這個檔每次翻頁、每次存檔都會動，
- * 重寫整份等於每次都序列化全部歷史；追加一行只有幾十 bytes，而且——
- * 這點在行動端最要緊——寫到一半被砍掉，最多損失最後一行，前面的紀錄都還在。
- *
- * 為什麼仍然要 prune：追加久了檔案會長到幾十萬行。400 天前的資料統計頁
- * 根本看不到（最長的範圍是 365 天），留著只是讓讀取變慢，所以每次寫入時順手鋸掉。
- */
-
+/** Tab-separated daily totals stored in localStorage under docbox.stats. */
 export type StatKind = 'r' | 'o' | 'e';
 
 export interface StatTotals {
@@ -33,7 +20,7 @@ export interface StatSnapshot {
     days: number,
     kind: 'r' | 'e',
     limit?: number,
-  ): Array<{ key: string; name: string; value: number; firstDay: string }>;
+  ): Array<{key: string; name: string; value: number; firstDay: string}>;
   activity(days: number): StatDay[];
   isEmpty(days: number): boolean;
 }
@@ -54,17 +41,9 @@ const READER_KEY = '__reader__';
 /** 超過這個天數的紀錄直接丟掉。365 天的範圍再加一點餘裕。 */
 const KEEP_DAYS = 400;
 
-const DAY_MS = 86_400_000;
-
 // ---------------------------------------------------------------- 日期
 
-/**
- * 一律用本地時區算 `YYYY-MM-DD`，不用 `toISOString()`。
- *
- * `toISOString()` 是 UTC：在 UTC+8，晚上 8 點之後的紀錄會被算到「明天」，
- * 於是熱力圖上今天的格子永遠是空的，而明天那格已經有色——這在 Android 版
- * 是使用者真的回報過的問題，所以照本地時區切日。
- */
+/** Use local calendar dates, including across daylight saving changes. */
 function dayOf(ms: number): string {
   const d = new Date(ms);
   const y = d.getFullYear();
@@ -111,7 +90,13 @@ function decodeText(text: string): string {
 }
 
 function encodeRow(row: StatRow): string {
-  return [row.day, row.kind, `${row.value}`, encodeText(row.key), encodeText(row.name)].join('\t');
+  return [
+    row.day,
+    row.kind,
+    `${row.value}`,
+    encodeText(row.key),
+    encodeText(row.name),
+  ].join('\t');
 }
 
 function decodeRow(line: string): StatRow | null {
@@ -125,7 +110,7 @@ function decodeRow(line: string): StatRow | null {
   if (!Number.isFinite(value) || value <= 0) return null;
   const key = decodeText(rawKey);
   if (!key) return null;
-  return { day, kind, key, name: decodeText(rawName), value };
+  return {day, kind, key, name: decodeText(rawName), value};
 }
 
 // ---------------------------------------------------------------- 讀寫
@@ -150,9 +135,11 @@ function readRows(): StatRow[] {
 
 function writeRows(rows: StatRow[]): void {
   const cutoff = daysAgo(KEEP_DAYS);
-  const kept = rows.filter((row) => row.day >= cutoff);
-  // 依日期排序：檔案用 `diff` 看才會是「今天加了哪幾行」，而不是散在各處。
-  kept.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const kept = rows.filter(row => row.day >= cutoff);
+  // 日期通常已依序寫入。只有匯入舊資料或系統日期倒退時才重新排序。
+  if (kept.some((row, index) => index > 0 && kept[index - 1].day > row.day)) {
+    kept.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  }
   try {
     window.localStorage.setItem(STORAGE_KEY, kept.map(encodeRow).join('\n'));
   } catch {
@@ -166,17 +153,24 @@ function writeRows(rows: StatRow[]): void {
  * 同一天、同一種、同一個 key 的紀錄會合併成一行（值相加），
  * 否則一本書讀三小時會變成上千行，讀取時光解析就慢了。
  */
-export function recordStat(kind: StatKind, key: string, name: string, value = 1): void {
-  if (!key || value <= 0) return;
+export function recordStat(
+  kind: StatKind,
+  key: string,
+  name: string,
+  value = 1,
+): void {
+  if (!key || !Number.isFinite(value) || value <= 0) return;
   const day = today();
   const rows = readRows();
-  const existing = rows.find((row) => row.day === day && row.kind === kind && row.key === key);
+  const existing = rows.find(
+    row => row.day === day && row.kind === kind && row.key === key,
+  );
   if (existing) {
     existing.value += value;
     // 標題可能改過，以最新的為準。
     if (name) existing.name = name;
   } else {
-    rows.push({ day, kind, key, name, value });
+    rows.push({day, kind, key, name, value});
   }
   writeRows(rows);
 }
@@ -188,7 +182,11 @@ export function recordStat(kind: StatKind, key: string, name: string, value = 1)
  * 沒有的話（閱讀器以外的計時來源）全部併到 `__reader__`，
  * 否則每次翻頁都會新冒出一個排行榜項目。
  */
-export function recordReading(seconds: number, bookId?: string, title?: string): void {
+export function recordReading(
+  seconds: number,
+  bookId?: string,
+  title?: string,
+): void {
   const key = bookId && bookId.trim() ? bookId : READER_KEY;
   recordStat('r', key, title ?? '', Math.round(seconds));
 }
@@ -220,11 +218,22 @@ function inRange(rows: StatRow[], days: number): StatRow[] {
   const from = fromDay(days);
   const to = currentDay();
   // 純字串比較就好：`YYYY-MM-DD` 的字典序就是時間序。
-  return rows.filter((row) => row.day >= from && row.day <= to);
+  return rows.filter(row => row.day >= from && row.day <= to);
 }
 
 function buildSnapshot(): StatSnapshot {
   const rows = readRows();
+  const ranges = new Map<number, StatRow[]>();
+  const date = today();
+  function range(days: number): StatRow[] {
+    if (date !== today()) return inRange(rows, days);
+    let scoped = ranges.get(days);
+    if (!scoped) {
+      scoped = inRange(rows, days);
+      ranges.set(days, scoped);
+    }
+    return scoped;
+  }
 
   function totalsOf(days: number): StatTotals {
     const readKeys = new Set<string>();
@@ -232,7 +241,7 @@ function buildSnapshot(): StatSnapshot {
     let readSeconds = 0;
     let docsOpened = 0;
     let editCount = 0;
-    for (const row of inRange(rows, days)) {
+    for (const row of range(days)) {
       if (row.kind === 'r') {
         readSeconds += row.value;
         readKeys.add(row.key);
@@ -256,9 +265,18 @@ function buildSnapshot(): StatSnapshot {
     totals: totalsOf,
 
     ranking(days: number, kind: 'r' | 'e', limit = 20) {
-      const scoped = inRange(rows, days).filter((row) => row.kind === kind);
-      const byKey = new Map<string, { key: string; name: string; value: number; firstDay: string; lastDay: string }>();
-      for (const row of scoped) {
+      const byKey = new Map<
+        string,
+        {
+          key: string;
+          name: string;
+          value: number;
+          firstDay: string;
+          lastDay: string;
+        }
+      >();
+      for (const row of range(days)) {
+        if (row.kind !== kind) continue;
         const found = byKey.get(row.key);
         if (found) {
           found.value += row.value;
@@ -279,27 +297,35 @@ function buildSnapshot(): StatSnapshot {
         }
       }
       return [...byKey.values()]
-        .sort((a, b) => b.value - a.value || (a.lastDay < b.lastDay ? 1 : a.lastDay > b.lastDay ? -1 : 0))
+        .sort(
+          (a, b) =>
+            b.value - a.value ||
+            (a.lastDay < b.lastDay ? 1 : a.lastDay > b.lastDay ? -1 : 0),
+        )
         .slice(0, limit)
-        .map((item) => ({ key: item.key, name: item.name, value: item.value, firstDay: item.firstDay }));
+        .map(item => ({
+          key: item.key,
+          name: item.name,
+          value: item.value,
+          firstDay: item.firstDay,
+        }));
     },
 
     activity(days: number): StatDay[] {
       const scores = new Map<string, number>();
-      for (const row of inRange(rows, days)) {
+      for (const row of range(days)) {
         // 閱讀以「一分鐘 ≈ 存一次檔」折算成分數，兩種行為才能放在同一條色階上；
         // 直接加秒數的話，讀 10 分鐘就會把寫 10 次的格子蓋成最深色。
         const score = row.kind === 'r' ? row.value / 60 : row.value;
         scores.set(row.day, (scores.get(row.day) ?? 0) + score);
       }
       return [...scores.entries()]
-        .map(([day, score]) => ({ day, score: Math.floor(score) }))
+        .map(([day, score]) => ({day, score: Math.floor(score)}))
         .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     },
 
     isEmpty(days: number): boolean {
-      const t = totalsOf(days);
-      return t.readSeconds === 0 && t.docsOpened === 0 && t.editCount === 0;
+      return range(days).length === 0;
     },
   };
 }

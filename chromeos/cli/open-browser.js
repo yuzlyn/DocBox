@@ -16,8 +16,8 @@
  * 「靜默失敗」是這裡最糟的結果：使用者看到 `docbox web` 跑起來了、
  * 卻沒有瀏覽器打開，會以為程式壞了。所以每一條路徑都要能回報「我試了沒成功」。
  */
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import {spawn} from 'node:child_process';
+import {existsSync} from 'node:fs';
 
 const isChromeOS = () =>
   existsSync('/opt/google/cros-containers/bin/garcon') ||
@@ -25,11 +25,13 @@ const isChromeOS = () =>
   !!process.env.CROSTINI;
 
 const isWSL = () =>
-  !!process.env.WSL_DISTRO_NAME || existsSync('/proc/sys/fs/binfmt_misc/WSLInterop');
+  !!process.env.WSL_DISTRO_NAME ||
+  existsSync('/proc/sys/fs/binfmt_misc/WSLInterop');
 
 /** 有沒有「可以真的開視窗」的環境。沒有就不要試。 */
 export function hasDisplay() {
-  if (process.platform === 'darwin' || process.platform === 'win32') return true;
+  if (process.platform === 'darwin' || process.platform === 'win32')
+    return true;
   // ChromeOS 容器：只要 garcon 在，就能把 URL 送給主系統，
   // 不需要 X11/Wayland——這正是它跟一般 headless 容器不同的地方。
   if (isChromeOS()) return true;
@@ -48,22 +50,22 @@ export function openerName() {
 }
 
 function run(cmd, args) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     let settled = false;
-    const done = (ok) => {
+    const done = ok => {
       if (settled) return;
       settled = true;
       resolve(ok);
     };
     let child;
     try {
-      child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+      child = spawn(cmd, args, {stdio: 'ignore', detached: true});
     } catch {
       done(false);
       return;
     }
     child.on('error', () => done(false));
-    child.on('exit', (code) => done(code === 0));
+    child.on('exit', code => done(code === 0));
     // 有些 launcher 會一直活著（例如 xdg-open 轉手給瀏覽器後不退出），
     // 所以給一個上限；只要沒立刻報錯就當它成功。
     setTimeout(() => done(true), 1200);
@@ -81,7 +83,11 @@ export async function openUrl(url) {
 
   if (isChromeOS()) {
     // 直接叫 garcon，不經 xdg-open：多一層 wrapper 就多一個靜默失敗點。
-    const ok = await run('/opt/google/cros-containers/bin/garcon', ['--client', '--url', url]);
+    const ok = await run('/opt/google/cros-containers/bin/garcon', [
+      '--client',
+      '--url',
+      url,
+    ]);
     if (ok) return true;
     // garcon 不在預期位置時，退回 BROWSER 或 xdg-open。
   }

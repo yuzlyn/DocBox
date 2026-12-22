@@ -13,12 +13,12 @@
  * 3. object URL 一定要 revoke。它把整個 Blob 釘在記憶體裡，
  *    不釋放的話每開一份 PDF 就多留一份，開十本就爆。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { getBlob, getNote } from '../data/db';
-import { goBack } from '../shell';
-import { useApp } from '../state/app';
-import { IconButton, Spinner, TopAppBar } from '../ui/components';
-import { Icon } from '../ui/Icon';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {getBlob, getNote} from '../data/db';
+import {goBack} from '../shell';
+import {useApp} from '../state/app';
+import {IconButton, Spinner, TopAppBar} from '../ui/components';
+import {Icon} from '../ui/Icon';
 import './library.css';
 
 /** 與 `books.ts` 的 `BLOB_PREFIX` 不同：PDF 是筆記的附件，不是書櫃裡的書。 */
@@ -37,7 +37,8 @@ function readNoteIdFromHash(): string {
   const hash = window.location.hash.replace(/^#/, '');
   const [path, query = ''] = hash.split('?');
   const segments = path.split('/').filter(Boolean);
-  if (segments[0] === 'pdf' && segments[1]) return decodeURIComponent(segments[1]);
+  if (segments[0] === 'pdf' && segments[1])
+    return decodeURIComponent(segments[1]);
   try {
     const params = new URLSearchParams(query);
     return params.get('note') ?? params.get('id') ?? '';
@@ -47,7 +48,7 @@ function readNoteIdFromHash(): string {
 }
 
 export function PdfScreen() {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   /** 路由物件本身不帶 PDF 的 id（理由見 `readNoteIdFromHash`），所以直接讀網址。 */
   const noteId = useRef(readNoteIdFromHash()).current;
   const [url, setUrl] = useState('');
@@ -85,7 +86,10 @@ export function PdfScreen() {
           return;
         }
         // 型別用 blob 自己的；某些舊筆記存進來時沒帶 MIME，補一個才不會被瀏覽器下載。
-        const typed = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+        const typed =
+          blob.type === 'application/pdf'
+            ? blob
+            : new Blob([blob], {type: 'application/pdf'});
         release();
         const next = URL.createObjectURL(typed);
         urlRef.current = next;
@@ -152,12 +156,16 @@ export function PdfScreen() {
         {loading ? (
           <div className="pdf-status">
             <Spinner />
-            <div className="t-body-medium pdf-status-text">{s.readerOpening}</div>
+            <div className="t-body-medium pdf-status-text">
+              {s.readerOpening}
+            </div>
           </div>
         ) : failed || !url ? (
           <div className="pdf-status">
             <Icon name="picture_as_pdf" size={48} />
-            <div className="t-title-medium pdf-status-text">{s.readerOpenFailed}</div>
+            <div className="t-title-medium pdf-status-text">
+              {s.readerOpenFailed}
+            </div>
           </div>
         ) : (
           /*

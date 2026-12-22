@@ -19,7 +19,7 @@
  *
  */
 
-const VERSION = 'docbox-chromeos-245-sources1';
+const VERSION = 'docbox-chromeos-2410';
 
 /** 每次改動快取策略或必要資源清單，就改這個版本號。 */
 const SHELL_CACHE = `${VERSION}-shell`;
@@ -47,11 +47,16 @@ const PRECACHE_MANIFEST = __PRECACHE_MANIFEST__;
  *
  * 所以清單按「會被哪條規則服務」分組，而不是按「重要程度」分。
  */
-const SHELL_FILES = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg'];
-const ASSET_FILES = PRECACHE_MANIFEST.filter((u) => u.startsWith('/assets/'));
-const STATIC_FILES = PRECACHE_MANIFEST.filter((u) => !u.startsWith('/assets/'));
+const SHELL_FILES = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/icons/icon.svg',
+];
+const ASSET_FILES = PRECACHE_MANIFEST.filter(u => u.startsWith('/assets/'));
+const STATIC_FILES = PRECACHE_MANIFEST.filter(u => !u.startsWith('/assets/'));
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', event => {
   event.waitUntil(
     (async () => {
       // 逐一加入而不是 addAll：addAll 只要有一個失敗就整批失敗，
@@ -59,9 +64,9 @@ self.addEventListener('install', (event) => {
       const fill = async (cacheName, files) => {
         const cache = await caches.open(cacheName);
         await Promise.all(
-          files.map(async (url) => {
+          files.map(async url => {
             try {
-              await cache.add(new Request(url, { cache: 'reload' }));
+              await cache.add(new Request(url, {cache: 'reload'}));
             } catch {
               // 單一資源失敗不該讓整個安裝失敗。
             }
@@ -81,14 +86,16 @@ self.addEventListener('install', (event) => {
   );
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil(
     (async () => {
       const names = await caches.keys();
       await Promise.all(
         names
-          .filter((name) => name.startsWith("docbox-") && !name.startsWith(VERSION))
-          .map((name) => caches.delete(name)),
+          .filter(
+            name => name.startsWith('docbox-') && !name.startsWith(VERSION),
+          )
+          .map(name => caches.delete(name)),
       );
       await self.clients.claim();
     })(),
@@ -101,7 +108,7 @@ async function staleWhileRevalidate(request, cacheName) {
   const cached = await cache.match(request);
 
   const network = fetch(request)
-    .then((response) => {
+    .then(response => {
       // 只快取成功且非 opaque 的回應。
       // opaque（no-cors 的跨網域結果）看起來都像 200，存進去會毒化快取。
       if (response.ok && response.type !== 'opaque') {
@@ -148,13 +155,13 @@ async function networkFirst(request, cacheName, fallbackUrl) {
       '<!doctype html><meta charset="utf-8"><title>離線</title>' +
         '<body style="font-family:system-ui;padding:24px">' +
         '<h1>目前離線</h1><p>請連上網路後重新整理。</p>',
-      { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+      {status: 503, headers: {'Content-Type': 'text/html; charset=utf-8'}},
     );
   }
 }
 
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
+self.addEventListener('fetch', event => {
+  const {request} = event;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
@@ -198,9 +205,9 @@ self.addEventListener('fetch', (event) => {
  * `skipWaiting` 已經讓新版自己接手，這則訊息是給
  * 「使用者手動按『檢查更新』」那條路徑用的。
  */
-self.addEventListener('message', (event) => {
+self.addEventListener('message', event => {
   if (event.data === 'skip-waiting') self.skipWaiting();
   if (event.data === 'version') {
-    event.source?.postMessage({ type: 'version', version: VERSION });
+    event.source?.postMessage({type: 'version', version: VERSION});
   }
 });

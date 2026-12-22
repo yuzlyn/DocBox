@@ -34,6 +34,21 @@
 }
 
 :root {
+  --export-ink: #222;
+  --wechat: #07c160;
+  --alipay: #1677ff;
+  --swatch-check: #fff;
+  --paper-rice: #f3efe4;
+  --paper-cream: #faf1dc;
+  --paper-mint: #e4f2e8;
+  --paper-sky: #e3eef7;
+  --paper-rose: #f7e6ea;
+  --paper-graphite: #3a3a3a;
+  --paper-ink: #1b1b1b;
+  --dark-paper-text: #e6e1e5;
+  --button-radius: 10px;
+  --shadow-sm: 0 1px 3px color-mix(in srgb, var(--md-shadow) 16%, transparent);
+  --shadow-md: 0 4px 10px color-mix(in srgb, var(--md-shadow) 20%, transparent);
   /* 間距：Space.sN = N/100 × 8dp，與 ui/theme/Spacing.kt 同源 */
   --sp-0: 0px;
   --sp-25: 2px;
@@ -145,8 +160,8 @@
   --ease-spatial-fast: cubic-bezier(0.27, 1.06, 0.18, 1);
   --ease-effects: cubic-bezier(0.4, 0, 0.2, 1);
   --dur-fast: 150ms;
-  --dur-medium: 300ms;
-  --dur-expressive: 450ms;
+  --dur-medium: 200ms;
+  --dur-expressive: 200ms;
 
   /* 字族：Android 用 system-ui；這裡對齊 Noto Sans TC 後備鏈 */
   --font-body: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
@@ -346,11 +361,7 @@ a {
   pointer-events: none;
   border-radius: inherit;
   opacity: 0;
-  background: radial-gradient(
-    circle at var(--rx, 50%) var(--ry, 50%),
-    color-mix(in srgb, var(--md-on-surface) 12%, transparent) 0%,
-    transparent 65%
-  );
+  background: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
   transition: opacity var(--dur-fast) var(--ease-effects);
 }
 .ripple:active > .ripple-host {
@@ -407,9 +418,9 @@ a {
   --motion-spatial-default: cubic-bezier(0.2, 0, 0, 1);
   --motion-dur-xs: 100ms;
   --motion-dur-s: 150ms;
-  --motion-dur-m: 250ms;
-  --motion-dur-l: 350ms;
-  --motion-dur-xl: 500ms;
+  --motion-dur-m: 200ms;
+  --motion-dur-l: 200ms;
+  --motion-dur-xl: 200ms;
 }
 
 /* 卡片按下的彈性回饋：Android 用 `animateFloatAsState(0.94f)` +
@@ -519,7 +530,7 @@ a {
 
 @media (prefers-reduced-motion: no-preference) {
   .with-sidebar .app-shell-page:is([data-path="/note"],[data-path="/reader"]) {
-    animation: pane-in 220ms cubic-bezier(.2,0,0,1);
+    animation: pane-in 180ms cubic-bezier(.2,0,0,1);
   }
   .settings-page :is(.segmented-item,.m3-radio-row) {
     transition: scale 125ms, background-color 125ms;

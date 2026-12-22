@@ -7,10 +7,10 @@ import {changeScreen} from './ui/navigation';
  * 用 History API 直接控制比設定一組 Route 樹更短，也更好推理。
  */
 
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import {Component, useEffect, useState, type ReactNode} from 'react';
 
-import { AppProvider } from './state/app';
-import { SnackbarProvider } from './ui/components';
+import {AppProvider} from './state/app';
+import {SnackbarProvider} from './ui/components';
 
 export interface Route {
   path: string;
@@ -21,10 +21,12 @@ export interface Route {
 function parsePath(): Route {
   const path = window.location.hash.replace(/^#/, '') || '/';
   const noteMatch = path.match(/^\/note\/([^/]+)$/);
-  if (noteMatch) return { path: '/note', noteId: decodeURIComponent(noteMatch[1]) };
+  if (noteMatch)
+    return {path: '/note', noteId: decodeURIComponent(noteMatch[1])};
   const bookMatch = path.match(/^\/reader\/([^/]+)$/);
-  if (bookMatch) return { path: '/reader', bookId: decodeURIComponent(bookMatch[1]) };
-  return { path };
+  if (bookMatch)
+    return {path: '/reader', bookId: decodeURIComponent(bookMatch[1])};
+  return {path};
 }
 
 const listeners = new Set<(r: Route) => void>();
@@ -32,9 +34,9 @@ let current = parsePath();
 
 function emit() {
   const next = parsePath();
-  changeScreen(current,next,()=>{
+  changeScreen(current, next, () => {
     current = next;
-    listeners.forEach(fn=>fn(next));
+    listeners.forEach(fn => fn(next));
   });
 }
 
@@ -79,11 +81,11 @@ interface BoundaryState {
  * PWA 最糟的失敗模式是「白畫面」——使用者完全不知道發生什麼事，只能重裝。
  * 這裡至少給他一句話跟一個能按的按鈕，並把原始錯誤留在 console。
  */
-class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
-  state: BoundaryState = { error: null };
+class ErrorBoundary extends Component<{children: ReactNode}, BoundaryState> {
+  state: BoundaryState = {error: null};
 
   static getDerivedStateFromError(error: Error): BoundaryState {
-    return { error };
+    return {error};
   }
 
   componentDidCatch(error: Error) {
@@ -156,7 +158,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
  * 樣式全部由 `tokens.css` 的 `body` 撐起（`height: 100%` + `overflow: hidden`），
  * 所以每個畫面自己管捲動——這跟 Compose 每個 `LazyColumn` 各自捲動同一個模型。
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({children}: {children: ReactNode}) {
   return (
     <ErrorBoundary>
       <AppProvider>

@@ -1,4 +1,4 @@
-import { Online } from '../sources/Online';
+import {Online} from '../sources/Online';
 /**
  * 搜尋頁（`/search`）。
  *
@@ -11,20 +11,19 @@ import { Online } from '../sources/Online';
  *    直接比對會讓「跨行的句子」永遠搜不到。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {Icon} from '../ui/Icon';
-import { loadShelf } from '../data/books';
-import { navigate,goBack } from '../shell';
-import { notebookTags, type Note } from '../data/note';
-import { Constrained, IconButton } from '../ui/components';
-import { useApp } from '../state/app';
+import {loadShelf} from '../data/books';
+import {navigate, goBack} from '../shell';
+import {notebookTags, type Note} from '../data/note';
+import {Constrained, IconButton} from '../ui/components';
+import {useApp} from '../state/app';
 import './misc.css';
 
 /** 最多幾筆。沒有上限時輸入一個 `e` 就會渲染出全部筆記。 */
 const RESULT_LIMIT = 50;
 /** 空查詢時顯示的最近筆記數。 */
-const RECENT_LIMIT = 20;
 /** 摘要往前後各留多少字，夠放兩行又不至於把整個段落倒出來。 */
 const SNIPPET_BEFORE = 24;
 const SNIPPET_AFTER = 90;
@@ -54,7 +53,7 @@ export function buildHit(note: Note, needle: string): Hit | null {
   if (titleAt < 0 && contentAt < 0) return null;
 
   if (contentAt < 0) {
-    return { note, snippet: null, matchAt: 0, matchLength: 0, inTitle: true };
+    return {note, snippet: null, matchAt: 0, matchLength: 0, inTitle: true};
   }
 
   // 換行與連續空白壓成單一空格：摘要是一行一行的，留著 \n 會排成一大塊。
@@ -85,18 +84,30 @@ function formatModified(note: Note): string {
 }
 
 export function SearchScreen() {
-  const { strings: s, notes, setSelectedTag, setSection, setHomeSection } = useApp();
-  const [global,setGlobal] = useState(false);
-  useEffect(()=>{
-    const media = matchMedia('(min-width:840px) and (min-height:480px),(min-width:600px) and (min-height:600px)');
-    const change = ()=>setGlobal(media.matches);
+  const {
+    strings: s,
+    notes,
+    setSelectedTag,
+    setSection,
+    setHomeSection,
+  } = useApp();
+  const [global, setGlobal] = useState(false);
+  useEffect(() => {
+    const media = matchMedia(
+      '(min-width:840px) and (min-height:480px),(min-width:600px) and (min-height:600px)',
+    );
+    const change = () => setGlobal(media.matches);
     change();
-    media.addEventListener('change',change);
-    return ()=>media.removeEventListener('change',change);
-  },[]);
-  const [books,setBooks]=useState(loadShelf);
-  useEffect(()=>{const sync=()=>setBooks(loadShelf());window.addEventListener('docbox:books-changed',sync);return()=>window.removeEventListener('docbox:books-changed',sync)},[]);
-  const placeholder = global?s.searchEverything:s.searchNotes;
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  const [books, setBooks] = useState(loadShelf);
+  useEffect(() => {
+    const sync = () => setBooks(loadShelf());
+    window.addEventListener('docbox:books-changed', sync);
+    return () => window.removeEventListener('docbox:books-changed', sync);
+  }, []);
+  const placeholder = global ? s.searchEverything : s.searchNotes;
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -121,11 +132,19 @@ export function SearchScreen() {
       if (result.length >= RESULT_LIMIT) break;
     }
     // 標題命中的排前面：那通常就是使用者要找的那篇。
-    result.sort((a, b) => Number(b.inTitle) - Number(a.inTitle) || b.note.lastModified - a.note.lastModified);
+    result.sort(
+      (a, b) =>
+        Number(b.inTitle) - Number(a.inTitle) ||
+        b.note.lastModified - a.note.lastModified,
+    );
     return result;
   }, [notes, needle]);
 
-  const matches = books.filter(book=>[book.title,book.author,book.fileName].some(value=>value?.toLowerCase().includes(needle)));
+  const matches = books.filter(book =>
+    [book.title, book.author, book.fileName].some(value =>
+      value?.toLowerCase().includes(needle),
+    ),
+  );
 
   /**
    * 筆記本（分類）命中的部分。
@@ -137,7 +156,7 @@ export function SearchScreen() {
   const allTags = useMemo(() => notebookTags(notes), [notes]);
   const tagHits = useMemo(() => {
     if (!needle) return [];
-    return allTags.filter((tag) => tag.toLowerCase().includes(needle));
+    return allTags.filter(tag => tag.toLowerCase().includes(needle));
   }, [allTags, needle]);
 
   /** 點一個筆記本＝回首頁並把清單篩到那個分類（跟側欄的標籤列同一條路徑）。 */
@@ -154,7 +173,7 @@ export function SearchScreen() {
   return (
     <div className="misc-page">
       <header className="search-header">
-        <IconButton icon="arrow_back" label={s.back} onClick={goBack}/>
+        <IconButton icon="arrow_back" label={s.back} onClick={goBack} />
         <input
           ref={inputRef}
           className="search-input t-body-large"
@@ -164,8 +183,8 @@ export function SearchScreen() {
           aria-label={placeholder}
           autoComplete="off"
           spellCheck={false}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => {
             // Esc 清掉查詢而不是離開：使用者按 Esc 多半是打錯了。
             if (event.key === 'Escape') {
               event.preventDefault();
@@ -174,94 +193,133 @@ export function SearchScreen() {
           }}
         />
         {query ? (
-          <IconButton icon="close" label={s.clear} onClick={() => setQuery('')} />
+          <IconButton
+            icon="close"
+            label={s.clear}
+            onClick={() => setQuery('')}
+          />
         ) : null}
       </header>
 
       <div className="misc-scroll search-content">
-        <Constrained maxWidth={global?1120:720} className={global?'search-column global':'search-column'}>
-          <Online query={query} manage={()=>navigate('/settings/sources')}/>
+        <Constrained
+          maxWidth={global ? 1120 : 720}
+          className={global ? 'search-column global' : 'search-column'}
+        >
+          <Online query={query} manage={() => navigate('/settings/sources')} />
           {needle ? (
             <>
               <div className="search-pane">
-              {/* 筆記本放在筆記前面：使用者打兩個字多半是想找「那一類」而不是
+                {/* 筆記本放在筆記前面：使用者打兩個字多半是想找「那一類」而不是
                   某一篇的內文，先給分類入口省一次點擊。整份筆記一份都沒有分類時
                   不畫這個區塊，否則上面會多一條永遠寫著「找不到」的空標題。
                   標籤是使用者自己取的短字串，比對一段就夠，不必拆字做高亮。 */}
-              {allTags.length > 0 ? (
-                <section aria-label={s.searchNotebooks}>
-                  <div className="t-label-medium search-count">{s.searchNotebooks}</div>
-                  {tagHits.length === 0 ? (
-                    <div className="t-body-medium search-empty-hint">{s.noMatchNotebooks}</div>
-                  ) : (
-                    <ul className="search-results">
-                      {tagHits.map((tag) => (
-                        <li key={tag}>
-                          <button
-                            type="button"
-                            className="search-result"
-                            onClick={() => openNotebook(tag)}
-                          >
-                            <span className="t-title-medium search-result-title">
-                              <Icon name="folder" size={18} /> {tag}
-                            </span>
-                            <span className="t-label-small search-result-date">
-                              {s.notesCount(notes.filter((note) => note.notebookTag === tag).length)}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              ) : null}
+                {allTags.length > 0 ? (
+                  <section aria-label={s.searchNotebooks}>
+                    <div className="t-label-medium search-count">
+                      {s.searchNotebooks}
+                    </div>
+                    {tagHits.length === 0 ? (
+                      <div className="t-body-medium search-empty-hint">
+                        {s.noMatchNotebooks}
+                      </div>
+                    ) : (
+                      <ul className="search-results">
+                        {tagHits.map(tag => (
+                          <li key={tag}>
+                            <button
+                              type="button"
+                              className="search-result"
+                              onClick={() => openNotebook(tag)}
+                            >
+                              <span className="t-title-medium search-result-title">
+                                <Icon name="folder" size={18} /> {tag}
+                              </span>
+                              <span className="t-label-small search-result-date">
+                                {s.notesCount(
+                                  notes.filter(note => note.notebookTag === tag)
+                                    .length,
+                                )}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                ) : null}
 
-              <div className="t-label-medium search-count">{global?s.notesSection+' · '+hits.length:s.resultsCount(hits.length)}</div>
-              {hits.length === 0 ? (
-                <div className="search-empty">
-                  <div className="t-title-medium">{s.noMatchNotes}</div>
-                  <div className="t-body-small search-empty-hint">{s.tryOtherKeywords}</div>
+                <div className="t-label-medium search-count">
+                  {global
+                    ? s.notesSection + ' · ' + hits.length
+                    : s.resultsCount(hits.length)}
                 </div>
-              ) : (
-                <ul className="search-results">
-                  {hits.map((hit) => (
-                    <li key={hit.note.id}>
-                      <button
-                        type="button"
-                        className="search-result"
-                        onClick={() => navigate(`/note/${hit.note.id}`)}
-                      >
-                        <span className="t-title-medium search-result-title">
-                          {hit.note.title || s.untitled}
-                        </span>
-                        {hit.snippet ? (
-                          <span className="t-body-medium search-result-snippet">
-                            <Highlight text={hit.snippet} at={hit.matchAt} length={hit.matchLength} />
+                {hits.length === 0 ? (
+                  <div className="search-empty">
+                    <div className="t-title-medium">{s.noMatchNotes}</div>
+                    <div className="t-body-small search-empty-hint">
+                      {s.tryOtherKeywords}
+                    </div>
+                  </div>
+                ) : (
+                  <ul className="search-results">
+                    {hits.map(hit => (
+                      <li key={hit.note.id}>
+                        <button
+                          type="button"
+                          className="search-result"
+                          onClick={() => navigate(`/note/${hit.note.id}`)}
+                        >
+                          <span className="t-title-medium search-result-title">
+                            {hit.note.title || s.untitled}
                           </span>
-                        ) : null}
-                        <span className="t-label-small search-result-date">
-                          {s.lastEdited(formatModified(hit.note))}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                          {hit.snippet ? (
+                            <span className="t-body-medium search-result-snippet">
+                              <Highlight
+                                text={hit.snippet}
+                                at={hit.matchAt}
+                                length={hit.matchLength}
+                              />
+                            </span>
+                          ) : null}
+                          <span className="t-label-small search-result-date">
+                            {s.lastEdited(formatModified(hit.note))}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              {global && <div className="search-pane">
-                <div className="t-label-medium search-count">{s.statsRankingBooks} · {matches.length}</div>
-                {matches.length===0 && <div className="search-empty-hint">{s.libraryNoMatch}</div>}
-                <ul className="search-results">
-                  {matches.map(book=><li key={book.id}>
-                    <button className="search-result" onClick={()=>navigate('/reader/'+book.id)}>
-                      <span className="t-title-medium">{book.title}</span>
-                      <span className="t-body-medium search-result-snippet">{book.author||book.fileName}</span>
-                    </button>
-                  </li>)}
-                </ul>
-              </div>}
+              {global && (
+                <div className="search-pane">
+                  <div className="t-label-medium search-count">
+                    {s.statsRankingBooks} · {matches.length}
+                  </div>
+                  {matches.length === 0 && (
+                    <div className="search-empty-hint">{s.libraryNoMatch}</div>
+                  )}
+                  <ul className="search-results">
+                    {matches.map(book => (
+                      <li key={book.id}>
+                        <button
+                          className="search-result"
+                          onClick={() => navigate('/reader/' + book.id)}
+                        >
+                          <span className="t-title-medium">{book.title}</span>
+                          <span className="t-body-medium search-result-snippet">
+                            {book.author || book.fileName}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </>
-          ) : <div className="search-empty">{placeholder}</div>}
+          ) : (
+            <div className="search-empty">{placeholder}</div>
+          )}
         </Constrained>
       </div>
     </div>
@@ -274,7 +332,15 @@ export function SearchScreen() {
  * 用切片而不是 `dangerouslySetInnerHTML`：筆記內容是使用者自己的 HTML／Markdown，
  * 用字串拼進 DOM 等於把注入點打開。
  */
-function Highlight({ text, at, length }: { text: string; at: number; length: number }) {
+function Highlight({
+  text,
+  at,
+  length,
+}: {
+  text: string;
+  at: number;
+  length: number;
+}) {
   if (length <= 0 || at < 0 || at >= text.length) return <>{text}</>;
   const end = Math.min(text.length, at + length);
   return (

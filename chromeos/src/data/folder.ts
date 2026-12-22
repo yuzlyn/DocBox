@@ -34,7 +34,10 @@ export interface FolderInfo {
 /** 這個瀏覽器有沒有真正的資料夾選擇器。 */
 export function hasDirectoryPicker(): boolean {
   // 只在 secure context 有；`http://127.0.0.1` 算 secure，一般 `http://` 不算。
-  return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.showDirectoryPicker === 'function'
+  );
 }
 
 export function hasOpfs(): boolean {
@@ -47,14 +50,18 @@ function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+      if (!req.result.objectStoreNames.contains(STORE))
+        req.result.createObjectStore(STORE);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-async function putHandle(name: string, handle: FileSystemDirectoryHandle): Promise<void> {
+async function putHandle(
+  name: string,
+  handle: FileSystemDirectoryHandle,
+): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -65,21 +72,26 @@ async function putHandle(name: string, handle: FileSystemDirectoryHandle): Promi
   db.close();
 }
 
-async function getHandle(name: string): Promise<FileSystemDirectoryHandle | null> {
+async function getHandle(
+  name: string,
+): Promise<FileSystemDirectoryHandle | null> {
   const db = await openDb();
-  const out = await new Promise<FileSystemDirectoryHandle | null>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readonly');
-    const req = tx.objectStore(STORE).get(name);
-    req.onsuccess = () => resolve((req.result as FileSystemDirectoryHandle) ?? null);
-    req.onerror = () => reject(req.error);
-  });
+  const out = await new Promise<FileSystemDirectoryHandle | null>(
+    (resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).get(name);
+      req.onsuccess = () =>
+        resolve((req.result as FileSystemDirectoryHandle) ?? null);
+      req.onerror = () => reject(req.error);
+    },
+  );
   db.close();
   return out;
 }
 
 async function delHandle(name: string): Promise<void> {
   const db = await openDb();
-  await new Promise<void>((resolve) => {
+  await new Promise<void>(resolve => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).delete(name);
     tx.oncomplete = () => resolve();
@@ -95,8 +107,10 @@ async function delHandle(name: string): Promise<void> {
  * 必須在使用者手勢裡呼叫（點按事件內）——瀏覽器只認手勢。
  * 這就是為什麼 App 啟動時不會自動問，而是在使用者點「開啟資料夾」時問。
  */
-export async function ensurePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
-  const opts = { mode: 'readwrite' as const };
+export async function ensurePermission(
+  handle: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  const opts = {mode: 'readwrite' as const};
   if ((await handle.queryPermission(opts)) === 'granted') return true;
   return (await handle.requestPermission(opts)) === 'granted';
 }
@@ -108,21 +122,24 @@ export async function currentFolder(): Promise<FolderInfo | null> {
   if (hasDirectoryPicker()) {
     const handle = await getHandle(HANDLE_KEY);
     if (handle) {
-      const perm = await handle.queryPermission({ mode: 'readwrite' });
-      return { mode: 'native', label: handle.name, writable: perm === 'granted' };
+      const perm = await handle.queryPermission({mode: 'readwrite'});
+      return {mode: 'native', label: handle.name, writable: perm === 'granted'};
     }
   }
-  if (hasOpfs()) return { mode: 'opfs', label: 'App 專用資料夾', writable: true };
+  if (hasOpfs()) return {mode: 'opfs', label: 'App 專用資料夾', writable: true};
   return null;
 }
 
 /** 讓使用者挑一個資料夾。必須在使用者手勢中呼叫。 */
 export async function chooseFolder(): Promise<FolderInfo | null> {
   if (!hasDirectoryPicker()) return currentFolder();
-  const handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'docbox-notes' });
+  const handle = await window.showDirectoryPicker({
+    mode: 'readwrite',
+    id: 'docbox-notes',
+  });
   // id 讓瀏覽器記住上次的位置，下次開啟時直接停在那個資料夾。
   await putHandle(HANDLE_KEY, handle);
-  return { mode: 'native', label: handle.name, writable: true };
+  return {mode: 'native', label: handle.name, writable: true};
 }
 
 /** 取回可讀寫的根目錄 handle（native 或 OPFS）。 */
@@ -161,7 +178,11 @@ export async function readFolderNotes(): Promise<FolderFile[]> {
     if (entry.kind !== 'file' || !NOTE_EXT.test(name)) continue;
     try {
       const file = await (entry as FileSystemFileHandle).getFile();
-      out.push({ name, text: await file.text(), lastModified: file.lastModified });
+      out.push({
+        name,
+        text: await file.text(),
+        lastModified: file.lastModified,
+      });
     } catch {
       // 單一檔案讀不到不該讓整批失敗（可能是權限或正在被別處寫入）。
     }
@@ -170,20 +191,25 @@ export async function readFolderNotes(): Promise<FolderFile[]> {
 }
 
 /** 寫一個筆記檔。檔名用標題，衝突時自動加序號。 */
-export async function writeFolderNote(name: string, text: string): Promise<void> {
+export async function writeFolderNote(
+  name: string,
+  text: string,
+): Promise<void> {
   const root = await notesRoot();
-  if (!root) throw Error("Folder unavailable");
-  const base = safeName(name).slice(0,-3);
-  let candidate = base+".md";
-  for (let i=2; ; i++) {
-    try { await root.getFileHandle(candidate); }
-    catch (error) {
-      if (error instanceof DOMException && error.name==="NotFoundError") break;
+  if (!root) throw Error('Folder unavailable');
+  const base = safeName(name).slice(0, -3);
+  let candidate = base + '.md';
+  for (let i = 2; ; i++) {
+    try {
+      await root.getFileHandle(candidate);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotFoundError')
+        break;
       throw error;
     }
-    candidate = base+" ("+i+").md";
+    candidate = base + ' (' + i + ').md';
   }
-  const file = await root.getFileHandle(candidate,{create:true});
+  const file = await root.getFileHandle(candidate, {create: true});
   const w = await file.createWritable();
   await w.write(text);
   await w.close();
@@ -191,7 +217,7 @@ export async function writeFolderNote(name: string, text: string): Promise<void>
 
 export async function deleteFolderNote(name: string): Promise<void> {
   const root = await notesRoot();
-  if (!root) throw Error("Folder unavailable");
+  if (!root) throw Error('Folder unavailable');
   await root.removeEntry(safeName(name)).catch(() => undefined);
 }
 

@@ -156,7 +156,7 @@ const outlines: Record<string, string> = {
   done: checkmarkOutline,
   person_outline: personOutline,
 };
-import type { CSSProperties } from 'react';
+import type {CSSProperties} from 'react';
 
 export type IconName =
   | 'add'
@@ -303,7 +303,14 @@ interface IconProps {
  * `aria-hidden` 預設為 true：Material Icons 在 Android 是「無語意」的，
  * 需要語意的地方由按鈕自己補 `aria-label`，不靠圖示名。
  */
-export function Icon({ name, size = 24, className = '', filled = false, style, label }: IconProps) {
+export function Icon({
+  name,
+  size = 24,
+  className = '',
+  filled = false,
+  style,
+  label,
+}: IconProps) {
   const symbol = symbolOf(name);
   const image = outlines[symbol];
   if (image) {
@@ -326,14 +333,14 @@ export function Icon({ name, size = 24, className = '', filled = false, style, l
         aria-label={label}
         aria-hidden={!label}
         role={label ? 'img' : undefined}
-        style={{ fontSize: size, mask, ...style }}
+        style={{fontSize: size, mask, ...style}}
       />
     );
   }
   return (
     <span
       className={`mi ${filled ? 'filled' : ''} ${className}`.trim()}
-      style={{ fontSize: size, ...style }}
+      style={{fontSize: size, ...style}}
       aria-hidden={label ? undefined : true}
       aria-label={label}
       role={label ? 'img' : undefined}

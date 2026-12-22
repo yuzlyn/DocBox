@@ -3,7 +3,7 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.6.6-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 DocBox is a local Markdown notebook and ebook reader for Android, Windows, ChromeOS and Linux. Write horizontally or vertically, preview Markdown and export notes to local files.
@@ -14,20 +14,19 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | Open the APK and choose **Update** to upgrade from 2.4.4 or 2.4.5-test.20. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | Open the APK and choose **Update** to upgrade from 2.4.9 or any 2.4.10 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.13 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
 
-Android build 246 uses the same project debug certificate as 2.4.4. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 263 uses the same project debug certificate as 2.4.9. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.5
+## What’s new in 2.4.10
 
-- **Book sources on every platform.** Import JSON rules or an OPDS catalogue from the library and choose which sources to search first. Typing searches local content. Submit an online search to query the selected sites. Save books, chapters and comics for offline reading.
-- **Android search.** Results and verification prompts share the same rounded cards. Use **Next page** below the results. If a site requests verification, **Search in browser** carries over the query. Your browser and DocBox sign in separately.
-- **Offline help on Android.** Fixed a loading loop in Markdown preview and Help. The README opens in the app language. Switch between Traditional Chinese, Simplified Chinese, English and French at the top of the article.
-- **Windows 0.1.12.** Each title appears once in the [library list](docs/screenshots/windows-book-list.png). Sources, dictionaries and settings open as full pages with consistent navigation. Background colours separate the search and contents panels. Find **Support the author** in Settings.
+- **Dictionary imports.** All three editions keep commas, line breaks and escaped quotes inside quoted CSV fields. A definition that spans several lines stays in one entry.
+- **Books and notes.** Android and Windows handle encoded image paths in EPUB books and keep list numbering when importing HTML list items that contain paragraphs. ChromeOS and Linux can read EPUB chapters with Chinese filenames and detect truncated archives.
+- **Reading statistics.** Android and Windows process history in batches to reduce repeated work on large logs. When compacting the log, Android writes statistics to a temporary file and replaces the previous file only after the write succeeds.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -39,8 +38,8 @@ Android build 246 uses the same project debug certificate as 2.4.4. Windows uses
 On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 

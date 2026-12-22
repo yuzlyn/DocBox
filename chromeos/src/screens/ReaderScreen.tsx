@@ -14,9 +14,9 @@
  * 3. 字級是真的改 `font-size`。`-webkit-text-size-adjust` 在
  *    `width=device-width` 的 viewport 下會被瀏覽器忽略，改了也沒用。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useApp } from '../state/app';
-import { goBack, navigate, useRoute } from '../shell';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useApp} from '../state/app';
+import {goBack, navigate, useRoute} from '../shell';
 import {
   READER_LINE_HEIGHT_MAX,
   READER_LINE_HEIGHT_MIN,
@@ -31,11 +31,31 @@ import {
   type ReaderMode,
   type ReadingTheme,
 } from '../settings/model';
-import { MarkdownRenderer, applyCornerQuotes, previewCss } from '../preview/renderer';
-import { BottomSheet, Button, IconButton, RadioRow, Spinner, Switch } from '../ui/components';
-import { Icon } from '../ui/Icon';
-import { loadShelf, openBook, type BookFormat, type LoadedBook } from '../data/books';
-import { ReaderEngine, type ReaderProgress, type ReaderStyle } from '../reader/engine';
+import {
+  MarkdownRenderer,
+  applyCornerQuotes,
+  previewCss,
+} from '../preview/renderer';
+import {
+  BottomSheet,
+  Button,
+  IconButton,
+  RadioRow,
+  Spinner,
+  Switch,
+} from '../ui/components';
+import {Icon} from '../ui/Icon';
+import {
+  loadShelf,
+  openBook,
+  type BookFormat,
+  type LoadedBook,
+} from '../data/books';
+import {
+  ReaderEngine,
+  type ReaderProgress,
+  type ReaderStyle,
+} from '../reader/engine';
 import './library.css';
 
 const PROGRESS_KEY = 'docbox.readingProgress';
@@ -66,7 +86,9 @@ function readProgressMap(): SavedProgressMap {
     const raw = localStorage.getItem(PROGRESS_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as SavedProgressMap) : {};
+    return parsed && typeof parsed === 'object'
+      ? (parsed as SavedProgressMap)
+      : {};
   } catch {
     return {};
   }
@@ -83,30 +105,43 @@ function writeProgressMap(map: SavedProgressMap): void {
     .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
     .slice(0, PROGRESS_MAX_ENTRIES);
   try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(Object.fromEntries(entries)));
+    localStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify(Object.fromEntries(entries)),
+    );
   } catch {
     // 配額滿了就算了：進度不是資料，掉了頂多回到上一次的位置。
   }
 }
 
-function progressKey(title: string, author: string, chapterCount: number): string {
+function progressKey(
+  title: string,
+  author: string,
+  chapterCount: number,
+): string {
   return `${title}|${author}|${chapterCount}`;
 }
 
 export function ReaderScreen() {
   const route = useRoute();
   const bookId = route.bookId ?? '';
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
 
   const [book, setBook] = useState<LoadedBook | null>(null);
   const [format, setFormat] = useState<BookFormat>('txt');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [chromeVisible, setChromeVisible] = useState(false);
-  const [progress, setProgress] = useState<ReaderProgress>({ page: 1, pages: 1, fraction: 0 });
+  const [progress, setProgress] = useState<ReaderProgress>({
+    page: 1,
+    pages: 1,
+    fraction: 0,
+  });
   const [chapterIndex, setChapterIndex] = useState(0);
   const [chapterTitle, setChapterTitle] = useState('');
-  const [sheet, setSheet] = useState<'' | 'toc' | 'theme' | 'layout' | 'font'>('');
+  const [sheet, setSheet] = useState<'' | 'toc' | 'theme' | 'layout' | 'font'>(
+    '',
+  );
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [barWidth, setBarWidth] = useState(() => window.innerWidth);
   /**
@@ -115,7 +150,11 @@ export function ReaderScreen() {
    * `x`/`y` 是視窗座標（fixed 定位），不是書頁內的座標 —— 按鈕掛在 `.reader-root`
    * 而不是書頁裡，才不會被 `overflow: hidden` 與分欄裁掉。
    */
-  const [lookupAnchor, setLookupAnchor] = useState<{ word: string; x: number; y: number } | null>(null);
+  const [lookupAnchor, setLookupAnchor] = useState<{
+    word: string;
+    x: number;
+    y: number;
+  } | null>(null);
   /** 已按下「查詞」的詞；非 null 就開面板。 */
   const [lookupWord, setLookupWord] = useState<string | null>(null);
 
@@ -124,7 +163,7 @@ export function ReaderScreen() {
   const rendererRef = useRef<MarkdownRenderer | null>(null);
   const pendingRestore = useRef<SavedProgress | null>(null);
   const saveTimer = useRef(0);
-  const latest = useRef({ chapter: 0, fraction: 0 });
+  const latest = useRef({chapter: 0, fraction: 0});
 
   const palette = READING_PALETTES[settings.readerTheme];
   const style: ReaderStyle = useMemo(
@@ -152,16 +191,23 @@ export function ReaderScreen() {
     setLoading(true);
     setError('');
     const shelf = loadShelf();
-    const record = shelf.find((entry) => entry.id === bookId);
+    const record = shelf.find(entry => entry.id === bookId);
     if (record) setFormat(record.format);
 
-    let dispose: (()=>void) | undefined;
+    let dispose: (() => void) | undefined;
     openBook(bookId)
-      .then((loaded) => {
+      .then(loaded => {
         if (!alive) return loaded.dispose?.();
         dispose = loaded.dispose;
         setBook(loaded);
-        const saved = readProgressMap()[progressKey(loaded.metadata.title, loaded.metadata.author, loaded.chapterCount)];
+        const saved =
+          readProgressMap()[
+            progressKey(
+              loaded.metadata.title,
+              loaded.metadata.author,
+              loaded.chapterCount,
+            )
+          ];
         pendingRestore.current = saved ?? null;
         setChapterIndex(saved?.chapter ?? 0);
       })
@@ -194,14 +240,15 @@ export function ReaderScreen() {
       initialChapter: restore?.chapter ?? 0,
       initialFraction: restore?.fraction ?? 0,
       style,
-      loadChapter: (index) => book.readChapter(index),
+      loadChapter: index => book.readChapter(index),
       renderChapter: (stage, chapter) => {
         if (format === 'md') {
           // .md 章節的 html 欄位放的是原始 Markdown；交給共用的渲染器，
           // 這樣書櫃、筆記、閱讀器的 Markdown 長得一模一樣。
-          if (!rendererRef.current) rendererRef.current = new MarkdownRenderer();
+          if (!rendererRef.current)
+            rendererRef.current = new MarkdownRenderer();
           const renderer = rendererRef.current;
-          renderer.applyConfig({ showToc: false, tocTitle: s.readerContents });
+          renderer.applyConfig({showToc: false, tocTitle: s.readerContents});
           renderer.render(stage, chapter.html, {
             showToc: false,
             headingAnchors: false,
@@ -214,18 +261,21 @@ export function ReaderScreen() {
         }
         if (settings.readerCornerQuotes) applyCornerQuotes(stage);
       },
-      onProgress: (next) => {
+      onProgress: next => {
         setProgress(next);
-        latest.current = { chapter: engine.chapterIndex, fraction: next.fraction };
+        latest.current = {
+          chapter: engine.chapterIndex,
+          fraction: next.fraction,
+        };
         scheduleSave();
       },
       onChapterChange: (index, title) => {
         setChapterIndex(index);
         setChapterTitle(title);
-        latest.current = { chapter: index, fraction: 0 };
+        latest.current = {chapter: index, fraction: 0};
         scheduleSave();
       },
-      onToggleChrome: () => setChromeVisible((visible) => !visible),
+      onToggleChrome: () => setChromeVisible(visible => !visible),
       onLoadingChange: setLoading,
     });
 
@@ -246,7 +296,9 @@ export function ReaderScreen() {
     const host = hostRef.current;
     if (!host) return;
     const onClick = (event: MouseEvent) => {
-      const target = (event.target as HTMLElement | null)?.closest?.('a[data-chapter]');
+      const target = (event.target as HTMLElement | null)?.closest?.(
+        'a[data-chapter]',
+      );
       if (!(target instanceof HTMLElement)) return;
       const index = Number(target.dataset.chapter ?? '');
       if (!Number.isFinite(index)) return;
@@ -294,7 +346,10 @@ export function ReaderScreen() {
       const above = rect.top - LOOKUP_BUTTON_GAP - 40;
       setLookupAnchor({
         word: text,
-        x: Math.min(Math.max(rect.left + rect.width / 2, 48), window.innerWidth - 48),
+        x: Math.min(
+          Math.max(rect.left + rect.width / 2, 48),
+          window.innerWidth - 48,
+        ),
         y: above >= 8 ? above : rect.bottom + LOOKUP_BUTTON_GAP,
       });
     };
@@ -338,9 +393,17 @@ export function ReaderScreen() {
   // ── 進度存檔（防抖 700ms）
   const flushProgress = useCallback(() => {
     if (!book) return;
-    const key = progressKey(book.metadata.title, book.metadata.author, book.chapterCount);
+    const key = progressKey(
+      book.metadata.title,
+      book.metadata.author,
+      book.chapterCount,
+    );
     const map = readProgressMap();
-    map[key] = { chapter: latest.current.chapter, fraction: latest.current.fraction, updatedAt: Date.now() };
+    map[key] = {
+      chapter: latest.current.chapter,
+      fraction: latest.current.fraction,
+      updatedAt: Date.now(),
+    };
     writeProgressMap(map);
   }, [book]);
 
@@ -374,7 +437,7 @@ export function ReaderScreen() {
       if (document.visibilityState !== 'visible') return;
       // stats 模組可能還沒載入或不存在；閱讀本身不該因為統計失敗而報錯。
       void import('../data/stats')
-        .then((mod) => mod.recordReading(STATS_TICK_MS / 1000))
+        .then(mod => mod.recordReading(STATS_TICK_MS / 1000))
         .catch(() => undefined);
     }, STATS_TICK_MS);
     return () => window.clearInterval(timer);
@@ -388,7 +451,8 @@ export function ReaderScreen() {
   }, []);
 
   const totalChapters = book?.chapterCount ?? 0;
-  const overall = totalChapters > 0 ? (chapterIndex + progress.fraction) / totalChapters : 0;
+  const overall =
+    totalChapters > 0 ? (chapterIndex + progress.fraction) / totalChapters : 0;
   const paged = settings.readerMode === 'paged';
 
   // 六格 × 48px 加上每格 2px 的間距；視窗比這個窄就把字級／直排收進溢出選單。
@@ -398,9 +462,12 @@ export function ReaderScreen() {
   const stepScale = (delta: number) => {
     const next = Math.min(
       READER_TEXT_SCALE_MAX,
-      Math.max(READER_TEXT_SCALE_MIN, settings.readerTextScale + delta * READER_TEXT_SCALE_STEP),
+      Math.max(
+        READER_TEXT_SCALE_MIN,
+        settings.readerTextScale + delta * READER_TEXT_SCALE_STEP,
+      ),
     );
-    updateSettings({ readerTextScale: next });
+    updateSettings({readerTextScale: next});
   };
 
   const open = (next: typeof sheet) => () => setSheet(next);
@@ -413,7 +480,7 @@ export function ReaderScreen() {
     icon: string,
     label: string,
     onClick: () => void,
-    extended?: { disabled?: boolean; sub?: string; pressed?: boolean },
+    extended?: {disabled?: boolean; sub?: string; pressed?: boolean},
   ) => (
     <button
       type="button"
@@ -424,8 +491,10 @@ export function ReaderScreen() {
       aria-pressed={extended?.pressed}
       title={label}
     >
-      <Icon name={icon}/>
-      {extended?.sub ? <span className="reader-action-label">{extended.sub}</span> : null}
+      <Icon name={icon} />
+      {extended?.sub ? (
+        <span className="reader-action-label">{extended.sub}</span>
+      ) : null}
     </button>
   );
 
@@ -456,9 +525,14 @@ export function ReaderScreen() {
 
       {error ? (
         <div className="reader-loading">
-          <div className="t-body-large" style={{ padding: 24, textAlign: 'center' }}>
+          <div
+            className="t-body-large"
+            style={{padding: 24, textAlign: 'center'}}
+          >
             {s.readerOpenFailed}
-            <div className="t-body-small" style={{ marginTop: 8 }}>{error}</div>
+            <div className="t-body-small" style={{marginTop: 8}}>
+              {error}
+            </div>
           </div>
         </div>
       ) : null}
@@ -471,7 +545,7 @@ export function ReaderScreen() {
         <button
           type="button"
           className="reader-lookup-fab"
-          style={{ left: lookupAnchor.x, top: lookupAnchor.y }}
+          style={{left: lookupAnchor.x, top: lookupAnchor.y}}
           onClick={startLookup}
         >
           <Icon name="search" size={18} />
@@ -479,28 +553,42 @@ export function ReaderScreen() {
         </button>
       ) : null}
 
-      <header className={`reader-topbar ${chromeVisible ? '' : 'hidden'}`.trim()}>
+      <header
+        className={`reader-topbar ${chromeVisible ? '' : 'hidden'}`.trim()}
+      >
         <IconButton icon="arrow_back" label={s.back} onClick={goBack} />
         <div className="reader-title-wrap">
-          <div className="t-title-medium reader-title">{book?.metadata.title ?? ''}</div>
+          <div className="t-title-medium reader-title">
+            {book?.metadata.title ?? ''}
+          </div>
           <div className="t-body-small reader-subtitle">{chapterTitle}</div>
         </div>
       </header>
 
-      <footer className={`reader-bottombar ${chromeVisible ? '' : 'hidden'}`.trim()}>
+      <footer
+        className={`reader-bottombar ${chromeVisible ? '' : 'hidden'}`.trim()}
+      >
         <div className="reader-meta-row">
           <span className="t-label-medium">
             {s.readerChapter(chapterIndex + 1)} / {totalChapters}
           </span>
           <span className="spacer" />
           <span className="t-label-medium">
-            {paged ? s.readerProgress(progress.page, progress.pages) : `${Math.round(progress.fraction * 100)}%`}
+            {paged
+              ? s.readerProgress(progress.page, progress.pages)
+              : `${Math.round(progress.fraction * 100)}%`}
           </span>
         </div>
 
         {/* 進度線用整本書的比例，不是單章：讀者想知道的是「還有多厚」。 */}
-        <div className="reader-progressline" role="progressbar" aria-valuenow={Math.round(overall * 100)} aria-valuemin={0} aria-valuemax={100}>
-          <i style={{ width: `${Math.max(0, Math.min(1, overall)) * 100}%` }} />
+        <div
+          className="reader-progressline"
+          role="progressbar"
+          aria-valuenow={Math.round(overall * 100)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <i style={{width: `${Math.max(0, Math.min(1, overall)) * 100}%`}} />
         </div>
 
         <div className="reader-actions">
@@ -508,53 +596,62 @@ export function ReaderScreen() {
           {actionButton('palette', s.theme, open('theme'))}
           {actionButton('tune', s.readerLayout, open('layout'))}
           {actionButton('text_fields', s.font, open('font'))}
-          {overflow
-            ? actionButton('more_vert', s.more, () => setOverflowOpen(true))
-            : (
-              <>
-                {actionButton(
-                  'swap_horiz',
-                  settings.readerVertical ? s.readerModeScrollHorizontal : s.readerModeScrollVertical,
-                  () => updateSettings({ readerVertical: !settings.readerVertical }),
-                  { pressed: settings.readerVertical },
-                )}
-                {/* 第六格是 A− / 目前倍率 / A+：三個熱區合成一格，才不會為了塞兩個
+          {overflow ? (
+            actionButton('more_vert', s.more, () => setOverflowOpen(true))
+          ) : (
+            <>
+              {actionButton(
+                'swap_horiz',
+                settings.readerVertical
+                  ? s.readerModeScrollHorizontal
+                  : s.readerModeScrollVertical,
+                () =>
+                  updateSettings({readerVertical: !settings.readerVertical}),
+                {pressed: settings.readerVertical},
+              )}
+              {/* 第六格是 A− / 目前倍率 / A+：三個熱區合成一格，才不會為了塞兩個
                     按鈕把整排擠到低於 48px 而失去觸控目標。 */}
-                <div className="reader-action reader-scale-slot">
-                  <button
-                    type="button"
-                    className="reader-scale-button"
-                    onClick={() => stepScale(-1)}
-                    disabled={settings.readerTextScale <= READER_TEXT_SCALE_MIN}
-                    aria-label={`${s.readerFontSize} −`}
-                  >
-                    A−
-                  </button>
-                  <span className="reader-action-label">{settings.readerTextScale}%</span>
-                  <button
-                    type="button"
-                    className="reader-scale-button"
-                    onClick={() => stepScale(1)}
-                    disabled={settings.readerTextScale >= READER_TEXT_SCALE_MAX}
-                    aria-label={`${s.readerFontSize} ＋`}
-                  >
-                    A+
-                  </button>
-                </div>
-              </>
-            )}
+              <div className="reader-action reader-scale-slot">
+                <button
+                  type="button"
+                  className="reader-scale-button"
+                  onClick={() => stepScale(-1)}
+                  disabled={settings.readerTextScale <= READER_TEXT_SCALE_MIN}
+                  aria-label={`${s.readerFontSize} −`}
+                >
+                  A−
+                </button>
+                <span className="reader-action-label">
+                  {settings.readerTextScale}%
+                </span>
+                <button
+                  type="button"
+                  className="reader-scale-button"
+                  onClick={() => stepScale(1)}
+                  disabled={settings.readerTextScale >= READER_TEXT_SCALE_MAX}
+                  aria-label={`${s.readerFontSize} ＋`}
+                >
+                  A+
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </footer>
 
       {/* ── 目錄 */}
-      <BottomSheet open={sheet === 'toc'} onClose={() => setSheet('')} title={s.readerContents}>
+      <BottomSheet
+        open={sheet === 'toc'}
+        onClose={() => setSheet('')}
+        title={s.readerContents}
+      >
         <div className="toc-sheet-list">
           {book?.toc.map((entry, index) => (
             <button
               type="button"
               key={`${entry.chapter}-${index}`}
               className={`toc-row ${entry.chapter === chapterIndex ? 'current' : ''}`.trim()}
-              style={{ paddingLeft: 16 + (entry.depth ?? 0) * 16 }}
+              style={{paddingLeft: 16 + (entry.depth ?? 0) * 16}}
               onClick={() => {
                 setSheet('');
                 engineRef.current?.goChapter(entry.chapter);
@@ -567,37 +664,53 @@ export function ReaderScreen() {
       </BottomSheet>
 
       {/* ── 主題 */}
-      <BottomSheet open={sheet === 'theme'} onClose={() => setSheet('')} title={s.theme}>
+      <BottomSheet
+        open={sheet === 'theme'}
+        onClose={() => setSheet('')}
+        title={s.theme}
+      >
         <div className="theme-swatches-row">
-          {READING_THEMES.map((theme) => (
+          {READING_THEMES.map(theme => (
             <ThemeSwatch
               key={theme}
               theme={theme}
               label={themeLabel(theme, s)}
               selected={settings.readerTheme === theme}
-              onClick={() => updateSettings({ readerTheme: theme })}
+              onClick={() => updateSettings({readerTheme: theme})}
             />
           ))}
         </div>
       </BottomSheet>
 
       {/* ── 版面 */}
-      <BottomSheet open={sheet === 'layout'} onClose={() => setSheet('')} title={s.readerLayout}>
+      <BottomSheet
+        open={sheet === 'layout'}
+        onClose={() => setSheet('')}
+        title={s.readerLayout}
+      >
         <div className="sheet-rows">
           <RadioRow
             selected={settings.readerMode === 'paged'}
             label={s.readerModePaged}
-            onClick={() => updateSettings({ readerMode: 'paged' })}
+            onClick={() => updateSettings({readerMode: 'paged'})}
           />
           <RadioRow
-            selected={settings.readerMode === 'scroll' && !settings.readerVertical}
+            selected={
+              settings.readerMode === 'scroll' && !settings.readerVertical
+            }
             label={s.readerModeScrollVertical}
-            onClick={() => updateSettings({ readerMode: 'scroll', readerVertical: false })}
+            onClick={() =>
+              updateSettings({readerMode: 'scroll', readerVertical: false})
+            }
           />
           <RadioRow
-            selected={settings.readerMode === 'scroll' && settings.readerVertical}
+            selected={
+              settings.readerMode === 'scroll' && settings.readerVertical
+            }
             label={s.readerModeScrollHorizontal}
-            onClick={() => updateSettings({ readerMode: 'scroll', readerVertical: true })}
+            onClick={() =>
+              updateSettings({readerMode: 'scroll', readerVertical: true})
+            }
           />
         </div>
 
@@ -606,26 +719,46 @@ export function ReaderScreen() {
           value={`${(settings.readerLineHeightTenths / 10).toFixed(1)}`}
           onMinus={() =>
             updateSettings({
-              readerLineHeightTenths: Math.max(READER_LINE_HEIGHT_MIN, settings.readerLineHeightTenths - 1),
+              readerLineHeightTenths: Math.max(
+                READER_LINE_HEIGHT_MIN,
+                settings.readerLineHeightTenths - 1,
+              ),
             })
           }
           onPlus={() =>
             updateSettings({
-              readerLineHeightTenths: Math.min(READER_LINE_HEIGHT_MAX, settings.readerLineHeightTenths + 1),
+              readerLineHeightTenths: Math.min(
+                READER_LINE_HEIGHT_MAX,
+                settings.readerLineHeightTenths + 1,
+              ),
             })
           }
-          minusDisabled={settings.readerLineHeightTenths <= READER_LINE_HEIGHT_MIN}
-          plusDisabled={settings.readerLineHeightTenths >= READER_LINE_HEIGHT_MAX}
+          minusDisabled={
+            settings.readerLineHeightTenths <= READER_LINE_HEIGHT_MIN
+          }
+          plusDisabled={
+            settings.readerLineHeightTenths >= READER_LINE_HEIGHT_MAX
+          }
         />
 
         <Stepper
           label={s.readerMargin}
           value={`${settings.readerMargin}`}
           onMinus={() =>
-            updateSettings({ readerMargin: Math.max(READER_MARGIN_MIN, settings.readerMargin - READER_MARGIN_STEP) })
+            updateSettings({
+              readerMargin: Math.max(
+                READER_MARGIN_MIN,
+                settings.readerMargin - READER_MARGIN_STEP,
+              ),
+            })
           }
           onPlus={() =>
-            updateSettings({ readerMargin: Math.min(READER_MARGIN_MAX, settings.readerMargin + READER_MARGIN_STEP) })
+            updateSettings({
+              readerMargin: Math.min(
+                READER_MARGIN_MAX,
+                settings.readerMargin + READER_MARGIN_STEP,
+              ),
+            })
           }
           minusDisabled={settings.readerMargin <= READER_MARGIN_MIN}
           plusDisabled={settings.readerMargin >= READER_MARGIN_MAX}
@@ -634,42 +767,61 @@ export function ReaderScreen() {
         <div className="stepper">
           <span className="stepper-label t-body-large">
             {s.readerCornerQuotes}
-            <span className="t-body-small" style={{ display: 'block', color: 'var(--md-on-surface-variant)' }}>
+            <span
+              className="t-body-small"
+              style={{display: 'block', color: 'var(--md-on-surface-variant)'}}
+            >
               {s.readerCornerQuotesHint}
             </span>
           </span>
           <Switch
             checked={settings.readerCornerQuotes}
-            onChange={(next) => updateSettings({ readerCornerQuotes: next })}
+            onChange={next => updateSettings({readerCornerQuotes: next})}
             label={s.readerCornerQuotes}
           />
         </div>
       </BottomSheet>
 
       {/* ── 字型 */}
-      <BottomSheet open={sheet === 'font'} onClose={() => setSheet('')} title={s.font}>
+      <BottomSheet
+        open={sheet === 'font'}
+        onClose={() => setSheet('')}
+        title={s.font}
+      >
         <div className="sheet-rows">
           <RadioRow
             selected={settings.readerFont === 'system'}
             label={s.systemFont}
-            onClick={() => updateSettings({ readerFont: 'system' })}
+            onClick={() => updateSettings({readerFont: 'system'})}
           />
-          {importedFonts().map((font) => (
+          {importedFonts().map(font => (
             <RadioRow
               key={font}
               selected={settings.readerFont === font}
               label={font}
-              onClick={() => updateSettings({ readerFont: font })}
+              onClick={() => updateSettings({readerFont: font})}
             />
           ))}
         </div>
-        <div className="t-body-small" style={{ padding: '8px 16px 16px', color: 'var(--md-on-surface-variant)' }}>
-          {importedFonts().length === 0 ? `${s.fontLibrary}：${s.fontEmpty}` : s.fontImportHint}
+        <div
+          className="t-body-small"
+          style={{
+            padding: '8px 16px 16px',
+            color: 'var(--md-on-surface-variant)',
+          }}
+        >
+          {importedFonts().length === 0
+            ? `${s.fontLibrary}：${s.fontEmpty}`
+            : s.fontImportHint}
         </div>
       </BottomSheet>
 
       {/* ── 溢出：小螢幕放不下六格時，字級與其他動作收在這裡 */}
-      <BottomSheet open={overflowOpen} onClose={() => setOverflowOpen(false)} title={s.more}>
+      <BottomSheet
+        open={overflowOpen}
+        onClose={() => setOverflowOpen(false)}
+        title={s.more}
+      >
         <Stepper
           label={s.readerFontSize}
           value={`${settings.readerTextScale}%`}
@@ -679,14 +831,21 @@ export function ReaderScreen() {
           plusDisabled={settings.readerTextScale >= READER_TEXT_SCALE_MAX}
         />
         <div className="sheet-rows">
-          <RadioRow selected={settings.readerVertical} label={s.readerModeScrollHorizontal} onClick={() => updateSettings({ readerVertical: true })} />
-          <RadioRow selected={!settings.readerVertical} label={s.readerModeScrollVertical} onClick={() => updateSettings({ readerVertical: false })} />
+          <RadioRow
+            selected={settings.readerVertical}
+            label={s.readerModeScrollHorizontal}
+            onClick={() => updateSettings({readerVertical: true})}
+          />
+          <RadioRow
+            selected={!settings.readerVertical}
+            label={s.readerModeScrollVertical}
+            onClick={() => updateSettings({readerVertical: false})}
+          />
         </div>
       </BottomSheet>
 
       {/* ── 查詞 */}
       <DictionarySheet word={lookupWord} onClose={closeLookup} />
-
     </div>
   );
 }
@@ -707,7 +866,7 @@ function ThemeSwatch({
     <button
       type="button"
       className={`theme-swatch ${selected ? 'selected' : ''}`.trim()}
-      style={{ background: palette.surface, color: palette.onSurface }}
+      style={{background: palette.surface, color: palette.onSurface}}
       aria-label={label}
       aria-pressed={selected}
       onClick={onClick}
@@ -733,13 +892,23 @@ function Stepper({
   minusDisabled?: boolean;
   plusDisabled?: boolean;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   return (
     <div className="stepper">
       <span className="stepper-label t-body-large">{label}</span>
-      <IconButton icon="close" label={`${label} −`} onClick={onMinus} disabled={minusDisabled} />
+      <IconButton
+        icon="close"
+        label={`${label} −`}
+        onClick={onMinus}
+        disabled={minusDisabled}
+      />
       <span className="stepper-value t-body-large">{value}</span>
-      <IconButton icon="add" label={`${label} ＋`} onClick={onPlus} disabled={plusDisabled} />
+      <IconButton
+        icon="add"
+        label={`${label} ＋`}
+        onClick={onPlus}
+        disabled={plusDisabled}
+      />
       <span hidden>{s.done}</span>
     </div>
   );
@@ -775,9 +944,10 @@ function importedFonts(): string[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .map((entry) => {
+      .map(entry => {
         if (typeof entry === 'string') return entry;
-        if (entry && typeof entry === 'object' && 'name' in entry) return String((entry as { name: unknown }).name);
+        if (entry && typeof entry === 'object' && 'name' in entry)
+          return String((entry as {name: unknown}).name);
         return '';
       })
       .filter(Boolean);
@@ -797,10 +967,16 @@ function importedFonts(): string[] {
  * 這裡只用它的三個查詢函式，而且用**動態 import + try/catch**：那個模組還沒落地、
  * 或日後改簽名時，閱讀器只是查不到詞，不會整個畫面白掉。
  */
-function DictionarySheet({ word, onClose }: { word: string | null; onClose: () => void }) {
-  const { strings: s } = useApp();
+function DictionarySheet({
+  word,
+  onClose,
+}: {
+  word: string | null;
+  onClose: () => void;
+}) {
+  const {strings: s} = useApp();
   const [phase, setPhase] = useState<'idle' | 'loading' | 'done'>('idle');
-  const [hits, setHits] = useState<Array<{ dict: string; entry: string }>>([]);
+  const [hits, setHits] = useState<Array<{dict: string; entry: string}>>([]);
   const [near, setNear] = useState<string[]>([]);
   /** 真正的查詢字（面板自己會把選取收成一個詞）；按建議詞時會換。 */
   const [term, setTerm] = useState('');
@@ -832,7 +1008,7 @@ function DictionarySheet({ word, onClose }: { word: string | null; onClose: () =
         const dict = await import('../data/dictionary');
         const dicts = await dict.loadUserDictionaries();
         if (!alive) return;
-        const results = await dict.lookupAll(dicts,word);
+        const results = await dict.lookupAll(dicts, word);
         if (!alive) return;
         setHits(results);
         // 只有查不到時才需要建議詞：查到了還列一堆相近詞只是雜訊。
@@ -860,7 +1036,7 @@ function DictionarySheet({ word, onClose }: { word: string | null; onClose: () =
       try {
         const dict = await import('../data/dictionary');
         const dicts = await dict.loadUserDictionaries();
-        setHits(await dict.lookupAll(dicts,next));
+        setHits(await dict.lookupAll(dicts, next));
         setNear(dicts.length > 0 ? dict.suggestions(dicts, next) : []);
       } catch {
         setHits([]);
@@ -875,7 +1051,9 @@ function DictionarySheet({ word, onClose }: { word: string | null; onClose: () =
     <BottomSheet open={word !== null} onClose={onClose} title={s.lookUp}>
       <div className="dict-sheet">
         {/* 選到的字放大顯示：使用者要能確認「查的是不是我選的那個詞」。 */}
-        <div className="dict-headword t-headline-small">{term || word || ''}</div>
+        <div className="dict-headword t-headline-small">
+          {term || word || ''}
+        </div>
 
         {phase === 'loading' ? (
           <div className="dict-status">
@@ -893,12 +1071,16 @@ function DictionarySheet({ word, onClose }: { word: string | null; onClose: () =
           </div>
         ) : (
           <div className="dict-empty">
-            <div className="t-title-medium">{s.dictionaryNoResult(term || word || '')}</div>
+            <div className="t-title-medium">
+              {s.dictionaryNoResult(term || word || '')}
+            </div>
             {near.length > 0 ? (
               <>
-                <div className="t-label-medium dict-subhead">{s.dictionarySuggestions}</div>
+                <div className="t-label-medium dict-subhead">
+                  {s.dictionarySuggestions}
+                </div>
                 <div className="dict-chips">
-                  {near.map((candidate) => (
+                  {near.map(candidate => (
                     <button
                       type="button"
                       key={candidate}
@@ -912,7 +1094,9 @@ function DictionarySheet({ word, onClose }: { word: string | null; onClose: () =
               </>
             ) : (
               /* 沒有任何匯入的辭書時，下一步就是去設定頁匯入一本。 */
-              <div className="t-body-small dict-hint">{s.dictionaryImportHint}</div>
+              <div className="t-body-small dict-hint">
+                {s.dictionaryImportHint}
+              </div>
             )}
           </div>
         )}
@@ -934,4 +1118,4 @@ function DictionarySheet({ word, onClose }: { word: string | null; onClose: () =
   );
 }
 
-export type { ReaderMode };
+export type {ReaderMode};

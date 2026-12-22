@@ -1,14 +1,14 @@
-import type { ReactNode } from "react";
-import { useApp } from "../state/app";
-import { goBack, useRoute } from "../shell";
+import type {ReactNode} from 'react';
+import {useApp} from '../state/app';
+import {goBack, useRoute} from '../shell';
 import {
   SegmentedListGroup,
   Button,
   BottomSheet,
   TopAppBar,
-} from "../ui/components";
-import { labels } from "./labels";
-import "../screens/settings.css";
+} from '../ui/components';
+import {labels} from './labels';
+import '../screens/settings.css';
 export function useText() {
   return labels(useApp().lang);
 }
@@ -26,7 +26,7 @@ export function Action({
   return (
     <Button
       type="button"
-      variant={primary ? "filled" : "tonal"}
+      variant={primary ? 'filled' : 'tonal'}
       disabled={disabled}
       onClick={onClick}
     >
@@ -88,9 +88,9 @@ export async function addFile(
   ext: string,
   bytes: Uint8Array<ArrayBuffer>,
 ) {
-  const { importBook } = await import("../data/books");
-  await importBook(new File([bytes], `${title.replace(/[\\/]/g, "_")}.${ext}`));
+  const {importBook} = await import('../data/books');
+  await importBook(new File([bytes], `${title.replace(/[\\/]/g, '_')}.${ext}`));
 }
 export function useManagerRoute() {
-  return { close: goBack, add: useRoute().path === "/settings/sources/add" };
+  return {close: goBack, add: useRoute().path === '/settings/sources/add'};
 }

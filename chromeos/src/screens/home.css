@@ -207,7 +207,6 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 56px;
   padding: 0 8px;
   padding-top: env(safe-area-inset-top, 0px);
   height: calc(56px + env(safe-area-inset-top, 0px));
@@ -546,7 +545,7 @@
   color: var(--md-on-secondary-container);
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--md-shadow) 24%, transparent);
+  box-shadow: var(--shadow-sm);
   animation: fab-item-in var(--dur-medium) var(--ease-spatial) both;
 }
 

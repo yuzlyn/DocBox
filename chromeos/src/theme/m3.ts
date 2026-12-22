@@ -69,7 +69,10 @@ export interface ColorScheme {
 
 // `MaterialDynamicColors.primary` 本身是 DynamicColor 物件（可呼叫，也帶 `getArgb`）。
 // 宣告成單純的 `DynamicColor` 就好，不要寫成 `() => {...}`：兩個型別在結構上不相容。
-const ROLES: [keyof ColorScheme, { getArgb: (s: InstanceType<typeof SchemeTonalSpot>) => number }][] = [
+const ROLES: [
+  keyof ColorScheme,
+  {getArgb: (s: InstanceType<typeof SchemeTonalSpot>) => number},
+][] = [
   ['primary', MaterialDynamicColors.primary],
   ['onPrimary', MaterialDynamicColors.onPrimary],
   ['primaryContainer', MaterialDynamicColors.primaryContainer],
@@ -115,7 +118,11 @@ const DARK_CONTAINER_LIFT = 8;
 /** 亮度在這個值以上就當作淺色 scheme，不動它。 */
 const DARK_SURFACE_LUMINANCE = 0.5;
 
-const LIFT_BACKGROUND: (keyof ColorScheme)[] = ['surface', 'surfaceDim', 'surfaceContainerLowest'];
+const LIFT_BACKGROUND: (keyof ColorScheme)[] = [
+  'surface',
+  'surfaceDim',
+  'surfaceContainerLowest',
+];
 const LIFT_CONTAINER: (keyof ColorScheme)[] = [
   'surfaceBright',
   'surfaceVariant',
@@ -130,7 +137,8 @@ function relativeLuminance(hex: string): number {
   const r = ((argb >> 16) & 0xff) / 255;
   const g = ((argb >> 8) & 0xff) / 255;
   const b = (argb & 0xff) / 255;
-  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lin = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
@@ -145,10 +153,13 @@ function liftTone(hex: string, delta: number): string {
  * 深色表面加亮。淺色 scheme 原樣傳回 —— 加了只會讓淺色頁面變灰。
  */
 export function liftDarkSurfaces(scheme: ColorScheme): ColorScheme {
-  if (relativeLuminance(scheme.surface) >= DARK_SURFACE_LUMINANCE) return scheme;
-  const out = { ...scheme };
-  for (const key of LIFT_BACKGROUND) out[key] = liftTone(scheme[key], DARK_BACKGROUND_LIFT);
-  for (const key of LIFT_CONTAINER) out[key] = liftTone(scheme[key], DARK_CONTAINER_LIFT);
+  if (relativeLuminance(scheme.surface) >= DARK_SURFACE_LUMINANCE)
+    return scheme;
+  const out = {...scheme};
+  for (const key of LIFT_BACKGROUND)
+    out[key] = liftTone(scheme[key], DARK_BACKGROUND_LIFT);
+  for (const key of LIFT_CONTAINER)
+    out[key] = liftTone(scheme[key], DARK_CONTAINER_LIFT);
   return out;
 }
 
@@ -158,7 +169,10 @@ export function liftDarkSurfaces(scheme: ColorScheme): ColorScheme {
  * 先讓 Google 的 `SchemeTonalSpot` 產生基準值，再把三個有色角色換成「種子 chroma 封頂」
  * 的版本 —— 這樣中性色（neutral/neutralVariant）仍走標準流程，只有有色角色變回 App 的色調。
  */
-export function buildScheme(seedHexValue: string, isDark: boolean): ColorScheme {
+export function buildScheme(
+  seedHexValue: string,
+  isDark: boolean,
+): ColorScheme {
   const seed = Hct.fromInt(argbFromHex(seedHexValue));
   const base = new SchemeTonalSpot(seed, isDark, 0);
   const scheme = {} as ColorScheme;
@@ -219,7 +233,7 @@ export function schemeToCssVars(scheme: ColorScheme): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [key, value] of Object.entries(scheme)) {
     // primaryContainer → primary-container
-    const kebab = key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+    const kebab = key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`);
     vars[`--md-${kebab}`] = value;
   }
   return vars;

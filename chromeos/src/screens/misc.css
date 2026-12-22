@@ -1022,11 +1022,11 @@
 }
 
 .support-code-card[data-code='wechat'] .support-code-dot {
-  background: #07c160;
+  background: var(--wechat);
 }
 
 .support-code-card[data-code='alipay'] .support-code-dot {
-  background: #1677ff;
+  background: var(--alipay);
 }
 
 .support-code-note {

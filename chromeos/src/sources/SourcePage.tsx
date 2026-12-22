@@ -1,5 +1,5 @@
-import { Manager } from "./Manager";
-import { useManagerRoute } from "./platform";
+import {Manager} from './Manager';
+import {useManagerRoute} from './platform';
 export function SourcePage() {
   return <Manager {...useManagerRoute()} />;
 }

@@ -13,19 +13,26 @@
  * systemd 有 Restart=always、有日志（journalctl）、能 systemctl status，
  * 这些 autostart 都没有。出问题时能查比什么都重要。
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { mkdir, writeFile, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {mkdir, writeFile, rm} from 'node:fs/promises';
+import {homedir} from 'node:os';
+import {join} from 'node:path';
 
 const UNIT_NAME = 'docbox-pwa.service';
 
 function run(cmd, args) {
   try {
-    return { ok: true, out: execFileSync(cmd, args, { encoding: 'utf8', stdio: 'pipe' }).trim() };
+    return {
+      ok: true,
+      out: execFileSync(cmd, args, {encoding: 'utf8', stdio: 'pipe'}).trim(),
+    };
   } catch (error) {
-    return { ok: false, out: '', err: error.stderr?.toString?.() ?? error.message };
+    return {
+      ok: false,
+      out: '',
+      err: error.stderr?.toString?.() ?? error.message,
+    };
   }
 }
 
@@ -51,7 +58,7 @@ function unitDir() {
  * - `--no-open`：服务没有图形界面，硬开浏览器会卡住。
  * - `Restart=always` + `RestartSec=2`：挂了自动起。
  */
-export function unitContent({ launcher, port = 4477, host = '127.0.0.1' }) {
+export function unitContent({launcher, port = 4477, host = '127.0.0.1'}) {
   return `[Unit]
 Description=DocBox PWA（文書匣子）
 After=network.target
@@ -76,14 +83,18 @@ WantedBy=default.target
 `;
 }
 
-export async function installService({ launcher, port = 4477, host = '127.0.0.1' }) {
+export async function installService({
+  launcher,
+  port = 4477,
+  host = '127.0.0.1',
+}) {
   if (!systemdAvailable()) {
-    return { ok: false, reason: 'no-systemd' };
+    return {ok: false, reason: 'no-systemd'};
   }
   const dir = unitDir();
-  await mkdir(dir, { recursive: true });
+  await mkdir(dir, {recursive: true});
   const path = join(dir, UNIT_NAME);
-  await writeFile(path, unitContent({ launcher, port, host }), 'utf8');
+  await writeFile(path, unitContent({launcher, port, host}), 'utf8');
 
   run('systemctl', ['--user', 'daemon-reload']);
 
@@ -97,11 +108,11 @@ export async function installService({ launcher, port = 4477, host = '127.0.0.1'
    */
   const enabled = run('systemctl', ['--user', 'enable', UNIT_NAME]);
   if (!enabled.ok) {
-    return { ok: false, reason: 'enable-failed', detail: enabled.err };
+    return {ok: false, reason: 'enable-failed', detail: enabled.err};
   }
   const restarted = run('systemctl', ['--user', 'restart', UNIT_NAME]);
   if (!restarted.ok) {
-    return { ok: false, reason: 'restart-failed', detail: restarted.err };
+    return {ok: false, reason: 'restart-failed', detail: restarted.err};
   }
 
   // 等它真的 listening，再回报成功。只报「已启用」而不验证，
@@ -109,27 +120,31 @@ export async function installService({ launcher, port = 4477, host = '127.0.0.1'
   for (let i = 0; i < 20; i++) {
     const probe = run('systemctl', ['--user', 'is-active', UNIT_NAME]);
     if (probe.out === 'active') {
-      return { ok: true, path, port };
+      return {ok: true, path, port};
     }
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise(r => setTimeout(r, 250));
   }
-  return { ok: false, reason: 'not-active', detail: run('systemctl', ['--user', 'status', UNIT_NAME, '--no-pager']).out };
+  return {
+    ok: false,
+    reason: 'not-active',
+    detail: run('systemctl', ['--user', 'status', UNIT_NAME, '--no-pager']).out,
+  };
 }
 
 export async function uninstallService() {
-  if (!systemdAvailable()) return { ok: false, reason: 'no-systemd' };
+  if (!systemdAvailable()) return {ok: false, reason: 'no-systemd'};
   run('systemctl', ['--user', 'disable', '--now', UNIT_NAME]);
   const path = join(unitDir(), UNIT_NAME);
-  if (existsSync(path)) await rm(path, { force: true });
+  if (existsSync(path)) await rm(path, {force: true});
   run('systemctl', ['--user', 'daemon-reload']);
-  return { ok: true };
+  return {ok: true};
 }
 
 export function serviceStatus() {
-  if (!systemdAvailable()) return { available: false, active: false };
+  if (!systemdAvailable()) return {available: false, active: false};
   const active = run('systemctl', ['--user', 'is-active', UNIT_NAME]).out;
   const enabled = run('systemctl', ['--user', 'is-enabled', UNIT_NAME]).out;
-  return { available: true, active, enabled, unit: UNIT_NAME };
+  return {available: true, active, enabled, unit: UNIT_NAME};
 }
 
-export { UNIT_NAME };
+export {UNIT_NAME};

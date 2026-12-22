@@ -34,10 +34,13 @@ const STORAGE_KEY = 'docbox.appSettings';
 
 /** 設定 → DataStore 鍵名。順序與 `AppSettingsPreferences.kt:22-59` 一致。 */
 const KEYS: Record<keyof AppSettings, string> = {
-  caretShape:"caret_shape", caretDuration:"caret_duration", caretBlink:"caret_blink", coverStyle:"cover_style",
+  caretShape: 'caret_shape',
+  caretDuration: 'caret_duration',
+  caretBlink: 'caret_blink',
+  coverStyle: 'cover_style',
   language: 'language',
   themeMode: 'theme_mode',
-  catAccent:'cat_accent',
+  catAccent: 'cat_accent',
   seedColor: 'seed_color',
   launcherGlyph: 'launcher_glyph',
   darkMode: 'dark_mode',
@@ -73,13 +76,23 @@ const KEYS: Record<keyof AppSettings, string> = {
   cardShowGithub: 'card_show_github',
 };
 
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
+function oneOf<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  return typeof value === 'string' &&
+    (allowed as readonly string[]).includes(value)
     ? (value as T)
     : fallback;
 }
 
-function clamp(value: unknown, min: number, max: number, fallback: number): number {
+function clamp(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.round(n)));
@@ -93,8 +106,8 @@ function str(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
 
-const seedIds = SEED_COLORS.map((s) => s.id);
-const cardShapeIds = CARD_SHAPES.map((c) => c.id);
+const seedIds = SEED_COLORS.map(s => s.id);
+const cardShapeIds = CARD_SHAPES.map(c => c.id);
 
 /**
  * 把任意來源的物件洗成合法的 `AppSettings`。
@@ -103,27 +116,73 @@ const cardShapeIds = CARD_SHAPES.map((c) => c.id);
  */
 export function normalizeSettings(raw: unknown): AppSettings {
   const d = DEFAULT_SETTINGS;
-  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const languageTags = APP_LANGUAGES.map((l) => l.tag);
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+  const languageTags = APP_LANGUAGES.map(l => l.tag);
   return {
-    caretShape: oneOf(o.caretShape, ["bar","underline","filled","outline"] as const,d.caretShape),
-    caretBlink: bool(o.caretBlink,d.caretBlink),
-    caretDuration: [0,60,90,150].includes(Number(o.caretDuration)) ? Number(o.caretDuration) : d.caretDuration,
-    coverStyle: oneOf(o.coverStyle, ["fit","large","trim","caption","hidden"] as const,d.coverStyle),
+    caretShape: oneOf(
+      o.caretShape,
+      ['bar', 'underline', 'filled', 'outline'] as const,
+      d.caretShape,
+    ),
+    caretBlink: bool(o.caretBlink, d.caretBlink),
+    caretDuration: [0, 60, 90, 150].includes(Number(o.caretDuration))
+      ? Number(o.caretDuration)
+      : d.caretDuration,
+    coverStyle: oneOf(
+      o.coverStyle,
+      ['fit', 'large', 'trim', 'caption', 'hidden'] as const,
+      d.coverStyle,
+    ),
     language: oneOf(o.language, languageTags, d.language),
-    themeMode: oneOf(o.themeMode, ['monet','custom-seed',...flavors] as const, d.themeMode),
-    catAccent: Number.isInteger(o.catAccent) && Number(o.catAccent)>=0 && Number(o.catAccent)<14 ? Number(o.catAccent) : 12,
-    seedColor: oneOf(o.seedColor, seedIds as unknown as string[], d.seedColor) as AppSettings['seedColor'],
+    themeMode: oneOf(
+      o.themeMode,
+      ['monet', 'custom-seed', ...flavors] as const,
+      d.themeMode,
+    ),
+    catAccent:
+      Number.isInteger(o.catAccent) &&
+      Number(o.catAccent) >= 0 &&
+      Number(o.catAccent) < 14
+        ? Number(o.catAccent)
+        : 12,
+    seedColor: oneOf(
+      o.seedColor,
+      seedIds as unknown as string[],
+      d.seedColor,
+    ) as AppSettings['seedColor'],
     launcherGlyph: str(o.launcherGlyph, d.launcherGlyph),
-    darkMode: oneOf(o.darkMode, ['follow-system', 'dark', 'light'] as const, d.darkMode),
+    darkMode: oneOf(
+      o.darkMode,
+      ['follow-system', 'dark', 'light'] as const,
+      d.darkMode,
+    ),
     noteLayout: oneOf(o.noteLayout, ['masonry', 'list'] as const, d.noteLayout),
-    noteSort: oneOf(o.noteSort, ['custom', 'created', 'modified'] as const, d.noteSort),
-    cardShape: oneOf(o.cardShape, cardShapeIds as unknown as string[], d.cardShape) as AppSettings['cardShape'],
+    noteSort: oneOf(
+      o.noteSort,
+      ['custom', 'created', 'modified'] as const,
+      d.noteSort,
+    ),
+    cardShape: oneOf(
+      o.cardShape,
+      cardShapeIds as unknown as string[],
+      d.cardShape,
+    ) as AppSettings['cardShape'],
     noteFont: str(o.noteFont, d.noteFont) || 'system',
     readerFont: str(o.readerFont, d.readerFont) || 'system',
     noteBackground: str(o.noteBackground, d.noteBackground),
-    noteBackgroundPreset: oneOf(o.noteBackgroundPreset, NOTE_BACKGROUNDS, d.noteBackgroundPreset),
-    noteBackgroundInk: oneOf(o.noteBackgroundInk, ['auto', 'dark', 'light'] as const, d.noteBackgroundInk),
+    noteBackgroundPreset: oneOf(
+      o.noteBackgroundPreset,
+      NOTE_BACKGROUNDS,
+      d.noteBackgroundPreset,
+    ),
+    noteBackgroundInk: oneOf(
+      o.noteBackgroundInk,
+      ['auto', 'dark', 'light'] as const,
+      d.noteBackgroundInk,
+    ),
     verticalLayout: bool(o.verticalLayout, d.verticalLayout),
     showLineNumbers: bool(o.showLineNumbers, d.showLineNumbers),
     writingGuide: oneOf(o.writingGuide, WRITING_GUIDES, d.writingGuide),
@@ -142,16 +201,29 @@ export function normalizeSettings(raw: unknown): AppSettings {
       READER_LINE_HEIGHT_MAX,
       d.readerLineHeightTenths,
     ),
-    readerMargin: clamp(o.readerMargin, READER_MARGIN_MIN, READER_MARGIN_MAX, d.readerMargin),
+    readerMargin: clamp(
+      o.readerMargin,
+      READER_MARGIN_MIN,
+      READER_MARGIN_MAX,
+      d.readerMargin,
+    ),
     readerCornerQuotes: bool(o.readerCornerQuotes, d.readerCornerQuotes),
-    homeTarget: oneOf(o.homeTarget, ['notes', 'library', 'stats'] as const, d.homeTarget),
+    homeTarget: oneOf(
+      o.homeTarget,
+      ['notes', 'library', 'stats'] as const,
+      d.homeTarget,
+    ),
     statsEnabled: bool(o.statsEnabled, d.statsEnabled),
     statsTrackReading: bool(o.statsTrackReading, d.statsTrackReading),
     statsTrackDocuments: bool(o.statsTrackDocuments, d.statsTrackDocuments),
     statsShowHeatmap: bool(o.statsShowHeatmap, d.statsShowHeatmap),
     statsShowRanking: bool(o.statsShowRanking, d.statsShowRanking),
     cardEnabled: bool(o.cardEnabled, d.cardEnabled),
-    cardPosition: oneOf(o.cardPosition, ['before', 'after'] as const, d.cardPosition),
+    cardPosition: oneOf(
+      o.cardPosition,
+      ['before', 'after'] as const,
+      d.cardPosition,
+    ),
     cardShowAvatar: bool(o.cardShowAvatar, d.cardShowAvatar),
     cardShowNickname: bool(o.cardShowNickname, d.cardShowNickname),
     cardShowEmail: bool(o.cardShowEmail, d.cardShowEmail),
@@ -162,10 +234,10 @@ export function normalizeSettings(raw: unknown): AppSettings {
 export function loadSettings(): AppSettings {
   try {
     const text = localStorage.getItem(STORAGE_KEY);
-    if (!text) return { ...DEFAULT_SETTINGS };
+    if (!text) return {...DEFAULT_SETTINGS};
     return normalizeSettings(JSON.parse(text));
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return {...DEFAULT_SETTINGS};
   }
 }
 
@@ -177,4 +249,4 @@ export function saveSettings(settings: AppSettings): void {
   }
 }
 
-export { KEYS as SETTINGS_KEYS };
+export {KEYS as SETTINGS_KEYS};

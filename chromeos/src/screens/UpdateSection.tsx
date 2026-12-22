@@ -15,13 +15,7 @@
  * 也不會因為宿主重繪而重置。
  */
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type JSX,
-  type ReactNode,
-} from 'react';
+import {useEffect, useRef, useState, type JSX, type ReactNode} from 'react';
 
 import {
   APP_VERSION,
@@ -30,8 +24,8 @@ import {
   type RemoteRelease,
   type UpdateError,
 } from '../data/update';
-import { useApp } from '../state/app';
-import { Button, Dialog, SegmentedListGroup, Spinner } from '../ui/components';
+import {useApp} from '../state/app';
+import {Button, Dialog, SegmentedListGroup, Spinner} from '../ui/components';
 
 /** 外部連結一律另開；`noopener` 同時切斷 opener，否則被開的分頁能拿回這個視窗。 */
 function openExternal(url: string): void {
@@ -70,14 +64,16 @@ export function UpdateSection({
 }: {
   title?: ReactNode;
 } = {}): JSX.Element {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
 
   const [checking, setChecking] = useState(false);
   /*
    * 只留一個「待確認的新版本」，而不是「有沒有更新 + 版本號」兩個變數：
    * 兩個變數就有機會對不上（對話框關了、旗標還亮著），下次進設定頁又彈一次。
    */
-  const [pendingRelease, setPendingRelease] = useState<RemoteRelease | null>(null);
+  const [pendingRelease, setPendingRelease] = useState<RemoteRelease | null>(
+    null,
+  );
 
   /*
    * 自己畫提示條，而不是用外殼的 `useSnackbar`。
@@ -88,7 +84,7 @@ export function UpdateSection({
    */
   const [notice, setNotice] = useState<{
     text: string;
-    action?: { label: string; onClick: () => void };
+    action?: {label: string; onClick: () => void};
   } | null>(null);
 
   // 卸載後才回來的請求不該再碰 state：使用者可能早就離開設定頁了。
@@ -119,7 +115,7 @@ export function UpdateSection({
         setNotice(null);
         setPendingRelease(result.release);
       } else if (result.kind === 'upToDate') {
-        setNotice({ text: s.updateUpToDate });
+        setNotice({text: s.updateUpToDate});
       } else {
         /*
          * 失敗時附一個替代出口：GitHub 的 API 在部分網路環境下連不上，
@@ -155,7 +151,9 @@ export function UpdateSection({
             icon: 'system_update',
             title: s.checkUpdate,
             // 忙碌時副標換成「正在檢查」，與書庫掃描同一套回饋。
-            subtitle: checking ? s.checkingUpdate : s.currentVersion(APP_VERSION),
+            subtitle: checking
+              ? s.checkingUpdate
+              : s.currentVersion(APP_VERSION),
             // 這一列是動作不是導覽：箭頭會讓人以為點下去會換頁。
             showChevron: false,
             // 忙碌時列尾換成圈圈，而不是另外長出一顆按鈕（整列仍是唯一入口）。

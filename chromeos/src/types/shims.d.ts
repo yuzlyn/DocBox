@@ -61,8 +61,12 @@ interface FileSystemHandlePermissionDescriptor {
 }
 
 interface FileSystemDirectoryHandle {
-  queryPermission(descriptor?: FileSystemHandlePermissionDescriptor): Promise<PermissionState>;
-  requestPermission(descriptor?: FileSystemHandlePermissionDescriptor): Promise<PermissionState>;
+  queryPermission(
+    descriptor?: FileSystemHandlePermissionDescriptor,
+  ): Promise<PermissionState>;
+  requestPermission(
+    descriptor?: FileSystemHandlePermissionDescriptor,
+  ): Promise<PermissionState>;
   entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
   keys(): AsyncIterableIterator<string>;
   values(): AsyncIterableIterator<FileSystemHandle>;
@@ -70,7 +74,9 @@ interface FileSystemDirectoryHandle {
 }
 
 interface FileSystemFileHandle {
-  createWritable(options?: { keepExistingData?: boolean }): Promise<FileSystemWritableFileStream>;
+  createWritable(options?: {
+    keepExistingData?: boolean;
+  }): Promise<FileSystemWritableFileStream>;
 }
 
 interface DirectoryPickerOptions {
@@ -80,5 +86,7 @@ interface DirectoryPickerOptions {
 }
 
 interface Window {
-  showDirectoryPicker(options?: DirectoryPickerOptions): Promise<FileSystemDirectoryHandle>;
+  showDirectoryPicker(
+    options?: DirectoryPickerOptions,
+  ): Promise<FileSystemDirectoryHandle>;
 }

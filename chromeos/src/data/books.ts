@@ -7,16 +7,11 @@
  * - 書的位元組放 IndexedDB 的 `blobs`（key = `book:<id>`），跟筆記共用同一個資料庫。
  * - 書的**中介資料**（書名、作者、大小…）放 localStorage。
  *
- * 為什麼中介資料不進 IndexedDB：`db.ts` 只開了 `notes` / `blobs` 兩個 store，
- * 而這次的任務規定不能改既有檔案。中介資料只有幾百位元組，localStorage 的
- * 同步讀取反而讓書櫃首屏不用等非同步，沒有壞處。
- *
- * 另外一個刻意的取捨：**沒有外部 zip 函式庫**。EPUB 就是 ZIP，但我們只需要
- * 「讀中央目錄 → 逐檔解壓」這一段，用瀏覽器內建的 `DecompressionStream`
- * 就夠，不必為了 3KB 的邏輯多背一個依賴。
+ * EPUB 的中央目錄由 JSZip 讀取。匯入只讀封裝資訊，開書時才解壓各章節與圖片。
  */
 
-import { deleteBlob, getBlob, putBlob } from './db';
+import type JSZip from 'jszip';
+import {deleteBlob, getBlob, putBlob} from './db';
 
 export type BookFormat = 'mobi' | 'azw3' | 'epub' | 'fb2' | 'txt' | 'md';
 
@@ -53,7 +48,7 @@ export interface BookChapter {
 export interface LoadedBook {
   dispose?: () => void;
   id: string;
-  metadata: { title: string; author: string; language: string };
+  metadata: {title: string; author: string; language: string};
   chapterCount: number;
   toc: TocEntry[];
   readChapter(index: number): Promise<BookChapter>;
@@ -160,7 +155,11 @@ function readRawShelf(): ShelfBook[] {
 function isShelfBook(value: unknown): value is ShelfBook {
   if (!value || typeof value !== 'object') return false;
   const b = value as Partial<ShelfBook>;
-  return typeof b.id === 'string' && typeof b.fileName === 'string' && typeof b.title === 'string';
+  return (
+    typeof b.id === 'string' &&
+    typeof b.fileName === 'string' &&
+    typeof b.title === 'string'
+  );
 }
 
 function writeRawShelf(books: ShelfBook[]): void {
@@ -186,8 +185,8 @@ export function formatSize(bytes: number): string {
 }
 
 /** 書櫃是事件驅動的（只有匯入／刪除會變動），沒有「掃描資料夾」這種事。 */
-export async function rescanLibrary(): Promise<{ added: number }> {
-  return { added: 0 };
+export async function rescanLibrary(): Promise<{added: number}> {
+  return {added: 0};
 }
 
 /**
@@ -207,7 +206,13 @@ function bookId(fileName: string, size: number): string {
     h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
   }
   const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
-  return (hex(h1) + hex(h2) + hex(h1 ^ h2) + hex(Math.imul(h1, h2)) + hex(h1 + h2)).slice(0, 40);
+  return (
+    hex(h1) +
+    hex(h2) +
+    hex(h1 ^ h2) +
+    hex(Math.imul(h1, h2)) +
+    hex(h1 + h2)
+  ).slice(0, 40);
 }
 
 // ---------------------------------------------------------------- 格式偵測
@@ -249,30 +254,41 @@ const MOBI_EXTENSIONS = new Set(['mobi', 'prc', 'azw3', 'azw']);
  * 這裡也是**匯入錯誤碼**的第一道關卡：檔案明明叫 .epub 卻不是 EPUB、
  * .mobi 短到放不下 PalmDB 標頭，都在這一刻說清楚，不要等使用者點開才報錯。
  */
-export function detectFormat(fileName: string, bytes: Uint8Array): BookFormat {
+async function inspectBook(
+  fileName: string,
+  bytes: Uint8Array,
+): Promise<
+  | {format: 'epub'; zip: JSZip}
+  | {format: Exclude<BookFormat, 'epub'>; zip?: never}
+> {
   const ext = extensionOf(fileName);
   const isZip = startsWithBytes(bytes, [0x50, 0x4b, 0x03, 0x04]);
   const head = asciiAt(bytes, 0, Math.min(bytes.length, 512));
   const looksXml = /^\s*(<\?xml|<FictionBook)/.test(head);
-  const looksFb2 = /<FictionBook/i.test(asciiAt(bytes, 0, Math.min(bytes.length, 4096)));
+  const looksFb2 = /<FictionBook/i.test(
+    asciiAt(bytes, 0, Math.min(bytes.length, 4096)),
+  );
   const palmType = asciiAt(bytes, 60, 8);
 
   if (ext === 'epub' || ext === 'zip') {
     // 這裡只擋容器格式：3 個字的購物清單 .txt 仍然是合法的書，不能一起擋掉。
-    if (bytes.length < MIN_ZIP_BYTES) throw new BookError('fileTooSmall', `${bytes.length} B`);
+    if (bytes.length < MIN_ZIP_BYTES)
+      throw new BookError('fileTooSmall', `${bytes.length} B`);
     if (!isZip) throw new BookError('notEpub', fileName);
-    // ZIP 不一定是 EPUB。Android 的 EpubBook 也是靠 container.xml 分辨的。
-    if (!looksZipLikeEpub(bytes)) throw new BookError('notEpub', 'META-INF/container.xml');
-    return 'epub';
   }
-  if (isZip && looksZipLikeEpub(bytes)) return 'epub';
+  if (isZip) {
+    const zip = await readZipDirectory(bytes);
+    if (zip.file('META-INF/container.xml')) return {format: 'epub', zip};
+    if (ext === 'epub' || ext === 'zip')
+      throw new BookError('notEpub', 'META-INF/container.xml');
+  }
 
   if (ext === 'fb2') {
     // FictionBook 的根元素一定在檔頭；找不到就是別的 XML（或根本不是書）。
     if (!looksFb2) throw new BookError('notFb2', fileName);
-    return 'fb2';
+    return {format: 'fb2'};
   }
-  if (looksFb2) return 'fb2';
+  if (looksFb2) return {format: 'fb2'};
 
   if (MOBI_EXTENSIONS.has(ext)) {
     if (bytes.length < PALMDB_HEADER_BYTES) {
@@ -281,15 +297,24 @@ export function detectFormat(fileName: string, bytes: Uint8Array): BookFormat {
     if (palmType !== 'BOOKMOBI' && palmType !== 'TEXtREAd') {
       throw new BookError('notMobi', fileName);
     }
-    return ext === 'azw3' ? 'azw3' : 'mobi';
+    return {format: ext === 'azw3' ? 'azw3' : 'mobi'};
   }
 
-  if ((ext === 'txt' || ext === 'text' || ext === 'log') && !isZip) return 'txt';
-  if ((ext === 'md' || ext === 'markdown') && !isZip) return 'md';
+  if ((ext === 'txt' || ext === 'text' || ext === 'log') && !isZip)
+    return {format: 'txt'};
+  if ((ext === 'md' || ext === 'markdown') && !isZip) return {format: 'md'};
   // 沒有副檔名的檔案（README、LICENSE）多半是純文字，但二進位檔要擋掉，
   // 否則一個沒有副檔名的 PDF 會被當成 txt 丟進閱讀器顯示成一堆亂碼。
-  if (ext === '' && !isZip && !looksXml && isProbablyText(bytes)) return 'txt';
+  if (ext === '' && !isZip && !looksXml && isProbablyText(bytes))
+    return {format: 'txt'};
   throw new BookError('unknownFormat', ext ? `.${ext}` : 'no extension');
+}
+
+export async function detectFormat(
+  fileName: string,
+  bytes: Uint8Array,
+): Promise<BookFormat> {
+  return (await inspectBook(fileName, bytes)).format;
 }
 
 /** 純文字判斷：前 512 位元組不能有 NUL 或 C0 控制字元（\t\n\r 除外）。 */
@@ -302,141 +327,49 @@ function isProbablyText(bytes: Uint8Array): boolean {
   return true;
 }
 
-/** ZIP 裡有 `META-INF/container.xml` 才算 EPUB。副檔名不明時靠這招認出來。 */
-function looksZipLikeEpub(bytes: Uint8Array): boolean {
-  const names = safeEntryNames(bytes);
-  return names.includes('META-INF/container.xml');
-}
-
-function safeEntryNames(bytes: Uint8Array): string[] {
+/** JSZip reads the central directory once and inflates entries on demand. */
+export async function readZipDirectory(bytes: Uint8Array): Promise<JSZip> {
+  const {default: Zip} = await import('jszip');
   try {
-    return [...readZipDirectory(bytes).keys()];
-  } catch {
-    return [];
-  }
-}
-
-// ---------------------------------------------------------------- 極簡 ZIP
-
-interface ZipEntry {
-  /** 中央目錄記錄的**資料**起點（不是本地標頭起點），解壓直接從這裡切。 */
-  dataOffset: number;
-  method: number;
-  compressedSize: number;
-  uncompressedSize: number;
-}
-
-const SIG_EOCD = 0x06054b50;
-const SIG_CDIR = 0x02014b50;
-const SIG_LOCAL = 0x04034b50;
-
-function u16(view: DataView, at: number): number {
-  return view.getUint16(at, true);
-}
-
-function u32(view: DataView, at: number): number {
-  return view.getUint32(at, true);
-}
-
-/**
- * 讀中央目錄。
- *
- * 關鍵細節：**壓縮大小要取中央目錄的**，不是本地標頭的。串流式壓縮
- * （EPUB 產生器很常用）會把本地標頭的 compressedSize 寫成 0，
- * 真正的值放在資料後面的 data descriptor 裡；用本地標頭會解出空檔案。
- */
-export function readZipDirectory(bytes: Uint8Array): Map<string, ZipEntry> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const entries = new Map<string, ZipEntry>();
-
-  // EOCD 在檔尾，註解最長 65535，所以要往後找到 -22-65535。
-  let eocd = -1;
-  const floor = Math.max(0, bytes.length - 22 - 0xffff);
-  for (let i = bytes.length - 22; i >= floor; i -= 1) {
-    if (u32(view, i) === SIG_EOCD) {
-      eocd = i;
-      break;
+    return await Zip.loadAsync(bytes);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /compression method|compression unknown/i.test(error.message)
+    ) {
+      throw new BookError('compression');
     }
+    throw new BookError('notEpub', 'META-INF/container.xml');
   }
-  if (eocd < 0) throw new BookError('corrupt', 'no end-of-central-directory');
-
-  const count = u16(view, eocd + 10);
-  const cdOffset = u32(view, eocd + 16);
-  if (count === 0xffff || cdOffset === 0xffffffff) throw new BookError('corrupt', 'zip64');
-
-  let cursor = cdOffset;
-  for (let i = 0; i < count; i += 1) {
-    if (cursor + 46 > bytes.length || u32(view, cursor) !== SIG_CDIR) break;
-    const method = u16(view, cursor + 10);
-    const compressedSize = u32(view, cursor + 20);
-    const uncompressedSize = u32(view, cursor + 24);
-    const nameLen = u16(view, cursor + 28);
-    const extraLen = u16(view, cursor + 30);
-    const commentLen = u16(view, cursor + 32);
-    const localOffset = u32(view, cursor + 42);
-    const name = decodeUtf8(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
-
-    // 本地標頭長度可變（name/extra），所以要真的跳一次才知道資料在哪。
-    if (localOffset + 30 <= bytes.length && u32(view, localOffset) === SIG_LOCAL) {
-      const localNameLen = u16(view, localOffset + 26);
-      const localExtraLen = u16(view, localOffset + 28);
-      entries.set(name, {
-        dataOffset: localOffset + 30 + localNameLen + localExtraLen,
-        method,
-        compressedSize,
-        uncompressedSize,
-      });
-    }
-    cursor += 46 + nameLen + extraLen + commentLen;
-  }
-
-  if (entries.size === 0) throw new BookError('corrupt', 'empty central directory');
-  return entries;
 }
 
-/**
- * `Uint8Array` → `ArrayBuffer`。
- *
- * TS 5.7 之後 `Uint8Array` 帶了 buffer 的泛型參數，`Uint8Array<ArrayBufferLike>`
- * 不能直接丟進 `Blob`（可能指向 SharedArrayBuffer）。複製一份成真正的 ArrayBuffer
- * 是最省事又不會出錯的解法；單章的圖片也就幾百 KB，複製成本可忽略。
- */
-function toBuffer(data: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(data.byteLength);
-  copy.set(data);
-  return copy.buffer;
-}
-
-async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
-  // 沒有 DecompressionStream 時 ZIP 根本解不開，只能當成「結構讀不出來」。
-  if (typeof DecompressionStream === 'undefined') throw new BookError('corrupt', 'no DecompressionStream');
-  const stream = new Blob([toBuffer(data)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  const buffer = await new Response(stream).arrayBuffer();
-  return new Uint8Array(buffer);
-}
-
-async function readZipEntry(bytes: Uint8Array, entry: ZipEntry): Promise<Uint8Array> {
-  const raw = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
-  if (entry.method === 0) return raw;
-  if (entry.method === 8) return inflateRaw(raw);
-  throw new BookError('compression', `method ${entry.method}`);
+async function readPackage(zip: JSZip) {
+  const container = zip.file('META-INF/container.xml');
+  if (!container) throw new BookError('notEpub', 'META-INF/container.xml');
+  const path = parseContainer(await container.async('string'));
+  const entry = zip.file(path);
+  if (!entry) throw new BookError('epubPackage', path);
+  const xml = await entry.async('string');
+  return {book: parseOpf(xml, path), xml};
 }
 
 // ---------------------------------------------------------------- 編碼工具
 
 function decodeUtf8(bytes: Uint8Array): string {
-  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  return new TextDecoder('utf-8', {fatal: false}).decode(bytes);
 }
 
 function decodeText(bytes: Uint8Array): string {
   // BOM / 宣告的編碼幾乎都是 UTF-8；GB18030 之類的舊檔會變亂碼，但這裡不猜。
-  if (startsWithBytes(bytes, [0xef, 0xbb, 0xbf])) return decodeUtf8(bytes.subarray(3));
+  if (startsWithBytes(bytes, [0xef, 0xbb, 0xbf]))
+    return decodeUtf8(bytes.subarray(3));
   return decodeUtf8(bytes);
 }
 
 function parseXml(text: string): Document {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length > 0) throw new BookError('parse');
+  if (doc.getElementsByTagName('parsererror').length > 0)
+    throw new BookError('parse');
   return doc;
 }
 
@@ -502,7 +435,7 @@ interface ManifestItem {
 interface EpubDocument {
   opfPath: string;
   opfDir: string;
-  metadata: { title: string; author: string; language: string };
+  metadata: {title: string; author: string; language: string};
   spine: ManifestItem[];
   manifest: Map<string, ManifestItem>;
   toc: TocEntry[];
@@ -539,7 +472,6 @@ function parseOpf(opfText: string, opfPath: string): EpubDocument {
   }
   if (manifest.size === 0) throw new BookError('epubPackage', opfPath);
 
-  const spineEl = doc.getElementsByTagName('spine')[0];
   const spine: ManifestItem[] = [];
   for (const ref of Array.from(doc.getElementsByTagName('itemref'))) {
     if (ref.getAttribute('linear') === 'no') continue;
@@ -554,7 +486,7 @@ function parseOpf(opfText: string, opfPath: string): EpubDocument {
     language: firstText(doc, 'dc:language') || firstText(doc, 'language'),
   };
 
-  return { opfPath, opfDir, metadata, spine, manifest, toc: [] };
+  return {opfPath, opfDir, metadata, spine, manifest, toc: []};
 }
 
 interface RawTocLink {
@@ -576,23 +508,36 @@ function parseNavDoc(navText: string, navPath: string): RawTocLink[] {
   }
   const navs = Array.from(doc.getElementsByTagName('nav'));
   const tocNav =
-    navs.find((nav) => (nav.getAttribute('epub:type') ?? nav.getAttribute('type') ?? '') === 'toc') ??
-    navs[0];
+    navs.find(
+      nav =>
+        (nav.getAttribute('epub:type') ?? nav.getAttribute('type') ?? '') ===
+        'toc',
+    ) ?? navs[0];
   if (!tocNav) return out;
 
   const walk = (ol: Element, depth: number) => {
     for (const li of Array.from(ol.children)) {
       if (li.tagName.toLowerCase() !== 'li') continue;
-      const anchor = Array.from(li.children).find((child) => child.tagName.toLowerCase() === 'a');
-      const label = (anchor?.textContent ?? Array.from(li.children)[0]?.textContent ?? '').trim();
+      const anchor = Array.from(li.children).find(
+        child => child.tagName.toLowerCase() === 'a',
+      );
+      const label = (
+        anchor?.textContent ??
+        Array.from(li.children)[0]?.textContent ??
+        ''
+      ).trim();
       const href = anchor?.getAttribute('href') ?? '';
-      if (label) out.push({ title: label, path: resolvePath(dir, href), depth });
-      const sub = Array.from(li.children).find((child) => child.tagName.toLowerCase() === 'ol');
+      if (label) out.push({title: label, path: resolvePath(dir, href), depth});
+      const sub = Array.from(li.children).find(
+        child => child.tagName.toLowerCase() === 'ol',
+      );
       if (sub) walk(sub, depth + 1);
     }
   };
 
-  const first = Array.from(tocNav.children).find((child) => child.tagName.toLowerCase() === 'ol');
+  const first = Array.from(tocNav.children).find(
+    child => child.tagName.toLowerCase() === 'ol',
+  );
   if (first) walk(first, 0);
   return out;
 }
@@ -610,9 +555,12 @@ function parseNcx(ncxText: string, ncxPath: string): RawTocLink[] {
   const walk = (parent: Element, depth: number) => {
     for (const point of Array.from(parent.children)) {
       if (point.tagName.toLowerCase() !== 'navpoint') continue;
-      const label = (point.getElementsByTagName('text')[0]?.textContent ?? '').trim();
-      const src = point.getElementsByTagName('content')[0]?.getAttribute('src') ?? '';
-      if (label) out.push({ title: label, path: resolvePath(dir, src), depth });
+      const label = (
+        point.getElementsByTagName('text')[0]?.textContent ?? ''
+      ).trim();
+      const src =
+        point.getElementsByTagName('content')[0]?.getAttribute('src') ?? '';
+      if (label) out.push({title: label, path: resolvePath(dir, src), depth});
       walk(point, depth + 1);
     }
   };
@@ -628,14 +576,30 @@ function parseNcx(ncxText: string, ncxPath: string): RawTocLink[] {
  * 一個 `<img onerror>` 就能把整個書櫃的 localStorage 讀走。這裡只留白名單標籤，
  * 其餘剝掉；連結與圖片改寫成書內的 blob URL 或章節索引。
  */
-function sanitizeChapter(rawHtml: string, resolve: (path: string) => { chapter: number } | null): string {
+function sanitizeChapter(
+  rawHtml: string,
+  resolve: (path: string) => {chapter: number} | null,
+): string {
   const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
   const body = doc.body;
   if (!body) return '';
 
   const dropTags = new Set([
-    'SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'BASE', 'FORM', 'INPUT',
-    'BUTTON', 'TEXTAREA', 'SELECT', 'NOSCRIPT', 'TEMPLATE',
+    'SCRIPT',
+    'STYLE',
+    'IFRAME',
+    'OBJECT',
+    'EMBED',
+    'LINK',
+    'META',
+    'BASE',
+    'FORM',
+    'INPUT',
+    'BUTTON',
+    'TEXTAREA',
+    'SELECT',
+    'NOSCRIPT',
+    'TEMPLATE',
   ]);
   const walker = doc.createTreeWalker(body, NodeFilter.SHOW_ELEMENT, null);
   const doomed: Element[] = [];
@@ -649,8 +613,12 @@ function sanitizeChapter(rawHtml: string, resolve: (path: string) => { chapter: 
       for (const attr of Array.from(el.attributes)) {
         const name = attr.name.toLowerCase();
         const value = attr.value.trim();
-        const isUrl = /^(href|src|xlink:href|srcset|action|formaction|poster|data)$/.test(name);
-        const dangerous = isUrl && /^\s*(javascript|vbscript|data:text\/html)/i.test(value);
+        const isUrl =
+          /^(href|src|xlink:href|srcset|action|formaction|poster|data)$/.test(
+            name,
+          );
+        const dangerous =
+          isUrl && /^\s*(javascript|vbscript|data:text\/html)/i.test(value);
         // `on*` 事件屬性是 XHTML 內嵌腳本的主要途徑，一律不留。
         if (name.startsWith('on') || dangerous) el.removeAttribute(attr.name);
       }
@@ -664,7 +632,10 @@ function sanitizeChapter(rawHtml: string, resolve: (path: string) => { chapter: 
   return body.innerHTML;
 }
 
-function rewriteAnchor(el: Element, resolve: (path: string) => { chapter: number } | null): void {
+function rewriteAnchor(
+  el: Element,
+  resolve: (path: string) => {chapter: number} | null,
+): void {
   const href = el.getAttribute('href');
   if (!href) return;
   if (href.startsWith('#')) return; // 章節內錨點留著，瀏覽器自己會跳。
@@ -683,37 +654,36 @@ function rewriteImage(el: Element): void {
   el.removeAttribute('src');
 }
 
-async function loadEpub(bytes: Uint8Array): Promise<LoadedBook> {
-  const zip = readZipDirectory(bytes);
-  const containerEntry = zip.get('META-INF/container.xml');
-  if (!containerEntry) throw new BookError('notEpub', 'META-INF/container.xml');
-  const containerXml = decodeText(await readZipEntry(bytes, containerEntry));
-  const opfPath = parseContainer(containerXml);
-
-  const opfEntry = zip.get(opfPath);
-  if (!opfEntry) throw new BookError('epubPackage', opfPath);
-  const book = parseOpf(decodeText(await readZipEntry(bytes, opfEntry)), opfPath);
+async function loadEpub(zip: JSZip): Promise<LoadedBook> {
+  const {book} = await readPackage(zip);
 
   // 目錄：先找 EPUB3 的 nav（manifest properties 有 `nav`），再退回 EPUB2 的 ncx。
   let rawToc: RawTocLink[] = [];
-  const navItem = [...book.manifest.values()].find((item) => item.properties.split(/\s+/).includes('nav'));
+  const navItem = [...book.manifest.values()].find(item =>
+    item.properties.split(/\s+/).includes('nav'),
+  );
   if (navItem) {
-    const entry = zip.get(navItem.href);
-    if (entry) rawToc = parseNavDoc(decodeText(await readZipEntry(bytes, entry)), navItem.href);
+    const entry = zip.file(navItem.href);
+    if (entry) rawToc = parseNavDoc(await entry.async('string'), navItem.href);
   }
   if (rawToc.length === 0) {
     const ncxItem =
-      [...book.manifest.values()].find((item) => item.mediaType.includes('dtbncx')) ??
-      [...book.manifest.values()].find((item) => item.href.toLowerCase().endsWith('.ncx'));
+      [...book.manifest.values()].find(item =>
+        item.mediaType.includes('dtbncx'),
+      ) ??
+      [...book.manifest.values()].find(item =>
+        item.href.toLowerCase().endsWith('.ncx'),
+      );
     if (ncxItem) {
-      const entry = zip.get(ncxItem.href);
-      if (entry) rawToc = parseNcx(decodeText(await readZipEntry(bytes, entry)), ncxItem.href);
+      const entry = zip.file(ncxItem.href);
+      if (entry) rawToc = parseNcx(await entry.async('string'), ncxItem.href);
     }
   }
 
   const spineIndexByPath = new Map<string, number>();
   book.spine.forEach((item, index) => {
-    if (!spineIndexByPath.has(item.href)) spineIndexByPath.set(item.href, index);
+    if (!spineIndexByPath.has(item.href))
+      spineIndexByPath.set(item.href, index);
   });
 
   const toc: TocEntry[] = [];
@@ -721,27 +691,29 @@ async function loadEpub(bytes: Uint8Array): Promise<LoadedBook> {
     const chapter = spineIndexByPath.get(link.path);
     if (chapter === undefined) continue;
     // 同一章有多個目錄節點是正常的（分節標題），全部保留，靠 depth 縮排。
-    toc.push({ title: link.title, chapter, depth: link.depth });
+    toc.push({title: link.title, chapter, depth: link.depth});
   }
   if (toc.length === 0) {
-    book.spine.forEach((item, index) => toc.push({ title: baseName(item.href), chapter: index, depth: 0 }));
+    book.spine.forEach((item, index) =>
+      toc.push({title: baseName(item.href), chapter: index, depth: 0}),
+    );
   }
 
   const blobUrls: string[] = [];
-  const chapterTitles = new Map<number, string>();
+  const chapterTitles = indexTitles(toc);
 
   const resolveInside = (base: string, href: string) => {
     const path = resolvePath(dirName(base), href);
     const chapter = spineIndexByPath.get(path);
-    return chapter === undefined ? null : { chapter };
+    return chapter === undefined ? null : {chapter};
   };
 
   const readResource = async (key: string): Promise<Blob> => {
     const path = resolvePath(book.opfDir, key);
-    const entry = zip.get(path);
+    const entry = zip.file(path);
     if (!entry) throw new BookError('chapterUnreadable', path);
-    const data = await readZipEntry(bytes, entry);
-    return new Blob([toBuffer(data)], { type: mimeOf(path) });
+    const data = await entry.async('arraybuffer');
+    return new Blob([data], {type: mimeOf(path)});
   };
 
   return {
@@ -756,10 +728,12 @@ async function loadEpub(bytes: Uint8Array): Promise<LoadedBook> {
       // 上一章用過的 blob URL 在這裡回收，否則長篇小說會把圖片全留在記憶體裡。
       while (blobUrls.length > 0) URL.revokeObjectURL(blobUrls.pop() ?? '');
 
-      const entry = zip.get(item.href);
+      const entry = zip.file(item.href);
       if (!entry) throw new BookError('chapterMissing', item.href);
-      const html = decodeText(await readZipEntry(bytes, entry));
-      const clean = sanitizeChapter(html, (href) => resolveInside(item.href, href));
+      const html = await entry.async('string');
+      const clean = sanitizeChapter(html, href =>
+        resolveInside(item.href, href),
+      );
 
       // 淨化完的片段要塞進真正的 document 才能取用 data-resource / data-chapter。
       const holder = document.createElement('div');
@@ -768,63 +742,82 @@ async function loadEpub(bytes: Uint8Array): Promise<LoadedBook> {
         const key = img.getAttribute('data-resource') ?? '';
         img.removeAttribute('data-resource');
         const target = resolvePath(dirName(item.href), key);
-        const blobEntry = zip.get(target);
+        const blobEntry = zip.file(target);
         if (!blobEntry) continue;
-        const data = await readZipEntry(bytes, blobEntry);
-        const url = URL.createObjectURL(new Blob([toBuffer(data)], { type: mimeOf(target) }));
+        const data = await blobEntry.async('arraybuffer');
+        const url = URL.createObjectURL(
+          new Blob([data], {type: mimeOf(target)}),
+        );
         blobUrls.push(url);
         img.setAttribute('src', url);
         img.setAttribute('loading', 'lazy');
       }
-      for (const link of Array.from(holder.querySelectorAll('a[data-chapter]'))) {
-        link.setAttribute('data-chapter', link.getAttribute('data-chapter') ?? '');
-      }
 
       let title = chapterTitles.get(index) ?? '';
       if (!title) {
-        const fromToc = toc.find((entry2) => entry2.chapter === index);
         const heading = holder.querySelector('h1, h2, h3');
-        title = fromToc?.title || heading?.textContent?.trim() || `第 ${index + 1} 章`;
+        title = heading?.textContent?.trim() || `第 ${index + 1} 章`;
         chapterTitles.set(index, title);
       }
-      return { html: holder.innerHTML, title };
+      return {html: holder.innerHTML, title};
     },
     readResource,
+    dispose() {
+      for (const url of blobUrls) URL.revokeObjectURL(url);
+      blobUrls.length = 0;
+    },
   };
 }
 
-// ---------------------------------------------------------------- FB2
-
-interface Fb2Document {
-  metadata: { title: string; author: string; language: string };
-  chapters: string[];
-  toc: TocEntry[];
-  binaries: Map<string, Blob>;
+/** Nested headings can point to the same chapter. Keep the first as its title. */
+function indexTitles(toc: readonly TocEntry[]): Map<number, string> {
+  const titles = new Map<number, string>();
+  for (const {chapter, title} of toc) {
+    if (!titles.has(chapter)) titles.set(chapter, title);
+  }
+  return titles;
 }
+
+// ---------------------------------------------------------------- FB2
 
 function fb2Text(el: Element | undefined): string {
   return (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-function fb2ChildrenToHtml(source: Element, images: Map<string, string>): string {
+function fb2ChildrenToHtml(
+  source: Element,
+  images: Map<string, string>,
+): string {
   const parts: string[] = [];
   for (const child of Array.from(source.children)) {
     const tag = child.tagName.toLowerCase();
     if (tag === 'title') {
-      parts.push(`<div class="fb2-title">${fb2ChildrenToHtml(child, images)}</div>`);
+      parts.push(
+        `<div class="fb2-title">${fb2ChildrenToHtml(child, images)}</div>`,
+      );
     } else if (tag === 'p') {
       parts.push(`<p class="fb2-p">${escapeForHtml(child)}</p>`);
     } else if (tag === 'image') {
-      const href = child.getAttribute('l:href') ?? child.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '';
+      const href =
+        child.getAttribute('l:href') ??
+        child.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ??
+        '';
       const id = href.replace(/^#/, '');
       const url = images.get(id);
-      if (url) parts.push(`<img class="fb2-image" src="${url}" loading="lazy" alt="" />`);
+      if (url)
+        parts.push(
+          `<img class="fb2-image" src="${url}" loading="lazy" alt="" />`,
+        );
     } else if (tag === 'empty-line') {
       parts.push('<br />');
     } else if (tag === 'epigraph') {
-      parts.push(`<div class="fb2-epigraph">${fb2ChildrenToHtml(child, images)}</div>`);
+      parts.push(
+        `<div class="fb2-epigraph">${fb2ChildrenToHtml(child, images)}</div>`,
+      );
     } else if (tag === 'poem' || tag === 'cite' || tag === 'annotation') {
-      parts.push(`<div class="fb2-${tag}">${fb2ChildrenToHtml(child, images)}</div>`);
+      parts.push(
+        `<div class="fb2-${tag}">${fb2ChildrenToHtml(child, images)}</div>`,
+      );
     } else if (tag === 'section') {
       parts.push(`<section>${fb2ChildrenToHtml(child, images)}</section>`);
     } else if (child.children.length > 0) {
@@ -838,10 +831,23 @@ function fb2ChildrenToHtml(source: Element, images: Map<string, string>): string
 function escapeForHtml(el: Element): string {
   const clone = el.cloneNode(true) as Element;
   // 只留下粗體／斜體這兩個安全又常用的內嵌樣式。
-  for (const tag of ['emphasis', 'strong', 'strikethrough', 'sub', 'sup', 'code']) {
+  for (const tag of [
+    'emphasis',
+    'strong',
+    'strikethrough',
+    'sub',
+    'sup',
+    'code',
+  ]) {
     for (const node of Array.from(clone.getElementsByTagName(tag))) {
       const replacement = document.createElement(
-        tag === 'emphasis' ? 'em' : tag === 'strong' ? 'strong' : tag === 'strikethrough' ? 's' : tag,
+        tag === 'emphasis'
+          ? 'em'
+          : tag === 'strong'
+            ? 'strong'
+            : tag === 'strikethrough'
+              ? 's'
+              : tag,
       );
       replacement.textContent = node.textContent ?? '';
       node.parentNode?.replaceChild(replacement, node);
@@ -861,7 +867,10 @@ async function loadFb2(bytes: Uint8Array): Promise<LoadedBook> {
   const titleInfo = description?.getElementsByTagName('title-info')[0];
   const metadata = {
     title: fb2Text(titleInfo?.getElementsByTagName('book-title')[0]),
-    author: [fb2Text(titleInfo?.getElementsByTagName('first-name')[0]), fb2Text(titleInfo?.getElementsByTagName('last-name')[0])]
+    author: [
+      fb2Text(titleInfo?.getElementsByTagName('first-name')[0]),
+      fb2Text(titleInfo?.getElementsByTagName('last-name')[0]),
+    ]
       .filter(Boolean)
       .join(' '),
     language: fb2Text(titleInfo?.getElementsByTagName('lang')[0]),
@@ -879,22 +888,27 @@ async function loadFb2(bytes: Uint8Array): Promise<LoadedBook> {
     const raw = atob(base64);
     const data = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i += 1) data[i] = raw.charCodeAt(i);
-    const blob = new Blob([data], { type: mime });
+    const blob = new Blob([data], {type: mime});
     binaries.set(id, blob);
     images.set(id, URL.createObjectURL(blob));
   }
 
   const body = doc.getElementsByTagName('body')[0];
-  const topSections = body ? Array.from(body.children).filter((c) => c.tagName.toLowerCase() === 'section') : [];
+  const topSections = body
+    ? Array.from(body.children).filter(
+        c => c.tagName.toLowerCase() === 'section',
+      )
+    : [];
 
   const chapters: string[] = [];
   const toc: TocEntry[] = [];
 
   const collectToc = (section: Element, index: number, depth: number) => {
     const subtitle = fb2Text(section.getElementsByTagName('title')[0]);
-    toc.push({ title: subtitle || `第 ${index + 1} 章`, chapter: index, depth });
+    toc.push({title: subtitle || `第 ${index + 1} 章`, chapter: index, depth});
     for (const child of Array.from(section.children)) {
-      if (child.tagName.toLowerCase() === 'section') collectToc(child, index, depth + 1);
+      if (child.tagName.toLowerCase() === 'section')
+        collectToc(child, index, depth + 1);
     }
   };
 
@@ -905,9 +919,10 @@ async function loadFb2(bytes: Uint8Array): Promise<LoadedBook> {
     });
   } else if (body) {
     chapters.push(fb2ChildrenToHtml(body, images));
-    toc.push({ title: metadata.title || '第 1 章', chapter: 0, depth: 0 });
+    toc.push({title: metadata.title || '第 1 章', chapter: 0, depth: 0});
   }
   if (chapters.length === 0) throw new BookError('noContent', 'empty body');
+  const titles = indexTitles(toc);
 
   return {
     id: '',
@@ -916,9 +931,9 @@ async function loadFb2(bytes: Uint8Array): Promise<LoadedBook> {
     toc,
     async readChapter(index: number): Promise<BookChapter> {
       const html = chapters[index];
-      if (html === undefined) throw new BookError('chapterMissing', String(index));
-      const entry = toc.find((e) => e.chapter === index);
-      return { html, title: entry?.title ?? `第 ${index + 1} 章` };
+      if (html === undefined)
+        throw new BookError('chapterMissing', String(index));
+      return {html, title: titles.get(index) ?? `第 ${index + 1} 章`};
     },
     async readResource(key: string): Promise<Blob> {
       const id = key.replace(/^#/, '');
@@ -960,7 +975,10 @@ function splitPlainText(text: string, markdown: boolean): string[] {
     if (headingBreak) flush();
     buffer.push(line);
     size += line.length + 1;
-    const atBlank = line.trim() === '' && i + 1 < lines.length && (lines[i + 1] ?? '').trim() !== '';
+    const atBlank =
+      line.trim() === '' &&
+      i + 1 < lines.length &&
+      (lines[i + 1] ?? '').trim() !== '';
     if (size >= CHAPTER_TARGET && atBlank) flush();
   }
   flush();
@@ -971,7 +989,8 @@ function plainTitle(text: string, fallback: string): string {
   const firstLine = text.trim().split('\n')[0] ?? '';
   const heading = /^#{1,6}\s+(.+)$/.exec(firstLine);
   if (heading?.[1]) return heading[1].trim();
-  if (firstLine && firstLine.length <= 40 && !/[。！？.!?]$/.test(firstLine)) return firstLine.trim();
+  if (firstLine && firstLine.length <= 40 && !/[。！？.!?]$/.test(firstLine))
+    return firstLine.trim();
   return fallback;
 }
 
@@ -983,7 +1002,8 @@ function chapterLabel(source: string, index: number): string {
   const firstLine = (source.trim().split('\n')[0] ?? '').trim();
   const heading = /^#{1,6}\s+(.+)$/.exec(firstLine);
   if (heading?.[1]) return heading[1].trim();
-  if (firstLine) return firstLine.length > 24 ? `${firstLine.slice(0, 24)}…` : firstLine;
+  if (firstLine)
+    return firstLine.length > 24 ? `${firstLine.slice(0, 24)}…` : firstLine;
   return `${index + 1}`;
 }
 
@@ -999,7 +1019,7 @@ async function loadPlainText(
 
   return {
     id: '',
-    metadata: { title, author: '', language: '' },
+    metadata: {title, author: '', language: ''},
     chapterCount: parts.length,
     toc: parts.map((part, index) => ({
       title: chapterLabel(part, index),
@@ -1008,17 +1028,21 @@ async function loadPlainText(
     })),
     async readChapter(index: number): Promise<BookChapter> {
       const source = parts[index];
-      if (source === undefined) throw new BookError('chapterMissing', String(index));
+      if (source === undefined)
+        throw new BookError('chapterMissing', String(index));
       if (markdown) {
         // Markdown 章節交給呼叫端用共用的 MarkdownRenderer 渲染，這裡只給原文；
         // 包成 <pre> 會讓富文字全變成純文字，反而比不渲染更糟。
-        return { html: source, title: chapterLabel(source, index) };
+        return {html: source, title: chapterLabel(source, index)};
       }
       const escaped = source
         .split(/\n{2,}/)
-        .map((para) => `<p>${para.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br />')}</p>`)
+        .map(
+          para =>
+            `<p>${para.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br />')}</p>`,
+        )
         .join('\n');
-      return { html: escaped, title: chapterLabel(source, index) };
+      return {html: escaped, title: chapterLabel(source, index)};
     },
     async readResource(): Promise<Blob> {
       throw new BookError('chapterUnreadable', 'plain text');
@@ -1062,43 +1086,45 @@ function titleFromFileName(fileName: string, fallback = UNTITLED): string {
  * `folderId` 是「這本書從哪個資料夾收進來的」；空字串代表直接匯入。
  * 同一本書（同檔名、同大小）從資料夾再收到一次時，只補上來源，不動位元組。
  */
-export async function importBook(file: File, folderId = '', fallbackTitle = UNTITLED): Promise<ShelfBook> {
+export async function importBook(
+  file: File,
+  folderId = '',
+  fallbackTitle = UNTITLED,
+): Promise<ShelfBook> {
   if (!file.name.trim()) throw new BookError('invalidPath');
   if (file.size === 0) throw new BookError('fileEmpty', file.name);
 
   const bytes = await readFileBytes(file);
-  const format = detectFormat(file.name, bytes);
+  const {format, zip} = await inspectBook(file.name, bytes);
 
   // 先解析一次中介資料：書櫃卡片要顯示書名與作者，不能等到開書才知道。
   let title = titleFromFileName(file.name, fallbackTitle);
   let author = '';
   try {
-    if (format==='mobi' || format==='azw3') {
-      const parsed = await palm(file,format);
+    if (format === 'mobi' || format === 'azw3') {
+      const parsed = await palm(file, format);
       try {
         const metadata = parsed.getMetadata();
         title = metadata.title || title;
         author = metadata.author.join(', ');
-      } finally { parsed.destroy(); }
-    } else
-    if (format === 'epub') {
-      const zip = readZipDirectory(bytes);
-      const container = zip.get('META-INF/container.xml');
-      // container.xml 是 EPUB 的定義本身：沒有它就不是 EPUB，detectFormat 已經擋過
-      // 一次，這裡再確認是因為「zip 裡有 container.xml」與「那句話讀得出來」是兩件事。
-      if (!container) throw new BookError('notEpub', 'META-INF/container.xml');
-      const opfPath = parseContainer(decodeText(await readZipEntry(bytes, container)));
-      const opf = zip.get(opfPath);
-      if (!opf) throw new BookError('epubPackage', opfPath);
-      const parsed = parseOpf(decodeText(await readZipEntry(bytes, opf)), opfPath);
+      } finally {
+        parsed.destroy();
+      }
+    } else if (format === 'epub') {
+      const {book: parsed} = await readPackage(zip);
       title = parsed.metadata.title || title;
       author = parsed.metadata.author;
     } else if (format === 'fb2') {
       const doc = parseXml(decodeText(bytes));
-      const info = doc.getElementsByTagName('description')[0]?.getElementsByTagName('title-info')[0];
+      const info = doc
+        .getElementsByTagName('description')[0]
+        ?.getElementsByTagName('title-info')[0];
       title = fb2Text(info?.getElementsByTagName('book-title')[0]) || title;
       author =
-        [fb2Text(info?.getElementsByTagName('first-name')[0]), fb2Text(info?.getElementsByTagName('last-name')[0])]
+        [
+          fb2Text(info?.getElementsByTagName('first-name')[0]),
+          fb2Text(info?.getElementsByTagName('last-name')[0]),
+        ]
           .filter(Boolean)
           .join(' ') || '';
     } else {
@@ -1115,9 +1141,12 @@ export async function importBook(file: File, folderId = '', fallbackTitle = UNTI
   const id = bookId(file.name, file.size);
   const now = Date.now();
   const shelf = readRawShelf();
-  const existing = shelf.find((b) => b.id === id);
+  const existing = shelf.find(b => b.id === id);
 
-  await putBlob(`${BLOB_PREFIX}${id}`, new Blob([toBuffer(bytes)], { type: mimeOf(file.name) }));
+  await putBlob(
+    `${BLOB_PREFIX}${id}`,
+    file.slice(0, file.size, mimeOf(file.name)),
+  );
 
   const record: ShelfBook = {
     id,
@@ -1131,7 +1160,7 @@ export async function importBook(file: File, folderId = '', fallbackTitle = UNTI
     // 使用者主動匯入的檔案沒有資料夾；只有掃描資料夾時才帶 folderId。
     folderId: existing?.folderId || folderId,
   };
-  const next = [record, ...shelf.filter((b) => b.id !== id)];
+  const next = [record, ...shelf.filter(b => b.id !== id)];
   writeRawShelf(next);
   return record;
 }
@@ -1141,7 +1170,7 @@ export const addBook = importBook;
 
 export async function removeBook(id: string): Promise<void> {
   const shelf = readRawShelf();
-  writeRawShelf(shelf.filter((b) => b.id !== id));
+  writeRawShelf(shelf.filter(b => b.id !== id));
   try {
     await deleteBlob(`${BLOB_PREFIX}${id}`);
   } catch {
@@ -1159,28 +1188,31 @@ export async function removeBook(id: string): Promise<void> {
 export function detachBooksFromFolder(folderId: string): number {
   if (!folderId) return 0;
   const shelf = readRawShelf();
-  const affected = shelf.filter((b) => b.folderId === folderId);
+  const affected = shelf.filter(b => b.folderId === folderId);
   if (affected.length === 0) return 0;
-  writeRawShelf(shelf.map((b) => (b.folderId === folderId ? { ...b, folderId: '' } : b)));
+  writeRawShelf(
+    shelf.map(b => (b.folderId === folderId ? {...b, folderId: ''} : b)),
+  );
   return affected.length;
 }
 
 export async function openBook(id: string): Promise<LoadedBook> {
   const shelf = readRawShelf();
-  const record = shelf.find((b) => b.id === id);
+  const record = shelf.find(b => b.id === id);
   if (!record) throw new BookError('fileNotFound', id);
 
   const blob = await getBlob(`${BLOB_PREFIX}${id}`);
   if (!blob) throw new BookError('fileNotFound', record.fileName);
 
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const format = detectFormat(record.fileName, bytes);
+  const {format, zip} = await inspectBook(record.fileName, bytes);
 
   let loaded: LoadedBook;
   try {
-    if (format === 'epub') loaded = await loadEpub(bytes);
+    if (format === 'epub') loaded = await loadEpub(zip);
     else if (format === 'fb2') loaded = await loadFb2(bytes);
-    else if (format==='mobi' || format==='azw3') loaded = await loadPalm(new File([blob],record.fileName),format);
+    else if (format === 'mobi' || format === 'azw3')
+      loaded = await loadPalm(new File([blob], record.fileName), format);
     else loaded = await loadPlainText(bytes, format, record.title);
   } catch (error) {
     // 解析器偶爾會丟出不是我們自己發的例外（DOMParser、TextDecoder、記憶體）。
@@ -1200,7 +1232,7 @@ export async function openBook(id: string): Promise<LoadedBook> {
 
   // 開書就更新「最近開啟」，書櫃首屏才排得對。
   const now = Date.now();
-  writeRawShelf(shelf.map((b) => (b.id === id ? { ...b, lastOpenedAt: now } : b)));
+  writeRawShelf(shelf.map(b => (b.id === id ? {...b, lastOpenedAt: now} : b)));
   return book;
 }
 
@@ -1208,79 +1240,116 @@ export async function openBook(id: string): Promise<LoadedBook> {
 export function touchBook(id: string): void {
   const shelf = readRawShelf();
   const now = Date.now();
-  writeRawShelf(shelf.map((b) => (b.id === id ? { ...b, lastOpenedAt: now } : b)));
+  writeRawShelf(shelf.map(b => (b.id === id ? {...b, lastOpenedAt: now} : b)));
 }
 
 // Resolve EPUB 3 and EPUB 2 covers from the original local copy, including old imports.
 export async function readCover(book: ShelfBook): Promise<Blob | undefined> {
   const source = await getBlob(BLOB_PREFIX + book.id);
   if (!source) return;
-  if (book.format==='mobi' || book.format==='azw3') {
-    const parsed = await palm(new File([source],book.fileName),book.format);
+  if (book.format === 'mobi' || book.format === 'azw3') {
+    const parsed = await palm(new File([source], book.fileName), book.format);
     try {
       const url = parsed.getCoverImage();
       if (url?.startsWith('blob:')) return await (await fetch(url)).blob();
-    } finally { parsed.destroy(); }
+    } finally {
+      parsed.destroy();
+    }
     return;
   }
   if (book.format === 'fb2') {
-    const doc = parseXml(decodeText(new Uint8Array(await source.arrayBuffer())));
+    const doc = parseXml(
+      decodeText(new Uint8Array(await source.arrayBuffer())),
+    );
     const image = doc.querySelector('coverpage image');
-    const id = image?.getAttributeNS('http://www.w3.org/1999/xlink','href')?.slice(1);
+    const id = image
+      ?.getAttributeNS('http://www.w3.org/1999/xlink', 'href')
+      ?.slice(1);
     const binary = id ? doc.getElementById(id) : null;
-    if (binary?.textContent) return new Blob([Uint8Array.from(atob(binary.textContent), c=>c.charCodeAt(0))],{type:binary.getAttribute('content-type') || 'image/jpeg'});
+    if (binary?.textContent)
+      return new Blob(
+        [Uint8Array.from(atob(binary.textContent), c => c.charCodeAt(0))],
+        {type: binary.getAttribute('content-type') || 'image/jpeg'},
+      );
     return;
   }
   const bytes = new Uint8Array(await source.arrayBuffer());
-  const zip = readZipDirectory(bytes);
-  const container = zip.get('META-INF/container.xml');
-  if (!container) return;
-  const path = parseContainer(decodeText(await readZipEntry(bytes,container)));
-  const entry = zip.get(path);
-  if (!entry) return;
-  const xml = decodeText(await readZipEntry(bytes,entry));
-  const manifest = parseOpf(xml,path).manifest;
-  const id = parseXml(xml).querySelector('meta[name="cover"]')?.getAttribute('content');
+  const zip = await readZipDirectory(bytes);
+  if (!zip.file('META-INF/container.xml')) return;
+  const {
+    book: {manifest},
+    xml,
+  } = await readPackage(zip);
+  const id = parseXml(xml)
+    .querySelector('meta[name="cover"]')
+    ?.getAttribute('content');
   const items = Array.from(manifest.values());
-  const cover = items.find(item=>item.properties.split(/\s+/).includes('cover-image'))
-    ?? manifest.get(id || 'cover') ?? items.find(item=>/cover\.(jpg|jpeg|png|webp)$/i.test(item.href));
+  const cover =
+    items.find(item => item.properties.split(/\s+/).includes('cover-image')) ??
+    manifest.get(id || 'cover') ??
+    items.find(item => /cover\.(jpg|jpeg|png|webp)$/i.test(item.href));
   if (!cover?.mediaType.startsWith('image/')) return;
-  const file = zip.get(cover.href) ?? zip.get(decodeURIComponent(cover.href));
-  if (file) return new Blob([new Uint8Array(await readZipEntry(bytes,file))],{type:cover.mediaType});
+  const file = zip.file(cover.href) ?? zip.file(decodeURIComponent(cover.href));
+  if (file)
+    return new Blob([await file.async('arraybuffer')], {type: cover.mediaType});
 }
 
-async function palm(file: File, format: 'mobi'|'azw3') {
-  const {initMobiFile,initKf8File} = await import('@lingo-reader/mobi-parser');
-  return format==='azw3' ? initKf8File(file) : initMobiFile(file);
+async function palm(file: File, format: 'mobi' | 'azw3') {
+  const {initMobiFile, initKf8File} = await import('@lingo-reader/mobi-parser');
+  return format === 'azw3' ? initKf8File(file) : initMobiFile(file);
 }
 
-async function loadPalm(file: File,format: 'mobi'|'azw3'):Promise<LoadedBook> {
-  const parsed = await palm(file,format);
+async function loadPalm(
+  file: File,
+  format: 'mobi' | 'azw3',
+): Promise<LoadedBook> {
+  const parsed = await palm(file, format);
   const spine = parsed.getSpine();
   const meta = parsed.getMetadata();
-  const resolve = (href:string) => {
+  const positions = new Map<(typeof spine)[number]['id'], number>();
+  spine.forEach(({id}, index) => {
+    if (!positions.has(id)) positions.set(id, index);
+  });
+  const resolve = (href: string) => {
     const id = parsed.resolveHref(href)?.id;
-    const chapter = spine.findIndex(item=>item.id===id);
-    return chapter<0 ? null : {chapter};
+    const chapter = id === undefined ? undefined : positions.get(id);
+    return chapter === undefined ? null : {chapter};
   };
-  const toc:TocEntry[] = [];
-  function add(items:MobiLink[],depth=0) {
+  const toc: TocEntry[] = [];
+  function add(items: MobiLink[], depth = 0) {
     for (const item of items) {
       const target = resolve(item.href);
-      if (target) toc.push({...target,title:item.label,depth});
-      if (item.children) add(item.children,depth+1);
+      if (target) toc.push({...target, title: item.label, depth});
+      if (item.children) add(item.children, depth + 1);
     }
   }
   add(parsed.getToc() ?? []);
+  const titles = indexTitles(toc);
   return {
-    id:'', metadata:{title:meta.title,author:meta.author.join(', '),language:meta.language},
-    chapterCount:spine.length, toc, dispose:()=>parsed.destroy(),
+    id: '',
+    metadata: {
+      title: meta.title,
+      author: meta.author.join(', '),
+      language: meta.language,
+    },
+    chapterCount: spine.length,
+    toc,
+    dispose: () => parsed.destroy(),
     async readChapter(index) {
       const item = parsed.loadChapter(spine[index].id);
-      if (!item) throw new BookError('open',file.name);
-      return {html:sanitizeChapter(item.html,resolve),title:toc.find(t=>t.chapter===index)?.title ?? meta.title};
+      if (!item) throw new BookError('open', file.name);
+      return {
+        html: sanitizeChapter(item.html, resolve),
+        title: titles.get(index) ?? meta.title,
+      };
     },
-    async readResource() { throw new BookError('fileNotFound'); },
+    async readResource() {
+      throw new BookError('fileNotFound');
+    },
   };
 }
-interface MobiLink {href:string;label:string;children?:MobiLink[]}
+interface MobiLink {
+  href: string;
+  label: string;
+  children?: MobiLink[];
+}

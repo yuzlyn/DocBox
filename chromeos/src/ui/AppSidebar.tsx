@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Icon } from './Icon';
-import { IconButton } from './components';
-import { navigate, useRoute } from '../shell';
-import { useApp } from '../state/app';
-import { SideBarWidth, useExpandedSideBar } from '../theme/tokens';
+import {useEffect, useState} from 'react';
+import {Icon} from './Icon';
+import {IconButton} from './components';
+import {navigate, useRoute} from '../shell';
+import {useApp} from '../state/app';
+import {SideBarWidth, useExpandedSideBar} from '../theme/tokens';
 export function useSidebarVisible(): boolean {
-  const [wide, setWide] = useState(() => useExpandedSideBar(innerWidth,innerHeight));
+  const [wide, setWide] = useState(() =>
+    useExpandedSideBar(innerWidth, innerHeight),
+  );
 
   useEffect(() => {
-    const check = () => setWide(useExpandedSideBar(window.innerWidth, window.innerHeight));
+    const check = () =>
+      setWide(useExpandedSideBar(window.innerWidth, window.innerHeight));
     check();
     window.addEventListener('resize', check);
     window.addEventListener('orientationchange', check);
@@ -26,7 +29,6 @@ export function AppSidebar() {
   const {
     strings: s,
     settings,
-    section,
     selectedTag,
     setSection,
     setSelectedTag,
@@ -42,37 +44,52 @@ export function AppSidebar() {
   const nickname = profile.nickname.trim();
 
   return (
-    <aside className="app-sidebar" style={{ "--sidebar-width": SideBarWidth + "px" } as React.CSSProperties} aria-label={s.appName}>
+    <aside
+      className="app-sidebar"
+      style={{'--sidebar-width': SideBarWidth + 'px'} as React.CSSProperties}
+      aria-label={s.appName}
+    >
       <header className="sidebar-head">
-      <div className="sidebar-brand t-title-large">{s.appName}</div>
+        <div className="sidebar-brand t-title-large">{s.appName}</div>
 
-      <div className="sidebar-actions">
-
-        {/*
+        <div className="sidebar-actions">
+          {/*
           排版與排序是「首頁」的動作：在設定、統計、說明頁按了沒有意義。
           Android 版用 `pageTools` 參數把它們藏起來，這裡照做。
         */}
-        {onNotes || route.path==='/library' ? (
-          <>
-            <IconButton
-              icon={settings.noteLayout === 'masonry' ? 'list' : 'grid_on'}
-              label={s.toggleLayout}
-              onClick={() =>
-                updateSettings({ noteLayout: settings.noteLayout === 'masonry' ? 'list' : 'masonry' })
-              }
-            />
-            <IconButton
-              icon="sort"
-              label={s.sort}
-              onClick={onNotes ? requestSort : ()=>window.dispatchEvent(new Event('docbox:library-sort'))}
-            />
-          </>
-        ) : null}
-      </div>
-
+          {onNotes || route.path === '/library' ? (
+            <>
+              <IconButton
+                icon={settings.noteLayout === 'masonry' ? 'list' : 'grid_on'}
+                label={s.toggleLayout}
+                onClick={() =>
+                  updateSettings({
+                    noteLayout:
+                      settings.noteLayout === 'masonry' ? 'list' : 'masonry',
+                  })
+                }
+              />
+              <IconButton
+                icon="sort"
+                label={s.sort}
+                onClick={
+                  onNotes
+                    ? requestSort
+                    : () =>
+                        window.dispatchEvent(new Event('docbox:library-sort'))
+                }
+              />
+            </>
+          ) : null}
+        </div>
       </header>
       <nav className="sidebar-nav">
-        <SidebarEntry icon="search" label={s.searchPageTitle} active={route.path==='/search'} onClick={()=>navigate('/search')}/>
+        <SidebarEntry
+          icon="search"
+          label={s.searchPageTitle}
+          active={route.path === '/search'}
+          onClick={() => navigate('/search')}
+        />
         <SidebarEntry
           icon="notes"
           label={s.allNotes}
@@ -97,9 +114,19 @@ export function AppSidebar() {
             navigate('/');
           }}
         />
-        <SidebarEntry icon="menu_book" label={s.library} active={route.path.startsWith('/library')} onClick={() => navigate('/library')} />
+        <SidebarEntry
+          icon="menu_book"
+          label={s.library}
+          active={route.path.startsWith('/library')}
+          onClick={() => navigate('/library')}
+        />
         {settings.statsEnabled ? (
-          <SidebarEntry icon="insights" label={s.stats} active={route.path === '/stats'} onClick={() => navigate('/stats')} />
+          <SidebarEntry
+            icon="insights"
+            label={s.stats}
+            active={route.path === '/stats'}
+            onClick={() => navigate('/stats')}
+          />
         ) : null}
         <div className="sidebar-divider" />
 
@@ -109,7 +136,12 @@ export function AppSidebar() {
           active={route.path.startsWith('/settings')}
           onClick={() => navigate('/settings')}
         />
-        <SidebarEntry icon="help" label={s.help} active={route.path === '/help'} onClick={() => navigate('/help')} />
+        <SidebarEntry
+          icon="help"
+          label={s.help}
+          active={route.path === '/help'}
+          onClick={() => navigate('/help')}
+        />
         <SidebarEntry
           icon="person"
           label={s.authorTitle}
@@ -126,7 +158,9 @@ export function AppSidebar() {
             <Icon name="person" size={20} />
           )}
         </span>
-        <span className="t-title-medium sidebar-profile-name">{nickname || s.profileTitle}</span>
+        <span className="t-title-medium sidebar-profile-name">
+          {nickname || s.profileTitle}
+        </span>
       </button>
     </aside>
   );

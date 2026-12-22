@@ -169,7 +169,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--swatch-check);
   transition: transform var(--dur-fast) var(--ease-spatial);
 }
 
@@ -225,34 +225,34 @@
 }
 
 /*
- * 底紙顏色刻意寫死在這裡而不是用 `--md-*`：這八個是「紙」的顏色，使用者
+ * 底紙使用固定色票：這八個是「紙」的顏色，使用者
  * 選的是實際的紙色，深色主題下也該維持紙的樣子。文字色跟著紙走。
  */
 .settings-paper-swatch[data-paper='rice'] {
-  background: #f3efe4;
+  background: var(--paper-rice);
 }
 .settings-paper-swatch[data-paper='cream'] {
-  background: #faf1dc;
+  background: var(--paper-cream);
 }
 .settings-paper-swatch[data-paper='mint'] {
-  background: #e4f2e8;
+  background: var(--paper-mint);
 }
 .settings-paper-swatch[data-paper='sky'] {
-  background: #e3eef7;
+  background: var(--paper-sky);
 }
 .settings-paper-swatch[data-paper='rose'] {
-  background: #f7e6ea;
+  background: var(--paper-rose);
 }
 .settings-paper-swatch[data-paper='graphite'] {
-  background: #3a3a3a;
+  background: var(--paper-graphite);
 }
 .settings-paper-swatch[data-paper='ink'] {
-  background: #1b1b1b;
+  background: var(--paper-ink);
 }
 
 .settings-paper-swatch[data-paper='graphite'] .settings-paper-label,
 .settings-paper-swatch[data-paper='ink'] .settings-paper-label {
-  color: #e6e1e5;
+  color: var(--dark-paper-text);
 }
 
 /* ------------------------------------------------------------ 圖片底紙 */

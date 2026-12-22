@@ -1,4 +1,4 @@
-import { cp } from 'node:fs/promises';
+import {cp} from 'node:fs/promises';
 /**
  * 把 `scripts/sw.template.js` 產成 `dist/sw.js`，並把建置產物清單塞進去。
  *
@@ -11,8 +11,8 @@ import { cp } from 'node:fs/promises';
  * 所以建置完之後掃 `dist/`，把 `.js` / `.css` / 圖示 / 字型全部列進
  * `PRECACHE_MANIFEST`，SW 安裝時一次抓齊。
  */
-import { readdir, readFile, writeFile, stat } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import {readdir, readFile, writeFile, stat} from 'node:fs/promises';
+import {join, relative, sep} from 'node:path';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const TEMPLATE = new URL('./sw.template.js', import.meta.url).pathname;
@@ -20,7 +20,7 @@ const TEMPLATE = new URL('./sw.template.js', import.meta.url).pathname;
 /** 遞迴走訪 dist，回傳所有可 precache 的網址路徑。 */
 async function walk(dir) {
   const out = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
+  for (const entry of await readdir(dir, {withFileTypes: true})) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       // 書櫃的書籍檔不在 dist 裡（存在 IndexedDB），這裡只會看到 assets/icons/fonts。
@@ -39,19 +39,29 @@ function shouldPrecache(url) {
   if (url.startsWith('/icons/')) return true;
   if (url.startsWith('/fonts/')) return true;
   if (url.startsWith('/assets/')) return true;
-  if (url.endsWith('.svg') || url.endsWith('.png') || url.endsWith('.ico')) return true;
+  if (url.endsWith('.svg') || url.endsWith('.png') || url.endsWith('.ico'))
+    return true;
   // 離線公式預覽
   if (url === '/tex-svg.js') return true;
   return false;
 }
 
-await cp(new URL("../../app/src/main/assets/dictionaries/",import.meta.url),join(DIST,"dictionaries"),{recursive:true});
+await cp(
+  new URL('../../app/src/main/assets/dictionaries/', import.meta.url),
+  join(DIST, 'dictionaries'),
+  {recursive: true},
+);
 const files = (await walk(DIST)).sort();
 const template = await readFile(TEMPLATE, 'utf8');
-const out = template.replace('__PRECACHE_MANIFEST__', JSON.stringify(files, null, 2));
+const out = template.replace(
+  '__PRECACHE_MANIFEST__',
+  JSON.stringify(files, null, 2),
+);
 
 if (out === template) {
-  console.error('build-sw: 樣板裡找不到 __PRECACHE_MANIFEST__，SW 會少 precache 一批檔案');
+  console.error(
+    'build-sw: 樣板裡找不到 __PRECACHE_MANIFEST__，SW 會少 precache 一批檔案',
+  );
   process.exit(1);
 }
 

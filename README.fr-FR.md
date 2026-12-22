@@ -3,7 +3,7 @@
 [![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)](https://android-arsenal.com/api?level=26)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.02.01-blueviolet.svg)](https://developer.android.com/develop/ui/compose)
-[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.5.0-147A82.svg)](https://github.com/feice11/mochi-compose)
+[![Mochi Compose](https://img.shields.io/badge/Mochi%20Compose-0.6.6-147A82.svg)](https://github.com/feice11/mochi-compose)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et Linux. Vos fichiers restent sur votre appareil. Écrivez à l’horizontale ou à la verticale, prévisualisez le texte et exportez vos notes.
@@ -14,20 +14,19 @@ DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et 
 
 | Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 8.0 ou version ultérieure | [DocBox 2.4.5 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-2.4.5.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.4 ou 2.4.5-test.20. Conservez l’application déjà installée. |
-| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
+| Android 8.0 ou version ultérieure | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.9 ou depuis une version de test de DocBox 2.4.10. Conservez l’application déjà installée. |
+| Windows x64 | [Programme d’installation de DocBox 0.1.13](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
+| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
 
-[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.5/SHA256SUMS.txt)
+[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
 
-La version Android 2.4.5 (code 246) utilise le même certificat de débogage que la version 2.4.4. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
+La version Android 2.4.10 (code 263) utilise le même certificat de débogage que la version 2.4.9. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
 
-## Nouveautés de la version 2.4.5
+## Nouveautés de la version 2.4.10
 
-- **Sources de livres sur toutes les plateformes.** Importez des règles JSON ou un catalogue OPDS dans la bibliothèque et choisissez les sources prioritaires. La saisie lance une recherche locale. Envoyez la requête en ligne pour interroger les sites sélectionnés. Téléchargez des livres, des chapitres et des bandes dessinées pour les lire hors ligne.
-- **Recherche sur Android.** Les résultats et les demandes de vérification utilisent les mêmes cartes arrondies. Le bouton **Page suivante** apparaît sous les résultats. Si un site demande une vérification, vous pouvez reprendre la recherche dans le navigateur. Le navigateur et DocBox ont des sessions distinctes.
-- **Aide hors ligne sur Android.** Correction d’une boucle de chargement dans l’aperçu Markdown et l’aide. Le README s’ouvre dans la langue de l’application. En haut de l’article, choisissez le chinois traditionnel, le chinois simplifié, l’anglais ou le français.
-- **Windows 0.1.12.** Chaque titre apparaît une seule fois dans la [liste des livres](docs/screenshots/windows-book-list.png). Les sources, les dictionnaires et les paramètres disposent de pages dédiées avec la même navigation. Les couleurs de fond délimitent la recherche et le sommaire. Les paramètres donnent accès à la page de soutien à l’auteur.
+- **Importation de dictionnaires.** Les trois éditions conservent les virgules, les sauts de ligne et les guillemets échappés dans les champs CSV entre guillemets. Une définition sur plusieurs lignes reste dans la même entrée.
+- **Livres et notes.** Sous Android et Windows, DocBox interprète mieux les chemins encodés des images EPUB et conserve la numérotation des éléments de liste contenant des paragraphes lors de l’importation HTML. Sous ChromeOS et Linux, la liseuse accepte les chapitres EPUB dont le nom de fichier contient des caractères chinois et détecte les archives tronquées.
+- **Statistiques de lecture.** Android et Windows traitent l’historique par lots pour éviter les calculs répétitifs. Lors du compactage du journal sous Android, DocBox écrit les statistiques dans un fichier temporaire avant de remplacer le précédent une fois l’écriture terminée.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Recherche en ligne et bouton Page suivante sur Android">
@@ -39,8 +38,8 @@ La version Android 2.4.5 (code 246) utilise le même certificat de débogage que
 Sur ChromeOS, activez l’environnement de développement Linux et copiez l’archive dans **Fichiers Linux**. Installez Node.js LTS, puis exécutez ces commandes depuis le dossier contenant l’archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 

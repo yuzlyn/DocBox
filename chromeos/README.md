@@ -2,6 +2,10 @@
 
 在 Chromebook 的 Linux 終端執行 `docbox`，透過 Garcon 開啟 [文書匣子](http://127.0.0.1:4477/)。一般 Linux 桌面會開啟預設瀏覽器，建議使用 Chrome 或 Chromium。如果 Chrome 已開啟舊版，請重新整理。可由 Chrome 網址列安裝為應用程式。
 
+## 2.4.10 更新內容
+
+匯入 CSV 詞典時，含有逗號、換行和雙引號的釋義可保留在同一個詞條中。EPUB 閱讀器使用 JSZip 讀取章節和圖片，支援中文檔名。
+
 ## 書源與離線閱讀
 
 ChromeOS 和 Linux 需透過 `docbox` 本機服務開啟，使用啟動時顯示的網址。純靜態網站與 Vite 預覽無法連線書源。DocBox 不內建書源。從「書庫 → 新增書源」貼上 HTTPS 規則網址、OPDS 目錄或 JSON，也可直接選檔。可在[獨立書源倉庫](https://github.com/yuzlyn/book-source)選擇規則，或貼上 `https://raw.githubusercontent.com/yuzlyn/book-source/main/all.json`。支援 CSS、簡單 JSON 路徑和 RE2 取代，含 JS 的規則會略過，不支援 XPath。
@@ -14,11 +18,11 @@ ChromeOS 和 Linux 需透過 `docbox` 本機服務開啟，使用啟動時顯示
 
 ## 安裝發布版
 
-從 [GitHub Releases](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.5) 下載 `DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz`。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
+下載 [DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz)。執行 `sha256sum DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz`，與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt) 核對。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -48,10 +52,11 @@ docbox
 ```sh
 cd chromeos
 npm ci
-npm run build
 npx playwright install chromium
 npm test
 ```
+
+`npm test` 包含格式、TypeScript、CSS、建置、資料解析與瀏覽器測試。單獨執行 `npm run lint` 可查看靜態檢查結果，`npm run format:fix` 可自動排版。
 
 測試會建立隔離瀏覽器和臨時本機連接埠，使用專案內的 Android 測試書籍，不會載入日常使用的 Chrome 設定檔。
 

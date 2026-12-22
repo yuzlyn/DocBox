@@ -1,4 +1,4 @@
-import {palettes,flavors,accents} from '../theme/cat';
+import {palettes, flavors, accents} from '../theme/cat';
 /**
  * 設定子頁面（主題 / 深色模式 / 排版 / 語言 / 字型 / 底紙 / 辭書 / 統計）。
  *
@@ -9,7 +9,7 @@ import {palettes,flavors,accents} from '../theme/cat';
  * 每一處讓步都在該處寫明原因。
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {
   APP_LANGUAGES,
@@ -35,9 +35,9 @@ import {
   type DictionaryKind,
   type UserDictionaryMeta,
 } from '../data/dictionary';
-import { goBack } from '../shell';
-import { useApp } from '../state/app';
-import { ContentMaxWidthSettings } from '../theme/tokens';
+import {goBack} from '../shell';
+import {useApp} from '../state/app';
+import {ContentMaxWidthSettings} from '../theme/tokens';
 import {
   Appear,
   Button,
@@ -52,7 +52,7 @@ import {
   TopAppBar,
   useSnackbar,
 } from '../ui/components';
-import { Icon } from '../ui/Icon';
+import {Icon} from '../ui/Icon';
 import './settings.css';
 
 // ---------------------------------------------------------------- 型別 / 小工具
@@ -92,7 +92,10 @@ interface BackgroundsModule {
  */
 interface DictionaryModule {
   listDictionaries: () => Promise<UserDictionaryMeta[]>;
-  importDictionaryFile: (file: File, kindHint: DictionaryKind) => Promise<UserDictionaryMeta>;
+  importDictionaryFile: (
+    file: File,
+    kindHint: DictionaryKind,
+  ) => Promise<UserDictionaryMeta>;
   deleteDictionary: (id: string) => Promise<boolean>;
 }
 
@@ -119,7 +122,7 @@ function optionalString(s: Strings, key: string): string | undefined {
 
 function systemDefault() {
   const tag = systemDefaultLanguage();
-  return APP_LANGUAGES.find((item) => item.tag === tag) ?? APP_LANGUAGES[1];
+  return APP_LANGUAGES.find(item => item.tag === tag) ?? APP_LANGUAGES[1];
 }
 
 // ---------------------------------------------------------------- 共用骨架
@@ -135,12 +138,15 @@ function SettingsDetailScaffold({
   children: React.ReactNode;
 }) {
   // 外框自己取字串，這樣 8 個子頁不必各自多傳一個參數。
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   return (
     <div className="settings-page">
       <TopAppBar title={title} onBack={onBack} backLabel={s.back} />
       <div className="settings-scroll">
-        <Constrained maxWidth={ContentMaxWidthSettings} className="settings-column">
+        <Constrained
+          maxWidth={ContentMaxWidthSettings}
+          className="settings-column"
+        >
           {children}
         </Constrained>
       </div>
@@ -154,7 +160,13 @@ function SettingsDetailScaffold({
  * 標題用 `labelLarge` + primary 色：子頁面的段落比總覽頁多，用顏色把「這是分類」
  * 和「這是選項」拉開距離，否則整頁都是同樣大小的字。
  */
-function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
+function DetailSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="settings-section">
       <div className="t-label-large settings-section-title">{title}</div>
@@ -166,9 +178,10 @@ function DetailSection({ title, children }: { title: string; children: React.Rea
 // ---------------------------------------------------------------- 主題
 
 export function ThemeSettingsScreen() {
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
   const mode = settings.themeMode;
-  const colors = mode==='monet' || mode==='custom-seed' ? null : palettes[mode].slice(7);
+  const colors =
+    mode === 'monet' || mode === 'custom-seed' ? null : palettes[mode].slice(7);
 
   // `customMonet` 在 Android 是「用桌布取色」，瀏覽器沒有桌布可取。
   // 因此選 monet 時固定用第一個色票當種子色，並在下面老實寫出這件事。
@@ -179,23 +192,33 @@ export function ThemeSettingsScreen() {
 
   return (
     <SettingsDetailScaffold title={s.theme} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <DetailSection title={s.theme}>
           {/* `themeMode` 在字串表裡沒有獨立鍵，沿用「主題」當標題。 */}
           <div className="settings-list">
             <RadioRow
               selected={settings.themeMode === 'monet'}
               onClick={() =>
-                updateSettings({ themeMode: 'monet', seedColor: SEED_COLORS[0].id })
+                updateSettings({
+                  themeMode: 'monet',
+                  seedColor: SEED_COLORS[0].id,
+                })
               }
               label={s.monet}
             />
             <RadioRow
               selected={settings.themeMode === 'custom-seed'}
-              onClick={() => updateSettings({ themeMode: 'custom-seed' })}
+              onClick={() => updateSettings({themeMode: 'custom-seed'})}
               label={s.customMonet}
             />
-            {flavors.map(flavor=><RadioRow key={flavor} label={'Catppuccin '+flavor} selected={mode===flavor} onClick={()=>updateSettings({themeMode:flavor})}/> )}
+            {flavors.map(flavor => (
+              <RadioRow
+                key={flavor}
+                label={'Catppuccin ' + flavor}
+                selected={mode === flavor}
+                onClick={() => updateSettings({themeMode: flavor})}
+              />
+            ))}
           </div>
           {settings.themeMode === 'monet' && (
             <div className="t-body-small settings-note">{monetNotice}</div>
@@ -203,30 +226,49 @@ export function ThemeSettingsScreen() {
         </DetailSection>
       </Appear>
 
-      <Appear index={1}>
+      <Appear>
         <DetailSection title={s.seedColors}>
           <div className="settings-swatch-row">
-            {colors ? colors.map((color,index)=><button key={color} aria-label={accents[index]} aria-pressed={index===settings.catAccent} className={index===settings.catAccent ? 'settings-swatch selected' : 'settings-swatch'} style={{background:color}} onClick={()=>updateSettings({catAccent:index})}>{index===settings.catAccent && <Icon name='check' size={20} />}</button>) : SEED_COLORS.map((seed) => {
-              const selected = settings.seedColor === seed.id;
-              return (
-                <button
-                  key={seed.id}
-                  type="button"
-                  className={`settings-swatch ${selected ? 'selected' : ''}`.trim()}
-                  style={{ background: seed.hex }}
-                  aria-label={seed.id}
-                  aria-pressed={selected}
-                  onClick={() => updateSettings({ seedColor: seed.id })}
-                >
-                  {selected && <Icon name="check" size={20} />}
-                </button>
-              );
-            })}
+            {colors
+              ? colors.map((color, index) => (
+                  <button
+                    key={color}
+                    aria-label={accents[index]}
+                    aria-pressed={index === settings.catAccent}
+                    className={
+                      index === settings.catAccent
+                        ? 'settings-swatch selected'
+                        : 'settings-swatch'
+                    }
+                    style={{background: color}}
+                    onClick={() => updateSettings({catAccent: index})}
+                  >
+                    {index === settings.catAccent && (
+                      <Icon name="check" size={20} />
+                    )}
+                  </button>
+                ))
+              : SEED_COLORS.map(seed => {
+                  const selected = settings.seedColor === seed.id;
+                  return (
+                    <button
+                      key={seed.id}
+                      type="button"
+                      className={`settings-swatch ${selected ? 'selected' : ''}`.trim()}
+                      style={{background: seed.hex}}
+                      aria-label={seed.id}
+                      aria-pressed={selected}
+                      onClick={() => updateSettings({seedColor: seed.id})}
+                    >
+                      {selected && <Icon name="check" size={20} />}
+                    </button>
+                  );
+                })}
           </div>
         </DetailSection>
       </Appear>
 
-      <Appear index={2}>
+      <Appear>
         <DetailSection title={s.cardShape}>
           {/*
             必須包在 `.settings-list` 裡。
@@ -236,11 +278,11 @@ export function ThemeSettingsScreen() {
             間距很大」的原因，而且只有這一頁有，其他頁的列都包在清單裡。
           */}
           <div className="settings-list">
-            {CARD_SHAPES.map((shape) => (
+            {CARD_SHAPES.map(shape => (
               <RadioRow
                 key={shape.id}
                 selected={settings.cardShape === shape.id}
-                onClick={() => updateSettings({ cardShape: shape.id })}
+                onClick={() => updateSettings({cardShape: shape.id})}
                 label={s[cardShapeLabelKey(shape.id)]}
               />
             ))}
@@ -270,23 +312,23 @@ function cardShapeLabelKey(id: (typeof CARD_SHAPES)[number]['id']) {
 // ---------------------------------------------------------------- 深色模式
 
 export function DarkModeSettingsScreen() {
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
 
   const rows = [
-    { value: 'follow-system', label: s.followSystem },
-    { value: 'dark', label: s.dark },
-    { value: 'light', label: s.light },
+    {value: 'follow-system', label: s.followSystem},
+    {value: 'dark', label: s.dark},
+    {value: 'light', label: s.light},
   ] as const;
 
   return (
     <SettingsDetailScaffold title={s.darkMode} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <div className="settings-list">
-          {rows.map((row) => (
+          {rows.map(row => (
             <RadioRow
               key={row.value}
               selected={settings.darkMode === row.value}
-              onClick={() => updateSettings({ darkMode: row.value })}
+              onClick={() => updateSettings({darkMode: row.value})}
               label={row.label}
             />
           ))}
@@ -299,22 +341,22 @@ export function DarkModeSettingsScreen() {
 // ---------------------------------------------------------------- 排版
 
 export function LayoutSettingsScreen() {
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
 
   return (
     <SettingsDetailScaffold title={s.layout} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <DetailSection title={s.defaultLayout}>
           {/* 這個開關管的是編輯區的書寫方向（直排 / 橫排），與首頁瀑布流無關。 */}
           <div className="settings-list">
             <RadioRow
               selected={settings.verticalLayout}
-              onClick={() => updateSettings({ verticalLayout: true })}
+              onClick={() => updateSettings({verticalLayout: true})}
               label={s.verticalLayoutLabel}
             />
             <RadioRow
               selected={!settings.verticalLayout}
-              onClick={() => updateSettings({ verticalLayout: false })}
+              onClick={() => updateSettings({verticalLayout: false})}
               label={s.horizontalLayout}
             />
           </div>
@@ -328,21 +370,21 @@ export function LayoutSettingsScreen() {
 // ---------------------------------------------------------------- 語言
 
 export function LanguageSettingsScreen() {
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
   const native = systemDefault().nativeName;
 
   return (
     <SettingsDetailScaffold title={s.language} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <div className="settings-list settings-list-padded">
-          {APP_LANGUAGES.map((option) => {
+          {APP_LANGUAGES.map(option => {
             const selected = settings.language === option.tag;
             const isSystem = option.tag === 'system';
             return (
               <RadioRow
                 key={option.tag}
                 selected={selected}
-                onClick={() => updateSettings({ language: option.tag })}
+                onClick={() => updateSettings({language: option.tag})}
                 label={
                   isSystem ? (
                     <span className="settings-two-line">
@@ -368,7 +410,7 @@ export function LanguageSettingsScreen() {
 // ---------------------------------------------------------------- 字型
 
 export function FontSettingsScreen() {
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
   const [fonts, setFonts] = useState<FontEntry[]>([]);
   const [pendingDelete, setPendingDelete] = useState<FontEntry | null>(null);
   const [busy, setBusy] = useState(false);
@@ -409,7 +451,7 @@ export function FontSettingsScreen() {
       const mod = await loadDataModule<FontsModule>('fonts');
       await mod.deleteFont(target.id);
       // 刪掉的正是預設字型時要一起退回系統字體，否則設定會指向不存在的字型。
-      const patch: { noteFont?: string; readerFont?: string } = {};
+      const patch: {noteFont?: string; readerFont?: string} = {};
       if (settings.noteFont === target.id) patch.noteFont = 'system';
       if (settings.readerFont === target.id) patch.readerFont = 'system';
       if (Object.keys(patch).length > 0) updateSettings(patch);
@@ -429,15 +471,17 @@ export function FontSettingsScreen() {
     <div className="settings-list">
       <RadioRow
         selected={value === 'system'}
-        onClick={() => updateSettings({ [field]: 'system' })}
+        onClick={() => updateSettings({[field]: 'system'})}
         label={s.systemFont}
       />
-      {fonts.map((font) => (
+      {fonts.map(font => (
         <RadioRow
           key={font.id}
           selected={value === font.id}
-          onClick={() => updateSettings({ [field]: font.id })}
-          label={<span style={{ fontFamily: fontStack(font.id) }}>{font.name}</span>}
+          onClick={() => updateSettings({[field]: font.id})}
+          label={
+            <span style={{fontFamily: fontStack(font.id)}}>{font.name}</span>
+          }
         />
       ))}
     </div>
@@ -445,18 +489,18 @@ export function FontSettingsScreen() {
 
   return (
     <SettingsDetailScaffold title={s.font} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <DetailSection title={s.fontLibrary}>
           {fonts.length === 0 ? (
             <EmptyState text={s.fontEmpty} hint={s.fontImportHint} />
           ) : (
             <div className="settings-list">
-              {fonts.map((font) => (
+              {fonts.map(font => (
                 <div key={font.id} className="settings-font-row">
                   {/* 名字用字型自己顯示，才看得出這個字型長什麼樣。 */}
                   <span
                     className="t-title-medium settings-font-name"
-                    style={{ fontFamily: fontStack(font.id) }}
+                    style={{fontFamily: fontStack(font.id)}}
                   >
                     {font.name}
                   </span>
@@ -483,7 +527,9 @@ export function FontSettingsScreen() {
             >
               {s.fontImport}
             </Button>
-            <span className="t-body-small settings-note">{s.fontImportHint}</span>
+            <span className="t-body-small settings-note">
+              {s.fontImportHint}
+            </span>
           </div>
 
           {/* 真正的檔案選擇器藏起來，由上面的 M3 按鈕代按；原生 input 在深色主題下很難看。 */}
@@ -492,7 +538,7 @@ export function FontSettingsScreen() {
             type="file"
             accept=".ttf,.otf,font/ttf,font/otf"
             className="settings-file-input"
-            onChange={(event) => {
+            onChange={event => {
               const file = event.target.files?.[0];
               event.target.value = ''; // 允許連續選同一個檔案
               if (file) void importFont(file);
@@ -501,11 +547,13 @@ export function FontSettingsScreen() {
         </DetailSection>
       </Appear>
 
-      <Appear index={1}>
-        <DetailSection title={s.fontDefaultEdit}>{fontPicker(settings.noteFont, 'noteFont')}</DetailSection>
+      <Appear>
+        <DetailSection title={s.fontDefaultEdit}>
+          {fontPicker(settings.noteFont, 'noteFont')}
+        </DetailSection>
       </Appear>
 
-      <Appear index={2}>
+      <Appear>
         <DetailSection title={s.fontDefaultReader}>
           {fontPicker(settings.readerFont, 'readerFont')}
         </DetailSection>
@@ -540,9 +588,11 @@ function fontStack(id: string): string {
 // ---------------------------------------------------------------- 底紙
 
 export function NoteBackgroundSettingsScreen() {
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
   const [images, setImages] = useState<BackgroundEntry[]>([]);
-  const [pendingDelete, setPendingDelete] = useState<BackgroundEntry | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<BackgroundEntry | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
@@ -580,7 +630,8 @@ export function NoteBackgroundSettingsScreen() {
       const mod = await loadDataModule<BackgroundsModule>('backgrounds');
       await mod.deleteBackground(target.id);
       // 刪掉的正是目前用的底紙時要退回預設，否則設定指向不存在的圖。
-      if (settings.noteBackground === target.id) updateSettings({ noteBackground: '' });
+      if (settings.noteBackground === target.id)
+        updateSettings({noteBackground: ''});
       await refresh();
     } catch {
       /* 刪不掉就維持原狀 */
@@ -589,48 +640,63 @@ export function NoteBackgroundSettingsScreen() {
 
   const pickSolid = (preset: NoteBackground) => {
     // 固體色與圖片互斥：選固體色就清掉圖片路徑，否則圖片會蓋過色票。
-    updateSettings({ noteBackgroundPreset: preset, noteBackground: '' });
+    updateSettings({noteBackgroundPreset: preset, noteBackground: ''});
   };
 
   return (
     <SettingsDetailScaffold title={s.noteBackgroundPage} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <DetailSection title={s.noteBackgroundDefault}>
           <div className="settings-list">
             <RadioRow
-              selected={settings.noteBackgroundPreset === 'default' && !settings.noteBackground}
-              onClick={() => updateSettings({ noteBackgroundPreset: 'default', noteBackground: '' })}
+              selected={
+                settings.noteBackgroundPreset === 'default' &&
+                !settings.noteBackground
+              }
+              onClick={() =>
+                updateSettings({
+                  noteBackgroundPreset: 'default',
+                  noteBackground: '',
+                })
+              }
               label={s.noteBackgroundDefault}
             />
           </div>
         </DetailSection>
       </Appear>
 
-      <Appear index={1}>
+      <Appear>
         <DetailSection title={s.noteBackgroundColor}>
           <div className="settings-swatch-row">
-            {NOTE_BACKGROUNDS.filter((preset) => preset !== 'default').map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className={`settings-paper-swatch ${settings.noteBackgroundPreset === preset ? 'selected' : ''}`.trim()}
-                data-paper={preset}
-                onClick={() => pickSolid(preset)}
-              >
-                <span className="t-body-small settings-paper-label">{s[presetLabelKey(preset)]}</span>
-              </button>
-            ))}
+            {NOTE_BACKGROUNDS.filter(preset => preset !== 'default').map(
+              preset => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`settings-paper-swatch ${settings.noteBackgroundPreset === preset ? 'selected' : ''}`.trim()}
+                  data-paper={preset}
+                  onClick={() => pickSolid(preset)}
+                >
+                  <span className="t-body-small settings-paper-label">
+                    {s[presetLabelKey(preset)]}
+                  </span>
+                </button>
+              ),
+            )}
           </div>
         </DetailSection>
       </Appear>
 
-      <Appear index={2}>
+      <Appear>
         <DetailSection title={s.noteBackground}>
           {images.length === 0 ? (
-            <EmptyState text={s.noteBackgroundEmpty} hint={s.noteBackgroundImport} />
+            <EmptyState
+              text={s.noteBackgroundEmpty}
+              hint={s.noteBackgroundImport}
+            />
           ) : (
             <div className="settings-image-grid">
-              {images.map((image) => (
+              {images.map(image => (
                 <div
                   key={image.id}
                   className={`settings-image-cell ${settings.noteBackground === image.id ? 'selected' : ''}`.trim()}
@@ -640,7 +706,10 @@ export function NoteBackgroundSettingsScreen() {
                     className="settings-image-pick"
                     onClick={() =>
                       // 選圖片時把固體色退回預設，兩者互斥。
-                      updateSettings({ noteBackground: image.id, noteBackgroundPreset: 'default' })
+                      updateSettings({
+                        noteBackground: image.id,
+                        noteBackgroundPreset: 'default',
+                      })
                     }
                   >
                     <img src={image.url} alt={image.name} />
@@ -672,7 +741,7 @@ export function NoteBackgroundSettingsScreen() {
             type="file"
             accept="image/*"
             className="settings-file-input"
-            onChange={(event) => {
+            onChange={event => {
               const file = event.target.files?.[0];
               event.target.value = '';
               if (file) void importImage(file);
@@ -681,19 +750,21 @@ export function NoteBackgroundSettingsScreen() {
         </DetailSection>
       </Appear>
 
-      <Appear index={3}>
+      <Appear>
         <DetailSection title={s.noteBackgroundInk}>
           <div className="settings-list">
-            {INK_ROWS.map((row) => (
+            {INK_ROWS.map(row => (
               <RadioRow
                 key={row.value}
                 selected={settings.noteBackgroundInk === row.value}
-                onClick={() => updateSettings({ noteBackgroundInk: row.value })}
+                onClick={() => updateSettings({noteBackgroundInk: row.value})}
                 label={s[row.labelKey]}
               />
             ))}
           </div>
-          <div className="t-body-small settings-note">{s.noteBackgroundInkHint}</div>
+          <div className="t-body-small settings-note">
+            {s.noteBackgroundInkHint}
+          </div>
         </DetailSection>
       </Appear>
 
@@ -719,10 +790,13 @@ export function NoteBackgroundSettingsScreen() {
 }
 
 const INK_ROWS = [
-  { value: 'auto', labelKey: 'noteBackgroundInkAuto' },
-  { value: 'dark', labelKey: 'noteBackgroundInkDark' },
-  { value: 'light', labelKey: 'noteBackgroundInkLight' },
-] as const satisfies ReadonlyArray<{ value: NoteBackgroundInk; labelKey: string }>;
+  {value: 'auto', labelKey: 'noteBackgroundInkAuto'},
+  {value: 'dark', labelKey: 'noteBackgroundInkDark'},
+  {value: 'light', labelKey: 'noteBackgroundInkLight'},
+] as const satisfies ReadonlyArray<{
+  value: NoteBackgroundInk;
+  labelKey: string;
+}>;
 
 function presetLabelKey(preset: NoteBackground) {
   switch (preset) {
@@ -749,14 +823,19 @@ function presetLabelKey(preset: NoteBackground) {
 
 /** 名片子開關的順序與欄位，Android 的 `ExportCardSection` 就是這個次序。 */
 const CARD_TOGGLES = [
-  { value: 'avatar', labelKey: 'cardAvatar', settingsKey: 'cardShowAvatar' },
-  { value: 'nickname', labelKey: 'cardNickname', settingsKey: 'cardShowNickname' },
-  { value: 'email', labelKey: 'cardEmail', settingsKey: 'cardShowEmail' },
-  { value: 'github', labelKey: 'cardGithub', settingsKey: 'cardShowGithub' },
+  {value: 'avatar', labelKey: 'cardAvatar', settingsKey: 'cardShowAvatar'},
+  {
+    value: 'nickname',
+    labelKey: 'cardNickname',
+    settingsKey: 'cardShowNickname',
+  },
+  {value: 'email', labelKey: 'cardEmail', settingsKey: 'cardShowEmail'},
+  {value: 'github', labelKey: 'cardGithub', settingsKey: 'cardShowGithub'},
 ] as const satisfies ReadonlyArray<{
   value: string;
   labelKey: 'cardAvatar' | 'cardNickname' | 'cardEmail' | 'cardGithub';
-  settingsKey: 'cardShowAvatar' | 'cardShowNickname' | 'cardShowEmail' | 'cardShowGithub';
+  settingsKey:
+    'cardShowAvatar' | 'cardShowNickname' | 'cardShowEmail' | 'cardShowGithub';
 }>;
 
 /**
@@ -774,7 +853,7 @@ const CARD_TOGGLES = [
  *    這兩種「名片是空的」原因完全不同，使用者該做的事也不一樣。
  */
 export function CardSettingsScreen() {
-  const { settings, strings: s, updateSettings, profile } = useApp();
+  const {settings, strings: s, updateSettings, profile} = useApp();
 
   const hasNickname = profile.nickname.trim() !== '';
   const hasEmail = profile.email.trim() !== '';
@@ -827,34 +906,39 @@ export function CardSettingsScreen() {
 
         外層 `.settings-card` 只是給 settings.css 的折行規則掛靠用，沒有其他樣式。
       */}
-      <Appear index={0}>
+      <Appear>
         <div className="settings-card">
           <DetailSection title={s.cardSectionTitle}>
             <div className="settings-list">
-            <div
-              className={`settings-toggle-row ${hasAny ? '' : 'disabled'}`.trim()}
-              role="switch"
-              aria-checked={settings.cardEnabled}
-              aria-disabled={!hasAny}
-              tabIndex={hasAny ? 0 : -1}
-              onClick={() => {
-                if (hasAny) updateSettings({ cardEnabled: !settings.cardEnabled });
-              }}
-              onKeyDown={(event) => {
-                if ((event.key === 'Enter' || event.key === ' ') && hasAny) {
-                  event.preventDefault();
-                  updateSettings({ cardEnabled: !settings.cardEnabled });
-                }
-              }}
-            >
-              <Icon name="person" size={20} className="settings-toggle-icon" />
-              <div className="settings-toggle-text">
-                <div className="t-title-medium">{s.cardSectionTitle}</div>
-                <div className="t-body-small settings-note">{summary}</div>
+              <div
+                className={`settings-toggle-row ${hasAny ? '' : 'disabled'}`.trim()}
+                role="switch"
+                aria-checked={settings.cardEnabled}
+                aria-disabled={!hasAny}
+                tabIndex={hasAny ? 0 : -1}
+                onClick={() => {
+                  if (hasAny)
+                    updateSettings({cardEnabled: !settings.cardEnabled});
+                }}
+                onKeyDown={event => {
+                  if ((event.key === 'Enter' || event.key === ' ') && hasAny) {
+                    event.preventDefault();
+                    updateSettings({cardEnabled: !settings.cardEnabled});
+                  }
+                }}
+              >
+                <Icon
+                  name="person"
+                  size={20}
+                  className="settings-toggle-icon"
+                />
+                <div className="settings-toggle-text">
+                  <div className="t-title-medium">{s.cardSectionTitle}</div>
+                  <div className="t-body-small settings-note">{summary}</div>
+                </div>
+                {/* 開關只負責顯示；整列才是點擊目標，否則一次點擊會切兩次。 */}
+                <Switch checked={settings.cardEnabled} disabled={!hasAny} />
               </div>
-              {/* 開關只負責顯示；整列才是點擊目標，否則一次點擊會切兩次。 */}
-              <Switch checked={settings.cardEnabled} disabled={!hasAny} />
-            </div>
             </div>
 
             {/*
@@ -867,17 +951,19 @@ export function CardSettingsScreen() {
               就會指到說明文字，首尾列的圓角永遠不會生效
               （實測名片頁第一列 28、下面四列全是 4）。
             */}
-            <div className="t-body-medium card-position-label">{s.cardPositionLabel}</div>
+            <div className="t-body-medium card-position-label">
+              {s.cardPositionLabel}
+            </div>
             <div className="settings-list">
               <RadioRow
                 selected={settings.cardPosition === 'before'}
-                onClick={() => updateSettings({ cardPosition: 'before' })}
+                onClick={() => updateSettings({cardPosition: 'before'})}
                 label={s.cardPositionBefore}
                 disabled={!master}
               />
               <RadioRow
                 selected={settings.cardPosition === 'after'}
-                onClick={() => updateSettings({ cardPosition: 'after' })}
+                onClick={() => updateSettings({cardPosition: 'after'})}
                 label={s.cardPositionAfter}
                 disabled={!master}
               />
@@ -889,43 +975,55 @@ export function CardSettingsScreen() {
               所以兩個單選列照留、這句話改成常駐說明——它講的正是「直排時這個選擇
               不生效」，留著比藏起來誠實。
             */}
-            <div className="t-body-small settings-note">{s.cardVerticalNote}</div>
+            <div className="t-body-small settings-note">
+              {s.cardVerticalNote}
+            </div>
 
             <div className="settings-list">
-            {CARD_TOGGLES.map((toggle) => {
-              const checked = settings[toggle.settingsKey];
-              // 主開關關掉 → 整組停用；某一欄沒填 → 只有那一列停用。
-              // 「停用但不隱藏」是刻意的：藏起來會被讀成設定掉了。
-              const disabled = !master || !available[toggle.value];
-              return (
-                <div
-                  key={toggle.value}
-                  className={`settings-toggle-row ${disabled ? 'disabled' : ''}`.trim()}
-                  role="switch"
-                  aria-checked={checked}
-                  aria-disabled={disabled}
-                  tabIndex={disabled ? -1 : 0}
-                  onClick={() => {
-                    if (!disabled) updateSettings({ [toggle.settingsKey]: !checked });
-                  }}
-                  onKeyDown={(event) => {
-                    if ((event.key === 'Enter' || event.key === ' ') && !disabled) {
-                      event.preventDefault();
-                      updateSettings({ [toggle.settingsKey]: !checked });
-                    }
-                  }}
-                >
-                  <Icon name={optionIcon(toggle.value)} size={20} className="settings-toggle-icon" />
-                  <div className="settings-toggle-text">
-                    <div className="t-title-medium">{s[toggle.labelKey]}</div>
-                    {toggle.value === 'avatar' ? (
-                      <div className="t-body-small settings-note">{s.cardAvatarHint}</div>
-                    ) : null}
+              {CARD_TOGGLES.map(toggle => {
+                const checked = settings[toggle.settingsKey];
+                // 主開關關掉 → 整組停用；某一欄沒填 → 只有那一列停用。
+                // 「停用但不隱藏」是刻意的：藏起來會被讀成設定掉了。
+                const disabled = !master || !available[toggle.value];
+                return (
+                  <div
+                    key={toggle.value}
+                    className={`settings-toggle-row ${disabled ? 'disabled' : ''}`.trim()}
+                    role="switch"
+                    aria-checked={checked}
+                    aria-disabled={disabled}
+                    tabIndex={disabled ? -1 : 0}
+                    onClick={() => {
+                      if (!disabled)
+                        updateSettings({[toggle.settingsKey]: !checked});
+                    }}
+                    onKeyDown={event => {
+                      if (
+                        (event.key === 'Enter' || event.key === ' ') &&
+                        !disabled
+                      ) {
+                        event.preventDefault();
+                        updateSettings({[toggle.settingsKey]: !checked});
+                      }
+                    }}
+                  >
+                    <Icon
+                      name={optionIcon(toggle.value)}
+                      size={20}
+                      className="settings-toggle-icon"
+                    />
+                    <div className="settings-toggle-text">
+                      <div className="t-title-medium">{s[toggle.labelKey]}</div>
+                      {toggle.value === 'avatar' ? (
+                        <div className="t-body-small settings-note">
+                          {s.cardAvatarHint}
+                        </div>
+                      ) : null}
+                    </div>
+                    <Switch checked={checked} disabled={disabled} />
                   </div>
-                  <Switch checked={checked} disabled={disabled} />
-                </div>
-              );
-            })}
+                );
+              })}
             </div>
           </DetailSection>
         </div>
@@ -952,12 +1050,12 @@ function optionIcon(value: (typeof CARD_TOGGLES)[number]['value']) {
 
 /** 內建六部辭書的 id 與顯示名字串鍵。 */
 const BUILTIN_KINDS = [
-  { kind: 'en-zh', nameKey: 'dictionaryBuiltinEnZh' },
-  { kind: 'en-en', nameKey: 'dictionaryBuiltinEnEn' },
-  { kind: 'fr-zh', nameKey: 'dictionaryBuiltinFrZh' },
-  { kind: 'zh-zh', nameKey: 'dictionaryBuiltinZhZh' },
-  { kind: 'zh-en', nameKey: 'dictionaryBuiltinZhEn' },
-  { kind: 'zh-fr', nameKey: 'dictionaryBuiltinZhFr' },
+  {kind: 'en-zh', nameKey: 'dictionaryBuiltinEnZh'},
+  {kind: 'en-en', nameKey: 'dictionaryBuiltinEnEn'},
+  {kind: 'fr-zh', nameKey: 'dictionaryBuiltinFrZh'},
+  {kind: 'zh-zh', nameKey: 'dictionaryBuiltinZhZh'},
+  {kind: 'zh-en', nameKey: 'dictionaryBuiltinZhEn'},
+  {kind: 'zh-fr', nameKey: 'dictionaryBuiltinZhFr'},
 ] as const satisfies ReadonlyArray<{
   kind: DictionaryKind;
   nameKey:
@@ -994,13 +1092,15 @@ const KIND_LABEL_KEYS = {
  * 在瀏覽器裡重寫一份只會得到半成品，那比明講「做不到」更糟。
  */
 export function DictionarySettingsScreen() {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   const showSnackbar = useSnackbar();
   const [imported, setImported] = useState<UserDictionaryMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [kindPickerOpen, setKindPickerOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<UserDictionaryMeta | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<UserDictionaryMeta | null>(
+    null,
+  );
   const fileInput = useRef<HTMLInputElement | null>(null);
   // 檔案裡沒寫 kind 時用這個；有寫則以檔案為準（見 importDictionaryFile）。
   const [importKind, setImportKind] = useState<DictionaryKind>('en-zh');
@@ -1067,7 +1167,7 @@ export function DictionarySettingsScreen() {
   // 這兩個鍵是 PWA 版新增的（Android 沒有這段，因為它真的有內建）。
   const notBundled = s.dictionaryNotBundled;
 
-  const builtinRows = BUILTIN_KINDS.map((item) => ({
+  const builtinRows = BUILTIN_KINDS.map(item => ({
     icon: 'menu_book',
     title: s[item.nameKey],
     // 副標是「分類 · 未內建」。那句話寫在每一列而不是只藏進說明區，
@@ -1082,7 +1182,7 @@ export function DictionarySettingsScreen() {
     // 但這裡的事實是「這個版本沒有」。
   }));
 
-  const importedRows = imported.map((item) => ({
+  const importedRows = imported.map(item => ({
     icon: 'menu_book',
     title: item.name,
     subtitle: `${s[KIND_LABEL_KEYS[item.kind]]} · ${s.dictionaryEntries(item.entryCount)}`,
@@ -1102,24 +1202,37 @@ export function DictionarySettingsScreen() {
 
   return (
     <SettingsDetailScaffold title={s.dictionaries} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <DetailSection title={s.dictionaryBuiltin}>
-          <SegmentedListGroup className="settings-dict-list" rows={builtinRows} />
-          <div className="t-body-small settings-note">{s.dictionaryNotBundledHint}</div>
+          <SegmentedListGroup
+            className="settings-dict-list"
+            rows={builtinRows}
+          />
+          <div className="t-body-small settings-note">
+            {s.dictionaryNotBundledHint}
+          </div>
         </DetailSection>
       </Appear>
 
-      <Appear index={1}>
+      <Appear>
         <DetailSection title={s.dictionaryImported}>
           {loading ? (
             <div className="settings-font-actions">
               <Spinner size={20} />
-              <span className="t-body-medium settings-note">{s.dictionaryLoading}</span>
+              <span className="t-body-medium settings-note">
+                {s.dictionaryLoading}
+              </span>
             </div>
           ) : imported.length === 0 ? (
-            <EmptyState text={s.dictionaryEmpty} hint={s.dictionaryImportHint} />
+            <EmptyState
+              text={s.dictionaryEmpty}
+              hint={s.dictionaryImportHint}
+            />
           ) : (
-            <SegmentedListGroup className="settings-dict-list" rows={importedRows} />
+            <SegmentedListGroup
+              className="settings-dict-list"
+              rows={importedRows}
+            />
           )}
 
           <div className="settings-font-actions">
@@ -1138,7 +1251,7 @@ export function DictionarySettingsScreen() {
             type="file"
             accept=".json,.txt,.tsv,.csv,.u8,application/json,text/plain,text/csv"
             className="settings-file-input"
-            onChange={(event) => {
+            onChange={event => {
               const file = event.target.files?.[0];
               event.target.value = '';
               if (file) void importFile(file);
@@ -1162,7 +1275,7 @@ export function DictionarySettingsScreen() {
         }
       >
         <div className="settings-list">
-          {DICTIONARY_KINDS.map((kind) => (
+          {DICTIONARY_KINDS.map(kind => (
             // `RadioRow` 會吞掉「已選中」那一列的點擊，但這裡每一列都是一個動作
             // （選分類 → 開檔案選擇器），所以外層補一個處理，讓已選中的那列也能再按。
             <div
@@ -1211,7 +1324,7 @@ export function DictionarySettingsScreen() {
  */
 function dictionaryErrorCodeOf(error: unknown): DictionaryErrorCode {
   if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code?: unknown }).code;
+    const code = (error as {code?: unknown}).code;
     if (typeof code === 'string') return code as DictionaryErrorCode;
   }
   return 'unreadable';
@@ -1240,7 +1353,7 @@ function dictionaryErrorText(s: Strings, code: DictionaryErrorCode): string {
 // ---------------------------------------------------------------- 統計
 
 export function StatsSettingsScreen() {
-  const { settings, strings: s, updateSettings } = useApp();
+  const {settings, strings: s, updateSettings} = useApp();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const master = settings.statsEnabled;
@@ -1261,7 +1374,7 @@ export function StatsSettingsScreen() {
       subtitle: s.statsEnabledSummary,
       checked: settings.statsEnabled,
       disabled: false,
-      onToggle: () => updateSettings({ statsEnabled: !settings.statsEnabled }),
+      onToggle: () => updateSettings({statsEnabled: !settings.statsEnabled}),
     },
     {
       icon: 'schedule',
@@ -1269,7 +1382,8 @@ export function StatsSettingsScreen() {
       subtitle: s.statsTrackReadingSummary,
       checked: settings.statsTrackReading,
       disabled: !master,
-      onToggle: () => updateSettings({ statsTrackReading: !settings.statsTrackReading }),
+      onToggle: () =>
+        updateSettings({statsTrackReading: !settings.statsTrackReading}),
     },
     {
       icon: 'edit_note',
@@ -1277,69 +1391,89 @@ export function StatsSettingsScreen() {
       subtitle: s.statsTrackDocumentsSummary,
       checked: settings.statsTrackDocuments,
       disabled: !master,
-      onToggle: () => updateSettings({ statsTrackDocuments: !settings.statsTrackDocuments }),
+      onToggle: () =>
+        updateSettings({statsTrackDocuments: !settings.statsTrackDocuments}),
     },
     {
       icon: 'date_range',
       title: s.statsShowHeatmap,
       checked: settings.statsShowHeatmap,
       disabled: !master,
-      onToggle: () => updateSettings({ statsShowHeatmap: !settings.statsShowHeatmap }),
+      onToggle: () =>
+        updateSettings({statsShowHeatmap: !settings.statsShowHeatmap}),
     },
     {
       icon: 'menu_book',
       title: s.statsShowRanking,
       checked: settings.statsShowRanking,
       disabled: !master,
-      onToggle: () => updateSettings({ statsShowRanking: !settings.statsShowRanking }),
+      onToggle: () =>
+        updateSettings({statsShowRanking: !settings.statsShowRanking}),
     },
   ];
 
   return (
     <SettingsDetailScaffold title={s.stats} onBack={goBack}>
-      <Appear index={0}>
+      <Appear>
         <div className="settings-subgroup">
-          <div className="t-label-large settings-group-title">{s.statsSettingsTitle}</div>
+          <div className="t-label-large settings-group-title">
+            {s.statsSettingsTitle}
+          </div>
           <div className="settings-list">
-          {rows.map((row) => (
-            <div
-              key={row.title}
-              className={`settings-toggle-row ${row.disabled ? 'disabled' : ''}`.trim()}
-              role="switch"
-              aria-checked={row.checked}
-              aria-disabled={row.disabled}
-              tabIndex={row.disabled ? -1 : 0}
-              onClick={() => {
-                if (!row.disabled) row.onToggle();
-              }}
-              onKeyDown={(event) => {
-                if ((event.key === 'Enter' || event.key === ' ') && !row.disabled) {
-                  event.preventDefault();
-                  row.onToggle();
-                }
-              }}
-            >
-              <Icon name={row.icon} size={20} className="settings-toggle-icon" />
-              <div className="settings-toggle-text">
-                <div className="t-title-medium">{row.title}</div>
-                {row.subtitle && <div className="t-body-small settings-note">{row.subtitle}</div>}
+            {rows.map(row => (
+              <div
+                key={row.title}
+                className={`settings-toggle-row ${row.disabled ? 'disabled' : ''}`.trim()}
+                role="switch"
+                aria-checked={row.checked}
+                aria-disabled={row.disabled}
+                tabIndex={row.disabled ? -1 : 0}
+                onClick={() => {
+                  if (!row.disabled) row.onToggle();
+                }}
+                onKeyDown={event => {
+                  if (
+                    (event.key === 'Enter' || event.key === ' ') &&
+                    !row.disabled
+                  ) {
+                    event.preventDefault();
+                    row.onToggle();
+                  }
+                }}
+              >
+                <Icon
+                  name={row.icon}
+                  size={20}
+                  className="settings-toggle-icon"
+                />
+                <div className="settings-toggle-text">
+                  <div className="t-title-medium">{row.title}</div>
+                  {row.subtitle && (
+                    <div className="t-body-small settings-note">
+                      {row.subtitle}
+                    </div>
+                  )}
+                </div>
+                {/* 開關只是畫給使用者看的：整列都可點，讓開關自己也吃點擊會變成切兩次。 */}
+                <Switch
+                  checked={row.checked}
+                  onChange={() => {}}
+                  disabled={row.disabled}
+                />
               </div>
-              {/* 開關只是畫給使用者看的：整列都可點，讓開關自己也吃點擊會變成切兩次。 */}
-              <Switch checked={row.checked} onChange={() => {}} disabled={row.disabled} />
-            </div>
-          ))}
+            ))}
           </div>
         </div>
       </Appear>
 
-      <Appear index={1}>
+      <Appear>
         <div className="settings-list">
           <div
             className="settings-toggle-row settings-danger-row"
             role="button"
             tabIndex={0}
             onClick={() => setConfirmOpen(true)}
-            onKeyDown={(event) => {
+            onKeyDown={event => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 setConfirmOpen(true);
@@ -1349,7 +1483,9 @@ export function StatsSettingsScreen() {
             <Icon name="delete" size={20} className="settings-toggle-icon" />
             <div className="settings-toggle-text">
               <div className="t-title-medium">{s.statsClearData}</div>
-              <div className="t-body-small settings-note">{s.statsClearDataSummary}</div>
+              <div className="t-body-small settings-note">
+                {s.statsClearDataSummary}
+              </div>
             </div>
           </div>
         </div>
@@ -1391,7 +1527,7 @@ export function StatsSettingsScreen() {
  * 做不到就要當場講，而不是等他之後發現每次都要按一下。
  */
 export function FolderSettingsScreen() {
-  const { strings: s, notes } = useApp();
+  const {strings: s, notes} = useApp();
   const showSnackbar = useSnackbar();
   const [info, setInfo] = useState<FolderInfo | null>(null);
   const [files, setFiles] = useState<FolderFile[]>([]);
@@ -1446,9 +1582,12 @@ export function FolderSettingsScreen() {
   const exportBundle = () => {
     try {
       const text = notes
-        .map((note) => `# ${note.title.trim() || s.untitled}\n\n${note.content.trim()}\n`)
+        .map(
+          note =>
+            `# ${note.title.trim() || s.untitled}\n\n${note.content.trim()}\n`,
+        )
         .join('\n---\n\n');
-      const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+      const blob = new Blob([text], {type: 'text/markdown;charset=utf-8'});
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -1459,7 +1598,11 @@ export function FolderSettingsScreen() {
       // 立刻 revoke 會讓 Safari 下載到空檔案；留 10 秒足夠它開始讀 blob。
       window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (error) {
-      showSnackbar(s.msgExportFailed(error instanceof Error ? error.message : String(error)));
+      showSnackbar(
+        s.msgExportFailed(
+          error instanceof Error ? error.message : String(error),
+        ),
+      );
     }
   };
 
@@ -1530,7 +1673,7 @@ export function FolderSettingsScreen() {
         </div>
         {files.length > 0 ? (
           <div className="settings-file-list">
-            {files.map((file) => (
+            {files.map(file => (
               <div key={file.name} className="settings-file-row">
                 <Icon name="description" size={20} />
                 <span className="t-body-medium">{file.name}</span>

@@ -10,13 +10,13 @@
  * 這樣字串表補上對應鍵之後，只要把 `LOCAL` 換成 `s.xxx` 就好。
  */
 
-import { useState, type ReactNode } from 'react';
+import {useState, type ReactNode} from 'react';
 
-import type { AppStrings, Lang } from '../i18n/strings';
-import { goBack } from '../shell';
-import { Constrained, TopAppBar } from '../ui/components';
-import { ContentMaxWidthSettings } from '../theme/tokens';
-import { useApp } from '../state/app';
+import type {AppStrings, Lang} from '../i18n/strings';
+import {goBack} from '../shell';
+import {Constrained, TopAppBar} from '../ui/components';
+import {ContentMaxWidthSettings} from '../theme/tokens';
+import {useApp} from '../state/app';
 import './misc.css';
 
 const PROJECT_REPO = 'https://github.com/yuzlyn/DocBox';
@@ -27,30 +27,35 @@ const PROJECT_ISSUES = 'https://github.com/yuzlyn/DocBox/issues';
  *
  * 鍵名照 `help*` 的命名慣例取，之後補進 `AppStrings.kt` 就可以直接對應。
  */
-const LOCAL: Record<Lang, {
-  markdownTitle: string;
-  markdownLead: string;
-  mathBody: string;
-  shortcutsTitle: string;
-  shortcutsLead: string;
-  saveLabel: string;
-  repoTitle: string;
-  repoBody: string;
-  issuesLabel: string;
-  syntaxColumn: string;
-  resultColumn: string;
-  shortcutColumn: string;
-  actionColumn: string;
-}> = {
+const LOCAL: Record<
+  Lang,
+  {
+    markdownTitle: string;
+    markdownLead: string;
+    mathBody: string;
+    shortcutsTitle: string;
+    shortcutsLead: string;
+    saveLabel: string;
+    repoTitle: string;
+    repoBody: string;
+    issuesLabel: string;
+    syntaxColumn: string;
+    resultColumn: string;
+    shortcutColumn: string;
+    actionColumn: string;
+  }
+> = {
   'zh-TW': {
     markdownTitle: 'Markdown 語法',
     markdownLead: '編輯區就是純文字，下面的符號打完預覽會自己排好。',
-    mathBody: '用 $ 包住行內公式（$a^2 + b^2 = c^2$），用 $$ 包住獨立一行的公式。公式只在預覽裡排版，原始檔永遠是可讀的文字。',
+    mathBody:
+      '用 $ 包住行內公式（$a^2 + b^2 = c^2$），用 $$ 包住獨立一行的公式。公式只在預覽裡排版，原始檔永遠是可讀的文字。',
     shortcutsTitle: '鍵盤快速鍵',
     shortcutsLead: '接上實體鍵盤時可用；手機上的外接鍵盤同樣有效。',
     saveLabel: '存檔',
     repoTitle: '專案倉庫',
-    repoBody: '原始碼、版本紀錄與問題回報都在 GitHub。App 本身不連網，只有你按下這個連結時才會離開。',
+    repoBody:
+      '原始碼、版本紀錄與問題回報都在 GitHub。App 本身不連網，只有你按下這個連結時才會離開。',
     issuesLabel: '回報問題',
     syntaxColumn: '輸入',
     resultColumn: '結果',
@@ -60,12 +65,14 @@ const LOCAL: Record<Lang, {
   'zh-CN': {
     markdownTitle: 'Markdown 语法',
     markdownLead: '编辑区就是纯文本，下面的符号打完预览会自己排好。',
-    mathBody: '用 $ 包住行内公式（$a^2 + b^2 = c^2$），用 $$ 包住独立一行的公式。公式只在预览里排版，原始文件永远是纯文本。',
+    mathBody:
+      '用 $ 包住行内公式（$a^2 + b^2 = c^2$），用 $$ 包住独立一行的公式。公式只在预览里排版，原始文件永远是纯文本。',
     shortcutsTitle: '键盘快捷键',
     shortcutsLead: '接上实体键盘时可用；手机上的外接键盘同样有效。',
     saveLabel: '保存',
     repoTitle: '项目仓库',
-    repoBody: '源码、版本记录与问题反馈都在 GitHub。App 本身不联网，只有你按下这个链接时才会离开。',
+    repoBody:
+      '源码、版本记录与问题反馈都在 GitHub。App 本身不联网，只有你按下这个链接时才会离开。',
     issuesLabel: '反馈问题',
     syntaxColumn: '输入',
     resultColumn: '结果',
@@ -74,13 +81,17 @@ const LOCAL: Record<Lang, {
   },
   'en-US': {
     markdownTitle: 'Markdown syntax',
-    markdownLead: 'The editor is plain text. Type these marks and the preview lays them out.',
-    mathBody: 'Wrap inline math in $ signs ($a^2 + b^2 = c^2$) and a standalone formula in $$. Math is only typeset in the preview — the source file stays readable text.',
+    markdownLead:
+      'The editor is plain text. Type these marks and the preview lays them out.',
+    mathBody:
+      'Wrap inline math in $ signs ($a^2 + b^2 = c^2$) and a standalone formula in $$. Math is only typeset in the preview — the source file stays readable text.',
     shortcutsTitle: 'Keyboard shortcuts',
-    shortcutsLead: 'Available with a hardware keyboard, including one paired with a phone.',
+    shortcutsLead:
+      'Available with a hardware keyboard, including one paired with a phone.',
     saveLabel: 'Save',
     repoTitle: 'Repository',
-    repoBody: 'Source, release history and issue tracking live on GitHub. The app itself never goes online; it only leaves when you press one of these links.',
+    repoBody:
+      'Source, release history and issue tracking live on GitHub. The app itself never goes online; it only leaves when you press one of these links.',
     issuesLabel: 'Report an issue',
     syntaxColumn: 'Type',
     resultColumn: 'Result',
@@ -89,13 +100,17 @@ const LOCAL: Record<Lang, {
   },
   'fr-FR': {
     markdownTitle: 'Syntaxe Markdown',
-    markdownLead: "L'éditeur est du texte brut. Tapez ces marques et l'aperçu les met en forme.",
-    mathBody: "Entourez les formules en ligne de $ ($a^2 + b^2 = c^2$) et une formule seule de $$. Les maths ne sont composées que dans l'aperçu — le fichier source reste du texte lisible.",
+    markdownLead:
+      "L'éditeur est du texte brut. Tapez ces marques et l'aperçu les met en forme.",
+    mathBody:
+      "Entourez les formules en ligne de $ ($a^2 + b^2 = c^2$) et une formule seule de $$. Les maths ne sont composées que dans l'aperçu — le fichier source reste du texte lisible.",
     shortcutsTitle: 'Raccourcis clavier',
-    shortcutsLead: "Disponibles avec un clavier physique, y compris un clavier appairé à un téléphone.",
+    shortcutsLead:
+      'Disponibles avec un clavier physique, y compris un clavier appairé à un téléphone.',
     saveLabel: 'Enregistrer',
     repoTitle: 'Dépôt du projet',
-    repoBody: "Le code source, l'historique des versions et le suivi des problèmes sont sur GitHub. L'application elle-même ne va jamais en ligne ; elle ne quitte la page que si vous appuyez sur un de ces liens.",
+    repoBody:
+      "Le code source, l'historique des versions et le suivi des problèmes sont sur GitHub. L'application elle-même ne va jamais en ligne ; elle ne quitte la page que si vous appuyez sur un de ces liens.",
     issuesLabel: 'Signaler un problème',
     shortcutColumn: 'Touches',
     actionColumn: 'Action',
@@ -118,7 +133,10 @@ const MARKDOWN_PLACEHOLDER: Record<string, string> = {
  * 符號本身是語言中立的（`**` 就是 `**`），但夾在中間的佔位字不是——
  * 英文介面寫「**文字**」看起來像漏翻，所以佔位字跟介面語言走。
  */
-function markdownRows(s: AppStrings, placeholder: string): Array<[string, string]> {
+function markdownRows(
+  s: AppStrings,
+  placeholder: string,
+): Array<[string, string]> {
   const WS = placeholder;
   return [
     ['# ', s.editorFormatH1],
@@ -157,7 +175,7 @@ function shortcutRows(
 }
 
 export function HelpScreen() {
-  const { strings: s, lang } = useApp();
+  const {strings: s, lang} = useApp();
   const local = LOCAL[lang];
 
   return (
@@ -177,14 +195,16 @@ export function HelpScreen() {
                 </tr>
               </thead>
               <tbody>
-                {markdownRows(s, MARKDOWN_PLACEHOLDER[lang]).map(([syntax, result]) => (
-                  <tr key={syntax}>
-                    <td>
-                      <code className="help-code">{syntax}</code>
-                    </td>
-                    <td>{result}</td>
-                  </tr>
-                ))}
+                {markdownRows(s, MARKDOWN_PLACEHOLDER[lang]).map(
+                  ([syntax, result]) => (
+                    <tr key={syntax}>
+                      <td>
+                        <code className="help-code">{syntax}</code>
+                      </td>
+                      <td>{result}</td>
+                    </tr>
+                  ),
+                )}
               </tbody>
             </table>
           </Section>
@@ -237,7 +257,12 @@ export function HelpScreen() {
           <Section title={local.repoTitle}>
             <p className="t-body-medium help-lead">{local.repoBody}</p>
             <div className="help-links">
-              <a className="help-link t-label-large" href={PROJECT_REPO} target="_blank" rel="noreferrer">
+              <a
+                className="help-link t-label-large"
+                href={PROJECT_REPO}
+                target="_blank"
+                rel="noreferrer"
+              >
                 github.com/yuzlyn/DocBox
               </a>
               <a
@@ -279,7 +304,7 @@ function Section({
     <details
       className="help-section"
       open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={event => setOpen(event.currentTarget.open)}
     >
       <summary className="help-summary">
         <span className="t-title-medium help-summary-title">{title}</span>

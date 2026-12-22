@@ -11,11 +11,11 @@
  * 統計關掉時整頁換成一張說明卡 —— 留著空圖表只會讓人以為資料壞掉。
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
-import { snapshot } from '../data/stats';
-import type { AppStrings, Lang } from '../i18n/strings';
-import { navigate } from '../shell';
+import {snapshot} from '../data/stats';
+import type {AppStrings, Lang} from '../i18n/strings';
+import {navigate} from '../shell';
 import {
   Appear,
   Avatar,
@@ -30,7 +30,7 @@ import {
   ContentMaxWidthStats,
   useExpandedSideBar,
 } from '../theme/tokens';
-import { useApp } from '../state/app';
+import {useApp} from '../state/app';
 import './misc.css';
 
 // ---------------------------------------------------------------- 常數
@@ -109,11 +109,16 @@ function startOfWeek(day: string): string {
 }
 
 function shortDate(day: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { month: '2-digit', day: '2-digit' }).format(parseDay(day));
+  return new Intl.DateTimeFormat(locale, {
+    month: '2-digit',
+    day: '2-digit',
+  }).format(parseDay(day));
 }
 
 function monthShort(day: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { month: 'short' }).format(parseDay(day));
+  return new Intl.DateTimeFormat(locale, {month: 'short'}).format(
+    parseDay(day),
+  );
 }
 
 /** 色階門檻與 Android 版一字不差：15/40/90 分。 */
@@ -126,7 +131,8 @@ function levelOf(score: number): number {
 }
 
 function heatColor(level: number): string {
-  if (level <= 0) return 'color-mix(in srgb, var(--md-on-surface) 8%, transparent)';
+  if (level <= 0)
+    return 'color-mix(in srgb, var(--md-on-surface) 8%, transparent)';
   if (level >= 4) return 'var(--md-primary)';
   return `color-mix(in srgb, var(--md-primary) ${HEAT_ALPHA[level - 1]}, transparent)`;
 }
@@ -134,14 +140,19 @@ function heatColor(level: number): string {
 // ---------------------------------------------------------------- 主體
 
 export function StatsScreen() {
-  const { settings, strings: s, lang, profile, updateSettings } = useApp();
+  const {settings, strings: s, lang, profile, updateSettings} = useApp();
   const [days, setDays] = useState<Range>(7);
   const [menuOpen, setMenuOpen] = useState(false);
 
   // 側欄在平板橫屏常駐時，這一頁的漢堡鈕沒有意義（再開一個抽屜只是多一層）。
-  const [sidebarVisible, setSidebarVisible] = useState(()=>useExpandedSideBar(innerWidth,innerHeight));
+  const [sidebarVisible, setSidebarVisible] = useState(() =>
+    useExpandedSideBar(innerWidth, innerHeight),
+  );
   useEffect(() => {
-    const sync = () => setSidebarVisible(useExpandedSideBar(window.innerWidth, window.innerHeight));
+    const sync = () =>
+      setSidebarVisible(
+        useExpandedSideBar(window.innerWidth, window.innerHeight),
+      );
     sync();
     window.addEventListener('resize', sync);
     window.addEventListener('orientationchange', sync);
@@ -157,11 +168,17 @@ export function StatsScreen() {
   const header = (
     <header className="stats-header">
       {sidebarVisible ? null : (
-        <IconButton icon="menu" label={s.menu} onClick={() => setMenuOpen(true)} />
+        <IconButton
+          icon="menu"
+          label={s.menu}
+          onClick={() => setMenuOpen(true)}
+        />
       )}
       <div className="stats-header-text">
         <h1 className="t-headline-small stats-header-title">{s.statsTitle}</h1>
-        <div className="t-label-medium stats-header-range">{rangeLabel(s, days)}</div>
+        <div className="t-label-medium stats-header-range">
+          {rangeLabel(s, days)}
+        </div>
       </div>
       <IconButton
         icon="tune"
@@ -176,10 +193,18 @@ export function StatsScreen() {
       <div className="stats-page">
         {header}
         <div className="stats-disabled-host">
-          <Constrained maxWidth={ContentMaxWidthDisabledStats} className="stats-disabled-card">
+          <Constrained
+            maxWidth={ContentMaxWidthDisabledStats}
+            className="stats-disabled-card"
+          >
             <div className="t-title-large">{s.statsDisabled}</div>
-            <div className="t-body-medium stats-disabled-hint">{s.statsDisabledHint}</div>
-            <Button variant="filled" onClick={() => updateSettings({ statsEnabled: true })}>
+            <div className="t-body-medium stats-disabled-hint">
+              {s.statsDisabledHint}
+            </div>
+            <Button
+              variant="filled"
+              onClick={() => updateSettings({statsEnabled: true})}
+            >
               {s.statsEnable}
             </Button>
           </Constrained>
@@ -201,7 +226,7 @@ export function StatsScreen() {
       <div className="stats-scroll">
         <Constrained maxWidth={ContentMaxWidthStats} className="stats-column">
           {/* 1 ── 招呼 */}
-          <Appear index={0}>
+          <Appear>
             <button
               type="button"
               className="stats-greeting"
@@ -218,14 +243,16 @@ export function StatsScreen() {
                 <span className="t-headline-small stats-greeting-title">
                   {nickname ? s.statsGreeting(nickname) : s.statsGreetingGuest}
                 </span>
-                <span className="t-body-medium stats-greeting-hint">{s.statsGreetingHint}</span>
+                <span className="t-body-medium stats-greeting-hint">
+                  {s.statsGreetingHint}
+                </span>
               </span>
             </button>
           </Appear>
 
           {/* 2 ── 範圍 */}
           <div className="stats-range" role="group">
-            {RANGES.map((option) => (
+            {RANGES.map(option => (
               <button
                 key={option}
                 type="button"
@@ -240,41 +267,49 @@ export function StatsScreen() {
           </div>
 
           {/* 3 ── 主數字 */}
-          <Appear index={1}>
+          <Appear>
             <div className="stats-hero">
-              <div className="t-label-large stats-hero-label">{s.statsReadingTime}</div>
-              <div className="t-display-small stats-hero-value">{s.statsDuration(totals.readSeconds)}</div>
+              <div className="t-label-large stats-hero-label">
+                {s.statsReadingTime}
+              </div>
+              <div className="t-display-small stats-hero-value">
+                {s.statsDuration(totals.readSeconds)}
+              </div>
               <div className="t-body-medium stats-hero-summary">
-                {s.statsBooksCount(totals.booksRead)} · {s.statsDocsCount(totals.docsEdited)}
+                {s.statsBooksCount(totals.booksRead)} ·{' '}
+                {s.statsDocsCount(totals.docsEdited)}
               </div>
             </div>
           </Appear>
 
           {/* 4 ── 四宮格 */}
-          <Appear index={2}>
+          <Appear>
             <div className="stats-tiles">
               <StatTile label={s.statsBooks} value={totals.booksRead} />
               <StatTile label={s.statsDocs} value={totals.docsOpened} />
-              <StatTile label={DOCS_EDITED_LABEL[lang]} value={totals.docsEdited} />
+              <StatTile
+                label={DOCS_EDITED_LABEL[lang]}
+                value={totals.docsEdited}
+              />
               <StatTile label={s.statsEdits} value={totals.editCount} />
             </div>
           </Appear>
 
           {/* 5 ── 分佈 */}
-          <Appear index={3}>
+          <Appear>
             <DistributionCard snap={snap} days={days} s={s} locale={locale} />
           </Appear>
 
           {/* 6 ── 熱力圖 */}
           {settings.statsShowHeatmap ? (
-            <Appear index={4}>
+            <Appear>
               <HeatmapCard snap={snap} s={s} locale={locale} />
             </Appear>
           ) : null}
 
           {/* 7 ── 排行榜 */}
           {settings.statsShowRanking ? (
-            <Appear index={5}>
+            <Appear>
               <RankingCard snap={snap} days={days} s={s} locale={locale} />
             </Appear>
           ) : null}
@@ -282,7 +317,9 @@ export function StatsScreen() {
           {/* 8 ── 全空 */}
           {empty ? (
             <div className="stats-card">
-              <div className="t-title-medium stats-empty-text">{s.statsEmpty}</div>
+              <div className="t-title-medium stats-empty-text">
+                {s.statsEmpty}
+              </div>
             </div>
           ) : null}
         </Constrained>
@@ -296,8 +333,8 @@ export function StatsScreen() {
 // ---------------------------------------------------------------- 抽屜
 
 /** 統計頁自己的抽屜。首頁已經有一份，但那支沒有匯出，硬拉過來會把兩頁綁死。 */
-function StatsMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { strings: s } = useApp();
+function StatsMenu({open, onClose}: {open: boolean; onClose: () => void}) {
+  const {strings: s} = useApp();
   const go = (path: string) => () => {
     onClose();
     navigate(path);
@@ -306,13 +343,13 @@ function StatsMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
     <BottomSheet open={open} onClose={onClose} title={s.menu}>
       <SegmentedListGroup
         rows={[
-          { icon: 'notes', title: s.allNotes, onClick: go('/') },
-          { icon: 'menu_book', title: s.library, onClick: go('/library') },
-          { icon: 'bar_chart', title: s.statsTitle, onClick: go('/stats') },
-          { icon: 'person', title: s.profileTitle, onClick: go('/profile') },
-          { icon: 'help', title: s.help, onClick: go('/help') },
-          { icon: 'info', title: s.authorTitle, onClick: go('/author') },
-          { icon: 'settings', title: s.settingsTitle, onClick: go('/settings') },
+          {icon: 'notes', title: s.allNotes, onClick: go('/')},
+          {icon: 'menu_book', title: s.library, onClick: go('/library')},
+          {icon: 'bar_chart', title: s.statsTitle, onClick: go('/stats')},
+          {icon: 'person', title: s.profileTitle, onClick: go('/profile')},
+          {icon: 'help', title: s.help, onClick: go('/help')},
+          {icon: 'info', title: s.authorTitle, onClick: go('/author')},
+          {icon: 'settings', title: s.settingsTitle, onClick: go('/settings')},
         ]}
       />
     </BottomSheet>
@@ -321,7 +358,7 @@ function StatsMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 // ---------------------------------------------------------------- 磚
 
-function StatTile({ label, value }: { label: string; value: number }) {
+function StatTile({label, value}: {label: string; value: number}) {
   return (
     <div className="stats-tile">
       <div className="t-headline-small stats-tile-value">{value}</div>
@@ -346,7 +383,9 @@ function DistributionCard({
   const series = useMemo(() => {
     const today = toDay(new Date());
     const from = shiftDay(today, -(days - 1));
-    const scores = new Map(snap.activity(days).map((item) => [item.day, item.score]));
+    const scores = new Map(
+      snap.activity(days).map(item => [item.day, item.score]),
+    );
 
     // 一年：按月合併。365 根 1px 的柱子看不出任何東西，這也是 Android 版的做法。
     if (days === 365) {
@@ -368,7 +407,11 @@ function DistributionCard({
       const day = shiftDay(from, index);
       values.push(scores.get(day) ?? 0);
     }
-    return { values, startLabel: shortDate(from, locale), endLabel: shortDate(today, locale) };
+    return {
+      values,
+      startLabel: shortDate(from, locale),
+      endLabel: shortDate(today, locale),
+    };
   }, [snap, days, locale]);
 
   const max = Math.max(1, ...series.values);
@@ -378,10 +421,11 @@ function DistributionCard({
       <h2 className="t-title-small stats-card-title">
         {days === 365 ? s.statsMonthly : s.statsDistribution}
       </h2>
-      <div className="stats-bars" style={{ gap: HEAT_GAP }}>
+      <div className="stats-bars" style={{gap: HEAT_GAP}}>
         {series.values.map((value, index) => {
           // 空的一天也要留一道 2px 的底線，否則整條圖會缺格、看不出日期連續。
-          const height = value <= 0 ? 2 : Math.max(3, Math.round((56 * value) / max));
+          const height =
+            value <= 0 ? 2 : Math.max(3, Math.round((56 * value) / max));
           const alpha = value <= 0 ? 0 : 0.35 + 0.65 * (value / max);
           return (
             <span
@@ -422,7 +466,9 @@ function HeatmapCard({
   const model = useMemo(() => {
     const today = toDay(new Date());
     const start = startOfWeek(shiftDay(today, -370));
-    const scores = new Map(snap.activity(371).map((item) => [item.day, item.score]));
+    const scores = new Map(
+      snap.activity(371).map(item => [item.day, item.score]),
+    );
 
     const weeks: string[][] = [];
     for (let week = 0; week < HEAT_WEEKS; week += 1) {
@@ -434,17 +480,17 @@ function HeatmapCard({
     }
 
     // 月份標籤只在「換月」的那一欄出現，否則 53 欄會擠出 53 個標籤。
-    const months: Array<{ week: number; label: string }> = [];
+    const months: Array<{week: number; label: string}> = [];
     let lastMonth = '';
     weeks.forEach((column, week) => {
       const month = column[0].slice(0, 7);
       if (month !== lastMonth) {
         lastMonth = month;
-        months.push({ week, label: monthShort(column[0], locale) });
+        months.push({week, label: monthShort(column[0], locale)});
       }
     });
 
-    return { today, weeks, months, scores };
+    return {today, weeks, months, scores};
   }, [snap, locale]);
 
   // 一次能看到的只有十來週，最新的在最右邊，所以掛載後直接捲到底。
@@ -464,7 +510,7 @@ function HeatmapCard({
       <div className="stats-heat">
         <div className="stats-heat-gutter">
           <div className="stats-heat-gutter-spacer" />
-          {[0, 1, 2, 3, 4, 5, 6].map((row) => (
+          {[0, 1, 2, 3, 4, 5, 6].map(row => (
             <div key={row} className="stats-heat-weekday t-label-small">
               {row === 0 || row === 2 || row === 4 ? s.statsWeekdays[row] : ''}
             </div>
@@ -472,27 +518,32 @@ function HeatmapCard({
         </div>
 
         <div className="stats-heat-scroll" ref={scrollRef}>
-          <div className="stats-heat-grid-wrap" style={{ width: HEAT_WIDTH }}>
+          <div className="stats-heat-grid-wrap" style={{width: HEAT_WIDTH}}>
             <div className="stats-heat-months t-label-small">
-              {model.months.map((month) => (
-                <span key={month.week} style={{ left: month.week * HEAT_STEP }}>
+              {model.months.map(month => (
+                <span key={month.week} style={{left: month.week * HEAT_STEP}}>
                   {month.label}
                 </span>
               ))}
             </div>
             <div className="stats-heat-grid">
-              {model.weeks.flatMap((column) =>
-                column.map((day) => {
+              {model.weeks.flatMap(column =>
+                column.map(day => {
                   // 未來的格子不畫，留白才不會讓人以為「今天讀了很多」。
                   if (day > model.today) {
-                    return <span key={day} className="stats-heat-cell stats-heat-cell-blank" />;
+                    return (
+                      <span
+                        key={day}
+                        className="stats-heat-cell stats-heat-cell-blank"
+                      />
+                    );
                   }
                   const level = levelOf(model.scores.get(day) ?? 0);
                   return (
                     <span
                       key={day}
                       className="stats-heat-cell"
-                      style={{ background: heatColor(level) }}
+                      style={{background: heatColor(level)}}
                       title={day}
                     />
                   );
@@ -505,8 +556,12 @@ function HeatmapCard({
 
       <div className="stats-heat-legend t-label-small">
         <span>{s.statsLess}</span>
-        {[0, 1, 2, 3, 4].map((level) => (
-          <span key={level} className="stats-heat-swatch" style={{ background: heatColor(level) }} />
+        {[0, 1, 2, 3, 4].map(level => (
+          <span
+            key={level}
+            className="stats-heat-swatch"
+            style={{background: heatColor(level)}}
+          />
         ))}
         <span>{s.statsMore}</span>
       </div>
@@ -532,7 +587,7 @@ function RankingCard({
   const bookItems = useMemo(() => snap.ranking(days, 'r', 20), [snap, days]);
   const docItems = useMemo(() => snap.ranking(days, 'e', 20), [snap, days]);
   const items = books ? bookItems : docItems;
-  const max = Math.max(1, ...items.map((item) => item.value));
+  const max = Math.max(1, ...items.map(item => item.value));
 
   // 兩邊都沒紀錄時整張卡收起來，留一張空卡只是佔位；
   // 但只有「目前這個篩選」是空的時候要留著，否則切不回另一個。
@@ -572,22 +627,34 @@ function RankingCard({
               <button
                 type="button"
                 className="stats-rank-row"
-                onClick={() => navigate(books ? '/library' : `/note/${item.key}`)}
+                onClick={() =>
+                  navigate(books ? '/library' : `/note/${item.key}`)
+                }
               >
-                <span className="stats-rank-badge t-label-large" data-top={rank <= 3}>
+                <span
+                  className="stats-rank-badge t-label-large"
+                  data-top={rank <= 3}
+                >
                   {rank}
                 </span>
                 <span className="stats-rank-body">
-                  <span className="t-title-small stats-rank-name">{item.name || '—'}</span>
+                  <span className="t-title-small stats-rank-name">
+                    {item.name || '—'}
+                  </span>
                   <span className="t-label-small stats-rank-meta">
                     {s.statsStartFrom(shortDate(item.firstDay, locale))}
                   </span>
                   <span className="stats-rank-track">
-                    <span className="stats-rank-fill" style={{ width: `${fraction * 100}%` }} />
+                    <span
+                      className="stats-rank-fill"
+                      style={{width: `${fraction * 100}%`}}
+                    />
                   </span>
                 </span>
                 <span className="t-label-large stats-rank-value">
-                  {books ? s.statsDuration(item.value) : s.statsTimesCount(item.value)}
+                  {books
+                    ? s.statsDuration(item.value)
+                    : s.statsTimesCount(item.value)}
                 </span>
               </button>
             </li>

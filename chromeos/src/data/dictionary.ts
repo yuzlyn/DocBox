@@ -14,7 +14,8 @@
  * 寫進儲存前才壓成對照表（同形詞條以最後一條為準，與 Android 的行為一致）。
  */
 
-import { newId } from './note';
+import Papa from 'papaparse';
+import {newId} from './note';
 
 const STORAGE_KEY = 'docbox.userDictionaries';
 
@@ -43,7 +44,8 @@ const MAX_CHARS = 8 * 1024 * 1024;
  *
  * `id` 與 Android 的 `DictionaryKind.id` 一致，兩邊做出來的辭書檔案才能互通。
  */
-export type DictionaryKind = 'en-zh' | 'en-en' | 'fr-zh' | 'zh-zh' | 'zh-en' | 'zh-fr';
+export type DictionaryKind =
+  'en-zh' | 'en-en' | 'fr-zh' | 'zh-zh' | 'zh-en' | 'zh-fr';
 
 /** 六檔的固定順序，介面上的分頁與分類選擇都照這個次序。 */
 export const DICTIONARY_KINDS: readonly DictionaryKind[] = [
@@ -67,7 +69,9 @@ export interface UserDictionary {
 }
 
 /** 清單用：不含詞條本體，只帶數量，免得為了畫一列把整本辭書讀進記憶體。 */
-export type UserDictionaryMeta = Omit<UserDictionary, 'entries'> & { entryCount: number };
+export type UserDictionaryMeta = Omit<UserDictionary, 'entries'> & {
+  entryCount: number;
+};
 
 export interface DictionaryEntry {
   headword: string;
@@ -147,7 +151,7 @@ export function kindFromId(raw: unknown): DictionaryKind | null {
   const key = raw.trim().toLowerCase();
   if (!key) return null;
   if (key in KIND_ALIASES) return KIND_ALIASES[key];
-  return DICTIONARY_KINDS.find((kind) => kind === key) ?? null;
+  return DICTIONARY_KINDS.find(kind => kind === key) ?? null;
 }
 
 // ---------------------------------------------------------------- 正規化
@@ -218,7 +222,7 @@ const EDGE_PUNCTUATION = new Set(
     '/',
     '\\',
     '|',
-  ].filter((ch) => ch.length > 0),
+  ].filter(ch => ch.length > 0),
 );
 
 function trimEdges(text: string): string {
@@ -274,7 +278,10 @@ function textOf(value: unknown): string | null {
   return null;
 }
 
-function firstString(map: Record<string, unknown>, keys: readonly string[]): string | null {
+function firstString(
+  map: Record<string, unknown>,
+  keys: readonly string[],
+): string | null {
   for (const key of keys) {
     const value = map[key];
     if (typeof value === 'string' && value.trim() !== '') return value;
@@ -298,7 +305,7 @@ function pushEntry(
   const head = headword.trim();
   const meaning = unescape(definition.trim());
   if (!head || !meaning) return;
-  target.push({ headword: head, definition: meaning });
+  target.push({headword: head, definition: meaning});
 }
 
 /** 單筆 JSON 詞條：物件（`{headword, definition}`）或 `[詞頭, 釋義…]`。 */
@@ -306,17 +313,23 @@ function jsonEntry(item: unknown): [string, string] | null {
   if (isRecord(item)) {
     const head = firstString(item, ['headword', 'word', 'w', 'term', 'key']);
     const definition = textOf(
-      item.definition ?? item.def ?? item.d ?? item.meaning ?? item.translation ?? item.value,
+      item.definition ??
+        item.def ??
+        item.d ??
+        item.meaning ??
+        item.translation ??
+        item.value,
     );
     return head && definition ? [head, definition] : null;
   }
   if (Array.isArray(item)) {
     const head = item.find(
-      (value): value is string => typeof value === 'string' && value.trim() !== '',
+      (value): value is string =>
+        typeof value === 'string' && value.trim() !== '',
     );
     const rest = item
       .filter((value): value is string => typeof value === 'string')
-      .filter((value) => value !== head && value.trim() !== '');
+      .filter(value => value !== head && value.trim() !== '');
     if (!head || rest.length === 0) return null;
     return [head, rest.join('\n')];
   }
@@ -331,7 +344,11 @@ function jsonEntry(item: unknown): [string, string] | null {
  * ```
  * `entries` 也接受 `[["apple", "n. 蘋果"]]` 或 `{ "apple": "n. 蘋果" }`。
  */
-function parseJson(body: string, fileName: string | undefined, limit: number): ParsedDictionary {
+function parseJson(
+  body: string,
+  fileName: string | undefined,
+  limit: number,
+): ParsedDictionary {
   let root: unknown;
   try {
     root = JSON.parse(body) as unknown;
@@ -349,7 +366,8 @@ function parseJson(body: string, fileName: string | undefined, limit: number): P
     : null;
   const kind = map ? kindFromId(map.kind ?? map.type) : null;
   const raw = map ? (map.entries ?? map.words ?? map.data) : root;
-  if (raw === null || raw === undefined) throw new DictionaryError('no-entries', fileName);
+  if (raw === null || raw === undefined)
+    throw new DictionaryError('no-entries', fileName);
 
   const entries: DictionaryEntry[] = [];
   if (Array.isArray(raw)) {
@@ -367,7 +385,7 @@ function parseJson(body: string, fileName: string | undefined, limit: number): P
     throw new DictionaryError('no-entries', fileName);
   }
 
-  return { name: name?.trim() || null, kind, entries };
+  return {name: name?.trim() || null, kind, entries};
 }
 
 /**
@@ -395,7 +413,8 @@ function parseDelimited(
   let delimiter: string | null = null;
   const entries: DictionaryEntry[] = [];
 
-  for (const rawLine of body.split('\n')) {
+  for (const match of body.matchAll(/[^\n]+/g)) {
+    const rawLine = match[0];
     const line = rawLine.replace(/\r$/, '');
     if (!line.trim()) continue;
 
@@ -416,14 +435,36 @@ function parseDelimited(
     if (!delimiter) {
       delimiter = detectDelimiter(line);
       if (!delimiter) throw new DictionaryError('unsupported', fileName);
+      if (delimiter === ',' && body.includes('"')) {
+        Papa.parse<string[]>(body.slice(match.index), {
+          delimiter,
+          comments: '#',
+          skipEmptyLines: true,
+          step({data, errors}) {
+            if (errors.length)
+              throw new DictionaryError('unsupported', fileName);
+            const [head, ...meaning] = data;
+            if (head && meaning.length) {
+              pushEntry(entries, head, meaning.join(','), limit, fileName);
+            }
+          },
+        });
+        break;
+      }
     }
 
     const at = line.indexOf(delimiter);
     if (at <= 0) continue;
-    pushEntry(entries, line.slice(0, at), line.slice(at + delimiter.length), limit, fileName);
+    pushEntry(
+      entries,
+      line.slice(0, at),
+      line.slice(at + delimiter.length),
+      limit,
+      fileName,
+    );
   }
 
-  return { name, kind, entries };
+  return {name, kind, entries};
 }
 
 /**
@@ -440,7 +481,8 @@ export function parseDictionaryText(
   const body = text.replace(/^\uFEFF/, '').trim();
   if (!body) throw new DictionaryError('empty', fileName);
   if (body.length > MAX_CHARS) throw new DictionaryError('too-large', fileName);
-  if (body.startsWith('{') || body.startsWith('[')) return parseJson(body, fileName, limit);
+  if (body.startsWith('{') || body.startsWith('['))
+    return parseJson(body, fileName, limit);
   return parseDelimited(body, fileName, limit);
 }
 
@@ -456,7 +498,8 @@ function normalizeStored(raw: unknown): UserDictionary | null {
       }
     }
   }
-  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : '';
+  const name =
+    typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : '';
   const id = typeof raw.id === 'string' && raw.id ? raw.id : name;
   if (!id || !name) return null;
   return {
@@ -476,7 +519,7 @@ function readStore(): UserDictionary[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .map((item) => normalizeStored(item))
+      .map(item => normalizeStored(item))
       .filter((item): item is UserDictionary => item !== null);
   } catch {
     // 壞掉的一筆資料不該讓整頁打不開：就當作沒匯入過，使用者可以重新匯入。
@@ -502,7 +545,10 @@ export async function loadUserDictionaries(): Promise<UserDictionary[]> {
 /** 匯入清單用：只帶中繼資料，不把每本書的詞條本體搬進畫面。 */
 export async function listDictionaries(): Promise<UserDictionaryMeta[]> {
   return readStore()
-    .map(({ entries, ...meta }) => ({ ...meta, entryCount: Object.keys(entries).length }))
+    .map(({entries, ...meta}) => ({
+      ...meta,
+      entryCount: Object.keys(entries).length,
+    }))
     .sort((a, b) => b.importedAt - a.importedAt);
 }
 
@@ -534,7 +580,8 @@ export async function importDictionaryFile(
   }
 
   const parsed = parseDictionaryText(text, file.name);
-  if (parsed.entries.length === 0) throw new DictionaryError('no-entries', file.name);
+  if (parsed.entries.length === 0)
+    throw new DictionaryError('no-entries', file.name);
 
   const entries: Record<string, string> = {};
   for (const entry of parsed.entries) {
@@ -553,16 +600,16 @@ export async function importDictionaryFile(
     entries,
   };
 
-  const list = readStore().filter((item) => item.name !== dictionary.name);
+  const list = readStore().filter(item => item.name !== dictionary.name);
   writeStore([...list, dictionary]);
 
-  const { entries: saved, ...meta } = dictionary;
-  return { ...meta, entryCount: Object.keys(saved).length };
+  const {entries: saved, ...meta} = dictionary;
+  return {...meta, entryCount: Object.keys(saved).length};
 }
 
 export async function deleteDictionary(id: string): Promise<boolean> {
   const list = readStore();
-  const next = list.filter((item) => item.id !== id);
+  const next = list.filter(item => item.id !== id);
   if (next.length === list.length) return false;
   writeStore(next);
   return true;
@@ -588,20 +635,22 @@ export async function clearUserDictionaries(): Promise<void> {
 export function lookup(
   dicts: UserDictionary[],
   word: string,
-): Array<{ dict: string; entry: string }> {
+): Array<{dict: string; entry: string}> {
   const key = normalize(word);
   if (!key) return [];
   // 匯入的鍵不一定已經正規化過（有人手改過 JSON），所以原樣再試一次。
-  const raw = trimEdges(word.normalize('NFKC').replace(/\s+/g, ' ')).toLowerCase();
+  const raw = trimEdges(
+    word.normalize('NFKC').replace(/\s+/g, ' '),
+  ).toLowerCase();
   const candidates = raw && raw !== key ? [key, raw] : [key];
-  const hits: Array<{ dict: string; entry: string }> = [];
+  const hits: Array<{dict: string; entry: string}> = [];
   for (const dict of dicts) {
     const entries = dict?.entries;
     if (!entries || typeof entries !== 'object') continue;
     for (const candidate of candidates) {
       const entry = entries[candidate];
       if (typeof entry === 'string' && entry.trim()) {
-        hits.push({ dict: dict.name || dict.id, entry });
+        hits.push({dict: dict.name || dict.id, entry});
         break;
       }
     }
@@ -626,7 +675,9 @@ export function suggestions(dicts: UserDictionary[], word: string): string[] {
     for (const head of Object.keys(entries)) {
       const normalized = normalize(head);
       if (!normalized || seen.has(normalized)) continue;
-      const match = normalized.startsWith(key) || (key.length >= 2 && normalized.includes(key));
+      const match =
+        normalized.startsWith(key) ||
+        (key.length >= 2 && normalized.includes(key));
       if (!match) continue;
       seen.add(normalized);
       out.push(head.trim());
@@ -638,56 +689,65 @@ export function suggestions(dicts: UserDictionary[], word: string): string[] {
 
 // Android DictionaryPack v2. Offsets are absolute big-endian longs.
 // Only decode the strings visited during binary search.
-const packs = new Map<string,Promise<ArrayBuffer>>();
-async function searchPack(kind:string, key:string) {
+const packs = new Map<string, Promise<ArrayBuffer>>();
+async function searchPack(kind: string, key: string) {
   let pack = packs.get(kind);
   if (!pack) {
-    pack = fetch('/dictionaries/'+kind+'.bin').then(response=>{
+    pack = fetch('/dictionaries/' + kind + '.bin').then(response => {
       if (!response.ok) throw Error(kind);
       return response.arrayBuffer();
     });
-    packs.set(kind,pack);
-    pack.catch(()=>packs.delete(kind));
+    packs.set(kind, pack);
+    pack.catch(() => packs.delete(kind));
   }
   const buffer = await pack;
   const data = new DataView(buffer);
   const decoder = new TextDecoder();
-  if (decoder.decode(new Uint8Array(buffer,0,6)) !== 'DXDC01' || data.getUint32(6)!==2) return [];
+  if (
+    decoder.decode(new Uint8Array(buffer, 0, 6)) !== 'DXDC01' ||
+    data.getUint32(6) !== 2
+  )
+    return [];
   const offsets = 22 + data.getUint32(10) + data.getUint32(18);
   const count = data.getUint32(14);
   let pos = 0;
   function read() {
     let n = 0;
-    for (let shift=0; shift<32; shift+=7) {
+    for (let shift = 0; shift < 32; shift += 7) {
       const byte = data.getUint8(pos++);
       n |= (byte & 127) << shift;
       if (byte < 128) break;
     }
-    const text = decoder.decode(new Uint8Array(buffer,pos,n));
+    const text = decoder.decode(new Uint8Array(buffer, pos, n));
     pos += n;
     return text;
   }
-  function at(index:number) {
-    pos = Number(data.getBigUint64(offsets+index*8));
+  function at(index: number) {
+    pos = Number(data.getBigUint64(offsets + index * 8));
     return read();
   }
-  let lo = 0, hi = count;
+  let lo = 0,
+    hi = count;
   while (lo < hi) {
-    const mid = (lo+hi) >>> 1;
-    if (at(mid) < key) lo = mid+1;
+    const mid = (lo + hi) >>> 1;
+    if (at(mid) < key) lo = mid + 1;
     else hi = mid;
   }
   const hits = [];
-  while (lo<count && at(lo++)===key) {
+  while (lo < count && at(lo++) === key) {
     const head = read();
-    hits.push({dict:kind+' · '+head,entry:read()});
+    hits.push({dict: kind + ' · ' + head, entry: read()});
   }
   return hits;
 }
 
-export async function lookupAll(dicts:UserDictionary[],word:string) {
+export async function lookupAll(dicts: UserDictionary[], word: string) {
   const key = normalize(word);
-  const kinds = /\p{Script=Han}/u.test(key) ? ['zh-zh','zh-en','zh-fr'] : ['en-zh','en-en','fr-zh'];
-  const results = await Promise.all(kinds.map(kind=>searchPack(kind,key).catch(()=>[])));
-  return [...lookup(dicts,word), ...results.flat()];
+  const kinds = /\p{Script=Han}/u.test(key)
+    ? ['zh-zh', 'zh-en', 'zh-fr']
+    : ['en-zh', 'en-en', 'fr-zh'];
+  const results = await Promise.all(
+    kinds.map(kind => searchPack(kind, key).catch(() => [])),
+  );
+  return [...lookup(dicts, word), ...results.flat()];
 }

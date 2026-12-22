@@ -29,10 +29,10 @@ export const PREVIEW_DEFAULTS: PreviewConfig = {
 
 /** 字級檔位。與 `PreviewConfig.kt` 的 `FontScaleOptions` 一致。 */
 export const FONT_SCALE_OPTIONS = [
-  { value: 0.9, key: 'fontSizeSmall' },
-  { value: 1, key: 'fontSizeStandard' },
-  { value: 1.15, key: 'fontSizeLarge' },
-  { value: 1.3, key: 'fontSizeHuge' },
+  {value: 0.9, key: 'fontSizeSmall'},
+  {value: 1, key: 'fontSizeStandard'},
+  {value: 1.15, key: 'fontSizeLarge'},
+  {value: 1.3, key: 'fontSizeHuge'},
 ] as const;
 
 const KEY = 'docbox.preview';
@@ -40,7 +40,7 @@ const KEY = 'docbox.preview';
 export function loadPreviewConfig(): PreviewConfig {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return { ...PREVIEW_DEFAULTS };
+    if (!raw) return {...PREVIEW_DEFAULTS};
     const parsed = JSON.parse(raw) as Partial<PreviewConfig>;
     return {
       ...PREVIEW_DEFAULTS,
@@ -49,7 +49,7 @@ export function loadPreviewConfig(): PreviewConfig {
       flavor: parsed.flavor === 'COMMONMARK' ? 'COMMONMARK' : 'GITHUB',
     };
   } catch {
-    return { ...PREVIEW_DEFAULTS };
+    return {...PREVIEW_DEFAULTS};
   }
 }
 

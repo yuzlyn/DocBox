@@ -1,4 +1,4 @@
-import { labels } from '../sources/labels';
+import {labels} from '../sources/labels';
 /**
  * 設定總覽。
  *
@@ -6,27 +6,26 @@ import { labels } from '../sources/labels';
  * `SegmentedListGroup`，第一列圓角大、中間小，換到手機上也還認得出「這是設定」。
  */
 
-import { useEffect, useState } from 'react';
+import {useEffect, useState} from 'react';
 
-import { APP_LANGUAGES, systemDefaultLanguage, type NoteBackground } from '../settings/model';
-import { UpdateSection } from './UpdateSection';
-import { goBack, navigate } from '../shell';
-import { useApp } from '../state/app';
-import { ContentMaxWidthSettings } from '../theme/tokens';
+import {
+  APP_LANGUAGES,
+  systemDefaultLanguage,
+  type NoteBackground,
+} from '../settings/model';
+import {UpdateSection} from './UpdateSection';
+import {goBack, navigate} from '../shell';
+import {useApp} from '../state/app';
+import {ContentMaxWidthSettings} from '../theme/tokens';
 import {
   Appear,
-  BottomSheet,
-  Button,
   Constrained,
-  Dialog,
   RadioRow,
   SegmentedListGroup,
   Spinner,
-  Switch,
   TopAppBar,
   useSnackbar,
 } from '../ui/components';
-import { Icon } from '../ui/Icon';
 import './settings.css';
 
 // ---------------------------------------------------------------- 型別 / 小工具
@@ -64,21 +63,10 @@ async function loadDataModule<T>(name: string): Promise<T> {
   return (await loader()) as T;
 }
 
-/**
- * 讀一個「字串表可能還沒有」的鍵。
- *
- * 字串表是自動產生的，PWA 版新增的說明文字不一定已經補進去。缺鍵時退回既有鍵，
- * 而不是把中文寫死在畫面裡——寫死會讓另外三種語言破功。
- */
-function optionalString(s: Strings, key: string): string | undefined {
-  const value = (s as unknown as Record<string, unknown>)[key];
-  return typeof value === 'string' ? value : undefined;
-}
-
 /** 系統預設語言對應的 `APP_LANGUAGES` 選項（只為了拿 `nativeName` 塞進提示句）。 */
 function systemDefault() {
   const tag = systemDefaultLanguage();
-  return APP_LANGUAGES.find((item) => item.tag === tag) ?? APP_LANGUAGES[1];
+  return APP_LANGUAGES.find(item => item.tag === tag) ?? APP_LANGUAGES[1];
 }
 
 /** 底紙 id → 字串鍵。寫成表而不是動態組字串，型別才收得斂。 */
@@ -91,7 +79,10 @@ type PresetLabelKey =
   | 'backdropGraphite'
   | 'backdropInk';
 
-const PRESET_LABEL_KEYS: Record<Exclude<NoteBackground, 'default'>, PresetLabelKey> = {
+const PRESET_LABEL_KEYS: Record<
+  Exclude<NoteBackground, 'default'>,
+  PresetLabelKey
+> = {
   rice: 'backdropRice',
   cream: 'backdropCream',
   mint: 'backdropMint',
@@ -106,11 +97,9 @@ function presetLabel(s: Strings, preset: NoteBackground): string {
   return s[PRESET_LABEL_KEYS[preset]];
 }
 
-const RELEASES_URL = 'https://github.com/yuzlyn/DocBox/releases/latest';
-
 // ---------------------------------------------------------------- 畫面
 function useReadingControls() {
-  const { settings, updateSettings, lang, strings } = useApp();
+  const {settings, updateSettings, lang, strings} = useApp();
   const panel = location.hash.split('/').pop();
   const [caret, blink, speed, instant, cover, ...labels] = {
     'zh-TW': [
@@ -201,7 +190,10 @@ function useReadingControls() {
       <div className="settings-page">
         <TopAppBar title={title} onBack={goBack} backLabel={strings.back} />
         <div className="settings-scroll">
-          <Constrained maxWidth={ContentMaxWidthSettings} className="settings-column">
+          <Constrained
+            maxWidth={ContentMaxWidthSettings}
+            className="settings-column"
+          >
             <div className="settings-list">
               {panel === 'caret' ? (
                 <>
@@ -210,7 +202,7 @@ function useReadingControls() {
                       key={shape}
                       label={labels[i]}
                       selected={shape === settings.caretShape}
-                      onClick={() => updateSettings({ caretShape: shape })}
+                      onClick={() => updateSettings({caretShape: shape})}
                     />
                   ))}
                   <SegmentedListGroup
@@ -219,17 +211,18 @@ function useReadingControls() {
                         title: blink,
                         showChevron: false,
                         checked: settings.caretBlink,
-                        onClick: () => updateSettings({ caretBlink: !settings.caretBlink }),
+                        onClick: () =>
+                          updateSettings({caretBlink: !settings.caretBlink}),
                       },
                     ]}
                   />
                   <div className="segmented-title">{speed}</div>
-                  {[0, 60, 90, 150].map((ms) => (
+                  {[0, 60, 90, 150].map(ms => (
                     <RadioRow
                       key={ms}
                       label={ms ? ms + ' ms' : instant}
                       selected={settings.caretDuration === ms}
-                      onClick={() => updateSettings({ caretDuration: ms })}
+                      onClick={() => updateSettings({caretDuration: ms})}
                     />
                   ))}
                 </>
@@ -239,7 +232,7 @@ function useReadingControls() {
                     key={style}
                     label={labels[i + 4]}
                     selected={style === settings.coverStyle}
-                    onClick={() => updateSettings({ coverStyle: style })}
+                    onClick={() => updateSettings({coverStyle: style})}
                   />
                 ))
               )}
@@ -261,8 +254,11 @@ export function SettingsScreen() {
   );
 }
 
-function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReadingControls>) {
-  const { lang, settings, strings: s, notes, updateSettings, isDark } = useApp();
+function SettingsScreenBody({
+  caretRow,
+  coverRow,
+}: ReturnType<typeof useReadingControls>) {
+  const {lang, settings, strings: s, updateSettings, isDark} = useApp();
   const showSnackbar = useSnackbar();
 
   const [scanning, setScanning] = useState(false);
@@ -288,13 +284,14 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
   const fontSubtitle =
     settings.noteFont === 'system'
       ? s.systemFont
-      : (fonts.find((font) => font.id === settings.noteFont)?.name ?? s.systemFont);
+      : (fonts.find(font => font.id === settings.noteFont)?.name ??
+        s.systemFont);
 
   const languageSubtitle =
     settings.language === 'system'
       ? s.languageFollowSystemHint(systemDefault().nativeName)
-      : (APP_LANGUAGES.find((item) => item.tag === settings.language)?.nativeName ??
-        systemDefault().nativeName);
+      : (APP_LANGUAGES.find(item => item.tag === settings.language)
+          ?.nativeName ?? systemDefault().nativeName);
 
   // 跟隨時要順便把「現在實際上是哪一種」說出來，否則使用者永遠不知道系統給了什麼。
   const darkSubtitle =
@@ -310,7 +307,11 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
     try {
       const mod = await loadDataModule<BooksModule>('books');
       const added = await mod.rescanLibrary();
-      showSnackbar(typeof added === 'number' && added > 0 ? s.librarySyncAdded(added) : s.libraryScanNothing);
+      showSnackbar(
+        typeof added === 'number' && added > 0
+          ? s.librarySyncAdded(added)
+          : s.libraryScanNothing,
+      );
     } catch {
       showSnackbar(s.libraryScanFailed);
     } finally {
@@ -323,9 +324,12 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
       <TopAppBar title={s.settingsTitle} onBack={goBack} backLabel={s.back} />
 
       <div className="settings-scroll">
-        <Constrained maxWidth={ContentMaxWidthSettings} className="settings-column">
+        <Constrained
+          maxWidth={ContentMaxWidthSettings}
+          className="settings-column"
+        >
           {/* 1 ── 主題 */}
-          <Appear index={0}>
+          <Appear>
             <SegmentedListGroup
               title={s.theme}
               rows={[
@@ -363,7 +367,7 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
           </Appear>
 
           {/* 2 ── 排版 */}
-          <Appear index={1}>
+          <Appear>
             <SegmentedListGroup
               title={s.layout}
               rows={[
@@ -371,7 +375,9 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
                   icon: 'swap_vert',
                   title: s.defaultLayout,
                   // 這一列講的是「編輯區的書寫方向」，不是首頁的 noteLayout，別搞混。
-                  subtitle: settings.verticalLayout ? s.verticalLayoutLabel : s.horizontalLayout,
+                  subtitle: settings.verticalLayout
+                    ? s.verticalLayoutLabel
+                    : s.horizontalLayout,
                   onClick: () => navigate('/settings/layout'),
                 },
                 {
@@ -379,7 +385,10 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
                   title: s.lineNumbersLabel,
                   subtitle: s.lineNumbersSummary,
                   checked: settings.showLineNumbers,
-                  onClick: () => updateSettings({ showLineNumbers: !settings.showLineNumbers }),
+                  onClick: () =>
+                    updateSettings({
+                      showLineNumbers: !settings.showLineNumbers,
+                    }),
                 },
                 caretRow,
               ]}
@@ -387,7 +396,7 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
           </Appear>
 
           {/* 3 ── 資料夾 / 詞庫 / 啟動頁 */}
-          <Appear index={2}>
+          <Appear>
             <div className="settings-group">
               <SegmentedListGroup
                 title={s.folderSection}
@@ -406,14 +415,18 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
                     subtitle: s.libraryFolderHint,
                     onClick: () => navigate('/library/folders'),
                   },
-                  { icon:'menu_book', title:labels(lang).manage, onClick:()=>navigate('/settings/sources') },
+                  {
+                    icon: 'menu_book',
+                    title: labels(lang).manage,
+                    onClick: () => navigate('/settings/sources'),
+                  },
                 ]}
               />
             </div>
           </Appear>
 
           {/* 3c ── 詞典（APK 裡是獨立分組，不在資料夾底下） */}
-          <Appear index={3}>
+          <Appear>
             <SegmentedListGroup
               title={s.dictionaries}
               rows={[
@@ -427,31 +440,35 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
             />
           </Appear>
 
-          <Appear index={3}>
+          <Appear>
             <div className="settings-subgroup">
-              <div className="t-label-large settings-group-title">{s.startPage}</div>
+              <div className="t-label-large settings-group-title">
+                {s.startPage}
+              </div>
               <div className="settings-list">
                 {/* `RadioRow` 對已選中的列本來就不再觸發 onClick，所以「選中就不可點」是免費的。 */}
                 {/* 圖示照 APK：Note / MenuBook。 */}
                 <RadioRow
                   selected={settings.homeTarget === 'notes'}
-                  onClick={() => updateSettings({ homeTarget: 'notes' })}
+                  onClick={() => updateSettings({homeTarget: 'notes'})}
                   label={s.startPageNotes}
                   icon="notes"
                 />
                 <RadioRow
                   selected={settings.homeTarget === 'library'}
-                  onClick={() => updateSettings({ homeTarget: 'library' })}
+                  onClick={() => updateSettings({homeTarget: 'library'})}
                   label={s.startPageLibrary}
                   icon="menu_book"
                 />
               </div>
-              <div className="t-body-small settings-note">{s.startPageHint}</div>
+              <div className="t-body-small settings-note">
+                {s.startPageHint}
+              </div>
             </div>
           </Appear>
 
           {/* 4 ── 書庫 */}
-          <Appear index={4}>
+          <Appear>
             <SegmentedListGroup
               title={s.library}
               rows={[
@@ -472,7 +489,7 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
           </Appear>
 
           {/* 5 ── 書寫輔助線 */}
-          <Appear index={4}>
+          <Appear>
             {/*
               `.settings-subgroup` 而不是 `.settings-group`：
               群組的 gap 是 32（給「兩個群組之間」用），子群組的 gap 是
@@ -481,7 +498,9 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
               標題的 8px 不一致——實測就是這一個。
             */}
             <div className="settings-subgroup">
-              <div className="t-label-large settings-group-title">{s.writingGuide}</div>
+              <div className="t-label-large settings-group-title">
+                {s.writingGuide}
+              </div>
               <div className="settings-list">
                 {/*
                   `RadioRow` 對已選中的列會吞掉 onClick（避免選出「沒有選項」），
@@ -492,13 +511,16 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
                   圓角規則，導致這一組的首列永遠是 4px 而不是 20px。
                   改成把重設邏輯放進 onClick，不再包一層。
                 */}
-                {WRITING_GUIDE_ROWS.map((row) => (
+                {WRITING_GUIDE_ROWS.map(row => (
                   <RadioRow
                     key={row.value}
                     selected={settings.writingGuide === row.value}
                     onClick={() =>
                       updateSettings({
-                        writingGuide: settings.writingGuide === row.value ? 'none' : row.value,
+                        writingGuide:
+                          settings.writingGuide === row.value
+                            ? 'none'
+                            : row.value,
                       })
                     }
                     label={s[row.labelKey]}
@@ -511,7 +533,7 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
           </Appear>
 
           {/* 6 ── 統計 */}
-          <Appear index={5}>
+          <Appear>
             <SegmentedListGroup
               title={s.stats}
               rows={[
@@ -519,7 +541,9 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
                   icon: 'insights',
                   title: s.statsTitle,
                   // 這裡只是入口，總開關在下一頁，所以副標寫狀態而不是放一個開關。
-                  subtitle: settings.statsEnabled ? s.statsEnabledLabel : s.statsDisabled,
+                  subtitle: settings.statsEnabled
+                    ? s.statsEnabledLabel
+                    : s.statsDisabled,
                   onClick: () => navigate('/settings/stats'),
                 },
               ]}
@@ -527,7 +551,7 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
           </Appear>
 
           {/* 7 ── 語言 */}
-          <Appear index={6}>
+          <Appear>
             <SegmentedListGroup
               title={s.language}
               rows={[
@@ -542,7 +566,7 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
           </Appear>
 
           {/* 8 ── 關於（檢查更新由 UpdateSection 自己管：它要 spinner、snackbar 與對話框） */}
-          <Appear index={7}>
+          <Appear>
             <UpdateSection />
           </Appear>
         </Constrained>
@@ -553,9 +577,9 @@ function SettingsScreenBody({ caretRow, coverRow }: ReturnType<typeof useReading
 
 /** 寫作輔助線的三檔。圖示照 APK 的 SettingsScreen.kt（CheckBoxOutlineBlank / FormatLineSpacing / GridOn）。 */
 const WRITING_GUIDE_ROWS = [
-  { value: 'none', labelKey: 'guideNone', icon: 'check_box_outline_blank' },
-  { value: 'ruled', labelKey: 'guideRuled', icon: 'format_line_spacing' },
-  { value: 'grid', labelKey: 'guideGrid', icon: 'grid_on' },
+  {value: 'none', labelKey: 'guideNone', icon: 'check_box_outline_blank'},
+  {value: 'ruled', labelKey: 'guideRuled', icon: 'format_line_spacing'},
+  {value: 'grid', labelKey: 'guideGrid', icon: 'grid_on'},
 ] as const satisfies ReadonlyArray<{
   value: 'none' | 'ruled' | 'grid';
   labelKey: 'guideNone' | 'guideRuled' | 'guideGrid';

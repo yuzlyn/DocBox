@@ -18,13 +18,13 @@
  * 這個 CLI 只是一支 200 行的 Node 腳本 + 已經建置好的靜態檔，
  * 加起來不到 10 MB，跟原生軟體同一量級。
  */
-import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { hasDisplay, openerName, openUrl } from './open-browser.js';
-import { startServer } from './serve.js';
+import {spawn} from 'node:child_process';
+import {existsSync, readFileSync} from 'node:fs';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {hasDisplay, openerName, openUrl} from './open-browser.js';
+import {startServer} from './serve.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(HERE, '..');
@@ -34,7 +34,7 @@ const DEFAULT_ROOT = join(PACKAGE_ROOT, 'dist');
 // CLI 的輸出就是它的介面。用顏色區分「資訊／成功／警告／錯誤」，
 // 但尊重 NO_COLOR 與非 TTY（管線輸出時不該塞 ANSI 逃脫碼）。
 const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
-const paint = (code) => (text) => (useColor ? `\x1b[${code}m${text}\x1b[0m` : text);
+const paint = code => text => (useColor ? `\x1b[${code}m${text}\x1b[0m` : text);
 const bold = paint('1');
 const dim = paint('2');
 const cyan = paint('36');
@@ -43,16 +43,16 @@ const yellow = paint('33');
 const red = paint('31');
 
 const log = (...args) => console.log(...args);
-const info = (msg) => log(`${cyan('●')} ${msg}`);
-const ok = (msg) => log(`${green('✓')} ${msg}`);
-const warn = (msg) => log(`${yellow('!')} ${msg}`);
-const fail = (msg) => log(`${red('✗')} ${msg}`);
+const info = msg => log(`${cyan('●')} ${msg}`);
+const ok = msg => log(`${green('✓')} ${msg}`);
+const warn = msg => log(`${yellow('!')} ${msg}`);
+const fail = msg => log(`${red('✗')} ${msg}`);
 
 // ── 參數解析 ──────────────────────────────────────────────────────────
 
 /** 極簡 argv 解析。沒有依賴，行為也比較可預期。 */
 function parseArgs(argv) {
-  const out = { _: [], flags: {} };
+  const out = {_: [], flags: {}};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (!arg.startsWith('-')) {
@@ -115,7 +115,9 @@ ${bold('範例')}
 
 function version() {
   try {
-    const pkg = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+    const pkg = JSON.parse(
+      readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    );
     return pkg.version ?? '0.0.0';
   } catch {
     return '0.0.0';
@@ -131,13 +133,13 @@ async function commandBuild(flags) {
     return 1;
   }
   info('建置中…');
-  const code = await new Promise((resolveSpawn) => {
+  const code = await new Promise(resolveSpawn => {
     const child = spawn('npm', ['run', 'build'], {
       cwd: PACKAGE_ROOT,
       stdio: 'inherit',
       shell: process.platform === 'win32',
     });
-    child.on('exit', (c) => resolveSpawn(c ?? 1));
+    child.on('exit', c => resolveSpawn(c ?? 1));
     child.on('error', () => resolveSpawn(1));
   });
   if (code !== 0) {
@@ -233,12 +235,15 @@ async function commandWeb(flags) {
 
   // 自動選埠：從 wantedPort 往上試幾個。使用者沒指定時才這樣做；
   // 指定了就尊重，被占用直接報錯（否則 systemd 會以為起在別的埠）。
-  const candidates = flags.port === undefined ? [wantedPort, wantedPort + 1, wantedPort + 2, 0] : [wantedPort];
+  const candidates =
+    flags.port === undefined
+      ? [wantedPort, wantedPort + 1, wantedPort + 2, 0]
+      : [wantedPort];
   let started = null;
   let lastError = null;
   for (const port of candidates) {
     try {
-      started = await startServer({ root, host, port, tls });
+      started = await startServer({root, host, port, tls});
       break;
     } catch (error) {
       lastError = error;
@@ -250,29 +255,40 @@ async function commandWeb(flags) {
     fail(lastError?.message ?? '伺服器啟動失敗。');
     if (lastError?.code === 'EADDRINUSE') {
       warn(`埠 ${wantedPort} 已被占用。`);
-      log('  如果那是先前開著的 DocBox，關掉它，或用 `docbox --port 0` 換一個埠。');
-      log('  （用 --no-open 跑服務時不會自動沿用既有實例，因為那會讓服務一直重啟。）');
+      log(
+        '  如果那是先前開著的 DocBox，關掉它，或用 `docbox --port 0` 換一個埠。',
+      );
+      log(
+        '  （用 --no-open 跑服務時不會自動沿用既有實例，因為那會讓服務一直重啟。）',
+      );
     }
     return 1;
   }
 
-  const { server, port, url } = started;
+  const {server, port, url} = started;
   ok(`DocBox 已經跑起來了：${bold(url)}`);
   log(`  根目錄  ${dim(root)}`);
-  log(`  綁定    ${dim(`${host}:${port}`)}${host === '127.0.0.1' ? dim('（只有本機能連）') : ''}`);
+  log(
+    `  綁定    ${dim(`${host}:${port}`)}${host === '127.0.0.1' ? dim('（只有本機能連）') : ''}`,
+  );
 
   // 安裝提示：只有 http://127.0.0.1 或 https 才能註冊 Service Worker。
   // 用區網 IP + http 的話「離線」和「安裝」都不會成立，這件事要當場講。
-  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+  const isLoopback =
+    host === '127.0.0.1' || host === 'localhost' || host === '::1';
   if (!tls && !isLoopback) {
-    warn('用 http + 非 localhost 開時，Service Worker 不會註冊：離線與「安裝為應用」都不可用。');
+    warn(
+      '用 http + 非 localhost 開時，Service Worker 不會註冊：離線與「安裝為應用」都不可用。',
+    );
     warn('要在區網上安裝，請給 --tls-cert / --tls-key，或改用 localhost。');
   }
 
   if (flags['no-open']) {
     info('已略過自動開啟（--no-open）。');
   } else if (!hasDisplay()) {
-    warn('這個環境沒有圖形介面（沒有 DISPLAY / 也不是 ChromeOS 容器），不會自動開瀏覽器。');
+    warn(
+      '這個環境沒有圖形介面（沒有 DISPLAY / 也不是 ChromeOS 容器），不會自動開瀏覽器。',
+    );
     log(`  請手動打開：${bold(url)}`);
   } else {
     info(`用 ${openerName()} 開啟…`);
@@ -290,7 +306,7 @@ async function commandWeb(flags) {
   // 優雅關閉：Ctrl+C 要能真的停掉，否則埠會卡著，
   // 下一次 `docbox` 就得往上找埠——使用者會覺得「怎麼越開越多個」。
   let closing = false;
-  const shutdown = (signal) => {
+  const shutdown = signal => {
     if (closing) return;
     closing = true;
     log(`\n${dim(`收到 ${signal}，關閉中…`)}`);
@@ -356,8 +372,8 @@ async function commandDoctor(flags) {
 
   // 埠
   try {
-    const probe = await startServer({ root, host: '127.0.0.1', port: 0 });
-    await new Promise((r) => probe.server.close(r));
+    const probe = await startServer({root, host: '127.0.0.1', port: 0});
+    await new Promise(r => probe.server.close(r));
     ok('可以綁定本機埠');
   } catch (error) {
     fail(`綁定失敗：${error.message}`);
@@ -404,13 +420,12 @@ async function commandInstall(flags) {
   log(`\n${bold('設定 DocBox')}\n`);
 
   // ── 1. 常駐服務 ────────────────────────────────────────────────────
-  const { systemdAvailable, installService, installDesktop } = await import('./install-service.js').then(
-    async (serviceMod) => ({
+  const {systemdAvailable, installService, installDesktop} =
+    await import('./install-service.js').then(async serviceMod => ({
       systemdAvailable: serviceMod.systemdAvailable,
       installService: serviceMod.installService,
       installDesktop: (await import('./install-desktop.js')).installDesktop,
-    }),
-  );
+    }));
 
   if (flags['no-service']) {
     info('跳過常駐服務（--no-service）。');
@@ -423,7 +438,7 @@ async function commandInstall(flags) {
       return 1;
     }
     info(`設定常駐服務（埠 ${port}，綁 ${host}）…`);
-    const result = await installService({ launcher, port, host });
+    const result = await installService({launcher, port, host});
     if (result.ok) {
       ok(`服務已啟用，之後開機自動啟動（${result.path}）`);
     } else {
@@ -438,7 +453,7 @@ async function commandInstall(flags) {
     info('跳過桌面捷徑（--no-desktop）。');
   } else {
     info('建立桌面捷徑…');
-    const desktop = await installDesktop({ launcher, port, iconSource });
+    const desktop = await installDesktop({launcher, port, iconSource});
     ok(`已加入應用程式選單（${desktop.entry}）`);
     if (desktop.mode === 'app-window') {
       log(dim('  點它會用無網址列的模式開啟，看起來和原生應用一樣。'));
@@ -468,8 +483,8 @@ async function commandInstall(flags) {
 }
 
 async function commandUninstall(flags) {
-  const { uninstallService } = await import('./install-service.js');
-  const { uninstallDesktop } = await import('./install-desktop.js');
+  const {uninstallService} = await import('./install-service.js');
+  const {uninstallDesktop} = await import('./install-desktop.js');
   log('');
   const svc = await uninstallService();
   if (svc.ok) ok('常駐服務已移除');
@@ -484,24 +499,30 @@ async function commandUninstall(flags) {
 }
 
 async function commandStatus() {
-  const { serviceStatus } = await import('./install-service.js');
-  const { desktopStatus } = await import('./install-desktop.js');
+  const {serviceStatus} = await import('./install-service.js');
+  const {desktopStatus} = await import('./install-desktop.js');
   const svc = serviceStatus();
   const desk = desktopStatus();
   const launcher = join(process.env.HOME ?? '', '.local/bin/docbox');
 
   log(`\n${bold('DocBox 狀態')}\n`);
-  log(`  全域指令  ${existsSync(launcher) ? green('✓') + ' ' + launcher : red('✗') + ' 未安裝'}`);
+  log(
+    `  全域指令  ${existsSync(launcher) ? green('✓') + ' ' + launcher : red('✗') + ' 未安裝'}`,
+  );
   if (svc.available) {
     const active = svc.active === 'active';
     // systemctl is-active 在「沒裝」時輸出 `inactive` 或 `failed`，
     // 但也可能什麼都不輸出——所以要給一個合理的退路，不能印空白。
     const state = svc.active && svc.active !== '' ? svc.active : '未安裝';
-    log(`  常駐服務  ${active ? green('✓') + ' 執行中' : red('✗') + ' ' + state}${svc.enabled === 'enabled' ? dim('（開機自啟）') : ''}`);
+    log(
+      `  常駐服務  ${active ? green('✓') + ' 執行中' : red('✗') + ' ' + state}${svc.enabled === 'enabled' ? dim('（開機自啟）') : ''}`,
+    );
   } else {
     log(`  常駐服務  ${dim('此環境不支援 systemd --user')}`);
   }
-  log(`  桌面捷徑  ${desk.installed ? green('✓') + ' ' + desk.entry : red('✗') + ' 未建立'}`);
+  log(
+    `  桌面捷徑  ${desk.installed ? green('✓') + ' ' + desk.entry : red('✗') + ' 未建立'}`,
+  );
   log('');
   return 0;
 }
@@ -510,7 +531,7 @@ async function commandStatus() {
 
 async function main() {
   const argv = process.argv.slice(2);
-  const { _, flags } = parseArgs(argv);
+  const {_, flags} = parseArgs(argv);
   const command = _[0] ?? 'web';
 
   if (flags.help || command === 'help' || flags.h) {
@@ -546,11 +567,11 @@ async function main() {
 }
 
 main()
-  .then((code) => {
+  .then(code => {
     // `web` 會一直掛著，不會走到這裡；其餘指令正常結束。
     if (typeof code === 'number' && code !== 0) process.exit(code);
   })
-  .catch((error) => {
+  .catch(error => {
     fail(error?.stack ?? String(error));
     process.exit(1);
   });

@@ -8,7 +8,8 @@
  * 就只能在設定頁全域切換，跟 App 的行為不一樣。
  */
 
-export type SourceFormat = '' | 'markdown' | 'text' | 'docx' | 'pdf' | 'epub' | 'mobi' | 'azw3' | 'html';
+export type SourceFormat =
+  '' | 'markdown' | 'text' | 'docx' | 'pdf' | 'epub' | 'mobi' | 'azw3' | 'html';
 
 export interface Note {
   id: string;
@@ -55,7 +56,8 @@ export function createNote(partial: Partial<Note> = {}): Note {
 
 export function newId(): string {
   // crypto.randomUUID 在非 https 環境會缺席（例如用區網 IP 測 PWA），退而求其次。
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+    return crypto.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -105,6 +107,14 @@ export function sortNotes(
 ): Note[] {
   const copy = [...notes];
   if (sort === 'created') return copy.sort((a, b) => b.createdAt - a.createdAt);
-  if (sort === 'modified') return copy.sort((a, b) => b.lastModified - a.lastModified);
-  return copy.sort((a,b) => (a.title || deriveTitle(a.content)).localeCompare(b.title || deriveTitle(b.content), undefined, { sensitivity: "accent" }) || a.id.localeCompare(b.id));
+  if (sort === 'modified')
+    return copy.sort((a, b) => b.lastModified - a.lastModified);
+  return copy.sort(
+    (a, b) =>
+      (a.title || deriveTitle(a.content)).localeCompare(
+        b.title || deriveTitle(b.content),
+        undefined,
+        {sensitivity: 'accent'},
+      ) || a.id.localeCompare(b.id),
+  );
 }

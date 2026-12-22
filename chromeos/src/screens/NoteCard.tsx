@@ -14,25 +14,57 @@
  *    再用 `outline` 描一圈極淡的線保住深色模式下的邊界感。
  */
 
-import { useEffect, useRef } from 'react';
+import {useEffect, useRef} from 'react';
 
-import type { Note } from '../data/note';
-import { summaryOf } from '../data/note';
-import { cardRadius } from '../settings/model';
-import { useApp } from '../state/app';
-import { Icon, formatIconName } from '../ui/Icon';
-import { Pressable } from '../ui/components';
+import type {Note} from '../data/note';
+import {summaryOf} from '../data/note';
+import {cardRadius} from '../settings/model';
+import {useApp} from '../state/app';
+import {Icon, formatIconName} from '../ui/Icon';
+import {Pressable} from '../ui/components';
 
 /** 每種來源格式的徽章色與文字。色票刻意不走主題色，否則六種來源長得一樣。 */
-const FORMAT_BADGE: Record<string, { label: string; bg: string; fg: string }> = {
-  docx: { label: 'DOCX', bg: 'var(--md-primary-container)', fg: 'var(--md-on-primary-container)' },
-  pdf: { label: 'PDF', bg: 'var(--md-error-container)', fg: 'var(--md-on-error-container)' },
-  markdown: { label: 'MD', bg: 'var(--md-secondary-container)', fg: 'var(--md-on-secondary-container)' },
-  text: { label: 'TXT', bg: 'var(--md-surface-container-highest)', fg: 'var(--md-on-surface-variant)' },
-  epub: { label: 'EPUB', bg: 'var(--md-tertiary-container)', fg: 'var(--md-on-tertiary-container)' },
-  mobi: { label: 'MOBI', bg: 'var(--md-tertiary-container)', fg: 'var(--md-on-tertiary-container)' },
-  azw3: { label: 'AZW3', bg: 'var(--md-tertiary-container)', fg: 'var(--md-on-tertiary-container)' },
-  html: { label: 'HTML', bg: 'var(--md-primary-container)', fg: 'var(--md-on-primary-container)' },
+const FORMAT_BADGE: Record<string, {label: string; bg: string; fg: string}> = {
+  docx: {
+    label: 'DOCX',
+    bg: 'var(--md-primary-container)',
+    fg: 'var(--md-on-primary-container)',
+  },
+  pdf: {
+    label: 'PDF',
+    bg: 'var(--md-error-container)',
+    fg: 'var(--md-on-error-container)',
+  },
+  markdown: {
+    label: 'MD',
+    bg: 'var(--md-secondary-container)',
+    fg: 'var(--md-on-secondary-container)',
+  },
+  text: {
+    label: 'TXT',
+    bg: 'var(--md-surface-container-highest)',
+    fg: 'var(--md-on-surface-variant)',
+  },
+  epub: {
+    label: 'EPUB',
+    bg: 'var(--md-tertiary-container)',
+    fg: 'var(--md-on-tertiary-container)',
+  },
+  mobi: {
+    label: 'MOBI',
+    bg: 'var(--md-tertiary-container)',
+    fg: 'var(--md-on-tertiary-container)',
+  },
+  azw3: {
+    label: 'AZW3',
+    bg: 'var(--md-tertiary-container)',
+    fg: 'var(--md-on-tertiary-container)',
+  },
+  html: {
+    label: 'HTML',
+    bg: 'var(--md-primary-container)',
+    fg: 'var(--md-on-primary-container)',
+  },
 };
 
 const DATE_FORMAT = new Intl.DateTimeFormat('sv-SE', {
@@ -61,12 +93,12 @@ export function NoteCard({
   onClick: () => void;
   onLongPress: () => void;
 }) {
-  const { strings: s, settings } = useApp();
+  const {strings: s, settings} = useApp();
   const radius = cardRadius(settings.cardShape);
   const hold = useRef(0);
   const consumed = useRef(false);
   const cancel = () => window.clearTimeout(hold.current);
-  useEffect(()=>cancel,[]);
+  useEffect(() => cancel, []);
   const select = () => {
     cancel();
     if (!consumed.current) onLongPress();
@@ -79,38 +111,57 @@ export function NoteCard({
 
   return (
     <Pressable
-      className={`note-card ${selected?'selected':''}`}
-      style={{borderRadius:radius}}
-      data-source={"note:"+note.id}
-      data-appear={appear!==null?'':undefined}
-      onClick={event=>{if(!consumed.current || !event.detail) onClick();}}
-      onPointerDown={e=>{
-        consumed.current=false;
-        if(e.button===0) hold.current=window.setTimeout(select,500);
+      className={`note-card ${selected ? 'selected' : ''}`}
+      style={{borderRadius: radius}}
+      data-source={'note:' + note.id}
+      data-appear={appear !== null ? '' : undefined}
+      onClick={event => {
+        if (!consumed.current || !event.detail) onClick();
+      }}
+      onPointerDown={e => {
+        consumed.current = false;
+        if (e.button === 0) hold.current = window.setTimeout(select, 500);
       }}
       onPointerUp={cancel}
       onPointerLeave={cancel}
       onPointerCancel={cancel}
-      onContextMenu={e=>{e.preventDefault(); select();}}
+      onContextMenu={e => {
+        e.preventDefault();
+        select();
+      }}
     >
       {note.notebookTag ? (
-        <div className="t-label-medium note-card-tag ellipsis-1">{note.notebookTag}</div>
+        <div className="t-label-medium note-card-tag ellipsis-1">
+          {note.notebookTag}
+        </div>
       ) : null}
 
-      <div className={`t-title-large note-card-title clamp-${showDetails ? 3 : 2}`}>
+      <div
+        className={`t-title-large note-card-title clamp-${showDetails ? 3 : 2}`}
+      >
         <span>{title}</span>
         {badge ? (
-          <span className="note-card-badge" style={{ background: badge.bg, color: badge.fg }}>
-            <Icon name={formatIconName[note.sourceFormat] ?? 'description'} size={12} />
+          <span
+            className="note-card-badge"
+            style={{background: badge.bg, color: badge.fg}}
+          >
+            <Icon
+              name={formatIconName[note.sourceFormat] ?? 'description'}
+              size={12}
+            />
             <span className="t-label-small">{badge.label}</span>
           </span>
         ) : null}
       </div>
 
       {note.contentUnavailable ? (
-        <div className="t-body-small note-card-missing">{s.msgCannotOpenFile}</div>
+        <div className="t-body-small note-card-missing">
+          {s.msgCannotOpenFile}
+        </div>
       ) : excerpt ? (
-        <div className={`t-body-small note-card-excerpt clamp-${showDetails ? 3 : 1}`}>
+        <div
+          className={`t-body-small note-card-excerpt clamp-${showDetails ? 3 : 1}`}
+        >
           {summaryOf(excerpt, showDetails ? 80 : 120)}
         </div>
       ) : null}

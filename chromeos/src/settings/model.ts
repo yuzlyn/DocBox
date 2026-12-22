@@ -18,11 +18,11 @@ export interface AppLanguageOption {
 }
 
 export const APP_LANGUAGES: AppLanguageOption[] = [
-  { tag: 'system', nativeName: '' },
-  { tag: 'zh-TW', nativeName: '繁體中文' },
-  { tag: 'zh-CN', nativeName: '简体中文' },
-  { tag: 'en-US', nativeName: 'English' },
-  { tag: 'fr-FR', nativeName: 'Français' },
+  {tag: 'system', nativeName: ''},
+  {tag: 'zh-TW', nativeName: '繁體中文'},
+  {tag: 'zh-CN', nativeName: '简体中文'},
+  {tag: 'en-US', nativeName: 'English'},
+  {tag: 'fr-FR', nativeName: 'Français'},
 ];
 
 /**
@@ -33,10 +33,11 @@ export const APP_LANGUAGES: AppLanguageOption[] = [
  */
 export function systemDefaultLanguage(): Lang {
   if (typeof navigator === 'undefined') return 'en-US';
-  const tags = (navigator.languages && navigator.languages.length
-    ? [...navigator.languages]
-    : [navigator.language || 'en-US']
-  ).map((t) => t.toLowerCase());
+  const tags = (
+    navigator.languages && navigator.languages.length
+      ? [...navigator.languages]
+      : [navigator.language || 'en-US']
+  ).map(t => t.toLowerCase());
   for (const tag of tags) {
     if (tag.startsWith('zh')) {
       return /(^|-)cn(-|$)/.test(tag) || tag === 'zh-cn' ? 'zh-CN' : 'zh-TW';
@@ -50,7 +51,7 @@ export function systemDefaultLanguage(): Lang {
 /** 把儲存的 tag（可能是 `system` 或未知值）解析成真正要用的語言。 */
 export function resolveLanguage(tag: string): Lang {
   if (tag === 'system' || !tag) return systemDefaultLanguage();
-  const hit = APP_LANGUAGES.find((l) => l.tag === tag);
+  const hit = APP_LANGUAGES.find(l => l.tag === tag);
   return hit && hit.tag !== 'system' ? (hit.tag as Lang) : 'en-US';
 }
 
@@ -60,35 +61,35 @@ export type ThemeMode = import('../theme/cat').Flavor | 'monet' | 'custom-seed';
 
 /** 種子色。LOTUS 是預設，取自莫內《睡蓮》淺水區。 */
 export const SEED_COLORS = [
-  { id: 'lavender', hex: '#6750A4' },
-  { id: 'ocean', hex: '#00696D' },
-  { id: 'forest', hex: '#2E6B4F' },
-  { id: 'clay', hex: '#8B5000' },
-  { id: 'rose', hex: '#8E4585' },
-  { id: 'slate', hex: '#4F5B92' },
-  { id: 'lotus', hex: '#5D8895' },
+  {id: 'lavender', hex: '#6750A4'},
+  {id: 'ocean', hex: '#00696D'},
+  {id: 'forest', hex: '#2E6B4F'},
+  {id: 'clay', hex: '#8B5000'},
+  {id: 'rose', hex: '#8E4585'},
+  {id: 'slate', hex: '#4F5B92'},
+  {id: 'lotus', hex: '#5D8895'},
 ] as const;
 
 export type SeedColorId = (typeof SEED_COLORS)[number]['id'];
 
 export function seedHex(id: string): string {
-  return SEED_COLORS.find((s) => s.id === id)?.hex ?? '#5D8895';
+  return SEED_COLORS.find(s => s.id === id)?.hex ?? '#5D8895';
 }
 
 export type DarkModeOption = 'follow-system' | 'dark' | 'light';
 
 /** 卡片圓角（dp）。 */
 export const CARD_SHAPES = [
-  { id: 'default', radius: 16 },
-  { id: 'rounded', radius: 24 },
-  { id: 'extra-rounded', radius: 32 },
-  { id: 'square', radius: 4 },
+  {id: 'default', radius: 12},
+  {id: 'rounded', radius: 24},
+  {id: 'extra-rounded', radius: 32},
+  {id: 'square', radius: 4},
 ] as const;
 
 export type CardShapeId = (typeof CARD_SHAPES)[number]['id'];
 
 export function cardRadius(id: string): number {
-  return CARD_SHAPES.find((c) => c.id === id)?.radius ?? 16;
+  return CARD_SHAPES.find(c => c.id === id)?.radius ?? CARD_SHAPES[0].radius;
 }
 
 /** 桌面圖標字形。PWA 版沒有啟動器圖標，但設定頁需要列出同一組選項以免 UI 缺塊。 */
@@ -116,14 +117,7 @@ export type LayoutId = 'horizontal' | 'vertical';
 // ---------------------------------------------------------------- 背景
 
 export type NoteBackground =
-  | 'default'
-  | 'rice'
-  | 'cream'
-  | 'mint'
-  | 'sky'
-  | 'rose'
-  | 'graphite'
-  | 'ink';
+  'default' | 'rice' | 'cream' | 'mint' | 'sky' | 'rose' | 'graphite' | 'ink';
 
 export const NOTE_BACKGROUNDS: NoteBackground[] = [
   'default',
@@ -143,7 +137,13 @@ export type NoteBackgroundInk = 'auto' | 'dark' | 'light';
 
 export type ReadingTheme = 'default' | 'plain' | 'tinted' | 'dim' | 'ink';
 
-export const READING_THEMES: ReadingTheme[] = ['default', 'plain', 'tinted', 'dim', 'ink'];
+export const READING_THEMES: ReadingTheme[] = [
+  'default',
+  'plain',
+  'tinted',
+  'dim',
+  'ink',
+];
 
 /**
  * 閱讀底紙配色 —— 六元組：(底紙, 主文字, 次要文字, 頂欄, 底欄, 強調色)。
@@ -234,13 +234,13 @@ export type CardPosition = 'before' | 'after';
  * 持久化鍵則在 `store.ts` 裡轉成 snake_case，與 DataStore 的鍵完全相同。
  */
 export interface AppSettings {
-  caretShape: "bar" | "underline" | "filled" | "outline";
+  caretShape: 'bar' | 'underline' | 'filled' | 'outline';
   caretBlink: boolean;
   caretDuration: number;
-  coverStyle: "fit" | "large" | "trim" | "caption" | "hidden";
+  coverStyle: 'fit' | 'large' | 'trim' | 'caption' | 'hidden';
   language: string;
   themeMode: ThemeMode;
-  catAccent:number;
+  catAccent: number;
   seedColor: SeedColorId;
   launcherGlyph: string;
   darkMode: DarkModeOption;
@@ -277,11 +277,14 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  caretShape: "bar", caretBlink: true, caretDuration: 90, coverStyle: "fit",
+  caretShape: 'bar',
+  caretBlink: true,
+  caretDuration: 90,
+  coverStyle: 'fit',
   language: 'system',
   // 預設固定種子：桌面圖標是靜態資源，跟不了壁紙色，兩者要一致只能固定取色。
   themeMode: 'custom-seed',
-  catAccent:12,
+  catAccent: 12,
   seedColor: 'lotus',
   launcherGlyph: 'xia',
   darkMode: 'follow-system',

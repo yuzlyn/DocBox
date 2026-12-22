@@ -14,7 +14,7 @@
   gap: var(--sp-100);
   height: 40px;
   padding: 0 var(--sp-300);
-  border-radius: var(--shape-full);
+  border-radius: var(--button-radius);
   white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-effects);
 }
@@ -22,7 +22,7 @@
   content: '';
   position: absolute;
   inset: -4px 0;
-  border-radius: var(--shape-full);
+  border-radius: var(--button-radius);
 }
 .m3-button:focus-visible {
   outline: 2px solid var(--md-primary);
@@ -54,7 +54,7 @@
 .m3-button-elevated {
   background: var(--md-surface-container-low);
   color: var(--md-primary);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 1px 3px 1px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-sm);
 }
 .m3-button:disabled { opacity: 0.38; pointer-events: none; }
 
@@ -350,7 +350,7 @@
   background: var(--md-surface-container-high);
   border-radius: var(--shape-xl);
   padding: var(--sp-300);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  box-shadow: var(--shadow-md);
   animation: dialog-in var(--dur-medium) var(--ease-spatial);
 }
 .dialog-title {
@@ -421,7 +421,7 @@
   background: var(--md-inverse-surface);
   color: var(--md-inverse-on-surface);
   border-radius: var(--shape-xs);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-md);
   z-index: 200;
   animation: snackbar-in var(--dur-medium) var(--ease-spatial);
 }
@@ -488,7 +488,7 @@
   }
 }
 .appear {
-  animation: appear-in 420ms var(--ease-spatial-fast) both;
+  animation: appear-in 180ms var(--ease-spatial-fast) both;
 }
 /* 播完就把動畫拿掉：沒有任何殘留的 animation 屬性，
    之後的 re-render 就不會再觸發一次淡入。 */

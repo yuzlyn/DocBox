@@ -16,20 +16,34 @@
  * 停手 1.2 秒再補一次，背景每 5 秒兜底。
  */
 
-import { useEditorFullscreen } from './useEditorFullscreen';
-import { Caret } from './Caret';
-import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import {useEditorFullscreen} from './useEditorFullscreen';
+import {Caret} from './Caret';
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import { navigate, goBack, useRoute } from '../shell';
-import { useApp } from '../state/app';
-import { deleteBlob, getBlob, putBlob } from '../data/db';
-import { deriveTitle, type Note } from '../data/note';
-import { recordNoteSaved, recordNoteOpened } from '../data/stats';
-import { cardRadius } from '../settings/model';
-import { noteGridColumns } from '../theme/tokens';
-import { MarkdownRenderer, previewCss, applyCornerQuotes } from '../preview/renderer';
-import { loadPreviewConfig, savePreviewConfig, FONT_SCALE_OPTIONS, type PreviewConfig } from '../settings/preview';
-import { hasMath, typeset } from '../preview/mathjax';
+import {navigate, goBack, useRoute} from '../shell';
+import {useApp} from '../state/app';
+import {getBlob, putBlob} from '../data/db';
+import {deriveTitle, type Note} from '../data/note';
+import {recordNoteSaved, recordNoteOpened} from '../data/stats';
+import {
+  MarkdownRenderer,
+  previewCss,
+  applyCornerQuotes,
+} from '../preview/renderer';
+import {
+  loadPreviewConfig,
+  savePreviewConfig,
+  FONT_SCALE_OPTIONS,
+  type PreviewConfig,
+} from '../settings/preview';
+import {hasMath, typeset} from '../preview/mathjax';
 import {
   BottomSheet,
   Button,
@@ -40,7 +54,7 @@ import {
   Switch,
   useSnackbar,
 } from '../ui/components';
-import { Icon } from '../ui/Icon';
+import {Icon} from '../ui/Icon';
 import './editor.css';
 
 /** 自動儲存的時間常數，與 `data/NoteAutoSaver.kt:362-374` 一致。 */
@@ -67,37 +81,47 @@ interface SelectionState {
 }
 
 /** 選取選單的動作，與 Android `strings.cutSelection` 那一組一一對應。 */
-type SelectionAction = 'cut' | 'copy' | 'paste' | 'duplicate' | 'selectAll' | 'share';
+type SelectionAction =
+  'cut' | 'copy' | 'paste' | 'duplicate' | 'selectAll' | 'share';
 
 export function EditorScreen() {
-  const { noteId } = useRoute();
-  const { strings: s, settings, notes, upsertNote, removeNotes } = useApp();
+  const {noteId} = useRoute();
+  const {strings: s, settings, notes, upsertNote, removeNotes} = useApp();
   const snackbar = useSnackbar();
 
-  const note = useMemo(() => notes.find((n) => n.id === noteId), [notes, noteId]);
+  const note = useMemo(() => notes.find(n => n.id === noteId), [notes, noteId]);
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [isPreview, setIsPreview] = useState(false);
-  const { fullscreen, toggle, leave } = useEditorFullscreen();
-  const [historyState,setHistoryState] = useState({undo:false,redo:false});
-  useEffect(()=>{
-    const escape = (event:KeyboardEvent)=>{
-      if (event.key === 'Escape' && fullscreen && !document.querySelector('dialog[open]')) void leave();
+  const {fullscreen, toggle, leave} = useEditorFullscreen();
+  const [historyState, setHistoryState] = useState({undo: false, redo: false});
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape' &&
+        fullscreen &&
+        !document.querySelector('dialog[open]')
+      )
+        void leave();
     };
-    document.addEventListener('keydown',escape);
-    return ()=>document.removeEventListener('keydown',escape);
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
   });
-  function openPanel(next:Sheet) {
+  function openPanel(next: Sheet) {
     setSel(null);
     setSheet(next);
-    if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
   }
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saved' | 'failed'>('idle');
+  const [saveState, setSaveState] = useState<
+    'idle' | 'pending' | 'saved' | 'failed'
+  >('idle');
   const [previewSettingsOpen, setPreviewSettingsOpen] = useState(false);
   const [insertOpen, setInsertOpen] = useState(false);
-  const [previewCfg, setPreviewCfg] = useState<PreviewConfig>(loadPreviewConfig);
+  const [previewCfg, setPreviewCfg] =
+    useState<PreviewConfig>(loadPreviewConfig);
   // 格式命令選中的佔位文字仍可直接覆寫，但不需要再彈出選取選單。
   const commandRange = useRef<[number, number] | null>(null);
   function selectResult(el: HTMLTextAreaElement, start: number, end: number) {
@@ -114,8 +138,8 @@ export function EditorScreen() {
   const lastEditAt = useRef(0);
   // 統計要讀的是「當下」的設定，不是 flush 建立當下的那份；
   // 放進 ref 才不會讓 flush 因為設定變動而重建（重建會清掉節流計時器）。
-  const latestSettings = useRef({ settings });
-  latestSettings.current = { settings };
+  const latestSettings = useRef({settings});
+  latestSettings.current = {settings};
 
   // 筆記第一次載入時把內容灌進來。之後不再覆寫，否則存檔回寫會把打字中的內容蓋掉。
   const loadedFor = useRef<string | null>(null);
@@ -143,7 +167,7 @@ export function EditorScreen() {
     const now = Date.now();
     if (now - lastEditAt.current < EDIT_COOLDOWN_MS) return;
     lastEditAt.current = now;
-    const { settings } = latestSettings.current;
+    const {settings} = latestSettings.current;
     if (!settings.statsEnabled || !settings.statsTrackDocuments) return;
     recordNoteSaved(target.id, target.title || '');
   }, []);
@@ -152,14 +176,25 @@ export function EditorScreen() {
   const flush = useCallback(() => {
     if (!note || !dirty.current) return;
     dirty.current = false;
-    const next: Note = { ...note, title, content: body, lastModified: Date.now() };
+    const next: Note = {
+      ...note,
+      title,
+      content: body,
+      lastModified: Date.now(),
+    };
     const current = revision.current;
     void upsertNote(next).then(ok => {
       if (revision.current !== current) return;
-      if (!ok) { dirty.current = true; setSaveState("failed"); return; }
+      if (!ok) {
+        dirty.current = true;
+        setSaveState('failed');
+        return;
+      }
       recordEdit(next);
-      setSaveState("saved");
-      window.setTimeout(()=>{ if (revision.current === current) setSaveState("idle"); },1000);
+      setSaveState('saved');
+      window.setTimeout(() => {
+        if (revision.current === current) setSaveState('idle');
+      }, 1000);
     });
   }, [note, title, body, upsertNote]);
 
@@ -167,7 +202,12 @@ export function EditorScreen() {
   const save = useRef(flush);
   save.current = flush;
   const markDirty = () => {
-    queueMicrotask(()=>setHistoryState({undo:document.queryCommandEnabled('undo'),redo:document.queryCommandEnabled('redo')}));
+    queueMicrotask(() =>
+      setHistoryState({
+        undo: document.queryCommandEnabled('undo'),
+        redo: document.queryCommandEnabled('redo'),
+      }),
+    );
     revision.current++;
     dirty.current = true;
     setSaveState('pending');
@@ -198,14 +238,16 @@ export function EditorScreen() {
   const insert = (snippet: string, selectPlaceholder?: string) => {
     const el = bodyRef.current;
     if (!el) {
-      setBody((prev) => prev + snippet);
+      setBody(prev => prev + snippet);
       markDirty();
       return;
     }
     const start = el.selectionStart;
     const end = el.selectionEnd;
     const selected = body.slice(start, end);
-    const text = selectPlaceholder ? snippet.replace(selectPlaceholder, selected || selectPlaceholder) : snippet;
+    const text = selectPlaceholder
+      ? snippet.replace(selectPlaceholder, selected || selectPlaceholder)
+      : snippet;
     const next = body.slice(0, start) + text + body.slice(end);
     replaceRange(start, end, text, start + text.length);
     const marker = selected || (selectPlaceholder ?? '');
@@ -311,10 +353,15 @@ export function EditorScreen() {
    * 只是沒有 undo。這是刻意選的退化方向——寧可「能用但撤銷不了」，
    * 也不要「按了沒反應」。
    */
-  const replaceRange = (start: number, end: number, text: string, caret: number) => {
+  const replaceRange = (
+    start: number,
+    end: number,
+    text: string,
+    caret: number,
+  ) => {
     const el = bodyRef.current;
     if (!el) {
-      setBody((prev) => prev.slice(0, start) + text + prev.slice(end));
+      setBody(prev => prev.slice(0, start) + text + prev.slice(end));
       markDirty();
       return;
     }
@@ -351,7 +398,8 @@ export function EditorScreen() {
       if (document.activeElement === bodyRef.current) syncSelection();
     };
     document.addEventListener('selectionchange', onSelectionChange);
-    return () => document.removeEventListener('selectionchange', onSelectionChange);
+    return () =>
+      document.removeEventListener('selectionchange', onSelectionChange);
   }, [syncSelection]);
 
   /**
@@ -410,7 +458,7 @@ export function EditorScreen() {
           break;
         }
         navigator.clipboard.readText().then(
-          (text) => {
+          text => {
             if (!text) {
               close();
               return;
@@ -445,15 +493,19 @@ export function EditorScreen() {
           snackbar(s.msgNoShareTarget);
           break;
         }
-        navigator.share({ text: picked }).then(
+        navigator.share({text: picked}).then(
           () => close(),
-          (error) => {
+          error => {
             // 使用者按取消也會 reject（AbortError）；那不算失敗，不要跳訊息。
             if (error instanceof DOMException && error.name === 'AbortError') {
               close();
               return;
             }
-            snackbar(s.msgShareFailed(error instanceof Error ? error.message : String(error)));
+            snackbar(
+              s.msgShareFailed(
+                error instanceof Error ? error.message : String(error),
+              ),
+            );
             close();
           },
         );
@@ -478,7 +530,7 @@ export function EditorScreen() {
   const insertMathSymbol = (snippet: string) => {
     const el = bodyRef.current;
     if (!el) {
-      setBody((prev) => `${prev}$${snippet}$`);
+      setBody(prev => `${prev}$${snippet}$`);
       markDirty();
       return;
     }
@@ -488,7 +540,12 @@ export function EditorScreen() {
     const brace = snippet.indexOf('{}');
     // `+1` 是 `$` 的位移；沒有 `{}` 就停在 `$` 內側最後。
     const caret = start + 1 + (brace >= 0 ? brace + 1 : snippet.length);
-    replaceRange(start, end, wrapped, Math.min(caret, start + wrapped.length - 1));
+    replaceRange(
+      start,
+      end,
+      wrapped,
+      Math.min(caret, start + wrapped.length - 1),
+    );
   };
 
   /**
@@ -526,7 +583,9 @@ export function EditorScreen() {
       }
       // 舊資料可能只有 Blob 沒有型別；開 PDF 一定要 `application/pdf`，
       // 否則瀏覽器會當成純下載而不是用內建閱讀器打開。
-      const typed = blob.type ? blob : new Blob([blob], { type: 'application/pdf' });
+      const typed = blob.type
+        ? blob
+        : new Blob([blob], {type: 'application/pdf'});
       const url = URL.createObjectURL(typed);
       window.open(url, '_blank', 'noopener');
       window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
@@ -542,9 +601,11 @@ export function EditorScreen() {
     setPdfName(null);
     if (!noteId) return;
     getBlob(`${PDF_BLOB_PREFIX}${noteId}`)
-      .then((blob) => {
+      .then(blob => {
         if (!alive) return;
-        setPdfName(blob instanceof File ? blob.name : blob ? s.editorOpenPdf : null);
+        setPdfName(
+          blob instanceof File ? blob.name : blob ? s.editorOpenPdf : null,
+        );
       })
       .catch(() => {
         if (alive) setPdfName(null);
@@ -587,7 +648,7 @@ export function EditorScreen() {
             className="editor-mode-toggle"
             onClick={() => {
               flush();
-              setIsPreview((v) => !v);
+              setIsPreview(v => !v);
             }}
             aria-label={isPreview ? s.backToEdit : s.preview}
             title={isPreview ? s.backToEdit : s.preview}
@@ -606,14 +667,18 @@ export function EditorScreen() {
               className="editor-title t-title-large"
               value={title}
               placeholder={s.titlePlaceholder}
-              onChange={(e) => {
+              onChange={e => {
                 setTitle(e.target.value);
                 markDirty();
               }}
             />
             {saveState !== 'idle' ? (
               <span className={`editor-save-hint t-label-small ${saveState}`}>
-                {saveState === 'saved' ? s.editorSaved : saveState === 'failed' ? s.editorSaveFailed : '…'}
+                {saveState === 'saved'
+                  ? s.editorSaved
+                  : saveState === 'failed'
+                    ? s.editorSaveFailed
+                    : '…'}
               </span>
             ) : null}
           </div>
@@ -642,7 +707,7 @@ export function EditorScreen() {
             guide={guide}
             showLineNumbers={settings.showLineNumbers}
             placeholder={s.bodyPlaceholder}
-            onChange={(value) => {
+            onChange={value => {
               setBody(value);
               markDirty();
             }}
@@ -657,57 +722,110 @@ export function EditorScreen() {
           aria-label={s.selectionSummary(sel.chars, sel.lines)}
           // 按下時不要搶焦點：textarea 一旦失焦，行動版會把選取整個收起來，
           // 使用者點了「複製」就會拿到空的。
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={e => e.preventDefault()}
         >
           <span className="selection-menu-summary t-label-small">
             {s.selectionSummary(sel.chars, sel.lines)}
           </span>
-          <SelectionButton label={s.cutSelection} onClick={() => runSelectionAction('cut')} />
-          <SelectionButton label={s.copySelection} onClick={() => runSelectionAction('copy')} />
-          <SelectionButton label={s.pasteSelection} onClick={() => runSelectionAction('paste')} />
-          <SelectionButton label={s.duplicate} onClick={() => runSelectionAction('duplicate')} />
-          <SelectionButton label={s.selectAll} onClick={() => runSelectionAction('selectAll')} />
+          <SelectionButton
+            label={s.cutSelection}
+            onClick={() => runSelectionAction('cut')}
+          />
+          <SelectionButton
+            label={s.copySelection}
+            onClick={() => runSelectionAction('copy')}
+          />
+          <SelectionButton
+            label={s.pasteSelection}
+            onClick={() => runSelectionAction('paste')}
+          />
+          <SelectionButton
+            label={s.duplicate}
+            onClick={() => runSelectionAction('duplicate')}
+          />
+          <SelectionButton
+            label={s.selectAll}
+            onClick={() => runSelectionAction('selectAll')}
+          />
           {/* `navigator.share` 不存在時整顆收起來，不留一顆按了只會被 snackbar 打回票的鈕。 */}
           {typeof navigator.share === 'function' ? (
-            <SelectionButton label={s.send} onClick={() => runSelectionAction('share')} />
+            <SelectionButton
+              label={s.send}
+              onClick={() => runSelectionAction('share')}
+            />
           ) : null}
         </div>
       ) : null}
 
       <div className="editor-toolbar" onMouseDown={e => e.preventDefault()}>
         <div className="editor-toolbar-group">
-          <IconButton icon="add" label={s.insert} onClick={() => openPanel('insert')} />
-          <IconButton icon="palette" label={s.style} onClick={() => openPanel('style')} />
-          <IconButton icon="format_size" label={s.format} onClick={() => openPanel('format')} />
+          <IconButton
+            icon="add"
+            label={s.insert}
+            onClick={() => openPanel('insert')}
+          />
+          <IconButton
+            icon="palette"
+            label={s.style}
+            onClick={() => openPanel('style')}
+          />
+          <IconButton
+            icon="format_size"
+            label={s.format}
+            onClick={() => openPanel('format')}
+          />
         </div>
         <div className="editor-toolbar-group">
-          {(historyState.undo || historyState.redo) && <>
-          <IconButton disabled={!historyState.undo} icon="undo" label={s.editorUndo} onClick={undo} />
-          <IconButton disabled={!historyState.redo} icon="redo" label={s.editorRedo} onClick={redo} /></>}
+          {(historyState.undo || historyState.redo) && (
+            <>
+              <IconButton
+                disabled={!historyState.undo}
+                icon="undo"
+                label={s.editorUndo}
+                onClick={undo}
+              />
+              <IconButton
+                disabled={!historyState.redo}
+                icon="redo"
+                label={s.editorRedo}
+                onClick={redo}
+              />
+            </>
+          )}
           <IconButton
             icon={fullscreen ? 'fullscreen_exit' : 'fullscreen'}
-            label={fullscreen ? s.editorExitFullscreen : s.editorEnterFullscreen}
+            label={
+              fullscreen ? s.editorExitFullscreen : s.editorEnterFullscreen
+            }
             onClick={toggle}
           />
-          <IconButton icon="more_vert" label={s.more} onClick={() => openPanel('more')} />
+          <IconButton
+            icon="more_vert"
+            label={s.more}
+            onClick={() => openPanel('more')}
+          />
         </div>
       </div>
 
       <InsertSheet
         open={sheet === 'insert'}
         onClose={() => setSheet(null)}
-        onAction={(action) => {
+        onAction={action => {
           setSheet(null);
-          requestAnimationFrame(() => runInsert(action, insert, wrap, prefixLines, () => setInsertOpen(true)));
+          requestAnimationFrame(() =>
+            runInsert(action, insert, wrap, prefixLines, () =>
+              setInsertOpen(true),
+            ),
+          );
         }}
-        onMathSymbol={(snippet) => {
+        onMathSymbol={snippet => {
           setSheet(null);
           // 等彈層收完再動 textarea：彈層關閉時焦點會跑回 body，
           // 太早設游標會被隨後的 focus 事件蓋掉。
           requestAnimationFrame(() => insertMathSymbol(snippet));
         }}
         pdfName={pdfName}
-        onLinkPdf={(file) => {
+        onLinkPdf={file => {
           setSheet(null);
           void linkPdf(file);
         }}
@@ -720,7 +838,9 @@ export function EditorScreen() {
         open={sheet === 'style'}
         onClose={() => setSheet(null)}
         note={note}
-        onNoteChange={(patch) => upsertNote({ ...note, title, content: body, ...patch })}
+        onNoteChange={patch =>
+          upsertNote({...note, title, content: body, ...patch})
+        }
       />
       <FormatSheet
         onMathSymbol={snippet => {
@@ -729,9 +849,11 @@ export function EditorScreen() {
         }}
         open={sheet === 'format'}
         onClose={() => setSheet(null)}
-        onAction={(action) => {
+        onAction={action => {
           setSheet(null);
-          requestAnimationFrame(() => runFormat(action, wrap, prefixLines, insert));
+          requestAnimationFrame(() =>
+            runFormat(action, wrap, prefixLines, insert),
+          );
         }}
       />
       <MoreSheet
@@ -741,13 +863,24 @@ export function EditorScreen() {
           setSheet(null);
           setPreviewSettingsOpen(true);
         }}
-        onExport={(format) => {
+        onExport={format => {
           setSheet(null);
-          void exportNote({ ...note, title, content: body }, s, snackbar, format, noteLayoutVertical);
+          void exportNote(
+            {...note, title, content: body},
+            s,
+            snackbar,
+            format,
+            noteLayoutVertical,
+          );
         }}
         onDelete={() => {
           setSheet(null);
-          if (!window.confirm(`${s.delete}「${note.title.trim() || s.untitled}」？`)) return;
+          if (
+            !window.confirm(
+              `${s.delete}「${note.title.trim() || s.untitled}」？`,
+            )
+          )
+            return;
           dirty.current = false;
           removeNotes([note.id]);
           navigate('/');
@@ -758,7 +891,7 @@ export function EditorScreen() {
         open={previewSettingsOpen}
         onClose={() => setPreviewSettingsOpen(false)}
         config={previewCfg}
-        onChange={(next) => {
+        onChange={next => {
           setPreviewCfg(next);
           savePreviewConfig(next);
         }}
@@ -766,7 +899,7 @@ export function EditorScreen() {
       <ImageInsertDialog
         open={insertOpen}
         onClose={() => setInsertOpen(false)}
-        onPick={(dataUrl) => {
+        onPick={dataUrl => {
           setInsertOpen(false);
           insert(`\n![圖片](${dataUrl})\n`);
         }}
@@ -785,7 +918,8 @@ export function EditorScreen() {
  * 代價是沒法做行內語法上色，所以書寫輔助線改用背景漸層疊在 textarea 後面。
  */
 function EditPane({
-  bodyRef, onFormat,
+  bodyRef,
+  onFormat,
   value,
   vertical,
   guide,
@@ -807,9 +941,16 @@ function EditPane({
   // desktop-port 的直排尺規。每段只標一次號，折行的欄位由瀏覽器排版留空。
   const ruler = useRef<HTMLDivElement>(null);
   const numbered = vertical && showLineNumbers;
-  const lines = useMemo(() => numbered && value.split('\n').map((line, i) => (
-    <div key={i} data-line={i + 1}>{line || '\u200b'}</div>
-  )), [numbered, value]);
+  const lines = useMemo(
+    () =>
+      numbered &&
+      value.split('\n').map((line, i) => (
+        <div key={i} data-line={i + 1}>
+          {line || '\u200b'}
+        </div>
+      )),
+    [numbered, value],
+  );
 
   const syncScroll = useCallback(() => {
     if (ruler.current && bodyRef.current) {
@@ -829,10 +970,14 @@ function EditPane({
   }, [numbered, bodyRef, syncScroll]);
 
   return (
-    <div className={`edit-pane ${vertical ? 'vertical' : ''} guide-${guide}`.trim()}>
+    <div
+      className={`edit-pane ${vertical ? 'vertical' : ''} guide-${guide}`.trim()}
+    >
       {numbered && (
         <div className="edit-gutter" aria-hidden>
-          <div className="line-ruler t-body-large" ref={ruler}>{lines}</div>
+          <div className="line-ruler t-body-large" ref={ruler}>
+            {lines}
+          </div>
         </div>
       )}
       <textarea
@@ -847,7 +992,7 @@ function EditPane({
         value={value}
         placeholder={placeholder}
         spellCheck={false}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={e => onChange(e.target.value)}
         // 失焦就收起選取選單：點到別處時選取已經沒有意義，留著只會擋住正文。
         // 選單按鈕本身用 `onMouseDown` 攔掉預設行為，所以按它們不會走到這裡。
         onBlur={onBlur}
@@ -886,7 +1031,7 @@ function PreviewPane({
   copyLabel: string;
   copiedLabel: string;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   const host = useRef<HTMLDivElement>(null);
   const renderer = useMemo(() => new MarkdownRenderer(), []);
 
@@ -926,7 +1071,9 @@ function PreviewPane({
   const cardBg = `var(--md-surface-container-lowest, var(--md-surface))`;
 
   return (
-    <div className={`preview-pane ${vertical ? 'vertical' : ''} guide-${guide}`.trim()}>
+    <div
+      className={`preview-pane ${vertical ? 'vertical' : ''} guide-${guide}`.trim()}
+    >
       <style>{previewCss}</style>
       <div
         ref={host}
@@ -935,34 +1082,20 @@ function PreviewPane({
           background: cardBg,
           fontSize: `${Math.round(16 * config.fontScale)}px`,
           ...(noteFont && noteFont !== 'system'
-            ? { fontFamily: `DocBoxFont_${noteFont.replace(/\.[^.]+$/, '')}, serif` }
+            ? {
+                fontFamily: `DocBoxFont_${noteFont.replace(/\.[^.]+$/, '')}, serif`,
+              }
             : {}),
         }}
       />
-      {!full.trim() ? <div className="t-body-medium preview-empty">{s.bodyPlaceholder}</div> : null}
+      {!full.trim() ? (
+        <div className="t-body-medium preview-empty">{s.bodyPlaceholder}</div>
+      ) : null}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- 彈層
-
-function SheetGrid({
-  items,
-}: {
-  items: Array<{ icon: string; label: string; badge?: string; onClick: () => void }>;
-}) {
-  return (
-    <div className="sheet-grid">
-      {items.map((item) => (
-        <Pressable key={item.label} className="sheet-chip" onClick={item.onClick}>
-          <Icon name={item.icon} size={20} />
-          <span className="t-label-medium">{item.label}</span>
-          {item.badge ? <span className="t-label-small sheet-chip-badge">{item.badge}</span> : null}
-        </Pressable>
-      ))}
-    </div>
-  );
-}
 
 /**
  * 數學符號。
@@ -971,42 +1104,74 @@ function SheetGrid({
  * 兩類混在一起排，是因為使用者是「找一個符號」而不是「找一個分類」；
  * 分兩區只會多一次捲動。片段的 `{}` 由 `insertMathSymbol` 負責把游標送進去。
  */
-const ALL_SYMBOLS: Array<{ snippet: string; glyph: string }> = [
-  { snippet: '\\alpha', glyph: 'α' },
-  { snippet: '\\beta', glyph: 'β' },
-  { snippet: '\\gamma', glyph: 'γ' },
-  { snippet: '\\pi', glyph: 'π' },
-  { snippet: '\\theta', glyph: 'θ' },
-  { snippet: '\\lambda', glyph: 'λ' },
-  { snippet: '\\infty', glyph: '∞' },
-  { snippet: '\\pm', glyph: '±' },
-  { snippet: '\\times', glyph: '×' },
-  { snippet: '\\div', glyph: '÷' },
-  { snippet: '\\leq', glyph: '≤' },
-  { snippet: '\\geq', glyph: '≥' },
-  { snippet: '\\neq', glyph: '≠' },
-  { snippet: '\\approx', glyph: '≈' },
-  { snippet: '\\in', glyph: '∈' },
-  { snippet: '\\subset', glyph: '⊂' },
-  { snippet: '\\cup', glyph: '∪' },
-  { snippet: '\\cap', glyph: '∩' },
-  { snippet: '\\to', glyph: '→' },
-  { snippet: '\\Rightarrow', glyph: '⇒' },
-  { snippet: '\\frac{}{}', glyph: 'a/b' },
-  { snippet: '\\sqrt{}', glyph: '√' },
-  { snippet: '^{}', glyph: 'x²' },
-  { snippet: '_{}', glyph: 'xₙ' },
-  { snippet: '\\int_{}^{}', glyph: '∫' },
-  { snippet: '\\sum_{}^{}', glyph: '∑' },
-  { snippet: '\\lim_{x \\to }', glyph: 'lim' },
+const ALL_SYMBOLS: Array<{snippet: string; glyph: string}> = [
+  {snippet: '\\alpha', glyph: 'α'},
+  {snippet: '\\beta', glyph: 'β'},
+  {snippet: '\\gamma', glyph: 'γ'},
+  {snippet: '\\pi', glyph: 'π'},
+  {snippet: '\\theta', glyph: 'θ'},
+  {snippet: '\\lambda', glyph: 'λ'},
+  {snippet: '\\infty', glyph: '∞'},
+  {snippet: '\\pm', glyph: '±'},
+  {snippet: '\\times', glyph: '×'},
+  {snippet: '\\div', glyph: '÷'},
+  {snippet: '\\leq', glyph: '≤'},
+  {snippet: '\\geq', glyph: '≥'},
+  {snippet: '\\neq', glyph: '≠'},
+  {snippet: '\\approx', glyph: '≈'},
+  {snippet: '\\in', glyph: '∈'},
+  {snippet: '\\subset', glyph: '⊂'},
+  {snippet: '\\cup', glyph: '∪'},
+  {snippet: '\\cap', glyph: '∩'},
+  {snippet: '\\to', glyph: '→'},
+  {snippet: '\\Rightarrow', glyph: '⇒'},
+  {snippet: '\\frac{}{}', glyph: 'a/b'},
+  {snippet: '\\sqrt{}', glyph: '√'},
+  {snippet: '^{}', glyph: 'x²'},
+  {snippet: '_{}', glyph: 'xₙ'},
+  {snippet: '\\int_{}^{}', glyph: '∫'},
+  {snippet: '\\sum_{}^{}', glyph: '∑'},
+  {snippet: '\\lim_{x \\to }', glyph: 'lim'},
 ];
 
-const MATH_SYMBOLS = ['α','β','θ','π','∞','×','≤','≥','≠','≈','→','∂','√','∑','∫','a/b'].map(glyph=>
-  ALL_SYMBOLS.find(item=>item.glyph===glyph) ?? {glyph,snippet:'\\partial'});
+const MATH_SYMBOLS = [
+  'α',
+  'β',
+  'θ',
+  'π',
+  '∞',
+  '×',
+  '≤',
+  '≥',
+  '≠',
+  '≈',
+  '→',
+  '∂',
+  '√',
+  '∑',
+  '∫',
+  'a/b',
+].map(
+  glyph =>
+    ALL_SYMBOLS.find(item => item.glyph === glyph) ?? {
+      glyph,
+      snippet: '\\partial',
+    },
+);
 
-function SelectionButton({ label, onClick }: { label: string; onClick: () => void }) {
+function SelectionButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
   return (
-    <button type="button" className="selection-menu-item t-label-medium" onClick={onClick}>
+    <button
+      type="button"
+      className="selection-menu-item t-label-medium"
+      onClick={onClick}
+    >
       {label}
     </button>
   );
@@ -1032,7 +1197,7 @@ function InsertSheet({
   onLinkPdf: (file: File) => void;
   onOpenPdf: () => void;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   const pdfInput = useRef<HTMLInputElement>(null);
   return (
     <BottomSheet open={open} onClose={onClose} title={s.insert}>
@@ -1046,7 +1211,11 @@ function InsertSheet({
             ['rule', s.divider, 'horizontal_rule'],
           ] as Array<[InsertAction, string, string]>
         ).map(([action, label, icon]) => (
-          <Pressable key={action} className="sheet-chip" onClick={() => onAction(action)}>
+          <Pressable
+            key={action}
+            className="sheet-chip"
+            onClick={() => onAction(action)}
+          >
             <Icon name={icon} size={20} />
             <span className="t-label-medium">{label}</span>
           </Pressable>
@@ -1055,14 +1224,16 @@ function InsertSheet({
 
       <div className="t-label-large sheet-section">{s.editorMathSymbols}</div>
       <div className="math-symbol-grid">
-        {ALL_SYMBOLS.map((symbol) => (
+        {ALL_SYMBOLS.map(symbol => (
           <Pressable
             key={symbol.snippet}
             className="math-symbol-chip"
             title={symbol.snippet}
             onClick={() => onMathSymbol(symbol.snippet)}
           >
-            <span className="math-symbol-glyph t-title-medium">{symbol.glyph}</span>
+            <span className="math-symbol-glyph t-title-medium">
+              {symbol.glyph}
+            </span>
           </Pressable>
         ))}
       </div>
@@ -1073,10 +1244,15 @@ function InsertSheet({
         而且「關聯」是一次性動作、不需要常駐，放在插入彈層更不容易誤按。
       */}
       <div className="sheet-list">
-        <Pressable className="sheet-row" onClick={() => pdfInput.current?.click()}>
+        <Pressable
+          className="sheet-row"
+          onClick={() => pdfInput.current?.click()}
+        >
           <Icon name="picture_as_pdf" size={20} />
           <span className="t-body-large">{s.editorLinkPdf}</span>
-          {pdfName ? <span className="t-label-small sheet-row-hint">{pdfName}</span> : null}
+          {pdfName ? (
+            <span className="t-label-small sheet-row-hint">{pdfName}</span>
+          ) : null}
         </Pressable>
         {pdfName ? (
           <Pressable className="sheet-row" onClick={onOpenPdf}>
@@ -1090,7 +1266,7 @@ function InsertSheet({
         type="file"
         accept="application/pdf"
         hidden
-        onChange={(e) => {
+        onChange={e => {
           const file = e.target.files?.[0];
           if (!file) return;
           // 選完馬上清掉 value：同一個檔案連選兩次（例如換一篇筆記再關聯同一份 PDF）
@@ -1114,35 +1290,35 @@ function StyleSheet({
   note: Note;
   onNoteChange: (patch: Partial<Note>) => void;
 }) {
-  const { strings: s, settings } = useApp();
+  const {strings: s, settings} = useApp();
   return (
     <BottomSheet open={open} onClose={onClose} title={s.style}>
       <div className="sheet-list">
         <div className="t-label-large sheet-section">{s.layoutHint}</div>
         <RadioRow
           selected={(note.verticalLayout ?? settings.verticalLayout) === false}
-          onClick={() => onNoteChange({ verticalLayout: false })}
+          onClick={() => onNoteChange({verticalLayout: false})}
           label={s.horizontalLayout}
         />
         <RadioRow
           selected={(note.verticalLayout ?? settings.verticalLayout) === true}
-          onClick={() => onNoteChange({ verticalLayout: true })}
+          onClick={() => onNoteChange({verticalLayout: true})}
           label={s.verticalLayoutLabel}
         />
         <div className="t-label-large sheet-section">{s.writingGuide}</div>
         <RadioRow
           selected={(note.writingGuide ?? settings.writingGuide) === 'none'}
-          onClick={() => onNoteChange({ writingGuide: 'none' })}
+          onClick={() => onNoteChange({writingGuide: 'none'})}
           label={s.guideNone}
         />
         <RadioRow
           selected={(note.writingGuide ?? settings.writingGuide) === 'ruled'}
-          onClick={() => onNoteChange({ writingGuide: 'ruled' })}
+          onClick={() => onNoteChange({writingGuide: 'ruled'})}
           label={s.guideRuled}
         />
         <RadioRow
           selected={(note.writingGuide ?? settings.writingGuide) === 'grid'}
-          onClick={() => onNoteChange({ writingGuide: 'grid' })}
+          onClick={() => onNoteChange({writingGuide: 'grid'})}
           label={s.guideGrid}
         />
       </div>
@@ -1151,10 +1327,20 @@ function StyleSheet({
 }
 
 type FormatAction =
-  | 'h1' | 'h2' | 'h3'
-  | 'bold' | 'italic' | 'strike' | 'highlight' | 'code'
-  | 'quote' | 'bullet' | 'ordered' | 'task'
-  | 'inlineMath' | 'blockMath';
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'highlight'
+  | 'code'
+  | 'quote'
+  | 'bullet'
+  | 'ordered'
+  | 'task'
+  | 'inlineMath'
+  | 'blockMath';
 
 function FormatSheet({
   onMathSymbol,
@@ -1167,7 +1353,7 @@ function FormatSheet({
   onMathSymbol: (snippet: string) => void;
   onAction: (action: FormatAction) => void;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   const rows: Array<[FormatAction, string, string]> = [
     ['h1', s.editorFormatH1, 'H1'],
     ['h2', s.editorFormatH2, 'H2'],
@@ -1200,18 +1386,19 @@ function FormatSheet({
       </div>
       <div className="t-label-large sheet-section">{s.editorMathSymbols}</div>
       <div className="math-symbol-grid">
-        {MATH_SYMBOLS.map((symbol) => (
+        {MATH_SYMBOLS.map(symbol => (
           <Pressable
             key={symbol.snippet}
             className="math-symbol-chip"
             title={symbol.snippet}
             onClick={() => onMathSymbol(symbol.snippet)}
           >
-            <span className="math-symbol-glyph t-title-medium">{symbol.glyph}</span>
+            <span className="math-symbol-glyph t-title-medium">
+              {symbol.glyph}
+            </span>
           </Pressable>
         ))}
       </div>
-
     </BottomSheet>
   );
 }
@@ -1229,7 +1416,7 @@ function MoreSheet({
   onExport: (format: ExportFormat) => void;
   onDelete: () => void;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   return (
     <BottomSheet open={open} onClose={onClose}>
       <div className="sheet-list">
@@ -1237,10 +1424,24 @@ function MoreSheet({
           <Icon name="tune" size={20} />
           <span className="t-body-large">{s.previewSettings}</span>
         </Pressable>
-        {([["md","Markdown"],["txt",s.formatPlainText],["docx",s.formatWord],["pdf",s.formatPdf],["png",s.formatImage]] as const).map(([format,label])=>(
-          <Pressable key={format} className="sheet-row" onClick={()=>onExport(format)}>
+        {(
+          [
+            ['md', 'Markdown'],
+            ['txt', s.formatPlainText],
+            ['docx', s.formatWord],
+            ['pdf', s.formatPdf],
+            ['png', s.formatImage],
+          ] as const
+        ).map(([format, label]) => (
+          <Pressable
+            key={format}
+            className="sheet-row"
+            onClick={() => onExport(format)}
+          >
             <Icon name="download" size={20} />
-            <span className="t-body-large">{s.export} · {label}</span>
+            <span className="t-body-large">
+              {s.export} · {label}
+            </span>
           </Pressable>
         ))}
         <Pressable className="sheet-row danger" onClick={onDelete}>
@@ -1263,8 +1464,9 @@ function PreviewSettingsDialog({
   config: PreviewConfig;
   onChange: (next: PreviewConfig) => void;
 }) {
-  const { strings: s } = useApp();
-  const set = (patch: Partial<PreviewConfig>) => onChange({ ...config, ...patch });
+  const {strings: s} = useApp();
+  const set = (patch: Partial<PreviewConfig>) =>
+    onChange({...config, ...patch});
 
   return (
     <Dialog
@@ -1280,11 +1482,11 @@ function PreviewSettingsDialog({
       <div className="dialog-switch-list">
         <div className="t-label-large sheet-section">{s.previewFontSize}</div>
         <div className="chip-row">
-          {FONT_SCALE_OPTIONS.map((opt) => (
+          {FONT_SCALE_OPTIONS.map(opt => (
             <button
               key={opt.value}
               className={`chip ${config.fontScale === opt.value ? 'selected' : ''}`.trim()}
-              onClick={() => set({ fontScale: opt.value })}
+              onClick={() => set({fontScale: opt.value})}
             >
               {s[opt.key]}
             </button>
@@ -1292,23 +1494,32 @@ function PreviewSettingsDialog({
         </div>
         <label className="dialog-switch-row">
           <span className="t-body-large">{s.previewToc}</span>
-          <Switch checked={config.showToc} onChange={(v) => set({ showToc: v })} />
+          <Switch checked={config.showToc} onChange={v => set({showToc: v})} />
         </label>
         <label className="dialog-switch-row">
           <span className="t-body-large">{s.previewCodeHighlight}</span>
-          <Switch checked={config.syntaxHighlight} onChange={(v) => set({ syntaxHighlight: v })} />
+          <Switch
+            checked={config.syntaxHighlight}
+            onChange={v => set({syntaxHighlight: v})}
+          />
         </label>
         <label className="dialog-switch-row">
           <span className="t-body-large">{s.previewHeadingAnchors}</span>
-          <Switch checked={config.headingAnchors} onChange={(v) => set({ headingAnchors: v })} />
+          <Switch
+            checked={config.headingAnchors}
+            onChange={v => set({headingAnchors: v})}
+          />
         </label>
         <label className="dialog-switch-row">
           <span className="t-body-large">{s.previewMath}</span>
-          <Switch checked={config.math} onChange={(v) => set({ math: v })} />
+          <Switch checked={config.math} onChange={v => set({math: v})} />
         </label>
         <label className="dialog-switch-row">
           <span className="t-body-large">{s.previewCornerQuotes}</span>
-          <Switch checked={config.cornerQuotes} onChange={(v) => set({ cornerQuotes: v })} />
+          <Switch
+            checked={config.cornerQuotes}
+            onChange={v => set({cornerQuotes: v})}
+          />
         </label>
       </div>
     </Dialog>
@@ -1325,7 +1536,7 @@ function ImageInsertDialog({
   onClose: () => void;
   onPick: (dataUrl: string) => void;
 }) {
-  const { strings: s } = useApp();
+  const {strings: s} = useApp();
   const input = useRef<HTMLInputElement>(null);
   return (
     <Dialog
@@ -1348,7 +1559,7 @@ function ImageInsertDialog({
         type="file"
         accept="image/*"
         hidden
-        onChange={(e) => {
+        onChange={e => {
           const file = e.target.files?.[0];
           if (!file) return;
           const reader = new FileReader();
@@ -1427,7 +1638,7 @@ function runFormat(
       prefixLines('- ');
       break;
     case 'ordered':
-      prefixLines((i) => `${i + 1}. `);
+      prefixLines(i => `${i + 1}. `);
       break;
     case 'task':
       prefixLines('- [ ] ');
@@ -1441,22 +1652,29 @@ function runFormat(
   }
 }
 
-type ExportFormat = "md"|"txt"|"docx"|"pdf"|"png";
+type ExportFormat = 'md' | 'txt' | 'docx' | 'pdf' | 'png';
 async function exportNote(
   note: Note,
   strings: ReturnType<typeof useApp>['strings'],
   snackbar: (text: string) => void,
-  format: ExportFormat, vertical: boolean,
+  format: ExportFormat,
+  vertical: boolean,
 ): Promise<void> {
   try {
-    const text = note.title.trim() ? `# ${note.title}\n\n${note.content}` : note.content;
-    const name = (note.title.trim() || deriveTitle(note.content) || "note").replace(/[\\/:*?"<>|]/g,"_");
-    const blob = await makeExport(format,text,vertical);
+    const text = note.title.trim()
+      ? `# ${note.title}\n\n${note.content}`
+      : note.content;
+    const name = (
+      note.title.trim() ||
+      deriveTitle(note.content) ||
+      'note'
+    ).replace(/[\\/:*?"<>|]/g, '_');
+    const blob = await makeExport(format, text, vertical);
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = name+"."+format;
+    a.download = name + '.' + format;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     snackbar(strings.msgCopySaved);
@@ -1465,33 +1683,56 @@ async function exportNote(
   }
 }
 
-async function makeExport(format:ExportFormat,text:string,vertical:boolean) {
-  if (format==='md') return new Blob([text],{type:'text/markdown;charset=utf-8'});
+async function makeExport(
+  format: ExportFormat,
+  text: string,
+  vertical: boolean,
+) {
+  if (format === 'md')
+    return new Blob([text], {type: 'text/markdown;charset=utf-8'});
   const paper = document.createElement('article');
   paper.className = 'export-paper';
   paper.style.writingMode = vertical ? 'vertical-rl' : 'horizontal-tb';
   const renderer = new MarkdownRenderer();
-  renderer.render(paper,text,{showToc:false,headingAnchors:false,tocTitle:'',copyLabel:'',copiedLabel:''});
-  paper.querySelectorAll('button').forEach(button=>button.remove());
+  renderer.render(paper, text, {
+    showToc: false,
+    headingAnchors: false,
+    tocTitle: '',
+    copyLabel: '',
+    copiedLabel: '',
+  });
+  paper.querySelectorAll('button').forEach(button => button.remove());
   document.body.append(paper);
   try {
-    if (format==='txt') return new Blob([paper.innerText],{type:'text/plain;charset=utf-8'});
-    if (format==='docx') {
-      const {Document,Paragraph,Packer,HeadingLevel} = await import('docx');
-      const children = Array.from(paper.children).map(node=>new Paragraph({
-        text:(node as HTMLElement).innerText,
-        heading:node.tagName==='H1'?HeadingLevel.HEADING_1:node.tagName==='H2'?HeadingLevel.HEADING_2:undefined,
-      }));
-      return await Packer.toBlob(new Document({sections:[{children}]}));
+    if (format === 'txt')
+      return new Blob([paper.innerText], {type: 'text/plain;charset=utf-8'});
+    if (format === 'docx') {
+      const {Document, Paragraph, Packer, HeadingLevel} = await import('docx');
+      const children = Array.from(paper.children).map(
+        node =>
+          new Paragraph({
+            text: (node as HTMLElement).innerText,
+            heading:
+              node.tagName === 'H1'
+                ? HeadingLevel.HEADING_1
+                : node.tagName === 'H2'
+                  ? HeadingLevel.HEADING_2
+                  : undefined,
+          }),
+      );
+      return await Packer.toBlob(new Document({sections: [{children}]}));
     }
     if (hasMath(text)) await typeset([paper]);
     await document.fonts.ready;
-    if (format==='pdf') {
+    if (format === 'pdf') {
       window.print();
       return;
     }
     const {toBlob} = await import('html-to-image');
-    const image = await toBlob(paper,{pixelRatio:2,style:{position:'static'}});
+    const image = await toBlob(paper, {
+      pixelRatio: 2,
+      style: {position: 'static'},
+    });
     if (!image) throw Error('PNG');
     return image;
   } finally {
