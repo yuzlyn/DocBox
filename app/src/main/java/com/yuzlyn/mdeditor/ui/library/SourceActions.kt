@@ -13,6 +13,7 @@ import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.LocalContentColor
 import ui.feice.mochi.theme.LocalTextStyle
@@ -22,18 +23,20 @@ import ui.feice.mochi.theme.LocalTextStyle
 internal fun SourceActions(
     modifier: Modifier = Modifier,
     alignStart: Boolean = false,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     Layout(content = content, modifier = modifier.fillMaxWidth()) { buttons, constraints ->
         val gap = Space.s100.roundToPx()
         val available = constraints.maxWidth
-        val natural = buttons.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }.coerceAtMost(available)
+        val natural =
+            buttons.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }.coerceAtMost(available)
         val gaps = gap * (buttons.size - 1)
         val slot = (available - gaps) / buttons.size
         // 先讓 Mochi 收窄內距、長標籤換行。每顆不足約八個全形字寬才改直排。
         val stacked = natural > slot && slot < 16.sp.toPx() * 8
         val width = if (stacked) natural else minOf(natural, slot)
-        val height = buttons.maxOf { it.maxIntrinsicHeight(width) }.coerceAtLeast(Space.s600.roundToPx())
+        val height =
+            buttons.maxOf { it.maxIntrinsicHeight(width) }.coerceAtLeast(Space.s600.roundToPx())
         val groupWidth = if (stacked) width else width * buttons.size + gaps
         val start = if (alignStart) 0 else (available - groupWidth) / 2
         val items = buttons.map { it.measure(Constraints.fixed(width, height)) }
@@ -54,16 +57,18 @@ internal fun SourceActionButton(
     enabled: Boolean = true,
     busy: Boolean = false,
     count: Int? = null,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     MochiButton(
+        cornerRadius = Space.s125,
         onClick = onClick,
         enabled = enabled && !busy,
-        style = if (primary) MochiButtonStyle.Filled else MochiButtonStyle.Tonal
+        style = if (primary) MochiButtonStyle.Filled else MochiButtonStyle.Tonal,
     ) {
-        if (busy) MochiProgressRing(progress = null, size = Space.s250, color = LocalContentColor.current)
+        if (busy)
+            MochiProgressRing(progress = null, size = Space.s250, color = LocalContentColor.current)
         else MochiIonicon(icon, contentDescription = null, modifier = Modifier.size(Space.s250))
         Text(label, maxLines = 4, style = LocalTextStyle.current.copy(textAlign = TextAlign.Center))
-        if (count != null) Text(count.toString())
+        if (count != null) MochiCounterText(value = count.toLong())
     }
 }

@@ -19,13 +19,18 @@ class DocxLayoutTest {
         }
     }
 
-    @Test fun verticalGridPlacesFirstColumnOnRight() {
+    @Test
+    fun verticalGridPlacesFirstColumnOnRight() {
         val xml = document(WritingGuide.GRID, true)
         assertTrue(xml.contains("w:insideV") && xml.contains("w:insideH"))
-        assertEquals(listOf("乙", "甲", "&amp;", "🌿"), Regex("<w:t [^>]*>(.*?)</w:t>").findAll(xml).map { it.groupValues[1] }.toList())
+        assertEquals(
+            listOf("乙", "甲", "&amp;", "🌿"),
+            Regex("<w:t [^>]*>(.*?)</w:t>").findAll(xml).map { it.groupValues[1] }.toList(),
+        )
     }
 
-    @Test fun rulesAndPlainDirection() {
+    @Test
+    fun rulesAndPlainDirection() {
         val horizontal = document(WritingGuide.RULED, false)
         assertTrue(horizontal.contains("w:insideH") && !horizontal.contains("w:insideV"))
         val vertical = document(WritingGuide.RULED, true)

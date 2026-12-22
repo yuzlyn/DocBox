@@ -4,7 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run lint",
+    "format": "prettier --end-of-line auto entry.js",
+    "format:check": "npm run format -- --check --cache",
+    "format:fix": "npm run format -- --write",
+    "lint": "npm run format:check && stylelint --config .stylelintrc.json ../app/src/main/assets/preview/preview.html --max-warnings 0"
   },
   "keywords": [],
   "author": "",
@@ -23,5 +27,10 @@
     "markdown-it-sup": "^2.0.0",
     "markdown-it-task-lists": "^2.1.1",
     "mathjax": "^3.2.2"
+  },
+  "devDependencies": {
+    "postcss-html": "1.8.0",
+    "prettier": "3.10.3",
+    "stylelint": "16.26.1"
   }
 }

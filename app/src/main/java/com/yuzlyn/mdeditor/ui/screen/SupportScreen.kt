@@ -1,26 +1,16 @@
-﻿package com.yuzlyn.mdeditor.ui.screen
+package com.yuzlyn.mdeditor.ui.screen
 
-import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
-import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,18 +20,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.ui.component.Appear
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.component.QrCard
 import com.yuzlyn.mdeditor.ui.component.QrZoomDialog
 import com.yuzlyn.mdeditor.ui.component.supportCodes
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
-import com.yuzlyn.mdeditor.ui.theme.Space
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 
 /**
  * 支持作者：獨立一頁，只放兩張收款碼。
  *
- * 原本這兩張碼塞在作者頁底部，頁面又長、碼又只能縮到 300dp；拆出來之後
- * 作者頁只剩「人是誰」，這一頁只剩「怎麼支持」，兩件事不再互相牽扯。
+ * 原本這兩張碼塞在作者頁底部，頁面又長、碼又只能縮到 300dp；拆出來之後 作者頁只剩「人是誰」，這一頁只剩「怎麼支持」，兩件事不再互相牽扯。
  *
  * 從作者頁那一條點進來（`Author` → `Support`），返回鍵回作者頁。
  */
@@ -56,36 +47,38 @@ fun SupportScreen(onBack: () -> Unit) {
     AppScaffold(
         title = strings.authorSupportTitle,
         scrollOffset = { scroll.value },
-        navigationIcon = { BackNavigationIcon(onBack, strings.back) }
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) },
     ) { topInset ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .padding(appScrollPadding(Space.s200, top = topInset + Space.s300, bottom = Space.s300)),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier =
+                Modifier.fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(
+                        appScrollPadding(
+                            Space.s200,
+                            top = topInset + Space.s300,
+                            bottom = Space.s300,
+                        )
+                    ),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Appear {
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) {
                         // 這一頁只有碼，放寬到 320dp：掃得動比排得好看重要。
                         val qrWidth = minOf(maxWidth * 0.78f, 320.dp)
                         Column(
                             verticalArrangement = Arrangement.spacedBy(Space.s500),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             codes.forEachIndexed { index, code ->
-                                QrCard(
-                                    code = code,
-                                    width = qrWidth,
-                                    onClick = { zoomed = index }
-                                )
+                                QrCard(code = code, width = qrWidth, onClick = { zoomed = index })
                             }
                         }
                     }

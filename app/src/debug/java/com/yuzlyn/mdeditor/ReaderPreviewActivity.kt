@@ -4,25 +4,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
-import ui.feice.mochi.theme.MochiTheme
-import com.yuzlyn.mdeditor.ui.theme.AppSurface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.yuzlyn.mdeditor.data.book.ReaderMode
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.BookReaderPreferences
-import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.yuzlyn.mdeditor.ui.reader.ReaderScreen
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 只在 debug 變體存在的閱讀器預覽。
  *
- * 排版問題（分頁、直排捲動、留白）只有真的排過一次才算數，但一般要點開檔案選擇器
- * 才進得去閱讀器。這支 Activity 讓命令列直接把某一本書、某一章丟進來，
- * 方便逐項比對版面：
+ * 排版問題（分頁、直排捲動、留白）只有真的排過一次才算數，但一般要點開檔案選擇器 才進得去閱讀器。這支 Activity 讓命令列直接把某一本書、某一章丟進來， 方便逐項比對版面：
  *
  * ```
  * adb shell am start -n com.yuzlyn.mdeditor/.ReaderPreviewActivity \
@@ -53,7 +51,7 @@ class ReaderPreviewActivity : ComponentActivity() {
                         readerMode = mode.id,
                         readerMargin = margin,
                         readerLineHeightTenths = lineHeight,
-                        readerTextScale = scale
+                        readerTextScale = scale,
                     )
                 }
                 val book = remember { BookReaderPreferences(uri) }
@@ -69,7 +67,7 @@ class ReaderPreviewActivity : ComponentActivity() {
                             book.write(values, settings, transform(settings))
                             settings = book.read(values, defaults)
                         },
-                        onBack = { finish() }
+                        onBack = { finish() },
                     )
                 }
             }

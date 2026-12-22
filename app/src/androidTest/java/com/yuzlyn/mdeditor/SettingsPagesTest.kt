@@ -42,7 +42,8 @@ class SettingsPagesTest {
         settings.value = transform(settings.value)
     }
 
-    @Test fun cursorOptionsStayOnPageAndReturnTogether() {
+    @Test
+    fun cursorOptionsStayOnPageAndReturnTogether() {
         var returned = false
         compose.setContent {
             MDEditorTheme(settings.value) {
@@ -50,7 +51,11 @@ class SettingsPagesTest {
             }
         }
         compose.onNodeWithText(strings.caretBlink).performTouchInput { click() }
-        compose.onNodeWithText(strings.caretOutline).performScrollTo().performClick().assertIsSelected()
+        compose
+            .onNodeWithText(strings.caretOutline)
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
         compose.onNodeWithText("150 ms").performScrollTo().performClick().assertIsSelected()
         compose.onNode(isDialog()).assertDoesNotExist()
         compose.onNodeWithContentDescription(strings.back).performClick()
@@ -63,13 +68,16 @@ class SettingsPagesTest {
         }
     }
 
-    @Test fun coverSwitchHandlesTapAndDragOnceAndKeepsSelectedStyle() {
+    @Test
+    fun coverSwitchHandlesTapAndDragOnceAndKeepsSelectedStyle() {
         compose.setContent {
-            MDEditorTheme(settings.value) {
-                BookCoverSettingsScreen(settings.value, ::update) {}
-            }
+            MDEditorTheme(settings.value) { BookCoverSettingsScreen(settings.value, ::update) {} }
         }
-        compose.onNodeWithText(strings.coverTrim).performScrollTo().performClick().assertIsSelected()
+        compose
+            .onNodeWithText(strings.coverTrim)
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
         val toggle = compose.onNode(isToggleable(), useUnmergedTree = true)
         toggle.performTouchInput { swipeLeft() }
         compose.onNodeWithText(strings.coverTrim).assertDoesNotExist()
@@ -83,11 +91,10 @@ class SettingsPagesTest {
         }
     }
 
-    @Test fun selectingLayoutThroughSwitchDoesNotAlsoTriggerParentRow() {
+    @Test
+    fun selectingLayoutThroughSwitchDoesNotAlsoTriggerParentRow() {
         compose.setContent {
-            MDEditorTheme(settings.value) {
-                LayoutSettingsScreen(settings.value, ::update) {}
-            }
+            MDEditorTheme(settings.value) { LayoutSettingsScreen(settings.value, ::update) {} }
         }
         compose.onNode(isOff(), useUnmergedTree = true).performTouchInput { click() }
         compose.onNode(isOn(), useUnmergedTree = true).performTouchInput { click() }
@@ -97,7 +104,8 @@ class SettingsPagesTest {
         }
     }
 
-    @Test fun reducedMotionKeepsPressedRowStillAndSelectable() {
+    @Test
+    fun reducedMotionKeepsPressedRowStillAndSelectable() {
         compose.setContent {
             CompositionLocalProvider(LocalMochiReduceMotion provides true) {
                 MDEditorTheme(settings.value) {
@@ -118,11 +126,10 @@ class SettingsPagesTest {
         compose.runOnIdle { assertEquals(1, changes) }
     }
 
-    @Test fun pressOnlyDeformsTouchedRowAndRestoresIt() {
+    @Test
+    fun pressOnlyDeformsTouchedRowAndRestoresIt() {
         compose.setContent {
-            MDEditorTheme(settings.value) {
-                BookCoverSettingsScreen(settings.value, ::update) {}
-            }
+            MDEditorTheme(settings.value) { BookCoverSettingsScreen(settings.value, ::update) {} }
         }
         val touched = compose.onNodeWithText(strings.coverTrim, useUnmergedTree = true)
         val neighbor = compose.onNodeWithText(strings.coverLarge, useUnmergedTree = true)

@@ -1,26 +1,32 @@
 package com.yuzlyn.mdeditor.data.book
 
 import java.io.File
-import java.io.RandomAccessFile
 import java.io.InputStreamReader
+import java.io.RandomAccessFile
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 
 /** 只索引原檔的位元組區間。超長章節與沒有換行的小說也能分段讀取。 */
-internal class TxtBook private constructor(
+internal class TxtBook
+private constructor(
     private val file: File,
     title: String,
     private val charset: Charset,
     private val offsets: List<Long>,
-    override val toc: List<TocEntry>
+    override val toc: List<TocEntry>,
 ) : Book {
     override val metadata = BookMetadata(title, format = BookFormat.TXT)
     override val chapterCount = offsets.size - 1
     override val readingDirection = "ltr"
+
     override fun close() = Unit
+
     override suspend fun cover(): ByteArray? = null
+
     override fun resolveHref(basePath: String, href: String): String? = null
+
     override fun chapterOfResource(key: String): Int? = null
+
     override suspend fun readResource(key: String): BookResource? = null
 
     override suspend fun readChapter(index: Int): ChapterContent {
@@ -30,13 +36,20 @@ internal class TxtBook private constructor(
             it.seek(offsets[index])
             it.readFully(bytes)
         }
-        val text = String(bytes, charset).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        return ChapterContent("<div style=\"white-space:pre-wrap;overflow-wrap:anywhere\">$text</div>", "")
+        val text =
+            String(bytes, charset).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return ChapterContent(
+            "<div style=\"white-space:pre-wrap;overflow-wrap:anywhere\">$text</div>",
+            "",
+        )
     }
 
     companion object {
         private const val BLOCK = 16 * 1024
-        private val heading = Regex("""(?i)^(?:第[零〇一二三四五六七八九十百千萬万兩两0-9０-９]+[章節节回卷部篇集]|chapter\s+[0-9ivxlcdm]+\b|序章|楔子|尾聲|尾声|後記|后记)""")
+        private val heading =
+            Regex(
+                """(?i)^(?:第[零〇一二三四五六七八九十百千萬万兩两0-9０-９]+[章節节回卷部篇集]|chapter\s+[0-9ivxlcdm]+\b|序章|楔子|尾聲|尾声|後記|后记)"""
+            )
 
         fun open(file: File, name: String): TxtBook {
             val title = name.substringBeforeLast('.')
@@ -45,11 +58,12 @@ internal class TxtBook private constructor(
                 bom == 0xefbbbf -> index(file, title, Charsets.UTF_8, 3)
                 bom ushr 8 == 0xfffe -> index(file, title, Charsets.UTF_16LE, 2)
                 bom ushr 8 == 0xfeff -> index(file, title, Charsets.UTF_16BE, 2)
-                else -> try {
-                    index(file, title, Charsets.UTF_8, 0)
-                } catch (_: CharacterCodingException) {
-                    index(file, title, Charset.forName("GB18030"), 0)
-                }
+                else ->
+                    try {
+                        index(file, title, Charsets.UTF_8, 0)
+                    } catch (_: CharacterCodingException) {
+                        index(file, title, Charset.forName("GB18030"), 0)
+                    }
             }
         }
 
@@ -91,7 +105,8 @@ internal class TxtBook private constructor(
                             val line = block.substring(pos, lineEnd).trim()
                             if (heading.containsMatchIn(line)) {
                                 if (pos > 0) {
-                                    bytePos += block.substring(previous, pos).toByteArray(charset).size
+                                    bytePos +=
+                                        block.substring(previous, pos).toByteArray(charset).size
                                     previous = pos
                                     offsets.add(bytePos)
                                 }
@@ -105,7 +120,8 @@ internal class TxtBook private constructor(
             }
             if (!hasText) throw BookException(BookError.NO_CONTENT)
             offsets.add(length)
-            if (toc.isEmpty()) for (i in 0 until offsets.lastIndex) toc.add(TocEntry("$title · ${i + 1}", i))
+            if (toc.isEmpty())
+                for (i in 0 until offsets.lastIndex) toc.add(TocEntry("$title · ${i + 1}", i))
             return TxtBook(file, title, charset, offsets, toc)
         }
     }

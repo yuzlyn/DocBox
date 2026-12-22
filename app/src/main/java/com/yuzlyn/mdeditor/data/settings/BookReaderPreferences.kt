@@ -23,9 +23,10 @@ data class ReaderSettings(
     val textScale: Int,
     val lineHeightTenths: Int,
     val margin: Int,
-    val cornerQuotes: Boolean
+    val cornerQuotes: Boolean,
 ) {
-    val lineHeight get() = lineHeightTenths / 10f
+    val lineHeight
+        get() = lineHeightTenths / 10f
 }
 
 /** 書庫、搜尋、統計都使用同一個書籍 URI。同名書或相同中繼資料仍可分開設定。 */
@@ -33,7 +34,9 @@ internal class BookReaderPreferences(uri: String) {
     companion object {
         fun forgetFont(values: MutablePreferences, fileName: String) {
             for ((key, value) in values.asMap().toList()) {
-                if (value == fileName && key.name.startsWith("book/") && key.name.endsWith("/font")) {
+                if (
+                    value == fileName && key.name.startsWith("book/") && key.name.endsWith("/font")
+                ) {
                     values.remove(key)
                 }
             }
@@ -60,20 +63,24 @@ internal class BookReaderPreferences(uri: String) {
         val isVertical = values[direction] ?: defaults.readerVertical
         val keys = layout(isVertical)
         // 舊版只存一組翻頁方式。保留當時的方向，另一個方向首次使用自己的預設。
-        val mode = values[keys.mode]?.let(ReaderMode::fromId) ?: when {
-            isVertical == defaults.readerVertical -> defaults.readingMode
-            isVertical -> ReaderMode.defaultFor(true)
-            else -> ReaderMode.PAGED
-        }
+        val mode =
+            values[keys.mode]?.let(ReaderMode::fromId)
+                ?: when {
+                    isVertical == defaults.readerVertical -> defaults.readingMode
+                    isVertical -> ReaderMode.defaultFor(true)
+                    else -> ReaderMode.PAGED
+                }
         return ReaderSettings(
             vertical = isVertical,
             font = values[keys.font] ?: defaults.readerFont,
             theme = values[keys.theme]?.let(ReadingTheme::fromId) ?: defaults.readingTheme,
-            mode = if (isVertical && mode == ReaderMode.SCROLL_VERTICAL) ReaderMode.SCROLL_HORIZONTAL else mode,
+            mode =
+                if (isVertical && mode == ReaderMode.SCROLL_VERTICAL) ReaderMode.SCROLL_HORIZONTAL
+                else mode,
             textScale = values[keys.scale] ?: defaults.readerTextScale,
             lineHeightTenths = values[keys.height] ?: defaults.readerLineHeightTenths,
             margin = values[keys.margin] ?: defaults.readerMargin,
-            cornerQuotes = values[keys.quotes] ?: defaults.readerCornerQuotes
+            cornerQuotes = values[keys.quotes] ?: defaults.readerCornerQuotes,
         )
     }
 
@@ -87,11 +94,14 @@ internal class BookReaderPreferences(uri: String) {
         if (next.font != current.font) values[keys.font] = next.font
         if (next.theme != current.theme) values[keys.theme] = next.theme.id
         if (next.mode != current.mode) values[keys.mode] = next.mode.id
-        if (next.textScale != current.textScale) values[keys.scale] = next.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+        if (next.textScale != current.textScale)
+            values[keys.scale] = next.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
         if (next.lineHeightTenths != current.lineHeightTenths) {
-            values[keys.height] = next.lineHeightTenths.coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS)
+            values[keys.height] =
+                next.lineHeightTenths.coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS)
         }
-        if (next.margin != current.margin) values[keys.margin] = next.margin.coerceIn(MIN_MARGIN, MAX_MARGIN)
+        if (next.margin != current.margin)
+            values[keys.margin] = next.margin.coerceIn(MIN_MARGIN, MAX_MARGIN)
         if (next.cornerQuotes != current.cornerQuotes) values[keys.quotes] = next.cornerQuotes
     }
 }

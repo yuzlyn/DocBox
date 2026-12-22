@@ -49,8 +49,7 @@ import ui.feice.mochi.theme.MochiTheme
 /**
  * 單一設定行：前置圖標 + 標題 + 副標題 + 尾部裝飾。
  *
- * `icon` 是 Ionicons 的名字（見 [AppIcons]）而不是 `ImageVector`：
- * Mochi 的圖示在執行期用名字解析，編譯期拿不到 `ImageVector` 常數。
+ * `icon` 是 Ionicons 的名字（見 [AppIcons]）而不是 `ImageVector`： Mochi 的圖示在執行期用名字解析，編譯期拿不到 `ImageVector` 常數。
  */
 internal data class SettingsRow(
     val icon: String? = null,
@@ -65,13 +64,13 @@ internal data class SettingsRow(
     val enabled: Boolean = true,
     /** 單選的目前項可關閉互動但保留正常選中色；真正禁用才降透明度。 */
     val dimWhenDisabled: Boolean = true,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
 )
 
 internal data class SettingPosition(val first: Boolean = true, val last: Boolean = true)
 
 @Composable
-internal fun <T> List<T>.forEachSetting(content: @Composable (SettingPosition, T) -> Unit) {
+internal fun <T> List<T>.ForEachSetting(content: @Composable (SettingPosition, T) -> Unit) {
     forEachIndexed { index, item -> content(SettingPosition(index == 0, index == lastIndex), item) }
 }
 
@@ -80,7 +79,7 @@ internal fun <T> List<T>.forEachSetting(content: @Composable (SettingPosition, T
 private fun Modifier.settingSurface(
     interaction: MutableInteractionSource,
     position: SettingPosition,
-    enabled: Boolean
+    enabled: Boolean,
 ): Modifier {
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
@@ -89,22 +88,30 @@ private fun Modifier.settingSurface(
     val top = if (deform || position.first) Space.s200 else Space.s50
     val bottom = if (deform || position.last) Space.s200 else Space.s50
     val shape = rememberMochiAnimatedCornerShape(top, top, bottom, bottom, AppMotion.fastSpatial())
-    val scale by animateFloatAsState(if (deform) CARD_PRESSED_SCALE else 1f, AppMotion.fastSpatial(), label = "settingPress")
+    val scale by
+        animateFloatAsState(
+            if (deform) CARD_PRESSED_SCALE else 1f,
+            AppMotion.fastSpatial(),
+            label = "settingPress",
+        )
     val colors = MochiListDefaults.colors()
     val scheme = MochiTheme.colorScheme
-    val base = when {
-        LocalCatppuccin.current -> scheme.surfaceContainerLow
-        scheme.isDark -> scheme.surfaceContainerHigh
-        else -> scheme.surfaceContainer
-    }
-    val surface by animateColorAsState(
-        if (enabled && (pressed || focused)) colors.highlight.compositeOver(base) else base,
-        AppMotion.fastEffects(), label = "settingSurface"
-    )
+    val base =
+        when {
+            LocalCatppuccin.current -> scheme.surfaceContainerLow
+            scheme.isDark -> scheme.surfaceContainerHigh
+            else -> scheme.surfaceContainer
+        }
+    val surface by
+        animateColorAsState(
+            if (enabled && (pressed || focused)) colors.highlight.compositeOver(base) else base,
+            AppMotion.fastEffects(),
+            label = "settingSurface",
+        )
     return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
+            scaleX = scale
+            scaleY = scale
+        }
         .clip(shape)
         .background(surface)
         .heightIn(min = Space.s700)
@@ -114,10 +121,8 @@ private fun Modifier.settingSurface(
 internal fun SegmentedListGroup(title: String?, rows: List<SettingsRow>) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.s25)) {
         if (!title.isNullOrBlank()) MochiListSectionHeader(title)
-        rows.forEachSetting { position, row ->
-            key(row.icon, row.title) {
-                SegmentedSettingRow(position, row)
-            }
+        rows.ForEachSetting { position, row ->
+            key(row.icon, row.title) { SegmentedSettingRow(position, row) }
         }
     }
 }
@@ -127,28 +132,47 @@ internal fun SegmentedSettingRow(
     position: SettingPosition,
     row: SettingsRow,
     switchState: Boolean? = null,
-    destructive: Boolean = false
+    destructive: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val tap = when {
-        !row.enabled -> Modifier
-        switchState != null -> Modifier.toggleable(switchState, interaction, indication = null, role = Role.Switch) { row.onClick() }
-        else -> Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = row.onClick)
-    }
+    val tap =
+        when {
+            !row.enabled -> Modifier
+            switchState != null ->
+                Modifier.toggleable(
+                    switchState,
+                    interaction,
+                    indication = null,
+                    role = Role.Switch,
+                ) {
+                    row.onClick()
+                }
+            else ->
+                Modifier.clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = row.onClick,
+                )
+        }
     MochiListRow(
         title = row.title,
-        modifier = tap.semantics { if (row.checked) selected = true }
-            .settingSurface(interaction, position, row.enabled),
+        modifier =
+            tap.semantics { if (row.checked) selected = true }
+                .settingSurface(interaction, position, row.enabled),
         subtitle = row.subtitle.takeIf { it.isNotBlank() },
         leadingStyle = MochiListLeadingStyle.Symbol,
-        leading = row.preview ?: if (row.icon == null) null else {
-            { MochiIonicon(name = row.icon, modifier = Modifier.size(Space.s250)) }
-        },
+        leading =
+            row.preview
+                ?: if (row.icon == null) null
+                else {
+                    { MochiIonicon(name = row.icon, modifier = Modifier.size(Space.s250)) }
+                },
         trailing = row.trailing,
         chevron = row.showChevron,
         checked = row.checked,
         destructive = destructive,
-        enabled = row.enabled || !row.dimWhenDisabled
+        enabled = row.enabled || !row.dimWhenDisabled,
     )
 }
 
@@ -158,7 +182,7 @@ internal fun toggleRow(
     checked: Boolean,
     enabled: Boolean = true,
     allowOff: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ): SettingsRow {
     val interactive = enabled && (!checked || allowOff)
     return SettingsRow(
@@ -168,9 +192,13 @@ internal fun toggleRow(
         enabled = interactive,
         dimWhenDisabled = !enabled,
         trailing = {
-            MochiSwitch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange.takeIf { interactive })
+            MochiSwitch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = onCheckedChange.takeIf { interactive },
+            )
         },
-        onClick = { if (interactive) onCheckedChange(!checked) }
+        onClick = { if (interactive) onCheckedChange(!checked) },
     )
 }
 
@@ -180,26 +208,29 @@ internal fun SettingsRadioRow(
     selected: Boolean,
     onClick: () -> Unit,
     position: SettingPosition = SettingPosition(),
-    label: @Composable () -> Unit
+    label: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                interactionSource = interaction,
-                indication = null,
-                onClick = { if (!selected) onClick() }
-            )
-            .settingSurface(interaction, position, !selected)
-            .padding(horizontal = Space.s200, vertical = Space.s100),
+        modifier =
+            Modifier.fillMaxWidth()
+                .selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = { if (!selected) onClick() },
+                )
+                .settingSurface(interaction, position, !selected)
+                .padding(horizontal = Space.s200, vertical = Space.s100),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s200)
+        horizontalArrangement = Arrangement.spacedBy(Space.s200),
     ) {
         Box(modifier = Modifier.weight(1f)) { label() }
-        MochiSwitch(checked = selected, onCheckedChange = if (selected) null else { checked -> if (checked) onClick() })
+        MochiSwitch(
+            checked = selected,
+            onCheckedChange = if (selected) null else { checked -> if (checked) onClick() },
+        )
     }
 }
 
@@ -209,11 +240,12 @@ internal fun RadioLabel(text: String, selected: Boolean) {
     // Mochi 的 `Text` 沒有 fontWeight，選中／未選中的字重差別改走 AppText。
     AppText(
         text = text,
-        style = if (selected) {
-            MochiTheme.textStyles.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
-        } else {
-            MochiTheme.textStyles.bodyLarge
-        },
-        color = MochiTheme.colorScheme.onSurface
+        style =
+            if (selected) {
+                MochiTheme.textStyles.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+            } else {
+                MochiTheme.textStyles.bodyLarge
+            },
+        color = MochiTheme.colorScheme.onSurface,
     )
 }

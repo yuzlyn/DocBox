@@ -8,9 +8,7 @@ import com.yuzlyn.mdeditor.data.local.toEntity
 /**
  * 資料夾掃描結果與資料庫的合併規則。
  *
- * 這裡是「內容會不會消失」的最後一道關卡，所以抽成不碰 IO 的純函式，
- * 由單元測試一條一條守住：
- *
+ * 這裡是「內容會不會消失」的最後一道關卡，所以抽成不碰 IO 的純函式， 由單元測試一條一條守住：
  * 1. 全新檔案：讀得到才納入，讀不到就等下次掃描。
  * 2. 草稿與資料庫：取時間較新的那一份。
  * 3. 這次讀檔失敗：一律保留手上的內容，不能拿空字串蓋。
@@ -25,7 +23,7 @@ internal object NoteMerge {
     fun merge(
         scanned: List<NoteModel>,
         saved: Map<String, NoteEntity>,
-        drafts: Map<String, NoteDraftEntity>
+        drafts: Map<String, NoteDraftEntity>,
     ): List<NoteEntity> {
         val merged = mutableListOf<NoteEntity>()
         val scannedIds = scanned.mapTo(mutableSetOf()) { it.id }
@@ -41,55 +39,60 @@ internal object NoteMerge {
             }
 
             val draftIsNewer = draft != null && draft.updatedAt >= (previous?.lastModified ?: 0L)
-            val baseTitle = if (draftIsNewer) {
-                draft?.title ?: note.title
-            } else {
-                previous?.title ?: note.title
-            }
-            val baseContent = if (draftIsNewer) {
-                draft?.content ?: note.content
-            } else {
-                previous?.content ?: note.content
-            }
-            val baseUpdatedAt = if (draftIsNewer) {
-                draft?.updatedAt ?: note.lastModified
-            } else {
-                previous?.lastModified ?: note.lastModified
-            }
+            val baseTitle =
+                if (draftIsNewer) {
+                    draft?.title ?: note.title
+                } else {
+                    previous?.title ?: note.title
+                }
+            val baseContent =
+                if (draftIsNewer) {
+                    draft?.content ?: note.content
+                } else {
+                    previous?.content ?: note.content
+                }
+            val baseUpdatedAt =
+                if (draftIsNewer) {
+                    draft?.updatedAt ?: note.lastModified
+                } else {
+                    previous?.lastModified ?: note.lastModified
+                }
 
-            val fileIsNewer = !note.contentUnavailable &&
+            val fileIsNewer =
+                !note.contentUnavailable &&
                     note.content != baseContent &&
                     note.lastModified > baseUpdatedAt - MTIME_GRACE_MS
 
             // 來源格式只存在資料庫裡（檔名永遠是 .md），掃描時要從舊資料接回來，
             // 否則每次啟動、每次換資料夾，卡片上的 Word/PDF 徽章都會掉。
-            val entity = if (fileIsNewer) {
-                note.copy(
-                    title = baseTitle,
-                    createdAt = previous?.createdAt ?: note.createdAt,
-                    verticalLayout = previous?.verticalLayout,
-                    writingGuide = previous?.writingGuide,
-                    backgroundPreset = previous?.backgroundPreset,
-                    backgroundInk = previous?.backgroundInk,
-                    noteFont = previous?.noteFont,
-                    sourceFormat = previous?.sourceFormat ?: "",
-                    sourceUri = previous?.sourceUri ?: ""
-                )
-            } else {
-                note.copy(
-                    title = baseTitle,
-                    content = baseContent,
-                    lastModified = baseUpdatedAt,
-                    createdAt = previous?.createdAt ?: note.createdAt,
-                    verticalLayout = previous?.verticalLayout,
-                    writingGuide = previous?.writingGuide,
-                    backgroundPreset = previous?.backgroundPreset,
-                    backgroundInk = previous?.backgroundInk,
-                    noteFont = previous?.noteFont,
-                    sourceFormat = previous?.sourceFormat ?: "",
-                    sourceUri = previous?.sourceUri ?: ""
-                )
-            }
+            val entity =
+                if (fileIsNewer) {
+                    note.copy(
+                        title = baseTitle,
+                        createdAt = previous?.createdAt ?: note.createdAt,
+                        verticalLayout = previous?.verticalLayout,
+                        writingGuide = previous?.writingGuide,
+                        backgroundPreset = previous?.backgroundPreset,
+                        backgroundInk = previous?.backgroundInk,
+                        noteFont = previous?.noteFont,
+                        sourceFormat = previous?.sourceFormat ?: "",
+                        sourceUri = previous?.sourceUri ?: "",
+                    )
+                } else {
+                    note.copy(
+                        title = baseTitle,
+                        content = baseContent,
+                        lastModified = baseUpdatedAt,
+                        createdAt = previous?.createdAt ?: note.createdAt,
+                        verticalLayout = previous?.verticalLayout,
+                        writingGuide = previous?.writingGuide,
+                        backgroundPreset = previous?.backgroundPreset,
+                        backgroundInk = previous?.backgroundInk,
+                        noteFont = previous?.noteFont,
+                        sourceFormat = previous?.sourceFormat ?: "",
+                        sourceUri = previous?.sourceUri ?: "",
+                    )
+                }
             merged.add(entity.toEntity())
         }
 

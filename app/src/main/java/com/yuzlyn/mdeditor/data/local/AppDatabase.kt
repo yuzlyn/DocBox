@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [NoteEntity::class, NoteDraftEntity::class],
     version = DatabaseMigrations.DB_VERSION,
-    exportSchema = true
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
 
@@ -19,19 +19,20 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "mdeditor_database"
 
-        @Volatile
-        private var instance: AppDatabase? = null
+        @Volatile private var instance: AppDatabase? = null
 
         fun getInstance(context: Context): AppDatabase =
-            instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    DB_NAME
-                )
-                    .addMigrations(*DatabaseMigrations.MIGRATIONS)
-                    .build()
-                    .also { instance = it }
-            }
+            instance
+                ?: synchronized(this) {
+                    instance
+                        ?: Room.databaseBuilder(
+                                context.applicationContext,
+                                AppDatabase::class.java,
+                                DB_NAME,
+                            )
+                            .addMigrations(*DatabaseMigrations.MIGRATIONS)
+                            .build()
+                            .also { instance = it }
+                }
     }
 }

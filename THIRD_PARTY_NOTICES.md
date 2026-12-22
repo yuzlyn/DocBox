@@ -34,9 +34,12 @@ relicense them.
 | [Ionicons](https://github.com/ionic-team/ionicons) | Bundled with Mochi Icons | MIT |
 | Kotlin | 2.2.10 | Apache-2.0 |
 | kotlinx.coroutines | 1.10.2 | Apache-2.0 |
-| MaterialKolor | 4.0.5 | MIT |
+| MaterialKolor | 4.1.1 | MIT |
 | PDFBox-Android | 2.0.27.0 | Apache-2.0 |
 | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) | 5.2.5-4 | Apache-2.0 |
+| [Gson](https://github.com/google/gson) | 2.13.2 | Apache-2.0 |
+| [Apache Commons CSV](https://github.com/apache/commons-csv) | 1.14.1 | Apache-2.0 |
+| Apache Commons IO / Codec | 2.20.0 / 1.19.0 | Apache-2.0 |
 | Apache Commons Compress | 1.27.1 | Apache-2.0 |
 | XZ for Java | 1.10 | 0BSD |
 | [Inkwell](https://github.com/radiumCN/inkwell/tree/d0f858f) LegadoSelector, tests and PrivateNetworkGuard (adapted) | d0f858f | [MIT](licenses/inkwell-MIT.txt) |

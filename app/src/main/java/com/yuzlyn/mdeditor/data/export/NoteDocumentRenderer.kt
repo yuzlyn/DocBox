@@ -11,6 +11,9 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import com.yuzlyn.mdeditor.data.settings.WritingGuide
 import java.io.ByteArrayOutputStream
 import kotlin.math.ceil
@@ -24,18 +27,15 @@ internal data class PngResult(val bytes: ByteArray, val truncated: Boolean)
  * 把純文字排版成 PDF／PNG，支援橫排與直排。
  *
  * 兩條路徑：
- * - **有格線或直排**走稿紙模型（[CellAtom]／[packCellLines]）：一個字一格，自己排。
- *   方格必須是正方形、字必須落在格子裡，這件事只有「自己排」才保證得了——
+ * - **有格線或直排**走稿紙模型（[CellAtom]／[packCellLines]）：一個字一格，自己排。 方格必須是正方形、字必須落在格子裡，這件事只有「自己排」才保證得了——
  *   排版引擎按比例排字，格子按字號鋪線，兩套座標系一定會愈寫愈歪。
- * - **無格線／分隔線的橫排**走 [StaticLayout]：那是 Android 的排版引擎，
- *   換行、標點避頭尾都幫你做好，散文用它是最好看的。
+ * - **無格線／分隔線的橫排**走 [StaticLayout]：那是 Android 的排版引擎， 換行、標點避頭尾都幫你做好，散文用它是最好看的。
  *
- * 直排不是「把橫排轉九十度」：漢字直立、英數整串旋轉九十度、換行是換到左邊一欄。
- * StaticLayout 沒有直書模式，所以直排一律走稿紙模型。
+ * 直排不是「把橫排轉九十度」：漢字直立、英數整串旋轉九十度、換行是換到左邊一欄。 StaticLayout 沒有直書模式，所以直排一律走稿紙模型。
  */
 internal object NoteDocumentRenderer {
 
-    private const val PAGE_WIDTH = 595   // A4 @72dpi
+    private const val PAGE_WIDTH = 595 // A4 @72dpi
     private const val PAGE_HEIGHT = 842
     private const val PAGE_MARGIN = 48f
 
@@ -47,8 +47,7 @@ internal object NoteDocumentRenderer {
     /**
      * 直排圖片橫著長，寬度才是它的「長度」。
      *
-     * 8000px 約 200 欄（6000 字），遠超一般筆記；上限設在這裡是因為整張圖要放在
-     * 記憶體裡壓成 PNG（8000×1000 就已經 32MB），再寬就有 OOM 風險。
+     * 8000px 約 200 欄（6000 字），遠超一般筆記；上限設在這裡是因為整張圖要放在 記憶體裡壓成 PNG（8000×1000 就已經 32MB），再寬就有 OOM 風險。
      * 超過就截在欄與欄之間，並回報 truncated。
      */
     private const val IMAGE_MAX_WIDTH = 8000
@@ -94,15 +93,14 @@ internal object NoteDocumentRenderer {
     /** 直排字距：同一欄裡字往下走的距離，比格高多一點就是行間隔。 */
     private const val CHAR_ADVANCE_EM = 1.2f
 
-    private fun charAdvance(guide: WritingGuide) = if (guide == WritingGuide.GRID) CELL_PITCH_EM else CHAR_ADVANCE_EM
+    private fun charAdvance(guide: WritingGuide) =
+        if (guide == WritingGuide.GRID) CELL_PITCH_EM else CHAR_ADVANCE_EM
 
     /**
      * 直排時要跟著轉九十度的中文標點。
      *
-     * 橫排的「」是左右開口的，疊成直書後開口會朝著上下——那是「躺著」的引號，
-     * 不是直排的引號。中文直排的慣例是把這一整類標點轉九十度（字型裡的 `vert`
-     * 特性做的也是同一件事），引號的開口才會朝向被引用的那句話。
-     * 編輯器走字型的 `vert`，這裡沒有字型特性可用，就自己轉。
+     * 橫排的「」是左右開口的，疊成直書後開口會朝著上下——那是「躺著」的引號， 不是直排的引號。中文直排的慣例是把這一整類標點轉九十度（字型裡的 `vert`
+     * 特性做的也是同一件事），引號的開口才會朝向被引用的那句話。 編輯器走字型的 `vert`，這裡沒有字型特性可用，就自己轉。
      */
     private const val VERTICAL_ROTATED_PUNCT = "「」『』（）《》〈〉【】〔〕［］｛｝"
 
@@ -117,13 +115,14 @@ internal object NoteDocumentRenderer {
         guide: WritingGuide = WritingGuide.NONE,
         vertical: Boolean = false,
         /** 背景／文字／輔助線的顏色；由編輯頁傳進來，輸出才跟螢幕一致。 */
-        theme: ExportTheme = ExportTheme.DEFAULT
+        theme: ExportTheme = ExportTheme.DEFAULT,
     ): ByteArray {
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.text
-            textSize = 11f
-            typeface = theme.typeface ?: Typeface.SERIF
-        }
+        val paint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = theme.text
+                textSize = 11f
+                typeface = theme.typeface ?: Typeface.SERIF
+            }
         return if (vertical || guide == WritingGuide.GRID) {
             renderPdfCells(text, guide, paint, vertical, theme)
         } else {
@@ -137,7 +136,7 @@ internal object NoteDocumentRenderer {
         guide: WritingGuide,
         paint: TextPaint,
         vertical: Boolean,
-        theme: ExportTheme
+        theme: ExportTheme,
     ): ByteArray {
         val document = PdfDocument()
         try {
@@ -148,61 +147,65 @@ internal object NoteDocumentRenderer {
             val charStep = cell * charAdvance(guide)
             val columnPitch = cell * COLUMN_PITCH_EM
             // 直排：一欄的高度＝頁高；橫排：一行的寬度＝格子紙能排幾格。
-            val cellsPerLine = if (vertical) {
-                floor(contentHeight / charStep).toInt()
-            } else {
-                floor(contentWidth / (cell * CELL_PITCH_EM)).toInt()
-            }.coerceAtLeast(1)
-            val lines = packCellLines(
-                cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine, guide),
-                cellsPerLine
-            )
+            val cellsPerLine =
+                if (vertical) {
+                        floor(contentHeight / charStep).toInt()
+                    } else {
+                        floor(contentWidth / (cell * CELL_PITCH_EM)).toInt()
+                    }
+                    .coerceAtLeast(1)
+            val lines =
+                packCellLines(
+                    cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine, guide),
+                    cellsPerLine,
+                )
             if (lines.isEmpty()) return emptyPdf(document)
 
-            val linesPerPage = when {
-                vertical -> floor(contentWidth / columnPitch).toInt()
-                else -> floor(contentHeight / rowPitch).toInt()
-            }.coerceAtLeast(1)
+            val linesPerPage =
+                when {
+                    vertical -> floor(contentWidth / columnPitch).toInt()
+                    else -> floor(contentHeight / rowPitch).toInt()
+                }.coerceAtLeast(1)
 
             var pageNumber = 1
             var index = 0
             while (index < lines.size) {
                 val slice = lines.subList(index, minOf(index + linesPerPage, lines.size))
-                val page = document.startPage(
-                    PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
-                )
+                val page =
+                    document.startPage(
+                        PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
+                    )
                 val canvas = page.canvas
                 // 整頁底色先鋪：PDF 預設是白紙，深色主題不鋪這一層就會變回白底配淺字。
                 drawPageBackground(canvas, theme, PAGE_WIDTH, PAGE_HEIGHT)
-                canvas.save()
-                canvas.translate(PAGE_MARGIN, PAGE_MARGIN)
-                canvas.clipRect(0f, 0f, contentWidth, contentHeight)
-                if (vertical) {
-                    // 直排由右往左讀：這一頁的欄從右邊界開始往左排。
-                    drawColumns(
-                        canvas = canvas,
-                        paint = paint,
-                        columns = slice,
-                        areaRight = contentWidth.toFloat(),
-                        top = 0f,
-                        cell = cell,
-                        guide = guide,
-                        color = theme.guide,
-                        maxRows = cellsPerLine
-                    )
-                } else {
-                    drawRows(
-                        canvas = canvas,
-                        paint = paint,
-                        rows = slice,
-                        top = 0f,
-                        cell = cell,
-                        cellsPerLine = cellsPerLine,
-                        guide = guide,
-                        color = theme.guide
-                    )
+                canvas.withTranslation(PAGE_MARGIN, PAGE_MARGIN) {
+                    canvas.clipRect(0f, 0f, contentWidth, contentHeight)
+                    if (vertical) {
+                        // 直排由右往左讀：這一頁的欄從右邊界開始往左排。
+                        drawColumns(
+                            canvas = canvas,
+                            paint = paint,
+                            columns = slice,
+                            areaRight = contentWidth.toFloat(),
+                            top = 0f,
+                            cell = cell,
+                            guide = guide,
+                            color = theme.guide,
+                            maxRows = cellsPerLine,
+                        )
+                    } else {
+                        drawRows(
+                            canvas = canvas,
+                            paint = paint,
+                            rows = slice,
+                            top = 0f,
+                            cell = cell,
+                            cellsPerLine = cellsPerLine,
+                            guide = guide,
+                            color = theme.guide,
+                        )
+                    }
                 }
-                canvas.restore()
                 document.finishPage(page)
                 index += linesPerPage
                 pageNumber++
@@ -222,7 +225,7 @@ internal object NoteDocumentRenderer {
         text: String,
         guide: WritingGuide,
         paint: TextPaint,
-        theme: ExportTheme
+        theme: ExportTheme,
     ): ByteArray {
         val document = PdfDocument()
         try {
@@ -242,25 +245,25 @@ internal object NoteDocumentRenderer {
                 }
                 if (lastLine < 0) lastLine = 0
 
-                val page = document.startPage(
-                    PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
-                )
+                val page =
+                    document.startPage(
+                        PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
+                    )
                 val canvas = page.canvas
                 drawPageBackground(canvas, theme, PAGE_WIDTH, PAGE_HEIGHT)
-                canvas.save()
-                canvas.translate(PAGE_MARGIN, PAGE_MARGIN)
-                canvas.clipRect(0f, 0f, contentWidth.toFloat(), contentHeight.toFloat())
-                drawFlowGuides(
-                    canvas = canvas,
-                    paint = paint,
-                    layout = layout,
-                    guide = guide,
-                    width = contentWidth.toFloat(),
-                    height = contentHeight.toFloat(),
-                    color = theme.guide
-                )
-                layout.draw(canvas)
-                canvas.restore()
+                canvas.withTranslation(PAGE_MARGIN, PAGE_MARGIN) {
+                    canvas.clipRect(0f, 0f, contentWidth.toFloat(), contentHeight.toFloat())
+                    drawFlowGuides(
+                        canvas = canvas,
+                        paint = paint,
+                        layout = layout,
+                        guide = guide,
+                        width = contentWidth.toFloat(),
+                        height = contentHeight.toFloat(),
+                        color = theme.guide,
+                    )
+                    layout.draw(canvas)
+                }
                 document.finishPage(page)
 
                 if (lastLine + 1 >= layout.lineCount) break
@@ -281,9 +284,8 @@ internal object NoteDocumentRenderer {
 
     /** 空內容也要給一個合法 PDF，不能回傳 0 byte（分享時會變成壞檔）。 */
     private fun emptyPdf(document: PdfDocument): ByteArray {
-        val page = document.startPage(
-            PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
-        )
+        val page =
+            document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create())
         document.finishPage(page)
         return ByteArrayOutputStream().use { out ->
             document.writeTo(out)
@@ -294,11 +296,9 @@ internal object NoteDocumentRenderer {
     // ---------------------------------------------------------------- PNG
 
     /**
-     * 圖片匯出。與 PDF 的差別不只是「換一個輸出容器」：圖片會貼進聊天室，
-     * 名片要長得像一張名片——圓形頭像、逐欄資料、一條細線與正文分開。
+     * 圖片匯出。與 PDF 的差別不只是「換一個輸出容器」：圖片會貼進聊天室， 名片要長得像一張名片——圓形頭像、逐欄資料、一條細線與正文分開。
      *
-     * [card] 只影響圖片：Markdown／純文字／PDF 沒有「圖」這個概念，
-     * 它們的名片是純文字（見 [NoteExportManager]）。
+     * [card] 只影響圖片：Markdown／純文字／PDF 沒有「圖」這個概念， 它們的名片是純文字（見 [NoteExportManager]）。
      */
     fun renderPng(
         text: String,
@@ -306,13 +306,14 @@ internal object NoteDocumentRenderer {
         vertical: Boolean = false,
         card: ExportCard? = null,
         /** 背景／文字／輔助線／字型；圖片連背景圖一起帶。 */
-        theme: ExportTheme = ExportTheme.DEFAULT
+        theme: ExportTheme = ExportTheme.DEFAULT,
     ): PngResult {
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.text
-            textSize = IMAGE_TEXT_SIZE
-            typeface = theme.typeface ?: Typeface.DEFAULT
-        }
+        val paint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = theme.text
+                textSize = IMAGE_TEXT_SIZE
+                typeface = theme.typeface ?: Typeface.DEFAULT
+            }
         return if (vertical || guide == WritingGuide.GRID) {
             renderPngCells(text, guide, paint, vertical, card, theme)
         } else {
@@ -326,7 +327,7 @@ internal object NoteDocumentRenderer {
         paint: TextPaint,
         vertical: Boolean,
         card: ExportCard?,
-        theme: ExportTheme
+        theme: ExportTheme,
     ): PngResult {
         val cell = cellWidth(paint)
         return if (vertical) {
@@ -343,7 +344,7 @@ internal object NoteDocumentRenderer {
         paint: TextPaint,
         cell: Float,
         card: ExportCard?,
-        theme: ExportTheme
+        theme: ExportTheme,
     ): PngResult {
         val contentWidth = IMAGE_WIDTH - IMAGE_PADDING * 2
         val band = card?.let { measureCardBand(it, paint, contentWidth) }
@@ -353,51 +354,50 @@ internal object NoteDocumentRenderer {
         // 格子比字身寬（1.3em）、行距比格高（1.4em）：字在格子中間，行與行之間留白。
         val rowPitch = cell * ROW_PITCH_EM
         val cellsPerLine = floor(contentWidth / (cell * CELL_PITCH_EM)).toInt().coerceAtLeast(1)
-        val lines = packCellLines(
-            cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine, guide),
-            cellsPerLine
-        )
-        val maxRows = ((IMAGE_MAX_HEIGHT - IMAGE_PADDING * 2 - bandSpace) / rowPitch)
-            .toInt().coerceAtLeast(1)
+        val lines =
+            packCellLines(
+                cellAtoms(text.ifEmpty { " " }, paint, cell, cellsPerLine, guide),
+                cellsPerLine,
+            )
+        val maxRows =
+            ((IMAGE_MAX_HEIGHT - IMAGE_PADDING * 2 - bandSpace) / rowPitch).toInt().coerceAtLeast(1)
         val truncated = lines.size > maxRows
         val rows = lines.size.coerceAtMost(maxRows).coerceAtLeast(1)
         // 最後一行的下緣：不是「行數 × 行距」，那會多出一段沒格子的空白。
         val bodyHeight = rows * rowPitch - (rowPitch - cell * CELL_PITCH_EM)
         val height = (bodyHeight + bandSpace).toInt() + IMAGE_PADDING * 2
-        val bitmap = Bitmap.createBitmap(IMAGE_WIDTH, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(IMAGE_WIDTH, height)
         try {
             val canvas = Canvas(bitmap)
             drawPageBackground(canvas, theme, IMAGE_WIDTH, height)
-            canvas.save()
-            canvas.translate(IMAGE_PADDING.toFloat(), IMAGE_PADDING.toFloat())
-            if (before && band != null && card != null) {
-                drawCardBand(canvas, band, card, contentWidth.toFloat(), 0f, theme.guide)
+            canvas.withTranslation(IMAGE_PADDING.toFloat(), IMAGE_PADDING.toFloat()) {
+                if (before) {
+                    drawCardBand(canvas, band, card, contentWidth.toFloat(), 0f, theme.guide)
+                }
+                canvas.withTranslation(0f, if (before) bandSpace else 0f) {
+                    canvas.clipRect(0f, 0f, contentWidth.toFloat(), bodyHeight)
+                    drawRows(
+                        canvas = canvas,
+                        paint = paint,
+                        rows = lines.take(rows),
+                        top = 0f,
+                        cell = cell,
+                        cellsPerLine = cellsPerLine,
+                        guide = guide,
+                        color = theme.guide,
+                    )
+                }
+                if (!before && band != null) {
+                    drawCardBand(
+                        canvas = canvas,
+                        band = band,
+                        card = card,
+                        width = contentWidth.toFloat(),
+                        top = bodyHeight + cardGap(paint),
+                        guideColor = theme.guide,
+                    )
+                }
             }
-            canvas.save()
-            canvas.translate(0f, if (before) bandSpace else 0f)
-            canvas.clipRect(0f, 0f, contentWidth.toFloat(), bodyHeight)
-            drawRows(
-                canvas = canvas,
-                paint = paint,
-                rows = lines.take(rows),
-                top = 0f,
-                cell = cell,
-                cellsPerLine = cellsPerLine,
-                guide = guide,
-                color = theme.guide
-            )
-            canvas.restore()
-            if (!before && band != null && card != null) {
-                drawCardBand(
-                    canvas = canvas,
-                    band = band,
-                    card = card,
-                    width = contentWidth.toFloat(),
-                    top = bodyHeight + cardGap(paint),
-                    guideColor = theme.guide
-                )
-            }
-            canvas.restore()
             return PngResult(compress(bitmap), truncated)
         } finally {
             bitmap.recycle()
@@ -407,8 +407,7 @@ internal object NoteDocumentRenderer {
     /**
      * 直排稿紙：一列一列往**左**長，不再向下換頁。
      *
-     * 直排本來就是由右往左讀，「下一頁」接在左邊才順——往下堆疊會讓人以為是另一段。
-     * 所以圖片是一條長卷：欄位愈多就愈寬，寬到 [IMAGE_MAX_WIDTH] 才截。
+     * 直排本來就是由右往左讀，「下一頁」接在左邊才順——往下堆疊會讓人以為是另一段。 所以圖片是一條長卷：欄位愈多就愈寬，寬到 [IMAGE_MAX_WIDTH] 才截。
      * 名片是落款，接在最後一欄的左邊、同一條頂線上，跟著往左收尾。
      */
     private fun renderVerticalCells(
@@ -417,13 +416,10 @@ internal object NoteDocumentRenderer {
         paint: TextPaint,
         cell: Float,
         card: ExportCard?,
-        theme: ExportTheme
+        theme: ExportTheme,
     ): PngResult {
         val rows = VERTICAL_IMAGE_ROWS
-        val all = packCellLines(
-            cellAtoms(text.ifEmpty { " " }, paint, cell, rows, guide),
-            rows
-        )
+        val all = packCellLines(cellAtoms(text.ifEmpty { " " }, paint, cell, rows, guide), rows)
         val columnWidth = cell * COLUMN_PITCH_EM
         val charStep = cell * charAdvance(guide)
         val band = card?.let { measureVerticalCardBand(it, paint) }
@@ -452,43 +448,42 @@ internal object NoteDocumentRenderer {
         val bodyHeight = usedRows * charStep
         val height = maxOf(bodyHeight, band?.height ?: 0f).toInt() + IMAGE_PADDING * 2
 
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height)
         try {
             val canvas = Canvas(bitmap)
             drawPageBackground(canvas, theme, width, height)
-            canvas.save()
-            canvas.translate(IMAGE_PADDING.toFloat(), IMAGE_PADDING.toFloat())
-            // 正文靠右：contentW 可能被名片撐寬，右邊界仍然是同一條。
-            drawColumns(
-                canvas = canvas,
-                paint = paint,
-                columns = columns,
-                areaRight = contentW.toFloat(),
-                top = 0f,
-                cell = cell,
-                guide = guide,
-                color = theme.guide,
-                maxRows = rows
-            )
-            if (band != null && card != null) {
-                val bandRight = contentW - bodyWidth - cardGap
-                // 一條細豎線把落款與正文分開；直排的分隔是豎的，和閱讀方向一致。
-                canvas.drawLine(
-                    bandRight + cardGap / 2f,
-                    0f,
-                    bandRight + cardGap / 2f,
-                    height - IMAGE_PADDING * 2f,
-                    guidePaint(theme.guide)
-                )
-                drawVerticalCardBand(
+            canvas.withTranslation(IMAGE_PADDING.toFloat(), IMAGE_PADDING.toFloat()) {
+                // 正文靠右：contentW 可能被名片撐寬，右邊界仍然是同一條。
+                drawColumns(
                     canvas = canvas,
-                    band = band,
-                    card = card,
-                    left = bandRight - band.width,
-                    top = 0f
+                    paint = paint,
+                    columns = columns,
+                    areaRight = contentW.toFloat(),
+                    top = 0f,
+                    cell = cell,
+                    guide = guide,
+                    color = theme.guide,
+                    maxRows = rows,
                 )
+                if (band != null) {
+                    val bandRight = contentW - bodyWidth - cardGap
+                    // 一條細豎線把落款與正文分開；直排的分隔是豎的，和閱讀方向一致。
+                    canvas.drawLine(
+                        bandRight + cardGap / 2f,
+                        0f,
+                        bandRight + cardGap / 2f,
+                        height - IMAGE_PADDING * 2f,
+                        guidePaint(theme.guide),
+                    )
+                    drawVerticalCardBand(
+                        canvas = canvas,
+                        band = band,
+                        card = card,
+                        left = bandRight - band.width,
+                        top = 0f,
+                    )
+                }
             }
-            canvas.restore()
             return PngResult(compress(bitmap), truncated)
         } finally {
             bitmap.recycle()
@@ -500,7 +495,7 @@ internal object NoteDocumentRenderer {
         guide: WritingGuide,
         paint: TextPaint,
         card: ExportCard?,
-        theme: ExportTheme
+        theme: ExportTheme,
     ): PngResult {
         val contentWidth = IMAGE_WIDTH - IMAGE_PADDING * 2
         val body = text.ifEmpty { " " }
@@ -514,40 +509,38 @@ internal object NoteDocumentRenderer {
         val bodyHeight = layout.height.toFloat().coerceAtMost(bodyLimit)
         val truncated = layout.height > bodyHeight
         val height = (bodyHeight + bandSpace).toInt() + IMAGE_PADDING * 2
-        val bitmap = Bitmap.createBitmap(IMAGE_WIDTH, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(IMAGE_WIDTH, height)
         try {
             val canvas = Canvas(bitmap)
             drawPageBackground(canvas, theme, IMAGE_WIDTH, height)
-            canvas.save()
-            canvas.translate(IMAGE_PADDING.toFloat(), IMAGE_PADDING.toFloat())
-            if (before && band != null && card != null) {
-                drawCardBand(canvas, band, card, contentWidth.toFloat(), 0f, theme.guide)
+            canvas.withTranslation(IMAGE_PADDING.toFloat(), IMAGE_PADDING.toFloat()) {
+                if (before) {
+                    drawCardBand(canvas, band, card, contentWidth.toFloat(), 0f, theme.guide)
+                }
+                canvas.withTranslation(0f, if (before) bandSpace else 0f) {
+                    canvas.clipRect(0f, 0f, contentWidth.toFloat(), bodyHeight)
+                    drawFlowGuides(
+                        canvas = canvas,
+                        paint = paint,
+                        layout = layout,
+                        guide = guide,
+                        width = contentWidth.toFloat(),
+                        height = bodyHeight,
+                        color = theme.guide,
+                    )
+                    layout.draw(canvas)
+                }
+                if (!before && band != null) {
+                    drawCardBand(
+                        canvas = canvas,
+                        band = band,
+                        card = card,
+                        width = contentWidth.toFloat(),
+                        top = bodyHeight + cardGap(paint),
+                        guideColor = theme.guide,
+                    )
+                }
             }
-            canvas.save()
-            canvas.translate(0f, if (before) bandSpace else 0f)
-            canvas.clipRect(0f, 0f, contentWidth.toFloat(), bodyHeight)
-            drawFlowGuides(
-                canvas = canvas,
-                paint = paint,
-                layout = layout,
-                guide = guide,
-                width = contentWidth.toFloat(),
-                height = bodyHeight,
-                color = theme.guide
-            )
-            layout.draw(canvas)
-            canvas.restore()
-            if (!before && band != null && card != null) {
-                drawCardBand(
-                    canvas = canvas,
-                    band = band,
-                    card = card,
-                    width = contentWidth.toFloat(),
-                    top = bodyHeight + cardGap(paint),
-                    guideColor = theme.guide
-                )
-            }
-            canvas.restore()
             return PngResult(compress(bitmap), truncated)
         } finally {
             bitmap.recycle()
@@ -559,8 +552,7 @@ internal object NoteDocumentRenderer {
     /**
      * 量好的名片帶：左邊圓形頭像、右邊三行資料。
      *
-     * 兩邊不出現在同一條基線上——頭像 2.4 字高、三行資料 3.5 字高，本來就不等高，
-     * 所以各自在自己的高度裡置中，共用同一條**水平中線**。整組靠左貼齊正文左邊界，
+     * 兩邊不出現在同一條基線上——頭像 2.4 字高、三行資料 3.5 字高，本來就不等高， 所以各自在自己的高度裡置中，共用同一條**水平中線**。整組靠左貼齊正文左邊界，
      * 名片是落款，不置中也不撐滿整行。
      *
      * [height] 已經包含分隔線上方那一小段留白，畫的時候直接從 `top` 開始即可。
@@ -570,7 +562,7 @@ internal object NoteDocumentRenderer {
         val avatarSize: Float,
         val avatarGap: Float,
         val layout: StaticLayout,
-        val paint: TextPaint
+        val paint: TextPaint,
     )
 
     /** 名片帶與正文之間的空隙；用字號的比例，換字號時節奏不變。 */
@@ -603,7 +595,7 @@ internal object NoteDocumentRenderer {
         card: ExportCard,
         width: Float,
         top: Float,
-        guideColor: Int
+        guideColor: Int,
     ) {
         // 一條髮絲線把名片與正文分開；用的是稿紙格線同一個顏色，整張圖才是一套。
         val lead = band.paint.textSize * 1.1f
@@ -617,16 +609,15 @@ internal object NoteDocumentRenderer {
                 path = card.avatarPath,
                 left = 0f,
                 top = contentTop + (contentHeight - band.avatarSize) / 2f,
-                size = band.avatarSize
+                size = band.avatarSize,
             )
         }
-        canvas.save()
-        canvas.translate(
+        canvas.withTranslation(
             band.avatarSize + band.avatarGap,
-            contentTop + (contentHeight - band.layout.height) / 2f
-        )
-        band.layout.draw(canvas)
-        canvas.restore()
+            contentTop + (contentHeight - band.layout.height) / 2f,
+        ) {
+            band.layout.draw(canvas)
+        }
     }
 
     // ------------------------------------------------ 名片帶（直排）
@@ -634,8 +625,7 @@ internal object NoteDocumentRenderer {
     /**
      * 直排用的名片帶：**上面頭像、下面三欄資料**，資料一行變一欄，從右往左讀。
      *
-     * 是橫排名片的直排版：橫排是「左頭像、右三行」，轉九十度就成了「上頭像、下三欄」。
-     * 頭像與資料塊共用同一條**豎中線**，整組貼著頂線，不隨正文長短上下浮動。
+     * 是橫排名片的直排版：橫排是「左頭像、右三行」，轉九十度就成了「上頭像、下三欄」。 頭像與資料塊共用同一條**豎中線**，整組貼著頂線，不隨正文長短上下浮動。
      */
     private class VerticalCardBand(
         val width: Float,
@@ -646,30 +636,31 @@ internal object NoteDocumentRenderer {
         val paint: TextPaint,
         /** 每個字的步進（直排沒有行距，只有字距）。 */
         val step: Float,
-        val columnWidth: Float
+        val columnWidth: Float,
     )
 
     private fun measureVerticalCardBand(card: ExportCard, paint: TextPaint): VerticalCardBand? {
         val lines = card.lines.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return null
-        val cardPaint = TextPaint(paint).apply {
-            textSize = paint.textSize * VERTICAL_CARD_TEXT_SCALE
-        }
+        val cardPaint =
+            TextPaint(paint).apply { textSize = paint.textSize * VERTICAL_CARD_TEXT_SCALE }
         val step = cardPaint.textSize * VERTICAL_CARD_STEP_EM
         val columnWidth = cardPaint.textSize * VERTICAL_CARD_COLUMN_EM
         val longest = lines.maxOf { it.codePointCount(0, it.length) }
         val textHeight = longest * step
         val textWidth = lines.size * columnWidth
-        val avatarSize = if (card.avatarPath != null) {
-            cardPaint.textSize * VERTICAL_CARD_AVATAR_EM
-        } else {
-            0f
-        }
-        val avatarGap = if (avatarSize > 0f) {
-            cardPaint.textSize * VERTICAL_CARD_AVATAR_GAP_EM
-        } else {
-            0f
-        }
+        val avatarSize =
+            if (card.avatarPath != null) {
+                cardPaint.textSize * VERTICAL_CARD_AVATAR_EM
+            } else {
+                0f
+            }
+        val avatarGap =
+            if (avatarSize > 0f) {
+                cardPaint.textSize * VERTICAL_CARD_AVATAR_GAP_EM
+            } else {
+                0f
+            }
         // 名片寬度取兩者較寬的一邊：頭像比三欄窄時，由資料決定寬度，兩邊再各自置中。
         return VerticalCardBand(
             width = maxOf(textWidth, avatarSize),
@@ -679,20 +670,17 @@ internal object NoteDocumentRenderer {
             lines = lines,
             paint = cardPaint,
             step = step,
-            columnWidth = columnWidth
+            columnWidth = columnWidth,
         )
     }
 
-    /**
-     * 直排落款：頭像在上、一行資料一欄在下面從右往左排，共用一條豎中線。
-     * 呼叫端只負責給左上角與那條分隔豎線。
-     */
+    /** 直排落款：頭像在上、一行資料一欄在下面從右往左排，共用一條豎中線。 呼叫端只負責給左上角與那條分隔豎線。 */
     private fun drawVerticalCardBand(
         canvas: Canvas,
         band: VerticalCardBand,
         card: ExportCard,
         left: Float,
-        top: Float
+        top: Float,
     ) {
         val paint = band.paint
         val metrics = paint.fontMetrics
@@ -706,7 +694,7 @@ internal object NoteDocumentRenderer {
                 path = card.avatarPath,
                 left = left + (band.width - band.avatarSize) / 2f,
                 top = top,
-                size = band.avatarSize
+                size = band.avatarSize,
             )
         }
 
@@ -724,22 +712,18 @@ internal object NoteDocumentRenderer {
                 index += Character.charCount(codePoint)
                 if (rotatesInVertical(codePoint)) {
                     // 英數與直排標點同一個規則：轉九十度，字頂朝右。
-                    canvas.save()
-                    canvas.translate(
-                        center + (metrics.ascent + metrics.descent) / 2f,
-                        y
-                    )
-                    canvas.rotate(90f)
-                    paint.textAlign = Paint.Align.LEFT
-                    canvas.drawText(glyph, 0f, 0f, paint)
-                    canvas.restore()
+                    canvas.withTranslation(center + (metrics.ascent + metrics.descent) / 2f, y) {
+                        canvas.rotate(90f)
+                        paint.textAlign = Paint.Align.LEFT
+                        canvas.drawText(glyph, 0f, 0f, paint)
+                    }
                 } else {
                     paint.textAlign = Paint.Align.CENTER
                     canvas.drawText(
                         glyph,
                         center,
                         y + (band.step - glyphHeight) / 2f - metrics.ascent,
-                        paint
+                        paint,
                     )
                 }
                 y += band.step
@@ -754,62 +738,70 @@ internal object NoteDocumentRenderer {
         val bitmap = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return
         try {
             val side = minOf(bitmap.width, bitmap.height)
-            val src = Rect(
-                (bitmap.width - side) / 2,
-                (bitmap.height - side) / 2,
-                (bitmap.width + side) / 2,
-                (bitmap.height + side) / 2
-            )
+            val src =
+                Rect(
+                    (bitmap.width - side) / 2,
+                    (bitmap.height - side) / 2,
+                    (bitmap.width + side) / 2,
+                    (bitmap.height + side) / 2,
+                )
             val dst = RectF(left, top, left + size, top + size)
-            canvas.save()
-            canvas.clipPath(Path().apply { addOval(dst, Path.Direction.CW) })
-            canvas.drawBitmap(bitmap, src, dst, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-            canvas.restore()
+            canvas.withClip(Path().apply { addOval(dst, Path.Direction.CW) }) {
+                canvas.drawBitmap(
+                    bitmap,
+                    src,
+                    dst,
+                    Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
+                )
+            }
         } finally {
             bitmap.recycle()
         }
     }
 
-
-    private fun compress(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use { out ->
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-        out.toByteArray()
-    }
+    private fun compress(bitmap: Bitmap): ByteArray =
+        ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        }
 
     /**
      * 鋪一張圖的底：先填底色，有背景圖就等比裁切鋪滿。
      *
-     * 裁切方式與編輯頁的 `ContentScale.Crop` 一致：取短邊放大到蓋滿整張圖，
-     * 多出來的部分左右（或上下）對稱切掉，所以匯出的圖不會出現變形的臉或拉長的紙紋。
+     * 裁切方式與編輯頁的 `ContentScale.Crop` 一致：取短邊放大到蓋滿整張圖， 多出來的部分左右（或上下）對稱切掉，所以匯出的圖不會出現變形的臉或拉長的紙紋。
      */
     private fun drawPageBackground(canvas: Canvas, theme: ExportTheme, width: Int, height: Int) {
         canvas.drawColor(theme.background)
         val image = theme.backgroundImage ?: return
         if (image.isRecycled || image.width <= 0 || image.height <= 0) return
-        val scale = max(
-            width.toFloat() / image.width,
-            height.toFloat() / image.height
-        )
+        val scale = max(width.toFloat() / image.width, height.toFloat() / image.height)
         val drawWidth = image.width * scale
         val drawHeight = image.height * scale
         val left = (width - drawWidth) / 2f
         val top = (height - drawHeight) / 2f
         val src = Rect(0, 0, image.width, image.height)
         val dst = RectF(left, top, left + drawWidth, top + drawHeight)
-        canvas.drawBitmap(
-            image,
-            src,
-            dst,
-            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        )
+        canvas.drawBitmap(image, src, dst, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
     }
 
     // ------------------------------------------------------- 稿紙模型：畫
 
-    private fun drawGlyph(canvas: Canvas, paint: Paint, bounds: Rect, glyph: String, centerX: Float, centerY: Float) {
+    private fun drawGlyph(
+        canvas: Canvas,
+        paint: Paint,
+        bounds: Rect,
+        glyph: String,
+        centerX: Float,
+        centerY: Float,
+    ) {
         paint.textAlign = Paint.Align.LEFT
         paint.getTextBounds(glyph, 0, glyph.length, bounds)
-        canvas.drawText(glyph, centerX - bounds.exactCenterX(), centerY - bounds.exactCenterY(), paint)
+        canvas.drawText(
+            glyph,
+            centerX - bounds.exactCenterX(),
+            centerY - bounds.exactCenterY(),
+            paint,
+        )
     }
 
     private fun drawRows(
@@ -820,7 +812,7 @@ internal object NoteDocumentRenderer {
         cell: Float,
         cellsPerLine: Int,
         guide: WritingGuide,
-        color: Int
+        color: Int,
     ) {
         val cellWidth = cell * CELL_PITCH_EM
         val rowPitch = cell * ROW_PITCH_EM
@@ -841,7 +833,14 @@ internal object NoteDocumentRenderer {
             }
             var column = 0
             atoms.forEach { atom ->
-                drawGlyph(canvas, paint, bounds, atom.text, (column + 0.5f) * cellWidth, y + cellWidth / 2f)
+                drawGlyph(
+                    canvas,
+                    paint,
+                    bounds,
+                    atom.text,
+                    (column + 0.5f) * cellWidth,
+                    y + cellWidth / 2f,
+                )
                 column++
             }
         }
@@ -851,9 +850,8 @@ internal object NoteDocumentRenderer {
     /**
      * 直排的一欄一欄，由右往左。
      *
-     * 漢字原地直立、英數整串旋轉九十度——這是中文直排的慣例；
-     * 全部轉九十度會變成「躺著讀」，全部直立又會把英文單詞拆散。
-     * 分隔線畫在**欄的右邊界**：欄寬 1.3em、字身 1em，邊界正好是兩列字的中間。
+     * 漢字原地直立、英數整串旋轉九十度——這是中文直排的慣例； 全部轉九十度會變成「躺著讀」，全部直立又會把英文單詞拆散。 分隔線畫在**欄的右邊界**：欄寬 1.3em、字身
+     * 1em，邊界正好是兩列字的中間。
      */
     private fun drawColumns(
         canvas: Canvas,
@@ -865,7 +863,7 @@ internal object NoteDocumentRenderer {
         guide: WritingGuide,
         color: Int,
         /** 一欄最多幾格；格紙要鋪到這裡才算「一行」。 */
-        maxRows: Int
+        maxRows: Int,
     ) {
         if (columns.isEmpty()) return
         // cell 是字身（1em）：欄距 1.72em、格子寬 1.3em、字往下的步進 1.2em。
@@ -914,23 +912,28 @@ internal object NoteDocumentRenderer {
             atoms.forEach { atom ->
                 val rotated = rotatesInVertical(atom.text.codePointAt(0))
                 if (guide == WritingGuide.GRID) {
-                    drawGlyph(canvas, paint, bounds, atom.text, (left + right) / 2f, top + (row + 0.5f) * charStep)
+                    drawGlyph(
+                        canvas,
+                        paint,
+                        bounds,
+                        atom.text,
+                        (left + right) / 2f,
+                        top + (row + 0.5f) * charStep,
+                    )
                 } else if (rotated) {
                     // 旋轉九十度後，本地 +x 就是螢幕向下、本地 +y 指向螢幕左邊；
                     // 所以要讓字身在欄中央，基準線得往右平移 (ascent + descent) / 2。
-                    canvas.save()
-                    canvas.translate(
+                    canvas.withTranslation(
                         (left + right) / 2f + (metrics.ascent + metrics.descent) / 2f,
-                        top + row * charStep
-                    )
-                    canvas.rotate(90f)
-                    paint.textAlign = Paint.Align.LEFT
-                    canvas.drawText(atom.text, 0f, 0f, paint)
-                    canvas.restore()
+                        top + row * charStep,
+                    ) {
+                        canvas.rotate(90f)
+                        paint.textAlign = Paint.Align.LEFT
+                        canvas.drawText(atom.text, 0f, 0f, paint)
+                    }
                 } else {
                     paint.textAlign = Paint.Align.CENTER
-                    val baseline = top + row * charStep +
-                        (cell - glyphHeight) / 2f - metrics.ascent
+                    val baseline = top + row * charStep + (cell - glyphHeight) / 2f - metrics.ascent
                     canvas.drawText(atom.text, (left + right) / 2f, baseline, paint)
                 }
                 row += atom.cells.coerceAtLeast(1)
@@ -948,14 +951,16 @@ internal object NoteDocumentRenderer {
         guide: WritingGuide,
         width: Float,
         height: Float,
-        color: Int
+        color: Int,
     ) {
         if (guide != WritingGuide.RULED) return
         val linePaint = guidePaint(color)
         val bounds = Rect()
         paint.getTextBounds("國", 0, 1, bounds)
         for (line in 1 until layout.lineCount) {
-            val boundary = (layout.getLineBaseline(line - 1) + layout.getLineBaseline(line)) / 2f + bounds.exactCenterY()
+            val boundary =
+                (layout.getLineBaseline(line - 1) + layout.getLineBaseline(line)) / 2f +
+                    bounds.exactCenterY()
             if (boundary > height) break
             canvas.drawLine(0f, boundary, width, boundary, linePaint)
         }
@@ -963,11 +968,12 @@ internal object NoteDocumentRenderer {
 
     // ------------------------------------------------------------- 共用零件
 
-    private fun guidePaint(color: Int) = Paint().apply {
-        this.color = color
-        strokeWidth = 1f
-        style = Paint.Style.STROKE
-    }
+    private fun guidePaint(color: Int) =
+        Paint().apply {
+            this.color = color
+            strokeWidth = 1f
+            style = Paint.Style.STROKE
+        }
 
     /** 一個漢字的真實步進；量不到就退回字號。格寬與行距都以它為準。 */
     private fun cellWidth(paint: TextPaint): Float {
@@ -982,28 +988,26 @@ internal object NoteDocumentRenderer {
         paint: TextPaint,
         width: Int,
         mult: Float,
-        add: Float
-    ): StaticLayout = StaticLayout.Builder
-        .obtain(body, start, end, paint, width)
-        .setLineSpacing(add, mult)
-        .setIncludePad(false)
-        .build()
+        add: Float,
+    ): StaticLayout =
+        StaticLayout.Builder.obtain(body, start, end, paint, width)
+            .setLineSpacing(add, mult)
+            .setIncludePad(false)
+            .build()
 
     // ------------------------------------------------------------- 稿紙原子
 
     /**
      * 把純文字切成稿紙原子。
      *
-     * 漢字／標點各佔一格；[isAsciiWordChar] 連續的字元合成一個單詞，
-     * 佔 `ceil(單詞寬 / 格寬)` 格；超過一列長度就切成幾段，
-     * 免得一個長網址把整列撐爆。
+     * 漢字／標點各佔一格；[isAsciiWordChar] 連續的字元合成一個單詞， 佔 `ceil(單詞寬 / 格寬)` 格；超過一列長度就切成幾段， 免得一個長網址把整列撐爆。
      */
     private fun cellAtoms(
         text: String,
         paint: TextPaint,
         cell: Float,
         maxCells: Int,
-        guide: WritingGuide
+        guide: WritingGuide,
     ): List<CellAtom> {
         val atoms = ArrayList<CellAtom>()
         var index = 0
@@ -1047,8 +1051,7 @@ internal object NoteDocumentRenderer {
 
     /** 只把 ASCII 字母數字（含 `'`、`-`）當成可連寫的單詞；全角英文與中文一律各自佔一格。 */
     private fun isAsciiWordChar(code: Int): Boolean =
-        code < 0x2E80 && (Character.isLetterOrDigit(code) ||
-            code == '\''.code || code == '-'.code)
+        code < 0x2E80 && (Character.isLetterOrDigit(code) || code == '\''.code || code == '-'.code)
 
     private fun cellsOf(text: String, paint: TextPaint, cell: Float): Int =
         ceil(paint.measureText(text) / cell).toInt().coerceAtLeast(1)
@@ -1058,7 +1061,7 @@ internal object NoteDocumentRenderer {
         word: String,
         paint: TextPaint,
         cell: Float,
-        maxCells: Int
+        maxCells: Int,
     ): List<CellAtom> {
         val total = cellsOf(word, paint, cell)
         if (total <= maxCells) return listOf(CellAtom(word, total))

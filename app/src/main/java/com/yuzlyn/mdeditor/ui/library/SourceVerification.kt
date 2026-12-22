@@ -26,7 +26,7 @@ internal fun SourceVerificationRow(
     settingPosition: SettingPosition? = null,
     action: BrowserAction? = null,
     onOpened: () -> Unit = {},
-    launch: (Intent) -> Unit = LocalContext.current::startActivity
+    launch: (Intent) -> Unit = LocalContext.current::startActivity,
 ) {
     val strings = LocalAppStrings.current
     val focus = LocalFocusManager.current
@@ -35,30 +35,42 @@ internal fun SourceVerificationRow(
     val open = {
         if (settingPosition != null) focus.clearFocus()
         // 不支援 Custom Tabs 的瀏覽器會將 ACTION_VIEW 當成一般的網頁連結。
-        val intent = CustomTabsIntent.Builder().setShowTitle(true).build().intent
-            .addCategory(Intent.CATEGORY_BROWSABLE).setData(uri)
-        unavailable = try {
-            launch(intent)
-            false
-        } catch (_: ActivityNotFoundException) {
-            true
-        } catch (_: SecurityException) {
-            true
-        }
+        val intent =
+            CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .build()
+                .intent
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+                .setData(uri)
+        unavailable =
+            try {
+                launch(intent)
+                false
+            } catch (_: ActivityNotFoundException) {
+                true
+            } catch (_: SecurityException) {
+                true
+            }
         if (!unavailable) onOpened()
     }
-    val label = when (action) {
-        BrowserAction.Search -> strings.sourceBrowserSearch
-        BrowserAction.Home, BrowserAction.SignIn -> strings.sourceBrowserHome
-        null -> strings.sourceVerifyOpen
-    }
-    val detail = when {
-        unavailable -> strings.sourceNoBrowser
-        action == BrowserAction.SignIn -> strings.sourceSignInAt(uri.authority.orEmpty())
-        action == null -> strings.sourceBrowserOnly
-        else -> uri.authority.orEmpty()
-    }
+    val label =
+        when (action) {
+            BrowserAction.Search -> strings.sourceBrowserSearch
+            BrowserAction.Home,
+            BrowserAction.SignIn -> strings.sourceBrowserHome
+            null -> strings.sourceVerifyOpen
+        }
+    val detail =
+        when {
+            unavailable -> strings.sourceNoBrowser
+            action == BrowserAction.SignIn -> strings.sourceSignInAt(uri.authority.orEmpty())
+            action == null -> strings.sourceBrowserOnly
+            else -> uri.authority.orEmpty()
+        }
     if (settingPosition != null) {
-        SegmentedSettingRow(settingPosition, SettingsRow(AppIcons.Link, label, subtitle = detail, onClick = open))
+        SegmentedSettingRow(
+            settingPosition,
+            SettingsRow(AppIcons.Link, label, subtitle = detail, onClick = open),
+        )
     } else SearchResultCard(name, detail, action = label, onClick = open)
 }

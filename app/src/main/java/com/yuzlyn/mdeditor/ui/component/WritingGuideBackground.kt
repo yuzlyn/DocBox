@@ -19,7 +19,7 @@ internal fun RuledBackground(
     centerFromBaseline: Float,
     fallbackPitch: Float,
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Canvas(modifier) {
         if (layout.lineCount == 0 || fallbackPitch <= 0f) return@Canvas
@@ -45,11 +45,16 @@ internal fun DrawScope.drawVerticalGuide(
     guide: WritingGuide,
     cellWidthPx: Float,
     rowHeightPx: Float,
-    color: Color
+    color: Color,
 ) {
     val stroke = 1.dp.toPx()
     if (guide == WritingGuide.RULED) {
-        drawLine(color.copy(alpha = LINE_ALPHA), Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+        drawLine(
+            color.copy(alpha = LINE_ALPHA),
+            Offset(size.width, 0f),
+            Offset(size.width, size.height),
+            stroke,
+        )
         return
     }
     if (guide != WritingGuide.GRID || rowHeightPx <= 0f) return

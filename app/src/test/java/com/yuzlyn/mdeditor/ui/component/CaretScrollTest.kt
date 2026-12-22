@@ -53,13 +53,8 @@ class CaretScrollTest {
         val scroll = 4000f
         assertEquals(
             0f,
-            caretScrollDelta(
-                4200f - scroll,
-                4240f - scroll,
-                safeTop = 8f,
-                safeBottom = 1000f
-            ),
-            0.001f
+            caretScrollDelta(4200f - scroll, 4240f - scroll, safeTop = 8f, safeBottom = 1000f),
+            0.001f,
         )
     }
 
@@ -69,13 +64,8 @@ class CaretScrollTest {
         // 游標下緣在視口 1030，超出底欄上緣 1000 → 補 30。
         assertEquals(
             30f,
-            caretScrollDelta(
-                4990f - scroll,
-                5030f - scroll,
-                safeTop = 8f,
-                safeBottom = 1000f
-            ),
-            0.001f
+            caretScrollDelta(4990f - scroll, 5030f - scroll, safeTop = 8f, safeBottom = 1000f),
+            0.001f,
         )
     }
 

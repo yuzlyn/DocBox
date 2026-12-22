@@ -1,14 +1,14 @@
 package com.yuzlyn.mdeditor
 
 import androidx.compose.ui.graphics.Color
+import java.io.File
+import org.junit.Test
 import ui.feice.mochi.theme.darkColorScheme
 import ui.feice.mochi.theme.lightColorScheme
-import org.junit.Test
-import java.io.File
 
 /**
- * 一次性探针：用项目实际使用的 MaterialKolor（TonalSpot）从各颗种子派生 M3 角色色。
- * 输出写到项目根 _seedprobe.txt，供设计图标时取真实色值，避免手填「看起来差不多」的颜色。
+ * 一次性探针：用项目实际使用的 MaterialKolor（TonalSpot）从各颗种子派生 M3 角色色。 输出写到项目根
+ * _seedprobe.txt，供设计图标时取真实色值，避免手填「看起来差不多」的颜色。
  */
 class SeedProbeTest {
 
@@ -26,29 +26,33 @@ class SeedProbeTest {
     }
 
     private fun ratio(a: Color, b: Color): Double {
-        val l1 = lum(a); val l2 = lum(b)
+        val l1 = lum(a)
+        val l2 = lum(b)
         return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
     }
 
     @Test
     fun probe() {
-        val seeds = linkedMapOf(
-            "LAVENDER(现行默认种子)" to 0xFF6750A4L,
-            "OCEAN" to 0xFF00696DL,
-            "FOREST" to 0xFF2E6B4FL,
-            "CLAY" to 0xFF8B5000L,
-            "ROSE" to 0xFF8E4585L,
-            "SLATE" to 0xFF4F5B92L,
-            "莫奈睡莲-深青绿" to 0xFF486160L,
-            "莫奈睡莲-水光青" to 0xFF5D8895L,
-            "莫奈睡莲-沙金" to 0xFFF3D7AAL,
-            "莫奈干草堆-橄榄" to 0xFF7C734AL,
-        )
+        val seeds =
+            linkedMapOf(
+                "LAVENDER(现行默认种子)" to 0xFF6750A4L,
+                "OCEAN" to 0xFF00696DL,
+                "FOREST" to 0xFF2E6B4FL,
+                "CLAY" to 0xFF8B5000L,
+                "ROSE" to 0xFF8E4585L,
+                "SLATE" to 0xFF4F5B92L,
+                "莫奈睡莲-深青绿" to 0xFF486160L,
+                "莫奈睡莲-水光青" to 0xFF5D8895L,
+                "莫奈睡莲-沙金" to 0xFFF3D7AAL,
+                "莫奈干草堆-橄榄" to 0xFF7C734AL,
+            )
 
         val sb = StringBuilder()
         for ((name, argb) in seeds) {
             for (dark in listOf(false, true)) {
-                val cs = if (dark) darkColorScheme(keyColor = Color(argb)) else lightColorScheme(keyColor = Color(argb))
+                val cs =
+                    if (dark) darkColorScheme(keyColor = Color(argb))
+                    else lightColorScheme(keyColor = Color(argb))
                 val line = buildString {
                     append(name).append(" | ").append(if (dark) "DARK " else "LIGHT")
                     append(" | primary=").append(cs.primary.hex())

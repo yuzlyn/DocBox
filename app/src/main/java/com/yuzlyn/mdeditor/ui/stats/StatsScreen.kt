@@ -1,8 +1,10 @@
 package com.yuzlyn.mdeditor.ui.stats
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,23 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.yuzlyn.mdeditor.ui.theme.ScrollingScaffold
-import com.yuzlyn.mdeditor.ui.theme.topBarOffset
-import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSegmentedControl
-import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
-import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,36 +34,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import kotlinx.collections.immutable.toPersistentList
+import com.yuzlyn.mdeditor.data.profile.ProfileData
 import com.yuzlyn.mdeditor.data.settings.AppSettings
+import com.yuzlyn.mdeditor.data.stats.StatKind
 import com.yuzlyn.mdeditor.data.stats.StatsDates
-import java.util.Locale
 import com.yuzlyn.mdeditor.data.stats.StatsItem
 import com.yuzlyn.mdeditor.data.stats.StatsSnapshot
-import com.yuzlyn.mdeditor.data.stats.StatKind
-import com.yuzlyn.mdeditor.data.profile.ProfileData
-import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
-import com.yuzlyn.mdeditor.ui.screen.Avatar
+import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
+import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.locale
-import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.screen.Avatar
 import com.yuzlyn.mdeditor.ui.theme.AppChip
+import com.yuzlyn.mdeditor.ui.theme.AppFilledButton
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.ScrollingScaffold
+import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.appCardShape
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
+import com.yuzlyn.mdeditor.ui.theme.topBarOffset
+import java.util.Locale
+import kotlinx.collections.immutable.toPersistentList
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.content.MochiCounterText
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiTheme
 
 /** 統計頁的時間窗。用「最近 N 天」而不是日曆週／月：跨月的那一週不會忽然少一半。 */
 private enum class StatsRange(val days: Long) {
     WEEK(7),
     MONTH(30),
-    YEAR(365)
+    YEAR(365),
 }
 
 /**
@@ -97,15 +95,12 @@ fun StatsScreen(
     onOpenDrawer: () -> Unit,
     onOpenStatsSettings: () -> Unit,
     onEnableStats: () -> Unit,
-    /**
-     * 平板橫屏時側欄常駐在左邊，這一頁的漢堡鈕就沒有意義了（再開一個抽屜只是多一層）。
-     * 傳 false 就不畫那一顆，標題跟著往左靠。
-     */
+    /** 平板橫屏時側欄常駐在左邊，這一頁的漢堡鈕就沒有意義了（再開一個抽屜只是多一層）。 傳 false 就不畫那一顆，標題跟著往左靠。 */
     showMenu: Boolean = true,
     onOpenBook: (String, String, String?) -> Unit = { _, _, _ -> },
     onOpenNote: (String) -> Unit = {},
     /** 點頭像可以回到名片頁補資料；預設不做任何事，讓呼叫端自己決定。 */
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     var range by remember { mutableStateOf(StatsRange.WEEK) }
@@ -115,30 +110,35 @@ fun StatsScreen(
     // 月份標籤跟著介面語言走，不是跟著系統語系。
     val monthLocale = settings.language.locale()
     val totals = remember(snapshot, from, today) { snapshot.totals(from, today) }
-    val series = remember(snapshot, from, today, range, monthLocale) {
-        distribution(snapshot, range, from, today, monthLocale)
-    }
+    val series =
+        remember(snapshot, from, today, range, monthLocale) {
+            distribution(snapshot, range, from, today, monthLocale)
+        }
 
     val scroll = rememberLazyListState()
-    ScrollingScaffold(scrollOffset = scroll::topBarOffset, topBar = {
-        StatsHeader(
-            subtitle = strings.statsRangeLabel(range.days),
-            onOpenDrawer = onOpenDrawer,
-            onOpenStatsSettings = onOpenStatsSettings,
-            showMenu = showMenu
-        )
-    }) { topInset ->
+    ScrollingScaffold(
+        scrollOffset = scroll::topBarOffset,
+        topBar = {
+            StatsHeader(
+                subtitle = strings.statsRangeLabel(range.days),
+                onOpenDrawer = onOpenDrawer,
+                onOpenStatsSettings = onOpenStatsSettings,
+                showMenu = showMenu,
+            )
+        },
+    ) { topInset ->
         LazyColumn(
             state = scroll,
             flingBehavior = MochiScrollDefaults.flingBehavior(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = appScrollPadding(
-                horizontal = Space.s200,
-                top = topInset + if (settings.statsEnabled) Space.s100 else Space.s300,
-                bottom = Space.s400
-            ),
+            contentPadding =
+                appScrollPadding(
+                    horizontal = Space.s200,
+                    top = topInset + if (settings.statsEnabled) Space.s100 else Space.s300,
+                    bottom = Space.s400,
+                ),
             verticalArrangement = Arrangement.spacedBy(Space.s200),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (!settings.statsEnabled) {
                 item { StatsDisabled(strings.statsDisabled, strings.statsEnable, onEnableStats) }
@@ -149,7 +149,7 @@ fun StatsScreen(
                     GreetingCard(
                         nickname = profile.nickname.trim(),
                         avatarPath = profile.avatarPath,
-                        onOpenProfile = onOpenProfile
+                        onOpenProfile = onOpenProfile,
                     )
                 }
             }
@@ -164,9 +164,11 @@ fun StatsScreen(
                     MochiSegmentedControl(
                         selectedIndex = rangeOptions.indexOf(range),
                         onSelect = { index -> range = rangeOptions[index] },
-                        items = rangeOptions.map { option -> strings.statsRangeLabel(option.days) }
-                            .toPersistentList(),
-                        modifier = Modifier.fillMaxWidth()
+                        items =
+                            rangeOptions
+                                .map { option -> strings.statsRangeLabel(option.days) }
+                                .toPersistentList(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -178,11 +180,12 @@ fun StatsScreen(
                     Appear {
                         HeroCard(
                             seconds = totals.readSeconds,
-                            summary = buildString {
-                                append(strings.statsBooksCount(totals.booksRead))
-                                append(" · ")
-                                append(strings.statsDocsCount(totals.docsEdited))
-                            }
+                            summary =
+                                buildString {
+                                    append(strings.statsBooksCount(totals.booksRead))
+                                    append(" · ")
+                                    append(strings.statsDocsCount(totals.docsEdited))
+                                },
                         )
                     }
                 }
@@ -195,17 +198,17 @@ fun StatsScreen(
                             StatTile(
                                 label = strings.statsBooks,
                                 value = totals.booksRead.toString(),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             StatTile(
                                 label = strings.statsDocs,
                                 value = totals.docsOpened.toString(),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             StatTile(
                                 label = strings.statsEdits,
                                 value = totals.editCount.toString(),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -215,12 +218,14 @@ fun StatsScreen(
             item {
                 NarrowColumn {
                     SectionCard(
-                        title = if (range == StatsRange.YEAR) strings.statsMonthly else strings.statsDistribution
+                        title =
+                            if (range == StatsRange.YEAR) strings.statsMonthly
+                            else strings.statsDistribution
                     ) {
                         DistributionStrip(
                             values = series.values,
                             startLabel = series.startLabel,
-                            endLabel = series.endLabel
+                            endLabel = series.endLabel,
                         )
                     }
                 }
@@ -233,9 +238,10 @@ fun StatsScreen(
                             less = strings.statsLess,
                             more = strings.statsMore,
                             monthLocale = monthLocale,
-                            activity = remember(snapshot, today) {
-                                snapshot.activity(StatsDates.daysAgo(364), today)
-                            }
+                            activity =
+                                remember(snapshot, today) {
+                                    snapshot.activity(StatsDates.daysAgo(364), today)
+                                },
                         )
                     }
                 }
@@ -249,18 +255,14 @@ fun StatsScreen(
                             from = from,
                             to = today,
                             onOpenBook = onOpenBook,
-                            onOpenNote = onOpenNote
+                            onOpenNote = onOpenNote,
                         )
                     }
                 }
             }
 
             if (totals.isEmpty && snapshot.isEmpty) {
-                item {
-                    NarrowColumn {
-                        EmptyCard(strings.statsEmpty)
-                    }
-                }
+                item { NarrowColumn { EmptyCard(strings.statsEmpty) } }
             }
         }
     }
@@ -269,10 +271,11 @@ fun StatsScreen(
 /** 大螢幕收斂寬度；手機上等於滿版。 */
 @Composable
 private fun NarrowColumn(content: @Composable () -> Unit) {
-    Box(modifier = Modifier.homeScrollTransition().fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
-            content()
-        }
+    Box(
+        modifier = Modifier.homeScrollTransition().fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) { content() }
     }
 }
 
@@ -281,40 +284,44 @@ private fun StatsHeader(
     subtitle: String,
     onOpenDrawer: () -> Unit,
     onOpenStatsSettings: () -> Unit,
-    showMenu: Boolean
+    showMenu: Boolean,
 ) {
     val strings = LocalAppStrings.current
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MochiTheme.colorScheme.surface)
-            .statusBarsPadding()
-            .padding(horizontal = Space.s150, vertical = Space.s100),
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(MochiTheme.colorScheme.surface)
+                .statusBarsPadding()
+                .padding(horizontal = Space.s150, vertical = Space.s100),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s150)
+        horizontalArrangement = Arrangement.spacedBy(Space.s150),
     ) {
         if (showMenu) {
             // 與筆記／書庫頂欄同一種小圓鈕：靜止 42.24dp、按住放大回 48dp。
             // 這一頁原本用 48dp 的 `RailButton`（側欄那一套），三頁並排看過去
             // 會覺得統計頁的按鈕大一圈，切頁時像換了一套控制項。
-            TopBarCircleButton(icon = AppIcons.Menu, description = strings.menu, onClick = onOpenDrawer)
+            TopBarCircleButton(
+                icon = AppIcons.Menu,
+                description = strings.menu,
+                onClick = onOpenDrawer,
+            )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = strings.statsTitle,
                 style = MochiTheme.textStyles.headlineSmall,
-                color = MochiTheme.colorScheme.onSurface
+                color = MochiTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,
                 style = MochiTheme.textStyles.labelMedium,
-                color = MochiTheme.colorScheme.onSurfaceVariant
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
         TopBarCircleButton(
             icon = AppIcons.Tune,
             description = strings.statsSettingsTitle,
-            onClick = onOpenStatsSettings
+            onClick = onOpenStatsSettings,
         )
     }
 }
@@ -322,9 +329,7 @@ private fun StatsHeader(
 /**
  * 頂部問候：「嗨，yuzlyn」＋頭像。
  *
- * 統計頁原本一開頭就是數字，冷冰冰的；先叫出使用者的名字，
- * 這頁才像「你的」統計，而不是一份報表。沒有設暱稱時退回一句通用的招呼，
- * 不會露出一段空白或半個 `嗨，`。
+ * 統計頁原本一開頭就是數字，冷冰冰的；先叫出使用者的名字， 這頁才像「你的」統計，而不是一份報表。沒有設暱稱時退回一句通用的招呼， 不會露出一段空白或半個 `嗨，`。
  *
  * 頭像可以點：直接跳到名片頁補資料，不用先記住入口在哪個抽屜。
  */
@@ -332,29 +337,35 @@ private fun StatsHeader(
 private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: () -> Unit) {
     val strings = LocalAppStrings.current
     Appear {
-        AppSurface(shape = MochiTheme.shapes.extraLarge,color = MochiTheme.colorScheme.secondaryContainer,contentColor = MochiTheme.colorScheme.onSecondaryContainer,modifier = Modifier.fillMaxWidth()) {
+        AppSurface(
+            shape = appCardShape,
+            color = MochiTheme.colorScheme.secondaryContainer,
+            contentColor = MochiTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Row(
                 modifier = Modifier.padding(Space.s250),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.s200)
+                horizontalArrangement = Arrangement.spacedBy(Space.s200),
             ) {
                 Avatar(
                     avatarPath = avatarPath,
                     size = Space.s700,
                     contentDescription = strings.profileTitle,
-                    onClick = onOpenProfile
+                    onClick = onOpenProfile,
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (nickname.isEmpty()) {
-                            strings.statsGreetingGuest
-                        } else {
-                            strings.statsGreeting(nickname)
-                        },
+                        text =
+                            if (nickname.isEmpty()) {
+                                strings.statsGreetingGuest
+                            } else {
+                                strings.statsGreeting(nickname)
+                            },
                         style = MochiTheme.textStyles.headlineSmall,
                         color = MochiTheme.colorScheme.onSecondaryContainer,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -366,25 +377,30 @@ private fun GreetingCard(nickname: String, avatarPath: String, onOpenProfile: ()
 @Composable
 private fun HeroCard(seconds: Long, summary: String) {
     val strings = LocalAppStrings.current
-    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.primaryContainer,contentColor = MochiTheme.colorScheme.onPrimaryContainer,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(
+        shape = appCardShape,
+        color = MochiTheme.colorScheme.primaryContainer,
+        contentColor = MochiTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(modifier = Modifier.padding(Space.s300)) {
             Text(
                 text = strings.statsReadingTime,
                 style = MochiTheme.textStyles.labelLarge,
-                color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
             )
             Text(
                 text = strings.statsDuration(seconds),
                 style = MochiTheme.textStyles.displaySmall,
                 color = MochiTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(Space.s100))
             Text(
                 text = summary,
                 style = MochiTheme.textStyles.bodyMedium,
-                color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.86f)
+                color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.86f),
             )
         }
     }
@@ -392,20 +408,24 @@ private fun HeroCard(seconds: Long, summary: String) {
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    AppSurface(shape = MochiTheme.shapes.medium,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = modifier) {
+    AppSurface(
+        shape = appCardShape,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier,
+    ) {
         Column(modifier = Modifier.padding(Space.s200)) {
             Text(
                 text = value,
                 style = MochiTheme.textStyles.headlineSmall,
                 color = MochiTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
             )
             Text(
                 text = label,
                 style = MochiTheme.textStyles.labelMedium,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -413,15 +433,19 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(
+        shape = appCardShape,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(
             modifier = Modifier.padding(Space.s200),
-            verticalArrangement = Arrangement.spacedBy(Space.s150)
+            verticalArrangement = Arrangement.spacedBy(Space.s150),
         ) {
             Text(
                 text = title,
                 style = MochiTheme.textStyles.titleSmall,
-                color = MochiTheme.colorScheme.onSurface
+                color = MochiTheme.colorScheme.onSurface,
             )
             content()
         }
@@ -430,7 +454,11 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun EmptyCard(title: String) {
-    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(
+        shape = appCardShape,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(modifier = Modifier.padding(Space.s300)) {
             Text(title, style = MochiTheme.textStyles.titleMedium)
         }
@@ -442,42 +470,38 @@ private fun StatsDisabled(title: String, action: String, onEnable: () -> Unit) {
     Column(
         modifier = Modifier.widthIn(max = 520.dp).padding(horizontal = Space.s100),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Space.s150)
+        verticalArrangement = Arrangement.spacedBy(Space.s150),
     ) {
         Text(title, style = MochiTheme.textStyles.titleLarge)
-        MochiButton(onClick = onEnable, style = MochiButtonStyle.Filled) { Text(action) }
+        AppFilledButton(onClick = onEnable) { Text(action) }
     }
 }
 
 // ── 分佈長條 ─────────────────────────────────────────────────────────────
 
-private class Series(
-    val values: List<Long>,
-    val startLabel: String,
-    val endLabel: String
-)
+private class Series(val values: List<Long>, val startLabel: String, val endLabel: String)
 
 /**
  * 期間內的分佈：7 天／30 天是逐日，一年是逐月。
  *
- * 這裡刻意不畫座標軸、不做縮放——它要回答的是「哪天我有在動」，
- * 不是「精確讀了幾秒」。要看數字看上面的總量就好。
+ * 這裡刻意不畫座標軸、不做縮放——它要回答的是「哪天我有在動」， 不是「精確讀了幾秒」。要看數字看上面的總量就好。
  */
 private fun distribution(
     snapshot: StatsSnapshot,
     range: StatsRange,
     from: String,
     to: String,
-    locale: Locale
+    locale: Locale,
 ): Series {
     val activity = snapshot.activity(from, to)
     return when (range) {
-        StatsRange.WEEK, StatsRange.MONTH -> {
+        StatsRange.WEEK,
+        StatsRange.MONTH -> {
             val days = (0 until range.days).map { StatsDates.plusDays(from, it) }
             Series(
                 values = days.map { activity[it]?.score ?: 0L },
                 startLabel = StatsDates.shortLabel(from),
-                endLabel = StatsDates.shortLabel(to)
+                endLabel = StatsDates.shortLabel(to),
             )
         }
 
@@ -492,7 +516,7 @@ private fun distribution(
             Series(
                 values = months.values.toList(),
                 startLabel = StatsDates.monthLabel(from, locale),
-                endLabel = StatsDates.monthLabel(to, locale)
+                endLabel = StatsDates.monthLabel(to, locale),
             )
         }
     }
@@ -503,44 +527,46 @@ private fun DistributionStrip(values: List<Long>, startLabel: String, endLabel: 
     val colors = MochiTheme.colorScheme
     val max = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     Column(verticalArrangement = Arrangement.spacedBy(Space.s100)) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(Space.s700)
-        ) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(Space.s700)) {
             if (values.isEmpty()) return@Canvas
             val gap = 3.dp.toPx()
             val width = (size.width - gap * (values.size - 1)) / values.size
-            val radius = CornerRadius(width.coerceAtMost(6.dp.toPx()) / 2f)
+            if (width <= 0f) return@Canvas
+            val shape = MochiRoundedRectangle(minOf(width.toDp() / 2f, 3.dp))
+            val outlines = mutableMapOf<Float, androidx.compose.ui.graphics.Outline>()
             values.forEachIndexed { index, value ->
                 // 有紀錄的那一天至少留 3dp：不然 1 分鐘和 0 分鐘看起來一樣。
-                val height = if (value <= 0) {
-                    2.dp.toPx()
-                } else {
-                    (size.height * (value.toFloat() / max)).coerceAtLeast(3.dp.toPx())
-                }
-                drawRoundRect(
-                    color = if (value <= 0) {
+                val height =
+                    if (value <= 0) {
+                        2.dp.toPx()
+                    } else {
+                        (size.height * (value.toFloat() / max)).coerceAtLeast(3.dp.toPx())
+                    }
+                val color =
+                    if (value <= 0) {
                         colors.onSurface.copy(alpha = 0.10f)
                     } else {
                         colors.primary.copy(alpha = 0.35f + 0.65f * (value.toFloat() / max))
-                    },
-                    topLeft = Offset(index * (width + gap), size.height - height),
-                    size = Size(width, height),
-                    cornerRadius = radius
-                )
+                    }
+                val outline =
+                    outlines.getOrPut(height) {
+                        shape.createOutline(Size(width, height), layoutDirection, this)
+                    }
+                translate(index * (width + gap), size.height - height) {
+                    drawOutline(outline, color)
+                }
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = startLabel,
                 style = MochiTheme.textStyles.labelSmall,
-                color = MochiTheme.colorScheme.onSurfaceVariant
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = endLabel,
                 style = MochiTheme.textStyles.labelSmall,
-                color = MochiTheme.colorScheme.onSurfaceVariant
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -554,36 +580,38 @@ private const val HEATMAP_DAYS = HEATMAP_WEEKS * 7
 /**
  * GitHub 那種格子圖。
  *
- * 53 欄 × 7 列排下來大約 740dp，手機放不下——所以橫向捲動，並且一進來就停在
- * 最右邊（最近的那一週）。捲到最左邊是一年前，那個方向是「回顧」，不該是預設視野。
+ * 53 欄 × 7 列排下來大約 740dp，手機放不下——所以橫向捲動，並且一進來就停在 最右邊（最近的那一週）。捲到最左邊是一年前，那個方向是「回顧」，不該是預設視野。
  */
 @Composable
 private fun HeatmapCard(
     less: String,
     more: String,
     monthLocale: Locale,
-    activity: Map<String, com.yuzlyn.mdeditor.data.stats.StatsDay>
+    activity: Map<String, com.yuzlyn.mdeditor.data.stats.StatsDay>,
 ) {
     val colors = MochiTheme.colorScheme
     val today = StatsDates.today()
     val start = StatsDates.startOfWeek(StatsDates.plusDays(today, -(HEATMAP_DAYS.toLong() - 1)))
-    val weeks = remember(start, today) {
-        (0 until HEATMAP_WEEKS).map { week ->
-            (0 until 7).map { day ->
-                StatsDates.plusDays(start, (week * 7 + day).toLong())
+    val weeks =
+        remember(start, today) {
+            (0 until HEATMAP_WEEKS).map { week ->
+                (0 until 7).map { day -> StatsDates.plusDays(start, (week * 7 + day).toLong()) }
             }
         }
-    }
 
-    AppSurface(shape = MochiTheme.shapes.large,color = colors.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(
+        shape = appCardShape,
+        color = colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(
             modifier = Modifier.padding(Space.s200),
-            verticalArrangement = Arrangement.spacedBy(Space.s150)
+            verticalArrangement = Arrangement.spacedBy(Space.s150),
         ) {
             Text(
                 text = LocalAppStrings.current.statsActivity,
                 style = MochiTheme.textStyles.titleSmall,
-                color = colors.onSurface
+                color = colors.onSurface,
             )
 
             val scroll = rememberScrollState()
@@ -600,18 +628,23 @@ private fun HeatmapCard(
                     Spacer(modifier = Modifier.height(14.dp))
                     (listOf(0, 2, 4).map { weekdays.getOrNull(it).orEmpty() } + List(4) { "" })
                         .forEach { label ->
-                        Box(modifier = Modifier.heightIn(min = 14.dp), contentAlignment = Alignment.Center) {
-                            // Mochi 的 `Text` 沒有 `fontSize`；把縮小的字級併進 style，
-                            // 與原本 labelSmall × 0.85 的實際字級完全相同。
-                            Text(
-                                text = label,
-                                style = MochiTheme.textStyles.labelSmall.copy(
-                                    fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.85f
-                                ),
-                                color = colors.onSurfaceVariant
-                            )
+                            Box(
+                                modifier = Modifier.heightIn(min = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                // Mochi 的 `Text` 沒有 `fontSize`；把縮小的字級併進 style，
+                                // 與原本 labelSmall × 0.85 的實際字級完全相同。
+                                Text(
+                                    text = label,
+                                    style =
+                                        MochiTheme.textStyles.labelSmall.copy(
+                                            fontSize =
+                                                MochiTheme.textStyles.labelSmall.fontSize * 0.85f
+                                        ),
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
                 }
                 Column(modifier = Modifier.horizontalScroll(scroll)) {
                     MonthLabels(weeks, monthLocale)
@@ -622,23 +655,21 @@ private fun HeatmapCard(
                     val cell = 11.dp
                     val gap = 3.dp
                     Canvas(
-                        modifier = Modifier
-                            .width((cell + gap) * weeks.size)
-                            .height((cell + gap) * 7)
+                        modifier =
+                            Modifier.width((cell + gap) * weeks.size).height((cell + gap) * 7)
                     ) {
                         val side = cell.toPx()
                         val step = (cell + gap).toPx()
-                        val radius = CornerRadius(2.dp.toPx())
+                        val outline =
+                            MochiRoundedRectangle(2.dp)
+                                .createOutline(Size(side, side), layoutDirection, this)
                         weeks.forEachIndexed { week, days ->
                             days.forEachIndexed { row, day ->
                                 if (day > today) return@forEachIndexed
                                 val score = activity[day]?.score ?: 0L
-                                drawRoundRect(
-                                    color = palette[levelOf(score)],
-                                    topLeft = Offset(week * step, row * step),
-                                    size = Size(side, side),
-                                    cornerRadius = radius
-                                )
+                                translate(week * step, row * step) {
+                                    drawOutline(outline, palette[levelOf(score)])
+                                }
                             }
                         }
                     }
@@ -648,23 +679,30 @@ private fun HeatmapCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.End,
             ) {
-                Text(less, style = MochiTheme.textStyles.labelSmall, color = colors.onSurfaceVariant)
+                Text(
+                    less,
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
                 Spacer(modifier = Modifier.width(Space.s100))
                 (0..4).forEach { level ->
                     Box(
-                        modifier = Modifier
-                            .padding(horizontal = 1.dp)
-                            .size(10.dp)
-                            .clip(MochiTheme.shapes.extraSmall)
-                            .background(levelColor(level))
+                        modifier =
+                            Modifier.padding(horizontal = 1.dp)
+                                .size(10.dp)
+                                .clip(MochiTheme.shapes.extraSmall)
+                                .background(levelColor(level))
                     )
                 }
                 Spacer(modifier = Modifier.width(Space.s100))
-                Text(more, style = MochiTheme.textStyles.labelSmall, color = colors.onSurfaceVariant)
+                Text(
+                    more,
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
             }
-
         }
     }
 }
@@ -674,11 +712,7 @@ private fun MonthLabels(weeks: List<List<String>>, locale: Locale) {
     val colors = MochiTheme.colorScheme
     // 一格只有 11dp，直接塞進格子裡會被裁成「11」。改成在整條上**絕對定位**：
     // 月份標籤本來就只出現在月界，一年十二個，彼此至少隔四週，不會撞在一起。
-    Box(
-        modifier = Modifier
-            .width(14.dp * weeks.size.toFloat())
-            .heightIn(min = 14.dp)
-    ) {
+    Box(modifier = Modifier.width(14.dp * weeks.size.toFloat()).heightIn(min = 14.dp)) {
         var previous = ""
         weeks.forEachIndexed { index, week ->
             val month = week.first().substring(0, 7)
@@ -686,13 +720,14 @@ private fun MonthLabels(weeks: List<List<String>>, locale: Locale) {
                 Text(
                     text = StatsDates.monthLabel(week.first(), locale),
                     // 同上一處：Mochi 的 `Text` 沒有 `fontSize`，縮小字級併進 style。
-                    style = MochiTheme.textStyles.labelSmall.copy(
-                        fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.8f
-                    ),
+                    style =
+                        MochiTheme.textStyles.labelSmall.copy(
+                            fontSize = MochiTheme.textStyles.labelSmall.fontSize * 0.8f
+                        ),
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.offset(x = 14.dp * index.toFloat())
+                    modifier = Modifier.offset(x = 14.dp * index.toFloat()),
                 )
             }
             previous = month
@@ -714,13 +749,14 @@ private fun levelColor(level: Int): Color {
 }
 
 /** 活躍度 → 五級。門檻用「分鐘＋次數」的絕對值，跨天之間才可比。 */
-private fun levelOf(score: Long): Int = when {
-    score <= 0L -> 0
-    score < 15 -> 1
-    score < 40 -> 2
-    score < 90 -> 3
-    else -> 4
-}
+private fun levelOf(score: Long): Int =
+    when {
+        score <= 0L -> 0
+        score < 15 -> 1
+        score < 40 -> 2
+        score < 90 -> 3
+        else -> 4
+    }
 
 // ── 排行榜 ───────────────────────────────────────────────────────────────
 
@@ -730,33 +766,46 @@ private fun RankingSection(
     from: String,
     to: String,
     onOpenBook: (String, String, String?) -> Unit,
-    onOpenNote: (String) -> Unit
+    onOpenNote: (String) -> Unit,
 ) {
     val strings = LocalAppStrings.current
     var showBooks by remember { mutableStateOf(true) }
 
-    val items = remember(snapshot, from, to, showBooks) {
-        if (showBooks) {
-            snapshot.ranking(from, to, StatKind.READ)
-        } else {
-            snapshot.ranking(from, to, StatKind.EDIT)
+    val items =
+        remember(snapshot, from, to, showBooks) {
+            if (showBooks) {
+                snapshot.ranking(from, to, StatKind.READ)
+            } else {
+                snapshot.ranking(from, to, StatKind.EDIT)
+            }
         }
-    }
     val max = items.maxOfOrNull { it.value }?.coerceAtLeast(1L) ?: 1L
 
-    AppSurface(shape = MochiTheme.shapes.large,color = MochiTheme.colorScheme.surfaceContainerHigh,modifier = Modifier.fillMaxWidth()) {
+    AppSurface(
+        shape = appCardShape,
+        color = MochiTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(
             modifier = Modifier.padding(Space.s200),
-            verticalArrangement = Arrangement.spacedBy(Space.s150)
+            verticalArrangement = Arrangement.spacedBy(Space.s150),
         ) {
             Text(
                 text = strings.statsRanking,
                 style = MochiTheme.textStyles.titleSmall,
-                color = MochiTheme.colorScheme.onSurface
+                color = MochiTheme.colorScheme.onSurface,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s100)) {
-                AppChip(selected = showBooks, onClick = { showBooks = true }, label = strings.statsRankingBooks)
-                AppChip(selected = !showBooks, onClick = { showBooks = false }, label = strings.statsRankingDocs)
+                AppChip(
+                    selected = showBooks,
+                    onClick = { showBooks = true },
+                    label = strings.statsRankingBooks,
+                )
+                AppChip(
+                    selected = !showBooks,
+                    onClick = { showBooks = false },
+                    label = strings.statsRankingDocs,
+                )
             }
 
             // 空榜不寫提示：沒有資料時整段留白，比一句「這裡會有數字」乾淨。
@@ -766,21 +815,24 @@ private fun RankingSection(
                         rank = index + 1,
                         item = item,
                         fraction = item.value.toFloat() / max,
-                        valueText = if (showBooks) {
-                            strings.statsDuration(item.value)
-                        } else {
-                            strings.statsTimesCount(item.value.toInt())
-                        },
-                        meta = if (showBooks) {
-                            strings.statsStartFrom(StatsDates.shortLabel(item.firstDay))
-                        } else {
-                            strings.statsStartFrom(StatsDates.shortLabel(item.lastDay))
-                        },
-                        onClick = if (showBooks) {
-                            { onOpenBook(item.key, item.name, null) }
-                        } else {
-                            { onOpenNote(item.key) }
-                        }
+                        valueText =
+                            if (showBooks) {
+                                strings.statsDuration(item.value)
+                            } else {
+                                strings.statsTimesCount(item.value.toInt())
+                            },
+                        meta =
+                            if (showBooks) {
+                                strings.statsStartFrom(StatsDates.shortLabel(item.firstDay))
+                            } else {
+                                strings.statsStartFrom(StatsDates.shortLabel(item.lastDay))
+                            },
+                        onClick =
+                            if (showBooks) {
+                                { onOpenBook(item.key, item.name, null) }
+                            } else {
+                                { onOpenNote(item.key) }
+                            },
                     )
                 }
             }
@@ -795,7 +847,7 @@ private fun RankingRow(
     fraction: Float,
     valueText: String,
     meta: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     // 形狀取一次、交給 AppSurface 與 pressRipple 共用。
     // 裸 `clickable` 的預設 indication 是依節點邊界畫的一整塊平黑矩形，
@@ -803,40 +855,41 @@ private fun RankingRow(
     // 所以那塊黑色會從圓角外溢出去——按一下排名列就看到方角閃一下。
     val shape = MochiTheme.shapes.medium
     val interaction = remember { MutableInteractionSource() }
-    AppSurface(shape = shape,color = MochiTheme.colorScheme.surface,modifier = Modifier
-            .fillMaxWidth()
-            .pressRipple(interactionSource = interaction, shape = shape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            )) {
+    AppSurface(
+        shape = shape,
+        color = MochiTheme.colorScheme.surface,
+        modifier =
+            Modifier.fillMaxWidth()
+                .pressRipple(interactionSource = interaction, shape = shape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    ) {
         Row(
             modifier = Modifier.padding(Space.s150),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.s150)
+            horizontalArrangement = Arrangement.spacedBy(Space.s150),
         ) {
             Box(
-                modifier = Modifier
-                    .size(Space.s400)
-                    .clip(CircleShape)
-                    .background(
-                        if (rank <= 3) {
-                            MochiTheme.colorScheme.primaryContainer
-                        } else {
-                            MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                        }
-                    ),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier.size(Space.s400)
+                        .clip(CircleShape)
+                        .background(
+                            if (rank <= 3) {
+                                MochiTheme.colorScheme.primaryContainer
+                            } else {
+                                MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                            }
+                        ),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = rank.toString(),
+                MochiCounterText(
+                    value = rank.toLong(),
                     style = MochiTheme.textStyles.labelLarge,
-                    color = if (rank <= 3) {
-                        MochiTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MochiTheme.colorScheme.onSurfaceVariant
-                    }
+                    color =
+                        if (rank <= 3) {
+                            MochiTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MochiTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -845,30 +898,30 @@ private fun RankingRow(
                     style = MochiTheme.textStyles.titleSmall,
                     color = MochiTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = meta,
                     style = MochiTheme.textStyles.labelSmall,
                     color = MochiTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(Space.s75))
                 // 自己畫而不是用 LinearProgressIndicator：只有 4dp 高的細條，
                 // 官方元件的內建留白會讓它在列裡顯得歪一邊。
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(MochiTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(MochiTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(MochiTheme.colorScheme.primary)
+                        modifier =
+                            Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(MochiTheme.colorScheme.primary)
                     )
                 }
             }
@@ -876,15 +929,16 @@ private fun RankingRow(
                 text = valueText,
                 style = MochiTheme.textStyles.labelLarge,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
             )
         }
     }
 }
 
 /** 頁首副標：目前看的是哪一段。 */
-private fun com.yuzlyn.mdeditor.ui.i18n.AppStrings.statsRangeLabel(days: Long): String = when (days) {
-    7L -> statsRange7
-    30L -> statsRange30
-    else -> statsRange365
-}
+private fun com.yuzlyn.mdeditor.ui.i18n.AppStrings.statsRangeLabel(days: Long): String =
+    when (days) {
+        7L -> statsRange7
+        30L -> statsRange30
+        else -> statsRange365
+    }

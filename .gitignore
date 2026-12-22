@@ -39,3 +39,5 @@ export-render/
 
 # 個人的學習規劃與求職資料，與本專案無關；倉庫是公開的，只留在本機
 /career/
+
+/preview-engine/node_modules/

@@ -13,7 +13,8 @@ class AppInsetsTest {
     private val buttons = WindowInsets(bottom = 126)
     private val ime = WindowInsets(bottom = 720)
 
-    @Test fun actualHandleAndBottomCutoutOnly() {
+    @Test
+    fun actualHandleAndBottomCutoutOnly() {
         val safe = appBarInsets(handle, WindowInsets(left = 40, top = 152, right = 40))
         assertEquals(48, safe.getBottom(density))
         assertEquals(0, safe.getLeft(density, LayoutDirection.Ltr))
@@ -21,10 +22,14 @@ class AppInsetsTest {
         assertEquals(0, safe.getTop(density))
         assertEquals(100, appBarInsets(handle, WindowInsets(bottom = 100)).getBottom(density))
         assertEquals(0, appBarInsets(empty, empty).getBottom(density))
-        assertEquals(126, appBarInsets(WindowInsets(right = 126), empty).getRight(density, LayoutDirection.Ltr))
+        assertEquals(
+            126,
+            appBarInsets(WindowInsets(right = 126), empty).getRight(density, LayoutDirection.Ltr),
+        )
     }
 
-    @Test fun sheetSpacingDoesNotStackWithTheHandleOrKeyboard() {
+    @Test
+    fun sheetSpacingDoesNotStackWithTheHandleOrKeyboard() {
         val spacing = WindowInsets(bottom = 72)
         assertEquals(72, scrollInsets(spacing, handle, empty).getBottom(density))
         assertEquals(126, scrollInsets(spacing, buttons, empty).getBottom(density))

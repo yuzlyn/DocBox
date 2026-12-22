@@ -19,7 +19,7 @@ internal const val APPEAR_WINDOW_MS = 180L
 internal fun Appear(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val reduce = mochiReduceMotion()
     val fade = AppMotion.defaultEffects<Float>()

@@ -1,18 +1,17 @@
 package com.yuzlyn.mdeditor.data.book
 
-import com.yuzlyn.mdeditor.data.source.OnlineBooks
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.yuzlyn.mdeditor.data.source.OnlineBooks
 import java.io.File
 import java.security.MessageDigest
 
 /**
  * 把 `content://` 的書變成可隨機讀取的 [Book]。
  *
- * EPUB 要 `ZipFile`、AZW3 要 `RandomAccessFile`，兩者都只認檔案系統上的路徑，
- * 而 SAF 給的是 content Uri，所以第一次開啟時得先串流複製到快取目錄。
- * 複製是一次性的：之後開啟同一本書直接命中快取。
+ * EPUB 要 `ZipFile`、AZW3 要 `RandomAccessFile`，兩者都只認檔案系統上的路徑， 而 SAF 給的是 content
+ * Uri，所以第一次開啟時得先串流複製到快取目錄。 複製是一次性的：之後開啟同一本書直接命中快取。
  *
  * 注意這裡**不會**把整個檔案讀進記憶體，8KB 緩衝逐段搬，多大的書都不會爆。
  */
@@ -25,7 +24,10 @@ object BookOpener {
 
     suspend fun open(context: Context, uri: Uri, displayName: String? = null): Book {
         if (uri.scheme == "docbox-source" && uri.host == "book") {
-            return OnlineBooks.open(context, uri.lastPathSegment ?: throw BookException(BookError.INVALID_PATH))
+            return OnlineBooks.open(
+                context,
+                uri.lastPathSegment ?: throw BookException(BookError.INVALID_PATH),
+            )
         }
         val name = displayName ?: queryDisplayName(context, uri)
         val file = materialize(context, uri, name)
@@ -33,7 +35,8 @@ object BookOpener {
         return when (format) {
             BookFormat.ONLINE -> throw BookException(BookError.INVALID_PATH)
             BookFormat.EPUB -> EpubBook.open(file)
-            BookFormat.MOBI, BookFormat.AZW3 -> MobiBook.open(file)
+            BookFormat.MOBI,
+            BookFormat.AZW3 -> MobiBook.open(file)
             BookFormat.FB2 -> Fb2Book.open(file)
             BookFormat.TXT -> TxtBook.open(file, name ?: file.name)
             null -> {
@@ -46,19 +49,19 @@ object BookOpener {
         }
     }
 
-    fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
-        }
-    }.getOrNull()
+    fun queryDisplayName(context: Context, uri: Uri): String? =
+        runCatching {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+                }
+            }
+            .getOrNull()
 
     /**
      * 看檔頭判斷是不是書。
      *
-     * 只用來回答「要不要開閱讀器」，所以只讀前 80 個位元組、不落地。
-     * 使用者手上的書常常沒有副檔名（雲端硬碟轉存、聊天軟體下載），
-     * 只看檔名會整批漏掉，然後被當成純文字匯入成一篇亂碼筆記。
+     * 只用來回答「要不要開閱讀器」，所以只讀前 80 個位元組、不落地。 使用者手上的書常常沒有副檔名（雲端硬碟轉存、聊天軟體下載）， 只看檔名會整批漏掉，然後被當成純文字匯入成一篇亂碼筆記。
      */
     fun sniff(context: Context, uri: Uri): BookFormat? {
         if (uri.scheme == "file") {
@@ -66,17 +69,18 @@ object BookOpener {
             return BookFormat.sniff(File(path))
         }
         return runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val head = ByteArray(80)
-                var read = 0
-                while (read < head.size) {
-                    val count = stream.read(head, read, head.size - read)
-                    if (count <= 0) break
-                    read += count
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val head = ByteArray(80)
+                    var read = 0
+                    while (read < head.size) {
+                        val count = stream.read(head, read, head.size - read)
+                        if (count <= 0) break
+                        read += count
+                    }
+                    BookFormat.sniffHead(head.copyOf(read))
                 }
-                BookFormat.sniffHead(head.copyOf(read))
             }
-        }.getOrNull()
+            .getOrNull()
     }
 
     /** 取得可隨機讀取的本地檔案；已經在檔案系統上就原樣回傳。 */
@@ -88,9 +92,10 @@ object BookOpener {
             throw BookException(BookError.FILE_NOT_FOUND)
         }
         val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
-        val extension = name?.substringAfterLast('.', "")?.lowercase(java.util.Locale.ROOT)
-            ?.takeIf { it.isNotEmpty() && it.length <= 5 }
-            ?: "bin"
+        val extension =
+            name?.substringAfterLast('.', "")?.lowercase(java.util.Locale.ROOT)?.takeIf {
+                it.isNotEmpty() && it.length <= 5
+            } ?: "bin"
         val target = File(dir, "${digest(uri.toString())}.$extension")
         if (target.isFile && target.length() > 0) {
             target.setLastModified(System.currentTimeMillis())
@@ -98,8 +103,9 @@ object BookOpener {
         }
 
         val temporary = File(dir, target.name + ".part")
-        val source = context.contentResolver.openInputStream(uri)
-            ?: throw BookException(BookError.FILE_UNREADABLE)
+        val source =
+            context.contentResolver.openInputStream(uri)
+                ?: throw BookException(BookError.FILE_UNREADABLE)
         source.use { input ->
             temporary.outputStream().use { output ->
                 val buffer = ByteArray(64 * 1024)
@@ -127,11 +133,13 @@ object BookOpener {
         val files = dir.listFiles()?.filter { it.isFile } ?: return
         var total = files.sumOf { it.length() }
         if (total <= CACHE_LIMIT_BYTES) return
-        files.sortedBy { it.lastModified() }.forEach { file ->
-            if (total <= CACHE_LIMIT_BYTES) return@forEach
-            val length = file.length()
-            if (file.delete()) total -= length
-        }
+        files
+            .sortedBy { it.lastModified() }
+            .forEach { file ->
+                if (total <= CACHE_LIMIT_BYTES) return@forEach
+                val length = file.length()
+                if (file.delete()) total -= length
+            }
     }
 
     private fun digest(value: String): String {

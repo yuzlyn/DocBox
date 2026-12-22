@@ -10,7 +10,7 @@ import os
 
 RES = r"D:/android_project/MDEditor4/app/src/main/res"
 DRAW = os.path.join(RES, "drawable")
-MIP = os.path.join(RES, "mipmap-anydpi-v26")
+MIP = os.path.join(RES, "mipmap-anydpi")
 
 # seed key -> (种子原文, MaterialKolor 派生的 light primary)
 SEEDS = {
@@ -41,7 +41,7 @@ BG_TMPL = """<?xml version="1.0" encoding="utf-8"?>
 # 与清单里第一条 enabled="true" 的别名 LauncherXiaLotus 一致。
 ICON_TMPL = """<?xml version="1.0" encoding="utf-8"?>
 <!-- DocBox 启动器图标 · 默认组合（字形「匣」× 种子 LOTUS），供 application 的 icon / roundIcon 引用。
-     其余组合见 mipmap-anydpi-v26/ic_launcher_<字形>_<配色>.xml。 -->
+     其余组合见 mipmap-anydpi/ic_launcher_<字形>_<配色>.xml。 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_bg_lotus" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />

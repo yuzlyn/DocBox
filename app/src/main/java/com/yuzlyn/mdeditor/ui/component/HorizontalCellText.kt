@@ -6,14 +6,12 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -22,23 +20,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import kotlinx.coroutines.delay
 
 /**
  * 橫排的「一格一字」版面。
  *
- * 這套版面**不交給文字引擎決定位置**：文字引擎是按比例排的（中文 1em、英文 0.4em、
- * 標點還不一定滿格），格子卻是等寬的；兩套座標系放一起，誤差一定逐字累積。
+ * 這套版面**不交給文字引擎決定位置**：文字引擎是按比例排的（中文 1em、英文 0.4em、 標點還不一定滿格），格子卻是等寬的；兩套座標系放一起，誤差一定逐字累積。
  * 直排之所以準，就是因為它自己算每一格。這裡把同一套做法搬到橫排：
- *
  * 1. 把文字切成「原子」：一個漢字/標點/emoji 一格，一個英文單詞佔整數格；
  * 2. 自己決定每個原子落在第幾列第幾格；
  * 3. 畫的時候直接把它放在 `格號 × 格寬` 的位置，並在它佔的格子裡居中。
@@ -54,7 +52,7 @@ data class HAtom(
     /** 這一列的第幾格（從 0 起）。 */
     val col: Int,
     /** 佔幾格（英文單詞可能佔多格）。 */
-    val cells: Int
+    val cells: Int,
 )
 
 class HCellLayout(
@@ -62,15 +60,19 @@ class HCellLayout(
     val rows: Int,
     val columns: Int,
     /** 每一列從哪個 char offset 開始；空行也記得住，游標才停得進去。 */
-    val rowStarts: List<Int>
+    val rowStarts: List<Int>,
 ) {
     fun caretPosition(offset: Int, cellPx: Float, rowPitch: Float = cellPx): Offset {
-        val row = rowStarts.binarySearch(offset).let { if (it >= 0) it else (-it - 2).coerceAtLeast(0) }
-        val atom = atoms.binarySearchBy(offset) { it.start }.let {
-            atoms.getOrNull(if (it >= 0) it else -it - 2)
-        }
+        val row =
+            rowStarts.binarySearch(offset).let { if (it >= 0) it else (-it - 2).coerceAtLeast(0) }
+        val atom =
+            atoms
+                .binarySearchBy(offset) { it.start }
+                .let { atoms.getOrNull(if (it >= 0) it else -it - 2) }
         if (atom == null || atom.row != row) return Offset(0f, row * rowPitch)
-        val within = if (offset >= atom.end) atom.cells else (offset - atom.start).coerceIn(0, atom.cells - 1)
+        val within =
+            if (offset >= atom.end) atom.cells
+            else (offset - atom.start).coerceIn(0, atom.cells - 1)
         return Offset((atom.col + within) * cellPx, row * rowPitch)
     }
 
@@ -94,7 +96,9 @@ class HCellLayout(
         val first = atoms.binarySearchBy(rowStarts[row]) { it.start }
         if (first < 0) return null
         var index = first
-        while (index < atoms.lastIndex && atoms[index + 1].row == row && atoms[index + 1].col <= column) index++
+        while (
+            index < atoms.lastIndex && atoms[index + 1].row == row && atoms[index + 1].col <= column
+        ) index++
         val atom = atoms[index]
         if (wholeWord || atom.cells == 1) return TextRange(atom.start, atom.end)
         val start = atom.start + (column - atom.col).coerceIn(0, atom.cells - 1)
@@ -105,13 +109,9 @@ class HCellLayout(
 /**
  * 切格並排成列。
  *
- * [columns] 是每一列能放幾格（由可用寬度決定）。換行只發生在原子邊界上：
- * 中文一格一個原子，英文單詞整體換行，不會被劈成兩半。
+ * [columns] 是每一列能放幾格（由可用寬度決定）。換行只發生在原子邊界上： 中文一格一個原子，英文單詞整體換行，不會被劈成兩半。
  */
-internal fun buildHCellLayout(
-    text: String,
-    columns: Int
-): HCellLayout {
+internal fun buildHCellLayout(text: String, columns: Int): HCellLayout {
     val safeColumns = columns.coerceAtLeast(1)
     val starts = graphemeStarts(text)
     val atoms = ArrayList<HAtom>(starts.size)
@@ -181,7 +181,7 @@ fun HorizontalCellText(
     viewportHeightPx: Float = 0f,
     onTap: ((Int) -> Unit)? = null,
     onSelect: (TextRange) -> Unit = {},
-    onSelectionEnd: (Offset) -> Unit = {}
+    onSelectionEnd: (Offset) -> Unit = {},
 ) {
     // 動效 token 只能在組合期讀（MochiTheme.motionScheme 是 @Composable getter），
     // 先取成 val；協程與繪製回呼才拿得到同一份規格。
@@ -194,15 +194,9 @@ fun HorizontalCellText(
     LaunchedEffect(handleTick) {
         if (handleTick == 0) return@LaunchedEffect
         handleAlpha.snapTo(0f)
-        handleAlpha.animateTo(
-            targetValue = 1f,
-            animationSpec = motionSpecFastSpatial
-        )
+        handleAlpha.animateTo(targetValue = 1f, animationSpec = motionSpecFastSpatial)
         delay(900)
-        handleAlpha.animateTo(
-            targetValue = 0f,
-            animationSpec = motionSpecFastSpatial
-        )
+        handleAlpha.animateTo(targetValue = 0f, animationSpec = motionSpecFastSpatial)
     }
 
     val ink = rememberGridInk(style)
@@ -215,66 +209,89 @@ fun HorizontalCellText(
     val finish by rememberUpdatedState(onSelectionEnd)
     val haptic = LocalHapticFeedback.current
     Canvas(
-        modifier = modifier.trackLoupe(loupe).selectionLoupe(loupe, vertical = false) {
-            scrollState?.value?.toFloat() ?: 0f
-        }.then(
-            if (onTap != null) {
-                Modifier.pointerInput(layout, cellPx, rowPitchPx) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        down.consume()
-                        val tapped = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                            val up = waitForUpOrCancellation() ?: return@withTimeoutOrNull false
-                            up.consume()
-                            handleTick++
-                            onTap(layout.offsetAt(up.position.x, up.position.y, cellPx, rowPitchPx))
-                            true
-                        }
-                        if (tapped != null) return@awaitEachGesture
-                        val anchor = layout.rangeAt(down.position, cellPx, rowPitchPx, true) ?: return@awaitEachGesture
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        loupe.start()
-                        select(anchor)
-                        var previous = anchor
-                        while (true) {
-                            val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                            if (change.id != down.id || change.isConsumed) break
-                            change.consume()
-                            if (!change.pressed) {
-                                finish(change.position)
-                                break
+        modifier =
+            modifier
+                .trackLoupe(loupe)
+                .selectionLoupe(loupe, vertical = false) { scrollState?.value?.toFloat() ?: 0f }
+                .then(
+                    if (onTap != null) {
+                        Modifier.pointerInput(layout, cellPx, rowPitchPx) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                down.consume()
+                                val tapped =
+                                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                        val up =
+                                            waitForUpOrCancellation()
+                                                ?: return@withTimeoutOrNull false
+                                        up.consume()
+                                        handleTick++
+                                        onTap(
+                                            layout.offsetAt(
+                                                up.position.x,
+                                                up.position.y,
+                                                cellPx,
+                                                rowPitchPx,
+                                            )
+                                        )
+                                        true
+                                    }
+                                if (tapped != null) return@awaitEachGesture
+                                val anchor =
+                                    layout.rangeAt(down.position, cellPx, rowPitchPx, true)
+                                        ?: return@awaitEachGesture
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                loupe.start()
+                                select(anchor)
+                                var previous = anchor
+                                while (true) {
+                                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                                    if (change.id != down.id || change.isConsumed) break
+                                    change.consume()
+                                    if (!change.pressed) {
+                                        finish(change.position)
+                                        break
+                                    }
+                                    val focus =
+                                        layout.rangeAt(change.position, cellPx, rowPitchPx, false)
+                                            ?: continue
+                                    val next =
+                                        TextRange(
+                                            minOf(anchor.min, focus.min),
+                                            maxOf(anchor.max, focus.max),
+                                        )
+                                    if (next != previous) select(next)
+                                    previous = next
+                                }
                             }
-                            val focus = layout.rangeAt(change.position, cellPx, rowPitchPx, false) ?: continue
-                            val next = TextRange(minOf(anchor.min, focus.min), maxOf(anchor.max, focus.max))
-                            if (next != previous) select(next)
-                            previous = next
                         }
+                    } else {
+                        Modifier
                     }
-                }
-            } else {
-                Modifier
-            }
-        )
+                )
     ) {
         val height = size.height
         // 只畫可見的列：讀 ScrollState 的值是在繪製階段，捲動只會重繪、不會重組。
-        val firstRow = if (scrollState != null && viewportHeightPx > 0f) {
-            (floor(scrollState.value / rowPitchPx).toInt() - 1).coerceAtLeast(0)
-        } else {
-            0
-        }
-        val firstAtom = layout.rowStarts.getOrNull(firstRow)?.let { start ->
-            layout.atoms.binarySearchBy(start) { it.start }.let { if (it >= 0) it else -it - 1 }
-        } ?: layout.atoms.size
+        val firstRow =
+            if (scrollState != null && viewportHeightPx > 0f) {
+                (floor(scrollState.value / rowPitchPx).toInt() - 1).coerceAtLeast(0)
+            } else {
+                0
+            }
+        val firstAtom =
+            layout.rowStarts.getOrNull(firstRow)?.let { start ->
+                layout.atoms.binarySearchBy(start) { it.start }.let { if (it >= 0) it else -it - 1 }
+            } ?: layout.atoms.size
         // 格線要鋪到畫布底端，而不是只鋪到最後一行字——空白稿紙也是紙。
         // 上限取「畫布裝得下幾列」與「可見範圍到第幾列」的較小值，長文捲動時才不會整份重畫。
         val rowsInCanvas = ceil(height / rowPitchPx).toInt()
-        val lastRow = if (scrollState != null && viewportHeightPx > 0f) {
-            (ceil((scrollState.value + viewportHeightPx) / rowPitchPx).toInt() + 1)
-                .coerceAtMost(rowsInCanvas)
-        } else {
-            rowsInCanvas
-        }
+        val lastRow =
+            if (scrollState != null && viewportHeightPx > 0f) {
+                (ceil((scrollState.value + viewportHeightPx) / rowPitchPx).toInt() + 1)
+                    .coerceAtMost(rowsInCanvas)
+            } else {
+                rowsInCanvas
+            }
 
         if (guideColor != null) {
             val path = Path()
@@ -317,7 +334,7 @@ fun HorizontalCellText(
                 drawRect(
                     color = selectionColor,
                     topLeft = Offset(left, top),
-                    size = Size(right - left, cellPx)
+                    size = Size(right - left, cellPx),
                 )
                 if (firstLeft.isNaN()) {
                     firstLeft = left
@@ -333,14 +350,14 @@ fun HorizontalCellText(
                     start = Offset(firstLeft, firstTop),
                     end = Offset(firstLeft, firstTop + cellPx),
                     strokeWidth = stroke,
-                    cap = StrokeCap.Round
+                    cap = StrokeCap.Round,
                 )
                 drawLine(
                     color = caretColor,
                     start = Offset(lastRight, lastBottom - cellPx),
                     end = Offset(lastRight, lastBottom),
                     strokeWidth = stroke,
-                    cap = StrokeCap.Round
+                    cap = StrokeCap.Round,
                 )
             }
         }
@@ -350,8 +367,13 @@ fun HorizontalCellText(
             if (atom.row > lastRow) break
             for (slot in 0 until atom.cells) {
                 val glyph = if (atom.cells == 1) atom.text else atom.text.substring(slot, slot + 1)
-                ink.draw(drawContext.canvas, glyph, (atom.col + slot + 0.5f) * cellPx,
-                    atom.row * rowPitchPx + cellPx / 2f, textColor)
+                ink.draw(
+                    drawContext.canvas,
+                    glyph,
+                    (atom.col + slot + 0.5f) * cellPx,
+                    atom.row * rowPitchPx + cellPx / 2f,
+                    textColor,
+                )
             }
         }
 
@@ -365,12 +387,13 @@ fun HorizontalCellText(
         val handle = handleAlpha.value
         if (handle > 0.01f) {
             drawPath(
-                path = teardropPath(
-                    tip = Offset(caret.x, caretBottom + 1.dp.toPx()),
-                    radius = 8.dp.toPx(),
-                    tipAngleDeg = -90f
-                ),
-                color = caretColor.copy(alpha = caretColor.alpha * handle)
+                path =
+                    teardropPath(
+                        tip = Offset(caret.x, caretBottom + 1.dp.toPx()),
+                        radius = 8.dp.toPx(),
+                        tipAngleDeg = -90f,
+                    ),
+                color = caretColor.copy(alpha = caretColor.alpha * handle),
             )
         }
     }
@@ -379,9 +402,8 @@ fun HorizontalCellText(
 /**
  * 一滴水的形狀：尖端在 [tip]，肚子是一個半徑 [radius] 的圓。
  *
- * 尖端用「從外部點到圓的兩條切線」收邊（夾角由 asin(r/h) 決定），
- * 再沿圓弧繞過遠端——這樣尖端和圓身是連續的，不會像三角拼起來那樣有折角。
- * [tipAngleDeg] 是「圓心 → 尖端」的方向：-90 表示尖端朝上（尖在水滴頂端），180 表示尖端朝左。
+ * 尖端用「從外部點到圓的兩條切線」收邊（夾角由 asin(r/h) 決定）， 再沿圓弧繞過遠端——這樣尖端和圓身是連續的，不會像三角拼起來那樣有折角。 [tipAngleDeg] 是「圓心 →
+ * 尖端」的方向：-90 表示尖端朝上（尖在水滴頂端），180 表示尖端朝左。
  */
 internal fun teardropPath(tip: Offset, radius: Float, tipAngleDeg: Float): Path {
     val distance = radius * 1.35f
@@ -389,12 +411,13 @@ internal fun teardropPath(tip: Offset, radius: Float, tipAngleDeg: Float): Path 
     val theta = Math.toRadians(Math.toDegrees(Math.asin((radius / distance).toDouble())).toDouble())
     val centerX = tip.x - (Math.cos(phi) * distance).toFloat()
     val centerY = tip.y - (Math.sin(phi) * distance).toFloat()
-    val rect = androidx.compose.ui.geometry.Rect(
-        centerX - radius,
-        centerY - radius,
-        centerX + radius,
-        centerY + radius
-    )
+    val rect =
+        androidx.compose.ui.geometry.Rect(
+            centerX - radius,
+            centerY - radius,
+            centerX + radius,
+            centerY + radius,
+        )
     val startAngle = Math.toDegrees(phi + theta).toFloat()
     val sweep = 360f - Math.toDegrees(theta * 2).toFloat()
     return Path().apply {
@@ -404,11 +427,7 @@ internal fun teardropPath(tip: Offset, radius: Float, tipAngleDeg: Float): Path 
     }
 }
 
-/**
- * 列距（以字身為 1）：橫向一格比字身寬，字左右才有空隙。
- * 對齊直排的欄寬感覺——直排是 1.72em 欄距，這裡取 1.3em 已經明顯鬆開，
- * 再寬一行人放不下幾個字。
- */
+/** 列距（以字身為 1）：橫向一格比字身寬，字左右才有空隙。 對齊直排的欄寬感覺——直排是 1.72em 欄距，這裡取 1.3em 已經明顯鬆開， 再寬一行人放不下幾個字。 */
 const val CELL_PITCH_EM = 1.3f
 
 /** 行距（以字身為 1）：格高為 1.3em，多出來的 0.1em 就是每行下方的空隙。 */

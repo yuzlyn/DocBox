@@ -5,15 +5,14 @@ internal data class EditSnapshot(
     val title: String,
     val body: String,
     val selectionStart: Int,
-    val selectionEnd: Int
+    val selectionEnd: Int,
 )
 
 /**
  * 編輯歷史（撤銷／重做）。
  *
  * 規則刻意做得像一般編輯器：
- * - 連續打字合併成一步（停手超過 [coalesceMs] 才切新的一步），
- *   否則每打一個字都算一步，撤銷要按幾十次才回得去。
+ * - 連續打字合併成一步（停手超過 [coalesceMs] 才切新的一步）， 否則每打一個字都算一步，撤銷要按幾十次才回得去。
  * - 一次連續輸入最長 [maxBurstMs]，避免一路打十分鐘只留下一個步驟。
  * - 只移動游標不算編輯。
  * - 撤銷後再編輯，重做堆疊立即失效（跟桌面編輯器一致）。
@@ -23,7 +22,7 @@ internal data class EditSnapshot(
 internal class EditHistory(
     private val limit: Int = DEFAULT_LIMIT,
     private val coalesceMs: Long = DEFAULT_COALESCE_MS,
-    private val maxBurstMs: Long = DEFAULT_MAX_BURST_MS
+    private val maxBurstMs: Long = DEFAULT_MAX_BURST_MS,
 ) {
     private val undoStack = ArrayDeque<EditSnapshot>()
     private val redoStack = ArrayDeque<EditSnapshot>()
@@ -31,8 +30,11 @@ internal class EditHistory(
     private var lastEditAt = 0L
     private var burstStartedAt = 0L
 
-    val canUndo: Boolean get() = undoStack.isNotEmpty()
-    val canRedo: Boolean get() = redoStack.isNotEmpty()
+    val canUndo: Boolean
+        get() = undoStack.isNotEmpty()
+
+    val canRedo: Boolean
+        get() = redoStack.isNotEmpty()
 
     /** 載入筆記時建立基準點：此時還沒有任何可撤銷的步驟。 */
     fun reset(snapshot: EditSnapshot) {

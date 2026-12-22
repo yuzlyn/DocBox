@@ -6,12 +6,12 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.MotionEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.view.MotionEvent
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,12 +20,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import com.yuzlyn.mdeditor.ui.component.SelectionLoupe
-import com.yuzlyn.mdeditor.ui.component.selectionLoupe
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.yuzlyn.mdeditor.data.book.Book
@@ -33,30 +31,28 @@ import com.yuzlyn.mdeditor.data.book.BookFormat
 import com.yuzlyn.mdeditor.data.book.BookResource
 import com.yuzlyn.mdeditor.data.book.ChapterContent
 import com.yuzlyn.mdeditor.data.book.ChapterHtml
-import com.yuzlyn.mdeditor.data.fonts.FontStore
 import com.yuzlyn.mdeditor.data.book.ReaderPaths
 import com.yuzlyn.mdeditor.data.book.ReaderStyle
+import com.yuzlyn.mdeditor.data.fonts.FontStore
+import com.yuzlyn.mdeditor.ui.component.SelectionLoupe
+import com.yuzlyn.mdeditor.ui.component.selectionLoupe
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.ByteArrayInputStream
 
 /**
  * 書頁的渲染層：一個 WebView，加上「把書裡的資源餵進去」的攔截器。
  *
- * 為什麼用 WebView 而不是自己畫：書的排版（EPUB 的 CSS、KF8 的樣式表、圖片、表格）
- * 是它內容的一部分，只有瀏覽器引擎能把它渲染對。Readest / foliate 也是同一條路。
+ * 為什麼用 WebView 而不是自己畫：書的排版（EPUB 的 CSS、KF8 的樣式表、圖片、表格） 是它內容的一部分，只有瀏覽器引擎能把它渲染對。Readest / foliate
+ * 也是同一條路。
  *
  * 三件事必須自己管：
- * 1. **資源由 [Book] 現拿**，不落地、不整包載入。請求進來才去 ZIP / 記錄裡讀，
- *    所以一本 200MB 的書開起來也只有當前章節在記憶體裡。
- * 2. **腳本由我們注入**，書自己的 `<script>` 早在 [ChapterHtml] 就被剝掉了；
- *    攔截器再把所有「不是書」的網址擋掉，書就沒有管道連外。
- * 3. **一次只裝一章**（Readest / foliate 的做法）。整本書塞進一份文件會讓
- *    WebView 的渲染行程卡死——真機日誌是 `Skipped 10599 frames`。
- *    跨章由頁內腳本調 [ReaderBridge.chapterFragment] 就地換內容，
- *    不 reload、不白屏，所以「一路讀到底」照樣成立。
+ * 1. **資源由 [Book] 現拿**，不落地、不整包載入。請求進來才去 ZIP / 記錄裡讀， 所以一本 200MB 的書開起來也只有當前章節在記憶體裡。
+ * 2. **腳本由我們注入**，書自己的 `<script>` 早在 [ChapterHtml] 就被剝掉了； 攔截器再把所有「不是書」的網址擋掉，書就沒有管道連外。
+ * 3. **一次只裝一章**（Readest / foliate 的做法）。整本書塞進一份文件會讓 WebView 的渲染行程卡死——真機日誌是 `Skipped 10599 frames`。
+ *    跨章由頁內腳本調 [ReaderBridge.chapterFragment] 就地換內容， 不 reload、不白屏，所以「一路讀到底」照樣成立。
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -68,6 +64,7 @@ fun BookReaderView(
     chapterCount: Int,
     /** 章內錨點；配合 [locateToken] 遞增可以重複跳到同一個錨點。 */
     anchor: String?,
+    modifier: Modifier = Modifier,
     /** 跳到某章（絕對章號）。[locateToken] 遞增一次觸發一次。 */
     locateChapter: Int = -1,
     locateFraction: Float = 0f,
@@ -88,75 +85,83 @@ fun BookReaderView(
     onSelectionStart: () -> Unit = {},
     /** Kotlin 這邊要主動收掉選取、全選或讀取全文時走它。 */
     selectionController: ReaderSelectionController? = null,
-    modifier: Modifier = Modifier
 ) {
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
     val loupe = remember(book) { SelectionLoupe() }
     // 攔截器與 JS 介面活在 WebView 自己的執行緒，拿不到最新的 Compose 值，
     // 所以整包放進 State 讓它們每次自己取。
     val chapterError = com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings.current.bookErrChapterUnreadable
-    val hooks = rememberUpdatedState(
-        ReaderHooks(
-            chapterError = chapterError,
-            book = book,
-            cornerQuotes = style.cornerQuotes,
-            onOpenChapter = onOpenChapter,
-            onProgress = onProgress,
-            onLocation = onLocation,
-            onCenterTap = onCenterTap,
-            onLoaded = onLoaded,
-            onSelection = onSelection,
-            onSelectionStart = {
-                loupe.start()
-                onSelectionStart()
-            }
+    val hooks =
+        rememberUpdatedState(
+            ReaderHooks(
+                chapterError = chapterError,
+                book = book,
+                cornerQuotes = style.cornerQuotes,
+                onOpenChapter = onOpenChapter,
+                onProgress = onProgress,
+                onLocation = onLocation,
+                onCenterTap = onCenterTap,
+                onLoaded = onLoaded,
+                onSelection = onSelection,
+                onSelectionStart = {
+                    loupe.start()
+                    onSelectionStart()
+                },
+            )
         )
-    )
     val currentStyle = rememberUpdatedState(style)
     // 換方向／換翻頁方式會重載文件，那時要回到「使用者正在讀的這一章」。
     val currentChapter = rememberUpdatedState(chapter)
     val currentFraction = rememberUpdatedState(initialFraction)
     val context = LocalContext.current
-    val handler = remember(book, context) {
-        val appContext = context.applicationContext
-        ReaderResourceHandler(book) { fileName ->
-            FontStore.fileOf(appContext, fileName)?.let { file ->
-                runCatching { file.readBytes() }.getOrNull()
+    val handler =
+        remember(book, context) {
+            val appContext = context.applicationContext
+            ReaderResourceHandler(book) { fileName ->
+                FontStore.fileOf(appContext, fileName)?.let { file ->
+                    runCatching { file.readBytes() }.getOrNull()
+                }
             }
         }
-    }
 
     key(book) {
         AndroidView(
             modifier = modifier.selectionLoupe(loupe, style.vertical),
             factory = { ctx ->
-                val view = object : WebView(ctx) {
-                    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1) {
-                                loupe.move(Offset(event.x, event.y))
+                val view =
+                    object : WebView(ctx) {
+                            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                                when (event.actionMasked) {
+                                    MotionEvent.ACTION_DOWN,
+                                    MotionEvent.ACTION_MOVE ->
+                                        if (event.pointerCount == 1) {
+                                            loupe.move(Offset(event.x, event.y))
+                                        }
+                                    MotionEvent.ACTION_POINTER_DOWN,
+                                    MotionEvent.ACTION_UP,
+                                    MotionEvent.ACTION_CANCEL -> loupe.end()
+                                }
+                                val handled = super.dispatchTouchEvent(event)
+                                // AndroidView 預設到 Final 階段才派送 MOVE。從按下就讓 WebView
+                                // 優先接手，避免外層的 Mochi 右滑返回把翻頁中途變成 CANCEL。
+                                if (event.actionMasked == MotionEvent.ACTION_DOWN && handled) {
+                                    parent?.requestDisallowInterceptTouchEvent(true)
+                                }
+                                return handled
                             }
-                            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> loupe.end()
                         }
-                        val handled = super.dispatchTouchEvent(event)
-                        // AndroidView 預設到 Final 階段才派送 MOVE。從按下就讓 WebView
-                        // 優先接手，避免外層的 Mochi 右滑返回把翻頁中途變成 CANCEL。
-                        if (event.actionMasked == MotionEvent.ACTION_DOWN && handled) {
-                            parent?.requestDisallowInterceptTouchEvent(true)
+                        .apply {
+                            layoutParams =
+                                android.view.ViewGroup.LayoutParams(
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                            setBackgroundColor(argb(style.background))
+                            configureForReading()
+                            addJavascriptInterface(ReaderBridge(hooks), "Android")
+                            webViewClient = ReaderClient(ctx, hooks, handler)
+                            webViewRef.value = this
                         }
-                        return handled
-                    }
-                }.apply {
-                    layoutParams = android.view.ViewGroup.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    setBackgroundColor(argb(style.background))
-                    configureForReading()
-                    addJavascriptInterface(ReaderBridge(hooks), "Android")
-                    webViewClient = ReaderClient(ctx, hooks, handler)
-                    webViewRef.value = this
-                }
                 view
             },
             onRelease = { view ->
@@ -166,7 +171,7 @@ fun BookReaderView(
                 runCatching { view.removeJavascriptInterface("Android") }
                 runCatching { view.stopLoading() }
                 runCatching { view.destroy() }
-            }
+            },
         )
     }
 
@@ -200,21 +205,29 @@ fun BookReaderView(
         //
         // `ChapterHtml.build` 是純函式（不碰 Context、不碰 WebView），
         // 搬到 IO 沒有副作用；`loadDataWithBaseURL` 才回到主執行緒呼叫。
-        val html = withContext(Dispatchers.IO) {
-            val content = runCatching { book.readChapter(target) }.getOrElse {
-                // 單章讀壞不該讓整本書打不開：留一個空章佔位，章號仍然對得上。
-                ChapterContent(if (book.metadata.format == BookFormat.ONLINE) "<p>$chapterError</p>" else "<p></p>", "")
+        val html =
+            withContext(Dispatchers.IO) {
+                val content =
+                    runCatching { book.readChapter(target) }
+                        .getOrElse {
+                            // 單章讀壞不該讓整本書打不開：留一個空章佔位，章號仍然對得上。
+                            ChapterContent(
+                                if (book.metadata.format == BookFormat.ONLINE)
+                                    "<p>$chapterError</p>"
+                                else "<p></p>",
+                                "",
+                            )
+                        }
+                ChapterHtml.build(
+                    book = book,
+                    content = content,
+                    style = currentStyle.value,
+                    chapter = target,
+                    chapterCount = chapterCount,
+                    initialAnchor = anchor,
+                    initialFraction = currentFraction.value,
+                )
             }
-            ChapterHtml.build(
-                book = book,
-                content = content,
-                style = currentStyle.value,
-                chapter = target,
-                chapterCount = chapterCount,
-                initialAnchor = anchor,
-                initialFraction = currentFraction.value
-            )
-        }
         withContext(Dispatchers.Main.immediate) {
             if (webViewRef.value !== webView) return@withContext
             webView.loadDataWithBaseURL(
@@ -222,7 +235,7 @@ fun BookReaderView(
                 html,
                 "text/html",
                 "utf-8",
-                null
+                null,
             )
         }
     }
@@ -234,13 +247,16 @@ fun BookReaderView(
         if (view.settings.textZoom != style.textScale) {
             // textZoom 會觸發整份文件重排，所以重排完要再量一次頁數。
             view.settings.textZoom = style.textScale
-            view.postDelayed({
-                view.evaluateJavascript("window.__reader && window.__reader.repaginate()", null)
-            }, REPAGINATE_DELAY_MS)
+            view.postDelayed(
+                {
+                    view.evaluateJavascript("window.__reader && window.__reader.repaginate()", null)
+                },
+                REPAGINATE_DELAY_MS,
+            )
         }
         view.evaluateJavascript(
             "window.__reader && window.__reader.setStyle(${JSONObject.quote(style.css())})",
-            null
+            null,
         )
     }
 
@@ -251,16 +267,17 @@ fun BookReaderView(
         if (locateToken == 0 || locateChapter < 0 || locateChapter >= chapterCount) {
             return@LaunchedEffect
         }
-        val jump = String.format(
-            java.util.Locale.US,
-            "window.__reader && window.__reader.goChapter(%d, %.4f)",
-            locateChapter,
-            locateFraction.coerceIn(0f, 1f)
-        )
+        val jump =
+            String.format(
+                java.util.Locale.US,
+                "window.__reader && window.__reader.goChapter(%d, %.4f)",
+                locateChapter,
+                locateFraction.coerceIn(0f, 1f),
+            )
         if (locateAnchor != null) {
             view.evaluateJavascript(
                 "$jump; window.__reader && window.__reader.goAnchor(${JSONObject.quote(locateAnchor)})",
-                null
+                null,
             )
         } else {
             view.evaluateJavascript(jump, null)
@@ -281,7 +298,6 @@ private fun WebView.configureForReading() {
     val settings = this.settings
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = false
-    settings.databaseEnabled = false
     settings.allowFileAccess = false
     settings.allowContentAccess = false
     settings.loadsImagesAutomatically = true
@@ -314,7 +330,7 @@ private class ReaderHooks(
     val onCenterTap: () -> Unit,
     val onLoaded: () -> Unit,
     val onSelection: (ReaderSelection?) -> Unit,
-    val onSelectionStart: () -> Unit
+    val onSelectionStart: () -> Unit,
 )
 
 /** 頁內腳本呼叫的入口；全部切回主執行緒，才能直接改 Compose 狀態。 */
@@ -325,11 +341,9 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
     /**
      * 已經生成好的章節片段。
      *
-     * 換章要**同步**回傳給 JS（JS 正在等），而讀 ZIP + 改寫資源路徑是毫秒級但非零，
-     * 前後各留幾章的快取就够把「來回翻」的延遲壓到 0。
+     * 換章要**同步**回傳給 JS（JS 正在等），而讀 ZIP + 改寫資源路徑是毫秒級但非零， 前後各留幾章的快取就够把「來回翻」的延遲壓到 0。
      *
-     * 鍵是「引號排法 + 章號」：切成直角引號之後，先前用彎引號生成的片段不能拿來頂，
-     * 否則換章一瞬間又會看到 “”。
+     * 鍵是「引號排法 + 章號」：切成直角引號之後，先前用彎引號生成的片段不能拿來頂， 否則換章一瞬間又會看到 “”。
      */
     private val fragmentCache = LinkedHashMap<String, String>()
 
@@ -351,7 +365,7 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
             hooks.value.onProgress(
                 page.coerceAtLeast(0),
                 pages.coerceAtLeast(1),
-                fraction.coerceIn(0f, 1f)
+                fraction.coerceIn(0f, 1f),
             )
         }
     }
@@ -367,14 +381,11 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
     /**
      * 取某一章的內容片段，供頁內腳本換章時塞進 `#__stage`。
      *
-     * 這是「整本書一路讀到底」的關鍵：腳本滑到章界時同步向這裡要下一章，
-     * 拿到的片段直接換掉 DOM 子樹——沒有 `loadData`、沒有白屏，
-     * 也沒有重新解析書的樣式表。
+     * 這是「整本書一路讀到底」的關鍵：腳本滑到章界時同步向這裡要下一章， 拿到的片段直接換掉 DOM 子樹——沒有 `loadData`、沒有白屏， 也沒有重新解析書的樣式表。
      *
      * 回傳空字串代表這一章取不到（章號越界或解壓失敗），腳本會停住不動。
      *
-     * 這裡用 [runBlocking] 是刻意的：`@JavascriptInterface` 跑在 WebView 的
-     * 橋接執行緒，JS 正同步等這個回傳，切去別的執行緒只是多一次排隊。
+     * 這裡用 [runBlocking] 是刻意的：`@JavascriptInterface` 跑在 WebView 的 橋接執行緒，JS 正同步等這個回傳，切去別的執行緒只是多一次排隊。
      * 讀一章是幾毫秒的事，加上 [fragmentCache] 之後同一章只做一次。
      */
     @JavascriptInterface
@@ -383,16 +394,25 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
         val count = hooks.book.chapterCount
         if (chapter < 0 || chapter >= count) return ""
         val key = cacheKey(chapter, hooks.cornerQuotes)
-        synchronized(fragmentCache) { fragmentCache[key]?.let { return it } }
+        synchronized(fragmentCache) {
+            fragmentCache[key]?.let {
+                return it
+            }
+        }
         val html = buildFragment(hooks, chapter)
         if (html.isNotEmpty()) synchronized(fragmentCache) { putFragment(key, html) }
         return html
     }
 
-    private fun buildFragment(hooks: ReaderHooks, chapter: Int): String = runCatching {
-        val content = runBlocking { hooks.book.readChapter(chapter) }
-        ChapterHtml.fragment(hooks.book, content, chapter, hooks.cornerQuotes)
-    }.getOrElse { if (hooks.book.metadata.format == BookFormat.ONLINE) "<p>${hooks.chapterError}</p>" else "" }
+    private fun buildFragment(hooks: ReaderHooks, chapter: Int): String =
+        runCatching {
+                val content = runBlocking { hooks.book.readChapter(chapter) }
+                ChapterHtml.fragment(hooks.book, content, chapter, hooks.cornerQuotes)
+            }
+            .getOrElse {
+                if (hooks.book.metadata.format == BookFormat.ONLINE) "<p>${hooks.chapterError}</p>"
+                else ""
+            }
 
     private fun cacheKey(chapter: Int, cornerQuotes: Boolean): String =
         (if (cornerQuotes) "c" else "p") + chapter
@@ -407,39 +427,38 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
     /**
      * 背景預取相鄰章。
      *
-     * 換章要**同步**回傳，這是唯一會讓「一路滑到底」頓一下的地方。趁讀者還在
-     * 當前章時把下一章先做好放進 [fragmentCache]，到章界時就是純記憶體查找。
+     * 換章要**同步**回傳，這是唯一會讓「一路滑到底」頓一下的地方。趁讀者還在 當前章時把下一章先做好放進 [fragmentCache]，到章界時就是純記憶體查找。
      * 只在前進方向預取，往回翻時才順手帶上前一章（讀者往回翻的機率低得多）。
      */
     private fun prefetch(hooks: ReaderHooks, chapter: Int) {
         val count = hooks.book.chapterCount
         if (chapter < 0 || chapter >= count) return
         val key = cacheKey(chapter, hooks.cornerQuotes)
-        synchronized(fragmentCache) {
-            if (fragmentCache.containsKey(key)) return
-        }
+        synchronized(fragmentCache) { if (fragmentCache.containsKey(key)) return }
         if (!pending.add(key)) return
-        Thread({
-            try {
-                val html = buildFragment(hooks, chapter)
-                if (html.isNotEmpty()) synchronized(fragmentCache) { putFragment(key, html) }
-            } finally {
-                pending.remove(key)
-            }
-        }, "reader-prefetch-$chapter").start()
+        Thread(
+                {
+                    try {
+                        val html = buildFragment(hooks, chapter)
+                        if (html.isNotEmpty())
+                            synchronized(fragmentCache) { putFragment(key, html) }
+                    } finally {
+                        pending.remove(key)
+                    }
+                },
+                "reader-prefetch-$chapter",
+            )
+            .start()
     }
 
     /**
      * 目前讀到全書第幾章、章內比例。
      *
-     * 換章在頁內完成，所以這是「位置事件」而不是「載入事件」——
-     * Compose 那邊拿到它只更新標題與進度，不會重載文件。
+     * 換章在頁內完成，所以這是「位置事件」而不是「載入事件」—— Compose 那邊拿到它只更新標題與進度，不會重載文件。
      */
     @JavascriptInterface
     fun onLocation(chapter: Int, fraction: Float) {
-        main.post {
-            hooks.value.onLocation(chapter, fraction.coerceIn(0f, 1f))
-        }
+        main.post { hooks.value.onLocation(chapter, fraction.coerceIn(0f, 1f)) }
         val f = fraction.coerceIn(0f, 1f)
         val h = hooks.value
         prefetch(h, chapter + 1)
@@ -468,8 +487,7 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
     /**
      * 長按成立。
      *
-     * 跟 [onSelection] 分開：長按當下要立刻震一下，但選單不能這時就跳出來——
-     * 手指還按著，選單浮在附近會把後續的拖曳事件從 WebView 搶走。
+     * 跟 [onSelection] 分開：長按當下要立刻震一下，但選單不能這時就跳出來—— 手指還按著，選單浮在附近會把後續的拖曳事件從 WebView 搶走。
      * 選單等放手（[onSelection] 帶回最終範圍）再畫。
      */
     @JavascriptInterface
@@ -478,8 +496,7 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
     }
 
     /**
-     * 版面量測值。只寫 log——排版本來就該在真實 WebView 裡量，
-     * 出問題時 `adb logcat -s ReaderLayout` 就能看到實際欄寬、欄距、頁數，
+     * 版面量測值。只寫 log——排版本來就該在真實 WebView 裡量， 出問題時 `adb logcat -s ReaderLayout` 就能看到實際欄寬、欄距、頁數，
      * 不必靠截圖反推。
      */
     @JavascriptInterface
@@ -492,16 +509,14 @@ private class ReaderBridge(private val hooks: State<ReaderHooks>) {
 /**
  * 只認得自己人：書內資源回內容，其餘一律擋掉。
  *
- * 這一層同時是安全邊界——書裡若有遠端圖片或追蹤像素，會在發出去之前就被拒絕，
- * 使用者看書的過程不會有任何連外流量。
+ * 這一層同時是安全邊界——書裡若有遠端圖片或追蹤像素，會在發出去之前就被拒絕， 使用者看書的過程不會有任何連外流量。
  *
- * 抽成獨立類別是為了讓儀器測試能直接餵真的 URL 進驗證（WebView 的攔截行為
- * 只有真機跑得出來）。
+ * 抽成獨立類別是為了讓儀器測試能直接餵真的 URL 進驗證（WebView 的攔截行為 只有真機跑得出來）。
  */
 internal class ReaderResourceHandler(
     book: Book,
     /** 字型檔名的內容；由呼叫端提供，這一層不碰檔案系統。 */
-    private val fontBytes: (String) -> ByteArray? = { null }
+    private val fontBytes: (String) -> ByteArray? = { null },
 ) {
 
     private val cache = ResourceCache(book)
@@ -519,11 +534,11 @@ internal class ReaderResourceHandler(
                 200,
                 "OK",
                 mapOf("Cache-Control" to "no-store"),
-                ByteArrayInputStream(bytes)
+                ByteArrayInputStream(bytes),
             )
         }
-        val key = ReaderPaths.resourceKeyFromPath(url.path.orEmpty())
-            ?: return empty(404, "Not Found")
+        val key =
+            ReaderPaths.resourceKeyFromPath(url.path.orEmpty()) ?: return empty(404, "Not Found")
         val resource = cache.get(key) ?: return empty(404, "Not Found")
         return WebResourceResponse(
             resource.mime,
@@ -531,29 +546,30 @@ internal class ReaderResourceHandler(
             200,
             "OK",
             mapOf("Cache-Control" to "no-store"),
-            ByteArrayInputStream(resource.bytes)
+            ByteArrayInputStream(resource.bytes),
         )
     }
 
-    private fun empty(code: Int, message: String) = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        code,
-        message,
-        emptyMap(),
-        ByteArrayInputStream(ByteArray(0))
-    )
+    private fun empty(code: Int, message: String) =
+        WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            code,
+            message,
+            emptyMap(),
+            ByteArrayInputStream(ByteArray(0)),
+        )
 }
 
 private class ReaderClient(
     private val context: Context,
     private val hooks: State<ReaderHooks>,
-    private val handler: ReaderResourceHandler
+    private val handler: ReaderResourceHandler,
 ) : WebViewClient() {
 
     override fun shouldInterceptRequest(
         view: WebView,
-        request: WebResourceRequest
+        request: WebResourceRequest,
     ): WebResourceResponse? {
         // 主文件是 loadDataWithBaseURL 塞進來的，不走網路，這裡攔不到也不必攔。
         if (request.isForMainFrame) return null
@@ -578,39 +594,42 @@ private class ReaderClient(
         return true
     }
 
-    private fun empty(code: Int, message: String) = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        code,
-        message,
-        emptyMap(),
-        ByteArrayInputStream(ByteArray(0))
-    )
+    private fun empty(code: Int, message: String) =
+        WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            code,
+            message,
+            emptyMap(),
+            ByteArrayInputStream(ByteArray(0)),
+        )
 }
 
 /**
  * 資源快取。
  *
- * 同一章的圖片、字型會被反覆請求（重排、換主題都會重畫），每次都回 ZIP 裡挖一次
- * 太浪費；但也不能無限存——漫畫 EPUB 一本就幾百 MB，所以按位元組數封頂。
+ * 同一章的圖片、字型會被反覆請求（重排、換主題都會重畫），每次都回 ZIP 裡挖一次 太浪費；但也不能無限存——漫畫 EPUB 一本就幾百 MB，所以按位元組數封頂。
  */
 internal class ResourceCache(private val book: Book) {
 
-    private val entries = object : LinkedHashMap<String, BookResource>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, BookResource>) =
-            false
-    }
+    private val entries =
+        object : LinkedHashMap<String, BookResource>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, BookResource>) =
+                false
+        }
 
     private var bytes = 0L
 
     /**
-     * 這裡用 [runBlocking] 是刻意的：`shouldInterceptRequest` 跑在 WebView 自己的
-     * 背景執行緒，本來就該同步回答，切去別的執行緒只是多一次排隊。
+     * 這裡用 [runBlocking] 是刻意的：`shouldInterceptRequest` 跑在 WebView 自己的 背景執行緒，本來就該同步回答，切去別的執行緒只是多一次排隊。
      */
     @Synchronized
     fun get(key: String): BookResource? {
-        entries[key]?.let { return it }
-        val resource = runCatching { runBlocking { book.readResource(key) } }.getOrNull() ?: return null
+        entries[key]?.let {
+            return it
+        }
+        val resource =
+            runCatching { runBlocking { book.readResource(key) } }.getOrNull() ?: return null
         entries[key] = resource
         bytes += resource.bytes.size
         trim()
@@ -637,8 +656,7 @@ data class ReaderSelection(val text: String, val bounds: Rect)
 /**
  * 把「收掉選取／全選／讀取全文」三個動作接到目前的 WebView 上。
  *
- * 為什麼要這個小物件：選單畫在 Compose 裡，動作卻要打在頁內腳本上。
- * 把 evaluateJavascript 藏在這裡，ReaderScreen 就不必持有 WebView，
+ * 為什麼要這個小物件：選單畫在 Compose 裡，動作卻要打在頁內腳本上。 把 evaluateJavascript 藏在這裡，ReaderScreen 就不必持有 WebView，
  * 也不會在換書、轉向時拿到已經 destroy 的舊 view。
  */
 class ReaderSelectionController {
@@ -659,11 +677,12 @@ class ReaderSelectionController {
         readTextImpl = { onResult ->
             view.evaluateJavascript("window.__reader && window.__reader.selectionText()") { raw ->
                 // evaluateJavascript 回的是 JSON 字串（含引號與轉義），交給 JSONTokener 還原。
-                val text = if (raw.isNullOrBlank() || raw == "null") {
-                    null
-                } else {
-                    runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
-                }
+                val text =
+                    if (raw.isNullOrBlank() || raw == "null") {
+                        null
+                    } else {
+                        runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
+                    }
                 onResult(text)
             }
         }
@@ -672,8 +691,7 @@ class ReaderSelectionController {
     /**
      * 只清掉「還是這一個 view」的接線。
      *
-     * 換書時舊 AndroidView 的 onRelease 可能比新 view 的 attach 晚一步跑；
-     * 無條件清空會把剛接好的新 view 一起斷掉，選取選單就再也沒有反應。
+     * 換書時舊 AndroidView 的 onRelease 可能比新 view 的 attach 晚一步跑； 無條件清空會把剛接好的新 view 一起斷掉，選取選單就再也沒有反應。
      */
     internal fun detach(view: WebView) {
         if (attachedView !== view) return

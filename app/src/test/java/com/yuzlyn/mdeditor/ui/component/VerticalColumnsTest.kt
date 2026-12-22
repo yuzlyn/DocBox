@@ -2,14 +2,12 @@ package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.yuzlyn.mdeditor.data.note.TaskLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 直排的欄切分：除了「填滿就換欄」，還要守住避頭尾——
- * 標點不能落在欄首、前引號不能留在欄尾，而且任何情況都不能切出空欄。
- */
+/** 直排的欄切分：除了「填滿就換欄」，還要守住避頭尾—— 標點不能落在欄首、前引號不能留在欄尾，而且任何情況都不能切出空欄。 */
 class VerticalColumnsTest {
 
     private fun ranges(columns: VerticalColumns): List<IntRange> =
@@ -67,9 +65,7 @@ class VerticalColumnsTest {
     fun `連續標點也不會切出空欄`() {
         val columns = buildVerticalColumns("。。。一二", rows = 2)
 
-        ranges(columns).forEach { range ->
-            assertTrue("出現空欄：$range", range.first <= range.last)
-        }
+        ranges(columns).forEach { range -> assertTrue("出現空欄：$range", range.first <= range.last) }
         assertEquals(0 until 1, ranges(columns).first())
     }
 
@@ -101,6 +97,7 @@ class VerticalColumnsTest {
         assertEquals(1, columns.count)
         assertEquals(0, columns.columnOf[0])
     }
+
     @Test
     fun `emoji 只佔一格`() {
         // 😀 在 UTF-16 是兩個 char；照 char 切會變成上下兩個方塊。
@@ -489,5 +486,26 @@ class VerticalColumnsTest {
         val selection = TextRange(0, 2)
         assertEquals(0 to 2, selectedRowBounds(columns, 0, selection))
         assertEquals(null, selectedRowBounds(columns, 1, selection))
+    }
+
+    @Test
+    fun taskMarkersAcrossWrappedColumnsAndBlankLines() {
+        val text = "序🌿\n\n    - [x] 一二三四\n一般文字\n- [ ] 尾"
+        val tasks = TaskLines.parse(text)
+        val columns = buildVerticalColumns(text, rows = 3)
+        val markers =
+            columns.starts.indices.mapNotNull { index ->
+                columns.markerIn(index, tasks)?.let { (row, task, checked) ->
+                    assertEquals(task.boxStart, columns.cells[columns.cellStarts[index] + row])
+                    assertEquals(task.checked, checked)
+                    task
+                }
+            }
+        assertEquals(2, tasks.size)
+        assertEquals(tasks, markers)
+        for (offset in 0..text.length) {
+            val expected = tasks.firstOrNull { offset in it.lineStart..it.lineEnd }
+            assertEquals(expected, TaskLines.at(tasks, offset))
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.screen
+package com.yuzlyn.mdeditor.ui.screen
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -15,15 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiIconButton
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import ui.feice.mochi.effect.elastic.mochiPressDeform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,26 +35,32 @@ import com.yuzlyn.mdeditor.data.settings.NoteBackground
 import com.yuzlyn.mdeditor.data.settings.NoteBackgroundInk
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.label
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import com.yuzlyn.mdeditor.ui.theme.FixedColors
 import com.yuzlyn.mdeditor.ui.theme.Space
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
-import com.yuzlyn.mdeditor.ui.theme.appMinimumTouchTarget
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.elastic.mochiPressDeform
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 筆記背景：預設（莫奈）／純色／圖片，三者互斥。
  *
- * 「默認」交還給主題（Monet 取色、深色模式會跟著翻），純色與圖片則是使用者
- * 明確指定的結果，不隨系統亮暗改變。選了圖片就自動把純色清掉，
- * 不會出現「圖片底下還藏著一個米紙色」這種曖昧狀態。
+ * 「默認」交還給主題（Monet 取色、深色模式會跟著翻），純色與圖片則是使用者 明確指定的結果，不隨系統亮暗改變。選了圖片就自動把純色清掉， 不會出現「圖片底下還藏著一個米紙色」這種曖昧狀態。
  */
 @Composable
 fun NoteBackgroundSettingsScreen(
     settings: AppSettings,
     onChange: ((AppSettings) -> AppSettings) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
@@ -70,28 +68,28 @@ fun NoteBackgroundSettingsScreen(
     var images by remember { mutableStateOf(BackgroundStore.list(context)) }
     var pendingDelete by remember { mutableStateOf<File?>(null) }
 
-    val pickImage = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val path = withContext(Dispatchers.IO) { BackgroundStore.import(context, uri) }
-            images = BackgroundStore.list(context)
-            if (path != null) {
-                onChange {
-                    it.copy(
-                        noteBackground = path,
-                        noteBackgroundPreset = NoteBackground.DEFAULT.id
-                    )
+    val pickImage =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) {
+            uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val path = withContext(Dispatchers.IO) { BackgroundStore.import(context, uri) }
+                images = BackgroundStore.list(context)
+                if (path != null) {
+                    onChange {
+                        it.copy(
+                            noteBackground = path,
+                            noteBackgroundPreset = NoteBackground.DEFAULT.id,
+                        )
+                    }
                 }
             }
         }
-    }
 
     SettingsDetailScaffold(title = strings.noteBackgroundPage, onBack = onBack) {
         DetailSection(strings.cardShapeDefault) {
-            val defaultSelected = settings.noteBackground.isBlank() &&
-                settings.background == NoteBackground.DEFAULT
+            val defaultSelected =
+                settings.noteBackground.isBlank() && settings.background == NoteBackground.DEFAULT
             SettingsRadioRow(
                 selected = defaultSelected,
                 onClick = {
@@ -99,11 +97,11 @@ fun NoteBackgroundSettingsScreen(
                         onChange {
                             it.copy(
                                 noteBackground = "",
-                                noteBackgroundPreset = NoteBackground.DEFAULT.id
+                                noteBackgroundPreset = NoteBackground.DEFAULT.id,
                             )
                         }
                     }
-                }
+                },
             ) {
                 RadioLabel(strings.noteBackgroundDefault, defaultSelected)
             }
@@ -112,35 +110,34 @@ fun NoteBackgroundSettingsScreen(
         DetailSection(strings.noteBackgroundColor) {
             NoteBackground.entries
                 .filter { it != NoteBackground.DEFAULT }
-                .forEachSetting { position, preset ->
-                    val selected = settings.noteBackground.isBlank() &&
-                        settings.background == preset
+                .ForEachSetting { position, preset ->
+                    val selected =
+                        settings.noteBackground.isBlank() && settings.background == preset
                     SettingsRadioRow(
                         position = position,
                         selected = selected,
                         onClick = {
                             onChange {
-                                it.copy(
-                                    noteBackground = "",
-                                    noteBackgroundPreset = preset.id
-                                )
+                                it.copy(noteBackground = "", noteBackgroundPreset = preset.id)
                             }
-                        }
+                        },
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.s150)
+                            horizontalArrangement = Arrangement.spacedBy(Space.s150),
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(Space.s300)
-                                    .clip(MochiRoundedRectangle(Space.s100))
-                                    .background(Color(preset.surface ?: 0xFF000000))
-                                    .border(
-                                        width = 1.dp,
-                                        color = MochiTheme.colorScheme.outlineVariant,
-                                        shape = MochiRoundedRectangle(Space.s100)
-                                    )
+                                modifier =
+                                    Modifier.size(Space.s300)
+                                        .clip(MochiRoundedRectangle(Space.s100))
+                                        .background(
+                                            preset.surface?.let { Color(it) } ?: Color.Black
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = MochiTheme.colorScheme.outlineVariant,
+                                            shape = MochiRoundedRectangle(Space.s100),
+                                        )
                             )
                             RadioLabel(preset.label(strings), selected)
                         }
@@ -151,7 +148,7 @@ fun NoteBackgroundSettingsScreen(
         DetailSection(strings.noteBackground) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.s150),
-                verticalArrangement = Arrangement.spacedBy(Space.s150)
+                verticalArrangement = Arrangement.spacedBy(Space.s150),
             ) {
                 images.forEach { file ->
                     ImageThumb(
@@ -161,47 +158,46 @@ fun NoteBackgroundSettingsScreen(
                             onChange {
                                 it.copy(
                                     noteBackground = file.absolutePath,
-                                    noteBackgroundPreset = NoteBackground.DEFAULT.id
+                                    noteBackgroundPreset = NoteBackground.DEFAULT.id,
                                 )
                             }
                         },
-                        onDelete = { pendingDelete = file }
+                        onDelete = { pendingDelete = file },
                     )
                 }
                 val addTileShape = MochiRoundedRectangle(Space.s200)
                 val addTileInteraction = remember { MutableInteractionSource() }
                 Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .mochiPressDeform(scale = 0.98f, follow = Space.s0)
-                        .clip(addTileShape)
-                        .border(
-                            width = 1.dp,
-                            color = MochiTheme.colorScheme.outlineVariant,
-                            shape = addTileShape
-                        )
-                        .clickable(
-                            interactionSource = addTileInteraction,
-                            indication = null
-                        ) {
-                            pickImage.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    modifier =
+                        Modifier.size(96.dp)
+                            .mochiPressDeform(scale = 0.98f, follow = Space.s0)
+                            .clip(addTileShape)
+                            .border(
+                                width = 1.dp,
+                                color = MochiTheme.colorScheme.outlineVariant,
+                                shape = addTileShape,
                             )
-                        },
-                    contentAlignment = Alignment.Center
+                            .clickable(interactionSource = addTileInteraction, indication = null) {
+                                pickImage.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            },
+                    contentAlignment = Alignment.Center,
                 ) {
                     MochiIonicon(
-name = AppIcons.Add,
+                        name = AppIcons.Add,
                         contentDescription = strings.noteBackgroundImport,
-                        tint = MochiTheme.colorScheme.primary
-)
+                        tint = MochiTheme.colorScheme.primary,
+                    )
                 }
             }
             Text(
                 text = strings.noteBackgroundImport,
                 style = MochiTheme.textStyles.bodySmall,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Space.s100)
+                modifier = Modifier.padding(top = Space.s100),
             )
         }
 
@@ -211,25 +207,26 @@ name = AppIcons.Add,
             DetailSection(strings.noteBackgroundInk) {
                 val ink = settings.backgroundInk
                 listOf(
-                    NoteBackgroundInk.AUTO to strings.noteBackgroundInkAuto,
-                    NoteBackgroundInk.DARK to strings.noteBackgroundInkDark,
-                    NoteBackgroundInk.LIGHT to strings.noteBackgroundInkLight
-                ).forEachSetting { position, (option, label) ->
-                    SettingsRadioRow(
-                        position = position,
-                        selected = ink == option,
-                        onClick = { onChange { it.copy(noteBackgroundInk = option.id) } }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.s150)
+                        NoteBackgroundInk.AUTO to strings.noteBackgroundInkAuto,
+                        NoteBackgroundInk.DARK to strings.noteBackgroundInkDark,
+                        NoteBackgroundInk.LIGHT to strings.noteBackgroundInkLight,
+                    )
+                    .ForEachSetting { position, (option, label) ->
+                        SettingsRadioRow(
+                            position = position,
+                            selected = ink == option,
+                            onClick = { onChange { it.copy(noteBackgroundInk = option.id) } },
                         ) {
-                            // 用「紙色 + 墨色」的小樣張表示結果，比三個文字標籤更快看懂差在哪。
-                            InkSwatch(option)
-                            RadioLabel(label, ink == option)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.s150),
+                            ) {
+                                // 用「紙色 + 墨色」的小樣張表示結果，比三個文字標籤更快看懂差在哪。
+                                InkSwatch(option)
+                                RadioLabel(label, ink == option)
+                            }
                         }
                     }
-                }
             }
         }
     }
@@ -251,98 +248,92 @@ name = AppIcons.Add,
                 } else it
             }
             images = BackgroundStore.list(context)
-        }
+        },
     )
 }
 
 @Composable
 private fun InkSwatch(option: NoteBackgroundInk) {
     // 跟隨主題畫成棋盤格（＝交給主題），深／淺各畫一個對應的小方塊。
-    val box = when (option) {
-        NoteBackgroundInk.AUTO -> MochiTheme.colorScheme.surfaceContainerHigh
-        NoteBackgroundInk.DARK -> Color(0xFFF3EFE8)
-        NoteBackgroundInk.LIGHT -> Color(0xFF232527)
-    }
-    val ink = when (option) {
-        NoteBackgroundInk.AUTO -> MochiTheme.colorScheme.onSurfaceVariant
-        NoteBackgroundInk.DARK -> Color(0xFF1C1B1F)
-        NoteBackgroundInk.LIGHT -> Color(0xFFF7F5F2)
-    }
+    val box =
+        when (option) {
+            NoteBackgroundInk.AUTO -> MochiTheme.colorScheme.surfaceContainerHigh
+            NoteBackgroundInk.DARK -> FixedColors.lightPaper
+            NoteBackgroundInk.LIGHT -> FixedColors.darkPaper
+        }
+    val ink =
+        when (option) {
+            NoteBackgroundInk.AUTO -> MochiTheme.colorScheme.onSurfaceVariant
+            NoteBackgroundInk.DARK -> FixedColors.darkInk
+            NoteBackgroundInk.LIGHT -> FixedColors.lightInk
+        }
     Box(
-        modifier = Modifier
-            .size(Space.s300)
-            .clip(MochiRoundedRectangle(Space.s100))
-            .background(box)
-            .border(
-                width = 1.dp,
-                color = MochiTheme.colorScheme.outlineVariant,
-                shape = MochiRoundedRectangle(Space.s100)
-            ),
-        contentAlignment = Alignment.Center
+        modifier =
+            Modifier.size(Space.s300)
+                .clip(MochiRoundedRectangle(Space.s100))
+                .background(box)
+                .border(
+                    width = 1.dp,
+                    color = MochiTheme.colorScheme.outlineVariant,
+                    shape = MochiRoundedRectangle(Space.s100),
+                ),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "字",
-            style = MochiTheme.textStyles.labelSmall,
-            color = ink
-        )
+        Text(text = "字", style = MochiTheme.textStyles.labelSmall, color = ink)
     }
 }
 
 @Composable
-private fun ImageThumb(
-    file: File,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onDelete: () -> Unit
-) {
+private fun ImageThumb(file: File, selected: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
     val bitmap = rememberAvatarBitmap(file.absolutePath)
     val shape = MochiRoundedRectangle(Space.s200)
     val thumbInteraction = remember { MutableInteractionSource() }
     Box(modifier = Modifier.size(96.dp)) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .mochiPressDeform(scale = 0.98f, follow = Space.s0)
-                .clip(shape)
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) {
-                        MochiTheme.colorScheme.primary
-                    } else {
-                        MochiTheme.colorScheme.outlineVariant
-                    },
-                    shape = shape
-                )
-                .clickable(
-                    interactionSource = thumbInteraction,
-                    indication = null,
-                    onClick = onClick
-                )
+            modifier =
+                Modifier.fillMaxSize()
+                    .mochiPressDeform(scale = 0.98f, follow = Space.s0)
+                    .clip(shape)
+                    .border(
+                        width = if (selected) 2.dp else 1.dp,
+                        color =
+                            if (selected) {
+                                MochiTheme.colorScheme.primary
+                            } else {
+                                MochiTheme.colorScheme.outlineVariant
+                            },
+                        shape = shape,
+                    )
+                    .clickable(
+                        interactionSource = thumbInteraction,
+                        indication = null,
+                        onClick = onClick,
+                    )
         ) {
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap,
                     contentDescription = file.name,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
             if (selected) {
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(Space.s75)
-                        .size(Space.s300)
-                        .clip(CircleShape)
-                        .background(MochiTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
+                    modifier =
+                        Modifier.align(Alignment.BottomEnd)
+                            .padding(Space.s75)
+                            .size(Space.s300)
+                            .clip(CircleShape)
+                            .background(MochiTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
                 ) {
                     MochiIonicon(
-name = AppIcons.Check,
+                        name = AppIcons.Check,
                         contentDescription = null,
                         tint = MochiTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(Space.s200)
-)
+                        modifier = Modifier.size(Space.s200),
+                    )
                 }
             }
         }
@@ -351,23 +342,21 @@ name = AppIcons.Check,
         // 再自己疊一個 24dp 的半透明圓底——先前的 `.size(24.dp)` + `appMinimumTouchTarget()`
         // 順序寫反了，固定尺寸贏過最小尺寸約束，實際只有 24dp 可點。
         Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(Space.s50),
-            contentAlignment = Alignment.Center
+            modifier = Modifier.align(Alignment.TopEnd).padding(Space.s50),
+            contentAlignment = Alignment.Center,
         ) {
             Box(
-                modifier = Modifier
-                    .size(Space.s300)
-                    .clip(CircleShape)
-                    .background(MochiTheme.colorScheme.surface.copy(alpha = 0.82f)),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier.size(Space.s300)
+                        .clip(CircleShape)
+                        .background(MochiTheme.colorScheme.surface.copy(alpha = 0.82f)),
+                contentAlignment = Alignment.Center,
             ) {
                 MochiIonicon(
                     name = AppIcons.Close,
                     contentDescription = null,
                     tint = MochiTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(Space.s200)
+                    modifier = Modifier.size(Space.s200),
                 )
             }
             MochiIconButton(

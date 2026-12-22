@@ -2,32 +2,35 @@
 package com.yuzlyn.mdeditor.data.source
 
 import org.jsoup.Jsoup
-import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class LegadoSelectorTest {
 
-    private val doc = Jsoup.parse(
-        """
-        <html><body>
-          <div class="wrap"><div class="row"><a href="/a1">A1</a><a href="/a2">A2</a></div></div>
-          <div class="wrap"><div class="row"><a href="/b1">B1</a></div></div>
-          <ul id="list"><li>甲</li><li>乙</li><li>丙</li><li>丁</li></ul>
-          <div id="content">
-            <script>bad()</script>
-            <style>p{color:red}</style>
-            <p>正文一</p><p>正文二</p>
-          </div>
-          <div class="nav"><a href="/next">下一页</a></div>
-          <div class="nav"><a href="/next">下一页</a></div>
-        </body></html>
-        """.trimIndent(),
-        "https://ex.com/",
-    )
+    private val doc =
+        Jsoup.parse(
+            """
+            <html><body>
+              <div class="wrap"><div class="row"><a href="/a1">A1</a><a href="/a2">A2</a></div></div>
+              <div class="wrap"><div class="row"><a href="/b1">B1</a></div></div>
+              <ul id="list"><li>甲</li><li>乙</li><li>丙</li><li>丁</li></ul>
+              <div id="content">
+                <script>bad()</script>
+                <style>p{color:red}</style>
+                <p>正文一</p><p>正文二</p>
+              </div>
+              <div class="nav"><a href="/next">下一页</a></div>
+              <div class="nav"><a href="/next">下一页</a></div>
+            </body></html>
+            """
+                .trimIndent(),
+            "https://ex.com/",
+        )
 
     private fun s(rule: String) = LegadoSelector.strings(doc, rule)
+
     private fun e(rule: String) = LegadoSelector.elements(doc, rule)
 
     @Test
@@ -37,9 +40,8 @@ class LegadoSelectorTest {
     }
 
     /**
-     * 全篇最关键的一条：索引作用于「匹配集」，不是 CSS 的兄弟序号。
-     * 两个 .row 各自是所在 .wrap 里唯一的 div，所以 CSS 的 `:last-of-type` 会把两个都选中，
-     * 而 Legado 的 `.-1` 只该选中第二个。这正是译成 CSS 补不完窟窿的地方。
+     * 全篇最关键的一条：索引作用于「匹配集」，不是 CSS 的兄弟序号。 两个 .row 各自是所在 .wrap 里唯一的 div，所以 CSS 的 `:last-of-type`
+     * 会把两个都选中， 而 Legado 的 `.-1` 只该选中第二个。这正是译成 CSS 补不完窟窿的地方。
      */
     @Test
     fun `索引作用于匹配集而非兄弟序号`() {
@@ -112,7 +114,8 @@ class LegadoSelectorTest {
 
     @Test
     fun `class 名里的空格与点都表示同时具有这些 class`() {
-        val d = Jsoup.parse("<div class='row book_info'><b>命中</b></div><div class='row'><b>否</b></div>")
+        val d =
+            Jsoup.parse("<div class='row book_info'><b>命中</b></div><div class='row'><b>否</b></div>")
         assertEquals(listOf("命中"), LegadoSelector.strings(d, "class.row book_info@tag.b@text"))
     }
 }

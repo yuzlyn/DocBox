@@ -14,20 +14,19 @@ DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et 
 
 | Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 8.0 ou version ultérieure | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.8 ou depuis une version de test de DocBox 2.4.9. Conservez l’application déjà installée. |
-| Windows x64 | [Programme d’installation de DocBox 0.1.12](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
+| Android 8.0 ou version ultérieure | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.9 ou depuis une version de test de DocBox 2.4.10. Conservez l’application déjà installée. |
+| Windows x64 | [Programme d’installation de DocBox 0.1.13](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
+| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
 
-[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
+[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
 
-La version Android 2.4.9 (code 261) utilise le même certificat de débogage que la version 2.4.8. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
+La version Android 2.4.10 (code 263) utilise le même certificat de débogage que la version 2.4.9. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
 
-## Nouveautés de la version 2.4.9 (Android)
+## Nouveautés de la version 2.4.10
 
-- **Correction du plantage après l’ouverture d’un gros fichier TXT.** Si une ancienne version a importé un livre entier dans une note, mettez DocBox à jour et relancez l’application sans effacer vos données. DocBox lit désormais les notes et les brouillons volumineux par blocs.
-- **Lecture directe des livres TXT.** Choisissez DocBox dans le menu **Ouvrir avec** d’une autre application. Le livre rejoint la bibliothèque et s’ouvre dans la liseuse. DocBox reconnaît les titres de chapitre courants et mémorise votre progression.
-- **Ouverture directe des fichiers PDF et Word.** Les PDF conservent leur mise en page. Modifiez le texte des paragraphes et des tableaux d’un fichier `.docx`, puis enregistrez une copie pour conserver l’original.
-- **Transitions dans l’éditeur.** Les écrans des notes et des documents utilisent les composants et les transitions animées de Mochi Compose.
+- **Importation de dictionnaires.** Les trois éditions conservent les virgules, les sauts de ligne et les guillemets échappés dans les champs CSV entre guillemets. Une définition sur plusieurs lignes reste dans la même entrée.
+- **Livres et notes.** Sous Android et Windows, DocBox interprète mieux les chemins encodés des images EPUB et conserve la numérotation des éléments de liste contenant des paragraphes lors de l’importation HTML. Sous ChromeOS et Linux, la liseuse accepte les chapitres EPUB dont le nom de fichier contient des caractères chinois et détecte les archives tronquées.
+- **Statistiques de lecture.** Android et Windows traitent l’historique par lots pour éviter les calculs répétitifs. Lors du compactage du journal sous Android, DocBox écrit les statistiques dans un fichier temporaire avant de remplacer le précédent une fois l’écriture terminée.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Recherche en ligne et bouton Page suivante sur Android">
@@ -39,8 +38,8 @@ La version Android 2.4.9 (code 261) utilise le même certificat de débogage que
 Sur ChromeOS, activez l’environnement de développement Linux et copiez l’archive dans **Fichiers Linux**. Installez Node.js LTS, puis exécutez ces commandes depuis le dossier contenant l’archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -132,7 +131,9 @@ cd DocBox
 ./gradlew assembleDebug
 ```
 
-`./gradlew test` exécute les tests JVM. `./gradlew connectedDebugAndroidTest` lance les tests instrumentés, notamment les tests de rendu qui écrivent des exemples PNG et PDF dans le dossier externe de l’application.
+Lancez `./gradlew check --continue` pour vérifier le formatage, exécuter Android Lint et lancer les tests unitaires. `./gradlew spotlessApply` formate les fichiers Kotlin et Java. Pour la prévisualisation, lancez `npm ci` puis `npm test` dans `preview-engine`. Dans les répertoires de l’interface Windows et de ChromeOS, utilisez `npm run lint` pour vérifier le code et `npm run format:fix` pour le formater.
+
+`./gradlew connectedDebugAndroidTest` lance les tests instrumentés, notamment les tests de rendu qui écrivent des exemples PNG et PDF dans le dossier externe de l’application.
 
 La compilation `./gradlew assembleRelease` utilise le magasin de clés de débogage défini dans `app/build.gradle.kts`. Utilisez votre propre magasin de clés avant toute autre publication.
 
@@ -150,8 +151,8 @@ La compilation `./gradlew assembleRelease` utilise le magasin de clés de débog
 | Extraction de texte PDF | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
 | Affichage PDF | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
 | Édition Word | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
-| Couleurs | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
-| Compilation | Gradle 9.4.1, AGP 9.2.1, KSP 2.2.10-2.0.2, catalogue de versions |
+| Couleurs | [material-kolor](https://github.com/jordond/materialkolor) 4.1.1 |
+| Compilation | Gradle 9.4.1, AGP 9.2.1, KSP 2.3.16, catalogue de versions |
 
 ## Arborescence du projet
 

@@ -29,10 +29,8 @@ import ui.feice.mochi.theme.MochiTheme
 /**
  * 自繪按壓回縮與波紋。
  *
- * Material3 1.5 的 ripple 交給原生 RippleDrawable（RippleHostView）繪製，
- * 外層 `Modifier.clip(shape)` 裁不到它，按住卡片或底欄時四角會冒出方形遮罩。
- * 這裡改成純 Compose 繪製，並在 draw 內用 shape 明確裁切，
- * 遮罩形狀因此一定跟著元件圓角，不依賴外層 clip 是否生效。
+ * Material3 1.5 的 ripple 交給原生 RippleDrawable（RippleHostView）繪製， 外層 `Modifier.clip(shape)`
+ * 裁不到它，按住卡片或底欄時四角會冒出方形遮罩。 這裡改成純 Compose 繪製，並在 draw 內用 shape 明確裁切， 遮罩形狀因此一定跟著元件圓角，不依賴外層 clip 是否生效。
  */
 @Composable
 fun Modifier.pressRipple(
@@ -62,13 +60,12 @@ fun Modifier.pressRipple(
     // 合併後每個元件只有一條：在一個 `snapshotFlow` 裡同時讀三個值，
     // 任一個變動都只推一次快照，寫入也集中在同一幀。
     LaunchedEffect(state) {
-        snapshotFlow {
-            Triple(state.alpha.value, state.radius.value, state.scale.value)
-        }.collect { (a, r, s) ->
-            state.alphaDraw.floatValue = a
-            state.radiusDraw.floatValue = r
-            state.scaleDraw.floatValue = s
-        }
+        snapshotFlow { Triple(state.alpha.value, state.radius.value, state.scale.value) }
+            .collect { (a, r, s) ->
+                state.alphaDraw.floatValue = a
+                state.radiusDraw.floatValue = r
+                state.scaleDraw.floatValue = s
+            }
     }
     LaunchedEffect(state) {
         interactionSource.interactions.collect { interaction ->
@@ -82,7 +79,8 @@ fun Modifier.pressRipple(
                         launch { state.radius.animateTo(1f, radiusSpec) }
                     }
                 }
-                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                is PressInteraction.Release,
+                is PressInteraction.Cancel -> {
                     if (!reduce) launch { state.scale.animateTo(1f, scaleSpec) }
                     launch { state.alpha.animateTo(0f, fade) }
                 }
@@ -91,34 +89,35 @@ fun Modifier.pressRipple(
     }
 
     return graphicsLayer {
-        val scale = state.scaleDraw.floatValue
-        scaleX = scale
-        scaleY = scale
-    }.drawWithContent {
-        drawContent()
-        val alpha = state.alphaDraw.floatValue
-        if (alpha <= 0.001f || size.isEmpty()) return@drawWithContent
-        val origin = state.pressPosition.value.takeIf { it != Offset.Unspecified } ?: center
-        val dx = max(origin.x, size.width - origin.x)
-        val dy = max(origin.y, size.height - origin.y)
-        val reach = sqrt(dx * dx + dy * dy)
-        // **裁切路径要缓存，不能每帧重建。**
-        //
-        // `shape.createOutline()` + `Path().apply { addOutline(...) }` 每帧都跑的话，
-        // 每个带 `pressRipple` 的元件在按壓動畫期間都要重新走一次轮廓计算
-        // （`MochiRoundedRectangle` 是连续曲率，轮廓点比普通圆角多得多）。
-        // 设置页 14 行、卡片瀑布流一屏十几张，叠加起来就是使用者感觉到的「卡顿」。
-        //
-        // 缓存的失效条件只有两个：尺寸变了、形状换了。两者都由 `remember` 的 key 覆盖。
-        val clip = state.clipPath(size, shape, layoutDirection, this)
-        clipPath(clip) {
-            drawCircle(
-                color = color.copy(alpha = alpha),
-                radius = reach * state.radiusDraw.floatValue,
-                center = origin
-            )
+            val scale = state.scaleDraw.floatValue
+            scaleX = scale
+            scaleY = scale
         }
-    }
+        .drawWithContent {
+            drawContent()
+            val alpha = state.alphaDraw.floatValue
+            if (alpha <= 0.001f || size.isEmpty()) return@drawWithContent
+            val origin = state.pressPosition.value.takeIf { it != Offset.Unspecified } ?: center
+            val dx = max(origin.x, size.width - origin.x)
+            val dy = max(origin.y, size.height - origin.y)
+            val reach = sqrt(dx * dx + dy * dy)
+            // **裁切路径要缓存，不能每帧重建。**
+            //
+            // `shape.createOutline()` + `Path().apply { addOutline(...) }` 每帧都跑的话，
+            // 每个带 `pressRipple` 的元件在按壓動畫期間都要重新走一次轮廓计算
+            // （`MochiRoundedRectangle` 是连续曲率，轮廓点比普通圆角多得多）。
+            // 设置页 14 行、卡片瀑布流一屏十几张，叠加起来就是使用者感觉到的「卡顿」。
+            //
+            // 缓存的失效条件只有两个：尺寸变了、形状换了。两者都由 `remember` 的 key 覆盖。
+            val clip = state.clipPath(size, shape, layoutDirection, this)
+            clipPath(clip) {
+                drawCircle(
+                    color = color.copy(alpha = alpha),
+                    radius = reach * state.radiusDraw.floatValue,
+                    center = origin,
+                )
+            }
+        }
 }
 
 private class PressRippleState {
@@ -140,7 +139,7 @@ private class PressRippleState {
         size: androidx.compose.ui.geometry.Size,
         shape: Shape,
         layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        density: androidx.compose.ui.graphics.drawscope.DrawScope
+        density: androidx.compose.ui.graphics.drawscope.DrawScope,
     ): Path {
         val reusable = cachedPath
         if (reusable != null && cachedSize == size && cachedShape == shape) return reusable

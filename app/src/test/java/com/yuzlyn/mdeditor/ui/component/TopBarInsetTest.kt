@@ -1,4 +1,4 @@
-﻿package com.yuzlyn.mdeditor.ui.component
+package com.yuzlyn.mdeditor.ui.component
 
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -7,20 +7,18 @@ import org.junit.Test
 /**
  * 守住 `contentTopInset` 的規則：**留白不得小於頂欄完整高度**。
  *
- * 這組測試的存在理由是一個真實、代價很高的 bug：
- * 筆記頁排序後第一排卡片被頂欄蓋住，查了 19 輪。根因就是留白算了
- * `(topBarInset + topBarOffset).coerceAtLeast(statusBarHeight)`——
- * 滾動時 `topBarOffset` 是負值，留白於是最窄縮到只剩狀態列高度，
- * 而頂欄底邊仍在 `topBarInset`。
+ * 這組測試的存在理由是一個真實、代價很高的 bug： 筆記頁排序後第一排卡片被頂欄蓋住，查了 19 輪。根因就是留白算了 `(topBarInset +
+ * topBarOffset).coerceAtLeast(statusBarHeight)`—— 滾動時 `topBarOffset` 是負值，留白於是最窄縮到只剩狀態列高度， 而頂欄底邊仍在
+ * `topBarInset`。
  *
- * 實機量測（PHY110，density 480）：`statusBarHeight = 120px`、
- * 頂欄底邊 `312px`、修復前卡片頂端 `15px`（藏了 297px）、修復後 `360px`。
+ * 實機量測（PHY110，density 480）：`statusBarHeight = 120px`、 頂欄底邊 `312px`、修復前卡片頂端 `15px`（藏了 297px）、修復後
+ * `360px`。
  */
 class TopBarInsetTest {
 
-    private val statusBar = 24.dp      // 一般手機狀態列
-    private val content = 56.dp        // 頂欄內容列高（Space.s700）
-    private val bottom = 8.dp          // 頂欄下方留白（Space.s100）
+    private val statusBar = 24.dp // 一般手機狀態列
+    private val content = 56.dp // 頂欄內容列高（Space.s700）
+    private val bottom = 8.dp // 頂欄下方留白（Space.s100）
 
     @Test
     fun topBarInsetSumsAllThreeParts() {

@@ -44,7 +44,9 @@ class EditorDirectionTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun plain() = switchToHorizontal(WritingGuide.NONE)
+
     @Test fun ruled() = switchToHorizontal(WritingGuide.RULED)
+
     @Test fun grid() = switchToHorizontal(WritingGuide.GRID)
 
     private fun switchToHorizontal(guide: WritingGuide) {
@@ -64,27 +66,38 @@ class EditorDirectionTest {
                 val ime = WindowInsets.ime
                 val target = WindowInsets.imeAnimationTarget
                 val density = LocalDensity.current
-                keyboardShown = { ime.getBottom(density) > 0 && ime.getBottom(density) == target.getBottom(density) }
+                keyboardShown = {
+                    ime.getBottom(density) > 0 &&
+                        ime.getBottom(density) == target.getBottom(density)
+                }
                 keyboardHidden = { ime.getBottom(density) == 0 && target.getBottom(density) == 0 }
                 // 模擬器可能接著實體鍵盤，測試手機未接鍵盤時的首次點擊。
                 val config = LocalConfiguration.current
-                val phone = remember(config) { Configuration(config).apply { keyboard = Configuration.KEYBOARD_NOKEYS } }
+                val phone =
+                    remember(config) {
+                        Configuration(config).apply { keyboard = Configuration.KEYBOARD_NOKEYS }
+                    }
                 CompositionLocalProvider(LocalConfiguration provides phone) {
                     MDEditorTheme {
-                        advance = with(density) { MochiTheme.textStyles.bodyLarge.fontSize.toPx() } *
-                            if (guide == WritingGuide.GRID) CELL_PITCH_EM else 1f
+                        advance =
+                            with(density) { MochiTheme.textStyles.bodyLarge.fontSize.toPx() } *
+                                if (guide == WritingGuide.GRID) CELL_PITCH_EM else 1f
                         more = LocalAppStrings.current.more
                         horizontal = LocalAppStrings.current.horizontalLayout
                         EditorScreen(id, model, {}, false, {})
                     }
                 }
             }
-            compose.waitUntil(5000) { model.notes.value.any { it.id == id && it.verticalLayout == true } }
+            compose.waitUntil(5000) {
+                model.notes.value.any { it.id == id && it.verticalLayout == true }
+            }
             val body = compose.onAllNodes(hasSetTextAction()).onLast()
             body.assertTextEquals(text)
             compose.onNodeWithContentDescription(more).performTouchInput { click() }
             compose.onNodeWithText(horizontal).performTouchInput { click() }
-            compose.waitUntil(5000) { model.notes.value.any { it.id == id && it.verticalLayout == false } }
+            compose.waitUntil(5000) {
+                model.notes.value.any { it.id == id && it.verticalLayout == false }
+            }
             compose.waitForIdle()
             Espresso.pressBack()
             compose.waitForIdle()
@@ -92,12 +105,18 @@ class EditorDirectionTest {
             // 第一次點在第二、三字之間，留白層搶到事件時只會聚焦，游標仍在開頭。
             body.performTouchInput { click(Offset(advance * 2, advance / 2)) }
             body.assertIsFocused()
-            assertEquals(TextRange(2), body.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+            assertEquals(
+                TextRange(2),
+                body.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange],
+            )
             compose.waitUntil(5000) { keyboardShown() }
             Espresso.pressBack()
             compose.waitUntil(5000) { keyboardHidden() }
             body.performTouchInput { click(Offset(2f, advance / 2)) }
-            assertEquals(TextRange.Zero, body.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+            assertEquals(
+                TextRange.Zero,
+                body.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange],
+            )
             compose.waitUntil(5000) { keyboardShown() }
             body.assertTextEquals(text)
         } finally {

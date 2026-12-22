@@ -11,11 +11,11 @@ import java.nio.charset.StandardCharsets
 /**
  * 詞庫的二進位格式。
  *
- * 為什麼不存 JSON／TSV 原檔、每次都重新解析：查詞是「按一下就要有」的動作，
- * 一本十萬條的辭書重掃一次要幾十毫秒到上百毫秒，而且 GC 會跟著抖。
+ * 為什麼不存 JSON／TSV 原檔、每次都重新解析：查詞是「按一下就要有」的動作， 一本十萬條的辭書重掃一次要幾十毫秒到上百毫秒，而且 GC 會跟著抖。
  * 這裡在匯入時排好序、寫成固定格式，查詢時只做 `log₂(n)` 次 seek + 讀一小段。
  *
  * 格式（全部大端）：
+ *
  * ```
  * "DXDC01"        6 bytes
  * version         int
@@ -27,13 +27,12 @@ import java.nio.charset.StandardCharsets
  * offsets[count]  long × count   ← 每條記錄的絕對位移
  * records         依 key 遞增排序
  * ```
+ *
  * 每條記錄：`varint keyLen | key | varint headLen | headword | varint defLen | definition`。
  *
- * 為什麼排序存：二分查找不需要把整本辭書讀進記憶體，只有 header 的 offsets
- * 會進記憶體（十萬條約 800KB）。這也是「匯入 16MB 辭書不必先吃掉 16MB」的原因。
+ * 為什麼排序存：二分查找不需要把整本辭書讀進記憶體，只有 header 的 offsets 會進記憶體（十萬條約 800KB）。這也是「匯入 16MB 辭書不必先吃掉 16MB」的原因。
  *
- * kind 存字串而不是 enum 序號：序號會跟著程式碼裡的宣告順序跑，哪天在中間插入
- * 一種語言，舊辭書就會被讀成別的種類，而且沒有任何錯誤訊息。
+ * kind 存字串而不是 enum 序號：序號會跟著程式碼裡的宣告順序跑，哪天在中間插入 一種語言，舊辭書就會被讀成別的種類，而且沒有任何錯誤訊息。
  */
 internal object DictionaryPack {
 
@@ -46,15 +45,9 @@ internal object DictionaryPack {
     /**
      * 寫出一本辭書。
      *
-     * 先寫到呼叫端給的暫存檔，成功後才改名——匯入到一半斷電時，
-     * 目錄裡不會留下一本「看起來有、查起來壞」的辭書。
+     * 先寫到呼叫端給的暫存檔，成功後才改名——匯入到一半斷電時， 目錄裡不會留下一本「看起來有、查起來壞」的辭書。
      */
-    fun write(
-        dest: File,
-        kind: DictionaryKind,
-        name: String?,
-        entries: List<DictionaryEntry>
-    ) {
+    fun write(dest: File, kind: DictionaryKind, name: String?, entries: List<DictionaryEntry>) {
         val records = ArrayList<Record>(entries.size)
         entries.forEach { entry ->
             val key = DictionaryQuery.normalize(entry.headword)
@@ -116,8 +109,7 @@ internal object DictionaryPack {
     /**
      * 直接從 assets 讀 header。
      *
-     * 為什麼需要這條路：內建詞庫包合計八十幾 MB，若為了「列出有哪幾本」
-     * 就先全部複製到 `filesDir`，使用者一打開詞庫頁就被吃掉等量儲存空間。
+     * 為什麼需要這條路：內建詞庫包合計八十幾 MB，若為了「列出有哪幾本」 就先全部複製到 `filesDir`，使用者一打開詞庫頁就被吃掉等量儲存空間。
      * 這裡只讀前面幾十個位元組，展開延後到真正查那個語言時才做。
      *
      * [bytes] 拿不到（assets 沒有便宜的大小查詢），列表也不顯示它，填 0。
@@ -133,7 +125,7 @@ internal object DictionaryPack {
         input: DataInput,
         id: String,
         builtin: Boolean,
-        bytes: Long
+        bytes: Long,
     ): DictionaryInfo {
         val magic = ByteArray(6)
         input.readFully(magic)
@@ -149,24 +141,27 @@ internal object DictionaryPack {
         if (nameLength !in 0..MAX_NAME_BYTES) throw DictionaryException(DictionaryError.UNREADABLE)
         val kindBytes = ByteArray(kindLength)
         input.readFully(kindBytes)
-        val kind = DictionaryKind.fromId(String(kindBytes, StandardCharsets.US_ASCII))
-            ?: throw DictionaryException(DictionaryError.UNREADABLE)
+        val kind =
+            DictionaryKind.fromId(String(kindBytes, StandardCharsets.US_ASCII))
+                ?: throw DictionaryException(DictionaryError.UNREADABLE)
         val nameBytes = ByteArray(nameLength)
         input.readFully(nameBytes)
-        val name = if (nameLength == 0) {
-            null
-        } else {
-            String(nameBytes, StandardCharsets.UTF_8).takeIf { it.isNotBlank() }
-        }
+        val name =
+            if (nameLength == 0) {
+                null
+            } else {
+                String(nameBytes, StandardCharsets.UTF_8).takeIf { it.isNotBlank() }
+            }
         return DictionaryInfo(id, kind, name, builtin, count, bytes)
     }
 
     fun open(file: File, info: DictionaryInfo): DictionaryIndex {
-        val input = try {
-            RandomAccessFile(file, "r")
-        } catch (failure: Exception) {
-            throw DictionaryException(DictionaryError.UNREADABLE, file.name)
-        }
+        val input =
+            try {
+                RandomAccessFile(file, "r")
+            } catch (failure: Exception) {
+                throw DictionaryException(DictionaryError.UNREADABLE, file.name)
+            }
         try {
             val magic = ByteArray(6)
             input.readFully(magic)
@@ -231,50 +226,46 @@ internal object DictionaryPack {
         file.write(rest)
     }
 
-    private data class Record(
-        val key: String,
-        val headword: String,
-        val definition: String
-    )
+    private data class Record(val key: String, val headword: String, val definition: String)
 }
 
 /**
  * 打開後的辭書。查詢期間持有檔案句柄，用完一定要 [close]。
  *
- * 不把整本讀進記憶體：十萬條的辭書若全部載入，光是字串物件就上百 MB，
- * 而查詞一次只需要三、四條。
+ * 不把整本讀進記憶體：十萬條的辭書若全部載入，光是字串物件就上百 MB， 而查詞一次只需要三、四條。
  */
-class DictionaryIndex internal constructor(
+class DictionaryIndex
+internal constructor(
     private val file: RandomAccessFile,
     val info: DictionaryInfo,
-    private val offsets: LongArray
+    private val offsets: LongArray,
 ) : Closeable {
 
-    val count: Int get() = offsets.size
+    val count: Int
+        get() = offsets.size
 
     /** 精確查詢（已正規化）。同一個鍵有多條釋義時全部回傳，最多 [limit] 條。 */
     fun exact(query: String, limit: Int = 4): List<DictionaryEntry> {
         if (query.isEmpty() || limit <= 0) return emptyList()
         var index = lowerBound(query)
-        val result = ArrayList<DictionaryEntry>(limit)
+        val result = ArrayList<DictionaryEntry>(minOf(limit, offsets.size - index))
         while (index < offsets.size && result.size < limit) {
-            val record = recordAt(index)
-            if (record.key != query) break
-            result += DictionaryEntry(record.headword, record.definition)
+            if (keyAt(index) != query) break
+            result += DictionaryEntry(readString(MAX_KEY_BYTES), readString(MAX_DEFINITION_BYTES))
             index++
         }
         return result
     }
 
     /** 以 [prefix] 開頭的詞頭，給「查不到時」的候選。 */
-    fun suggest(prefix: String, limit: Int = 6): List<String> {        if (prefix.isEmpty() || limit <= 0) return emptyList()
+    fun suggest(prefix: String, limit: Int = 6): List<String> {
+        if (prefix.isEmpty() || limit <= 0) return emptyList()
         var index = lowerBound(prefix)
         val result = LinkedHashSet<String>()
         var scanned = 0
         while (index < offsets.size && result.size < limit && scanned < 256) {
-            val record = recordAt(index)
-            if (!record.key.startsWith(prefix)) break
-            result += record.headword
+            if (!keyAt(index).startsWith(prefix)) break
+            result += readString(MAX_KEY_BYTES)
             index++
             scanned++
         }
@@ -284,19 +275,17 @@ class DictionaryIndex internal constructor(
     /**
      * 查詞面板實際走的那條路。
      *
-     * 漢字沒有空白可以斷詞，長按在 JS 裡只能圈到「一整串到標點為止」的字
-     * （例如「明月幾時有」）。先照整串查一次；查不到就把這串字裡長度 6 到 1
+     * 漢字沒有空白可以斷詞，長按在 JS 裡只能圈到「一整串到標點為止」的字 （例如「明月幾時有」）。先照整串查一次；查不到就把這串字裡長度 6 到 2
      * 的每一個窗口都試一遍，取最長的命中——「明月」就會被找出來。
      *
-     * 拉丁文字不做這種滑窗：英文句子裡每個 `a`、`in` 都是詞，
-     * 切碎之後只會查到一堆無關的介系詞。
+     * 拉丁文字不做這種滑窗：英文句子裡每個 `a`、`in` 都是詞， 切碎之後只會查到一堆無關的介系詞。
      */
     fun lookup(query: String, limit: Int = 4): List<DictionaryEntry> {
         if (query.isEmpty() || limit <= 0) return emptyList()
         val direct = exact(query, limit)
         if (direct.isNotEmpty()) return direct
         if (query.none { isHan(it) }) return emptyList()
-        val longest = minOf(MAX_CJK_WINDOW, query.length)
+        val longest = minOf(MAX_CJK_WINDOW, query.length - 1)
         // 只掃到兩個字：漢語辭書幾乎每個常用字都有一條，掃到一個字會讓
         // 「第一章」這種句子命中「一」、然後顯示一個完全不相干的釋義。
         // 單字查詢在上面的 exact 已經處理過，不需要靠滑窗。
@@ -321,42 +310,19 @@ class DictionaryIndex internal constructor(
     private fun isHan(char: Char): Boolean =
         Character.UnicodeScript.of(char.code) == Character.UnicodeScript.HAN
 
-    private data class Record(
-        val key: String,
-        val headword: String,
-        val definition: String
-    )
-
-    /** 第一條 `key >= target` 的索引。 */
+    /** 搜尋第一筆不小於 target 的位置。相等時也往左找，以保留重複詞頭。 */
     private fun lowerBound(target: String): Int {
-        var low = 0
-        var high = offsets.size - 1
-        var answer = offsets.size
-        while (low <= high) {
-            val middle = (low + high) ushr 1
-            val key = keyAt(middle)
-            val order = key.compareTo(target)
-            if (order >= 0) {
-                answer = middle
-                high = middle - 1
-            } else {
-                low = middle + 1
+        val result =
+            offsets.asList().binarySearch { offset ->
+                file.seek(offset)
+                if (readString(MAX_KEY_BYTES) < target) -1 else 1
             }
-        }
-        return answer
+        return result.inv()
     }
 
     private fun keyAt(index: Int): String {
         file.seek(offsets[index])
         return readString(MAX_KEY_BYTES)
-    }
-
-    private fun recordAt(index: Int): Record {
-        file.seek(offsets[index])
-        val key = readString(MAX_KEY_BYTES)
-        val headword = readString(MAX_KEY_BYTES)
-        val definition = readString(MAX_DEFINITION_BYTES)
-        return Record(key, headword, definition)
     }
 
     private fun readString(maxBytes: Int): String {

@@ -1,9 +1,9 @@
 package com.yuzlyn.mdeditor.ui.screen
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -25,16 +25,12 @@ import com.yuzlyn.mdeditor.ui.i18n.appStrings
 import com.yuzlyn.mdeditor.ui.i18n.helpDoc
 import com.yuzlyn.mdeditor.ui.preview.MarkdownPreview
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 @Composable
-fun HelpScreen(
-    language: AppLanguage,
-    onBack: () -> Unit,
-    onOpenAuthor: () -> Unit = {}
-) {
+fun HelpScreen(language: AppLanguage, onBack: () -> Unit, onOpenAuthor: () -> Unit = {}) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -48,19 +44,30 @@ fun HelpScreen(
     AppScaffold(
         scrollOffset = { scrollY },
         title = strings.help,
-        navigationIcon = { BackNavigationIcon(onBack = onBack, description = strings.back) }
+        navigationIcon = { BackNavigationIcon(onBack = onBack, description = strings.back) },
     ) { topInset ->
-        val markdown by produceState("", readme, context) {
-            value = withContext(Dispatchers.IO) {
-                val source = try {
-                    context.assets.open("preview/${readme.fileName}").bufferedReader().use { it.readText() }
-                } catch (_: IOException) {
-                    "[${readme.fileName}]($PROJECT_REPO_URL/blob/main/${readme.fileName})"
-                }
-                val appName = readme.language.appStrings().appName
-                readme.language.helpDoc().renderReadme(source, "$appName ${InstalledApp.versionName(context)}".trim())
+        val markdown by
+            produceState("", readme, context) {
+                value =
+                    withContext(Dispatchers.IO) {
+                        val source =
+                            try {
+                                context.assets
+                                    .open("preview/${readme.fileName}")
+                                    .bufferedReader()
+                                    .use { it.readText() }
+                            } catch (_: IOException) {
+                                "[${readme.fileName}]($PROJECT_REPO_URL/blob/main/${readme.fileName})"
+                            }
+                        val appName = readme.language.appStrings().appName
+                        readme.language
+                            .helpDoc()
+                            .renderReadme(
+                                source,
+                                "$appName ${InstalledApp.versionName(context)}".trim(),
+                            )
+                    }
             }
-        }
         MarkdownPreview(
             markdown = markdown,
             config = config,
@@ -75,7 +82,8 @@ fun HelpScreen(
                         onOpenAuthor()
                         true
                     }
-                    uri.scheme == "file" && uri.path?.startsWith("/android_asset/preview/") == true -> {
+                    uri.scheme == "file" &&
+                        uri.path?.startsWith("/android_asset/preview/") == true -> {
                         val path = uri.path.orEmpty().removePrefix("/android_asset/preview/")
                         val other = Readme.entries.find { it.fileName == path }
                         if (other != null) {
@@ -88,7 +96,7 @@ fun HelpScreen(
                     }
                     else -> false
                 }
-            }
+            },
         )
     }
 }

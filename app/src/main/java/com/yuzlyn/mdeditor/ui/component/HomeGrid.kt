@@ -32,36 +32,52 @@ internal fun HomeGrid(
     columns: StaggeredGridCells,
     state: LazyStaggeredGridState,
     contentPadding: PaddingValues,
-    content: LazyStaggeredGridScope.() -> Unit
+    content: LazyStaggeredGridScope.() -> Unit,
 ) {
     val effect = rememberMochiOverscrollEffect()
     val reduced = mochiReduceMotion()
-    val shortGridScroll = remember(state, effect) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (state.canScrollForward || state.canScrollBackward || available.y == 0f ||
-                    source != NestedScrollSource.UserInput) return Offset.Zero
-                return effect.applyToScroll(Offset(0f, available.y), source) { Offset.Zero }
-            }
+    val shortGridScroll =
+        remember(state, effect) {
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (
+                        state.canScrollForward ||
+                            state.canScrollBackward ||
+                            available.y == 0f ||
+                            source != NestedScrollSource.UserInput
+                    )
+                        return Offset.Zero
+                    return effect.applyToScroll(Offset(0f, available.y), source) { Offset.Zero }
+                }
 
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (state.canScrollForward || state.canScrollBackward || effect.offset.y == 0f) return Velocity.Zero
-                val vertical = Velocity(0f, available.y)
-                effect.applyToFling(vertical) { Velocity.Zero }
-                return vertical
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
+                    if (state.canScrollForward || state.canScrollBackward || effect.offset.y == 0f)
+                        return Velocity.Zero
+                    val vertical = Velocity(0f, available.y)
+                    effect.applyToFling(vertical) { Velocity.Zero }
+                    return vertical
+                }
             }
         }
-    }
     LazyVerticalStaggeredGrid(
         columns = columns,
         state = state,
-        modifier = Modifier.fillMaxSize().clipToBounds()
-            .then(if (reduced) Modifier else Modifier.nestedScroll(shortGridScroll)),
+        modifier =
+            Modifier.fillMaxSize()
+                .clipToBounds()
+                .then(if (reduced) Modifier else Modifier.nestedScroll(shortGridScroll)),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(Space.s100),
         verticalItemSpacing = Space.s100,
         flingBehavior = MochiScrollDefaults.flingBehavior(),
         overscrollEffect = if (reduced) null else effect,
-        content = content
+        content = content,
     )
 }

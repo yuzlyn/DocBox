@@ -5,17 +5,17 @@ import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -26,27 +26,30 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -54,22 +57,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import com.yuzlyn.mdeditor.data.settings.AppSettings
-import com.yuzlyn.mdeditor.data.settings.WritingGuide
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences
 import com.yuzlyn.mdeditor.data.settings.CaretSettings
 import com.yuzlyn.mdeditor.data.settings.CaretShape
-import com.yuzlyn.mdeditor.ui.component.drawEditorCaret
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import com.yuzlyn.mdeditor.data.settings.WritingGuide
 import com.yuzlyn.mdeditor.ui.component.GridInk
 import com.yuzlyn.mdeditor.ui.component.HomeGrid
 import com.yuzlyn.mdeditor.ui.component.RuledBackground
+import com.yuzlyn.mdeditor.ui.component.drawEditorCaret
 import com.yuzlyn.mdeditor.ui.component.rememberGridInk
 import com.yuzlyn.mdeditor.ui.component.rememberSmoothCaret
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.screen.EditorScreen
 import com.yuzlyn.mdeditor.ui.theme.MDEditorTheme
 import com.yuzlyn.mdeditor.ui.viewmodel.FileViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -79,7 +82,8 @@ import org.junit.Test
 class EditorInputTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun caretPreferencesPersistAndDisableBlinking() {
+    @Test
+    fun caretPreferencesPersistAndDisableBlinking() {
         val preferences = AppSettingsPreferences(ApplicationProvider.getApplicationContext())
         val original = runBlocking { preferences.settings.first().caret }
         val custom = CaretSettings(CaretShape.OUTLINE, false, 0)
@@ -101,17 +105,23 @@ class EditorInputTest {
         }
     }
 
-    @Test fun caretShapesFollowWritingDirection() {
+    @Test
+    fun caretShapesFollowWritingDirection() {
         val shape = mutableStateOf(CaretShape.BAR)
         val vertical = mutableStateOf(false)
         compose.setContent {
-            Box(Modifier.size(24.dp).testTag("caret").background(Color.White).drawBehind {
-                drawEditorCaret(Offset.Zero, size, Color.Blue, shape.value, vertical.value)
-            })
+            Box(
+                Modifier.size(24.dp).testTag("caret").background(Color.White).drawBehind {
+                    drawEditorCaret(Offset.Zero, size, Color.Blue, shape.value, vertical.value)
+                }
+            )
         }
         for (direction in listOf(false, true)) {
             for (style in CaretShape.entries) {
-                compose.runOnIdle { vertical.value = direction; shape.value = style }
+                compose.runOnIdle {
+                    vertical.value = direction
+                    shape.value = style
+                }
                 val pixels = compose.onNodeWithTag("caret").captureToImage().toPixelMap()
                 val middle = pixels.width / 2
                 val edge = pixels.width - 1
@@ -167,7 +177,11 @@ class EditorInputTest {
     fun shortMasonryMovesAndSpringsBack() {
         compose.setContent {
             MDEditorTheme {
-                HomeGrid(StaggeredGridCells.Fixed(2), rememberLazyStaggeredGridState(), PaddingValues(48.dp)) {
+                HomeGrid(
+                    StaggeredGridCells.Fixed(2),
+                    rememberLazyStaggeredGridState(),
+                    PaddingValues(48.dp),
+                ) {
                     item { Box(Modifier.fillMaxWidth().height(120.dp).testTag("card")) }
                 }
             }
@@ -187,27 +201,44 @@ class EditorInputTest {
         assertEquals(initial.value, card.getUnclippedBoundsInRoot().top.value, 1f)
     }
 
-    @Test fun ruledLinesReturnWithoutTyping() {
+    @Test
+    fun ruledLinesReturnWithoutTyping() {
         val preferences = AppSettingsPreferences(ApplicationProvider.getApplicationContext())
         val original = runBlocking { preferences.settings.first() }
         val model = FileViewModel(ApplicationProvider.getApplicationContext())
         fun setGuide(guide: WritingGuide) {
-            runBlocking { preferences.update { it.copy(writingGuide = guide.id, verticalLayout = false) } }
+            runBlocking {
+                preferences.update { it.copy(writingGuide = guide.id, verticalLayout = false) }
+            }
             compose.waitUntil(5000) { model.appSettings.value.writingGuide == guide.id }
             compose.waitForIdle()
         }
         try {
-            compose.setContent { MDEditorTheme { EditorScreen("guide-test", model, {}, false, {}) } }
+            compose.setContent {
+                MDEditorTheme { EditorScreen("guide-test", model, {}, false, {}) }
+            }
             setGuide(WritingGuide.NONE)
             val body = compose.onAllNodes(hasSetTextAction()).onLast()
             body.performTextInput("甲\n乙\n丙")
-            // The right side contains no text or caret. Only the lines should change there.
+            body.assertTextEquals("甲\n乙\n丙")
+            // Sample only the blank area alongside the three lines of text. The keyboard
+            // can overlap the bottom of the field while its window insets animate.
             fun linePixels(): Int {
+                val layouts = mutableListOf<TextLayoutResult>()
+                body.performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+                    assertTrue(it(layouts))
+                }
+                val layout = layouts.single()
+                assertEquals(3, layout.lineCount)
+                val top = layout.getLineBaseline(0).toInt()
+                val bottom = layout.getLineBaseline(2).toInt()
                 val image = body.captureToImage().toPixelMap()
+                assertTrue("Text lines must be visible", bottom < image.height)
                 val x = image.width * 3 / 4
-                val background = image[x, 0]
-                // Keyboard animation may resize the field. Compare ink, not the height of blank paper.
-                return (0 until image.height).count { y -> image[x, y] != background }
+                val background = image[x, top]
+                return (top + 1..bottom).count { y ->
+                    image[x, y] != background && image[x, y - 1] == background
+                }
             }
             assertEquals(0, linePixels())
             repeat(3) {
@@ -217,12 +248,20 @@ class EditorInputTest {
                 assertEquals(0, linePixels())
             }
         } finally {
-            runBlocking { preferences.update { it.copy(writingGuide = original.writingGuide, verticalLayout = original.verticalLayout) } }
+            runBlocking {
+                preferences.update {
+                    it.copy(
+                        writingGuide = original.writingGuide,
+                        verticalLayout = original.verticalLayout,
+                    )
+                }
+            }
         }
     }
 
     @OptIn(ExperimentalLayoutApi::class)
-    @Test fun moreOpensAtHalfHeightAndExpandsWithASwipe() {
+    @Test
+    fun moreOpensAtHalfHeightAndExpandsWithASwipe() {
         val model = FileViewModel(ApplicationProvider.getApplicationContext())
         var more = ""
         lateinit var keyboardSettled: () -> Boolean
@@ -258,7 +297,9 @@ class EditorInputTest {
         val body = compose.onAllNodes(hasSetTextAction()).onLast()
         body.performTextInput("字體")
         body.performTextInputSelection(TextRange(0, 2))
-        compose.onNodeWithContentDescription(format).performTouchInput { click(Offset(1f, center.y)) }
+        compose.onNodeWithContentDescription(format).performTouchInput {
+            click(Offset(1f, center.y))
+        }
         compose.onNodeWithText(bold).assertIsDisplayed().performClick()
         body.assertTextEquals("**字體**")
     }

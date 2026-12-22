@@ -1,0 +1,18 @@
+{
+  "customSyntax": "postcss-html",
+  "rules": {
+    "color-no-hex": true,
+    "function-disallowed-list": [
+      "/(?:^|.*-)gradient$/i",
+      "/^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|blur|drop-shadow)$/i"
+    ],
+    "property-disallowed-list": ["backdrop-filter", "-webkit-backdrop-filter", "text-shadow"],
+    "declaration-property-value-allowed-list": {
+      "box-shadow": ["none", "/^var\\(--shadow-(?:xs|sm|md|lg|xl|2xl)\\)$/"],
+      "transition-property": ["none", "/^(?:opacity|(?:background-|border-)?color)(?:,\\s*(?:opacity|(?:background-|border-)?color))*$/"],
+      "transition-timing-function": ["ease"],
+      "transition-duration": ["/^(?:1\\d\\dms|200ms|0?\\.(?:1\\d*|20*)s)$/"],
+      "transition": ["none", "/^(?:opacity|(?:background-|border-)?color)\\s+(?:1\\d\\dms|200ms|0?\\.(?:1\\d*|20*)s)\\s+ease(?:,\\s*(?:opacity|(?:background-|border-)?color)\\s+(?:1\\d\\dms|200ms|0?\\.(?:1\\d*|20*)s)\\s+ease)*$/"]
+    }
+  }
+}

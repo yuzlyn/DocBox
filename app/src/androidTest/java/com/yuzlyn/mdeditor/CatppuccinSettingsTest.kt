@@ -29,21 +29,30 @@ import ui.feice.mochi.theme.MochiTheme
 class CatppuccinSettingsTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun settingsUseDesktopPageAndCardColorsAfterSwitchingFlavors() {
+    @Test
+    fun settingsUseDesktopPageAndCardColorsAfterSwitchingFlavors() {
         val mode = mutableStateOf(ThemeMode.LATTE)
         compose.setContent {
             MDEditorTheme(AppSettings(themeMode = mode.value)) {
-                Box(Modifier.testTag("page").background(MochiTheme.colorScheme.surface).padding(16.dp)) {
-                    SegmentedListGroup("Settings", listOf(SettingsRow(AppIcons.Palette, "Theme") {}))
+                Box(
+                    Modifier.testTag("page")
+                        .background(MochiTheme.colorScheme.surface)
+                        .padding(16.dp)
+                ) {
+                    SegmentedListGroup(
+                        "Settings",
+                        listOf(SettingsRow(AppIcons.Palette, "Theme") {}),
+                    )
                 }
             }
         }
-        val expected = listOf(
-            Triple(ThemeMode.LATTE, Color(0xffe6e9ef), Color(0xffeff1f5)),
-            Triple(ThemeMode.FRAPPE, Color(0xff292c3c), Color(0xff303446)),
-            Triple(ThemeMode.MACCHIATO, Color(0xff1e2030), Color(0xff24273a)),
-            Triple(ThemeMode.MOCHA, Color(0xff181825), Color(0xff1e1e2e))
-        )
+        val expected =
+            listOf(
+                Triple(ThemeMode.LATTE, Color(0xffe6e9ef), Color(0xffeff1f5)),
+                Triple(ThemeMode.FRAPPE, Color(0xff292c3c), Color(0xff303446)),
+                Triple(ThemeMode.MACCHIATO, Color(0xff1e2030), Color(0xff24273a)),
+                Triple(ThemeMode.MOCHA, Color(0xff181825), Color(0xff1e1e2e)),
+            )
         for ((flavor, mantle, base) in expected) {
             val scheme = catPalettes.getValue(flavor).scheme(CatAccent.Blue)
             assertEquals(mantle, scheme.surface)
@@ -55,7 +64,11 @@ class CatppuccinSettingsTest {
             val center = (row.center.y - page.fetchSemanticsNode().boundsInRoot.top).toInt()
             val pixels = page.captureToImage().toPixelMap()
             assertPixel("$flavor page", mantle, pixels[1, center])
-            assertPixel("$flavor card", base, pixels[with(compose.density) { 22.dp.roundToPx() }, center])
+            assertPixel(
+                "$flavor card",
+                base,
+                pixels[with(compose.density) { 22.dp.roundToPx() }, center],
+            )
         }
     }
 

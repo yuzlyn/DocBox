@@ -6,8 +6,7 @@ import org.junit.Test
 /**
  * 「自動帶入畫面」規格的迴歸測試。
  *
- * 這裡鎖的是三條規則：手勢中不動、比視窗高的請求不動、位移過大的請求不動。
- * 三者任何一條失守，長按選字時畫面就會被系統拉走。
+ * 這裡鎖的是三條規則：手勢中不動、比視窗高的請求不動、位移過大的請求不動。 三者任何一條失守，長按選字時畫面就會被系統拉走。
  */
 class EditorBringIntoViewSpecTest {
 
@@ -70,6 +69,10 @@ class EditorBringIntoViewSpecTest {
     fun `視窗尺寸未知時不動`() {
         val spec = EditorBringIntoViewSpec()
 
-        assertEquals(0f, spec.calculateScrollDistance(offset = -40f, size = 20f, containerSize = 0f), 0.001f)
+        assertEquals(
+            0f,
+            spec.calculateScrollDistance(offset = -40f, size = 20f, containerSize = 0f),
+            0.001f,
+        )
     }
 }

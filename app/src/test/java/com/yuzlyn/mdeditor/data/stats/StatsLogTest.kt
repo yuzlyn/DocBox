@@ -8,8 +8,7 @@ import org.junit.Test
 /**
  * 統計的資料層單測。
  *
- * 這一層全部是純函數，所以在 JVM 上就能把「跨天、跨區間、壞行」這些
- * 只有放到真機跑幾個月才會冒出來的問題先釘住。
+ * 這一層全部是純函數，所以在 JVM 上就能把「跨天、跨區間、壞行」這些 只有放到真機跑幾個月才會冒出來的問題先釘住。
  */
 class StatsLogTest {
 
@@ -27,13 +26,14 @@ class StatsLogTest {
     @Test
     fun `一行紀錄可以原樣讀回來`() {
         // 名字裡有 tab、換行、逗號、引號都是常態，分隔式格式最容易死在這裡。
-        val row = StatRow(
-            day = "2026-11-15",
-            kind = StatKind.READ,
-            key = "content://book/1?a=b",
-            name = "第一行\t第二行\n第三行, \"引號\"",
-            value = 3725
-        )
+        val row =
+            StatRow(
+                day = "2026-11-15",
+                kind = StatKind.READ,
+                key = "content://book/1?a=b",
+                name = "第一行\t第二行\n第三行, \"引號\"",
+                value = 3725,
+            )
         assertEquals(row, StatRow.decode(row.encode()))
     }
 
@@ -49,23 +49,25 @@ class StatsLogTest {
 
     @Test
     fun `同一本書同一天累加 而不是覆蓋`() {
-        val snapshot = StatsSnapshot()
-            .with(read("2026-11-15", "book-a", 60))
-            .with(read("2026-11-15", "book-a", 30))
+        val snapshot =
+            StatsSnapshot()
+                .with(read("2026-11-15", "book-a", 60))
+                .with(read("2026-11-15", "book-a", 30))
         assertEquals(1, snapshot.rows.size)
         assertEquals(90L, snapshot.totals("2026-11-15", "2026-11-15").readSeconds)
     }
 
     // ── 區間統計 ──────────────────────────────────────────────────────
 
-    private val sample = StatsSnapshot()
-        .with(read("2026-11-10", "book-a", 600))
-        .with(read("2026-11-12", "book-a", 1200))
-        .with(read("2026-11-14", "book-b", 300))
-        .with(open("2026-11-14", "note-1"))
-        .with(open("2026-11-15", "note-1"))
-        .with(edit("2026-11-15", "note-1", 4))
-        .with(edit("2026-11-15", "note-2", 2))
+    private val sample =
+        StatsSnapshot()
+            .with(read("2026-11-10", "book-a", 600))
+            .with(read("2026-11-12", "book-a", 1200))
+            .with(read("2026-11-14", "book-b", 300))
+            .with(open("2026-11-14", "note-1"))
+            .with(open("2026-11-15", "note-1"))
+            .with(edit("2026-11-15", "note-1", 4))
+            .with(edit("2026-11-15", "note-2", 2))
 
     @Test
     fun `區間含頭含尾 區間外的紀錄不算`() {
@@ -97,17 +99,19 @@ class StatsLogTest {
 
     @Test
     fun `改過名字之後排行榜顯示新的`() {
-        val snapshot = StatsSnapshot()
-            .with(read("2026-11-14", "book-a", 60, name = "舊書名"))
-            .with(read("2026-11-15", "book-a", 60, name = "新書名"))
+        val snapshot =
+            StatsSnapshot()
+                .with(read("2026-11-14", "book-a", 60, name = "舊書名"))
+                .with(read("2026-11-15", "book-a", 60, name = "新書名"))
         assertEquals("新書名", snapshot.ranking("2026-11-01", "2026-11-30", StatKind.READ)[0].name)
     }
 
     @Test
     fun `熱力圖把閱讀與寫作折成同一個量`() {
-        val snapshot = StatsSnapshot()
-            .with(read("2026-11-15", "book-a", 600)) // 10 分鐘 → 10
-            .with(edit("2026-11-15", "note-1", 3)) // 3 次 → 3
+        val snapshot =
+            StatsSnapshot()
+                .with(read("2026-11-15", "book-a", 600)) // 10 分鐘 → 10
+                .with(edit("2026-11-15", "note-1", 3)) // 3 次 → 3
         val day = snapshot.activity("2026-11-15", "2026-11-15")["2026-11-15"]
         assertEquals(13L, day?.score)
         assertEquals(600L, day?.readSeconds)
@@ -140,8 +144,38 @@ class StatsLogTest {
         compacted.lineSequence().forEach { line ->
             StatRow.decode(line)?.let { reloaded = reloaded.with(it) }
         }
-        assertEquals(snapshot.totals("2026-11-15", "2026-11-15"), reloaded.totals("2026-11-15", "2026-11-15"))
+        assertEquals(
+            snapshot.totals("2026-11-15", "2026-11-15"),
+            reloaded.totals("2026-11-15", "2026-11-15"),
+        )
         assertEquals(1, reloaded.rows.size)
         assertTrue(reloaded.totals("2026-11-15", "2026-11-15").readSeconds == 100L)
+    }
+
+    @Test
+    fun streamingLoadMatchesIncrementalUpdatesAndKeepsOldSnapshots() {
+        val day = "2026-11-15"
+        val first = read(day, "a", 60, "原名")
+        val more = listOf(read(day, "a", 20, " "), edit(day, "b"), read(day, "a", 10, "新名"))
+        val before = StatsSnapshot().with(first)
+        val delta = StatsSnapshot.fromLines(more.asSequence().map { it.encode() })
+        val loaded =
+            StatsSnapshot.fromLines(
+                sequenceOf(first.encode(), "bad", "") + more.asSequence().map { it.encode() }
+            )
+        assertEquals(more.fold(before, StatsSnapshot::with), loaded)
+        assertEquals(loaded, before.merge(delta))
+        assertEquals(first, before.rows[first.slot])
+        assertEquals("新名", loaded.rows[first.slot]?.name)
+    }
+
+    @Test
+    fun largeLogPreservesEverySlotAndLastNonBlankName() {
+        val day = "2026-11-15"
+        val lines = (0 until 10000).asSequence().map { read(day, "$it", 1).encode() }
+        val snapshot = StatsSnapshot.fromLines(lines + read(day, "9", 1, "").encode())
+        assertEquals(10000, snapshot.rows.size)
+        assertEquals(10001L, snapshot.totals(day, day).readSeconds)
+        assertEquals("書 9", snapshot.ranking(day, day, StatKind.READ, 1).single().name)
     }
 }

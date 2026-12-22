@@ -1,16 +1,15 @@
 package com.yuzlyn.mdeditor.data.dictionary
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * 內建六本詞庫包的驗收：打開後必須真的查得到常見詞。
  *
- * 這六本不是文字檔，而是開發時用 [DictionaryAssetBuilderTest] 編好的
- * 二進位包；格式一旦寫錯，App 只會「查不到」而不會報錯，所以這裡直接
- * 把 assets 打開、走一次真正的二分查找。
+ * 這六本不是文字檔，而是開發時用 [DictionaryAssetBuilderTest] 編好的 二進位包；格式一旦寫錯，App 只會「查不到」而不會報錯，所以這裡直接 把 assets
+ * 打開、走一次真正的二分查找。
  */
 class BundledDictionaryTest {
 
@@ -27,13 +26,15 @@ class BundledDictionaryTest {
         assertEquals(DictionaryKind.ZH_EN, info?.kind)
         DictionaryPack.open(file, info!!).use { index ->
             val mouse = index.lookup("滑鼠")
-            assertTrue("滑鼠應有英文釋義：$mouse", mouse.any {
-                it.definition.contains("mouse", ignoreCase = true)
-            })
+            assertTrue(
+                "滑鼠應有英文釋義：$mouse",
+                mouse.any { it.definition.contains("mouse", ignoreCase = true) },
+            )
             val china = index.lookup("中國")
-            assertTrue("中國應有英文釋義：$china", china.any {
-                it.definition.contains("China", ignoreCase = true)
-            })
+            assertTrue(
+                "中國應有英文釋義：$china",
+                china.any { it.definition.contains("China", ignoreCase = true) },
+            )
         }
     }
 
@@ -90,7 +91,7 @@ class BundledDictionaryTest {
             assertTrue("mouse 應該查得到", mouse.isNotEmpty())
             assertTrue(
                 "mouse 的釋義應該提到 rodent：${mouse.first().definition.take(120)}",
-                mouse.any { it.definition.contains("rodent", ignoreCase = true) }
+                mouse.any { it.definition.contains("rodent", ignoreCase = true) },
             )
             assertTrue("algorithm 應該查得到", index.lookup("algorithm").isNotEmpty())
         }
@@ -107,19 +108,23 @@ class BundledDictionaryTest {
             assertTrue("明月 應該查得到", moon.isNotEmpty())
             assertTrue(
                 "明月 的釋義應該提到月亮：${moon.first().definition.take(80)}",
-                moon.any { it.definition.contains("月亮") }
+                moon.any { it.definition.contains("月亮") },
             )
             // 注音（ㄅㄆㄇ）：釋義開頭是 `[ㄇㄧㄥˊ ㄩㄝˋ]` 這種寫法。
             // 使用者要的是「看得到注音」，不是「看得到拼音」，這條釘住它。
             val reading = moon.first().definition.takeWhile { it != ']' }
-            assertTrue("明月 應該有注音：${moon.first().definition.take(40)}",
-                reading.any { it in '\u3105'..'\u3129' })
+            assertTrue(
+                "明月 應該有注音：${moon.first().definition.take(40)}",
+                reading.any { it in '\u3105'..'\u3129' },
+            )
             // 現代詞也要有：音乐在舊的新華詞語表裡根本不存在（繁體「音樂」靠
             // DictionaryStore 的繁簡回退，這裡是詞庫層，只能用簡體查）。
             val music = index.lookup("音乐")
             assertTrue("音乐 應該查得到", music.isNotEmpty())
-            assertTrue("音乐 應該有注音", music.first().definition.takeWhile { it != ']' }
-                .any { it in '\u3105'..'\u3129' })
+            assertTrue(
+                "音乐 應該有注音",
+                music.first().definition.takeWhile { it != ']' }.any { it in '\u3105'..'\u3129' },
+            )
             // 單字也要有：詞語表只有 299 個單字頭，靠的是另一份字典。
             // 注意這本是簡體（新華字典）；繁體「燈」靠 trad-simp 映射在查詢層回退，
             // 那一層在 `DictionaryStore`，JVM 測試碰不到。
@@ -134,9 +139,10 @@ class BundledDictionaryTest {
         assertEquals(DictionaryKind.ZH_FR, info?.kind)
         DictionaryPack.open(file, info!!).use { index ->
             val china = index.lookup("中國")
-            assertTrue("中國應有法文釋義：$china", china.any {
-                it.definition.contains("Chine", ignoreCase = true)
-            })
+            assertTrue(
+                "中國應有法文釋義：$china",
+                china.any { it.definition.contains("Chine", ignoreCase = true) },
+            )
         }
     }
 }
@@ -144,16 +150,16 @@ class BundledDictionaryTest {
 /**
  * 繁 → 简映射表本身。
  *
- * 汉语词典是简体，而介面是繁體；查「燈」「電腦」时全靠这张表回退。
- * 它只是 assets 里的一个文本档，读起来不需要 Android，正好可以钉住。
+ * 汉语词典是简体，而介面是繁體；查「燈」「電腦」时全靠这张表回退。 它只是 assets 里的一个文本档，读起来不需要 Android，正好可以钉住。
  */
 class TradSimpMapTest {
 
     private fun load(): Map<Char, Char> {
-        val candidates = listOf(
-            File("src/main/assets/dictionaries/trad-simp.tsv"),
-            File("app/src/main/assets/dictionaries/trad-simp.tsv")
-        )
+        val candidates =
+            listOf(
+                File("src/main/assets/dictionaries/trad-simp.tsv"),
+                File("app/src/main/assets/dictionaries/trad-simp.tsv"),
+            )
         val file = candidates.firstOrNull { it.isFile } ?: error("缺少 trad-simp.tsv")
         val map = HashMap<Char, Char>()
         file.forEachLine { line ->

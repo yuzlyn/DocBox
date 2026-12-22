@@ -1,12 +1,8 @@
-﻿package com.yuzlyn.mdeditor.ui.preview
+package com.yuzlyn.mdeditor.ui.preview
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import com.yuzlyn.mdeditor.ui.theme.AppSegmented
-import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiSwitch
-import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,40 +12,44 @@ import com.yuzlyn.mdeditor.data.preview.PreviewFlavor
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
-
+import com.yuzlyn.mdeditor.ui.theme.AppSegmented
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.theme.MochiTheme
 
 /** 字級檔位的名字。資料層只存倍率，叫什麼由介面語言決定。 */
-private fun AppStrings.fontScaleLabel(scale: Float): String = when {
-    scale < 0.95f -> fontSizeSmall
-    scale < 1.1f -> fontSizeStandard
-    scale < 1.25f -> fontSizeLarge
-    else -> fontSizeHuge
-}
+private fun AppStrings.fontScaleLabel(scale: Float): String =
+    when {
+        scale < 0.95f -> fontSizeSmall
+        scale < 1.1f -> fontSizeStandard
+        scale < 1.25f -> fontSizeLarge
+        else -> fontSizeHuge
+    }
 
 @Composable
 fun PreviewSettingsDialog(
     visible: Boolean,
     config: PreviewConfig,
     onChange: (PreviewConfig) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     AppAlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
         title = strings.previewSettings,
-        confirmLabel = strings.done
+        confirmLabel = strings.done,
     ) {
         Text(
             text = strings.previewFontSize,
             style = MochiTheme.textStyles.labelLarge,
-            color = MochiTheme.colorScheme.onSurfaceVariant
+            color = MochiTheme.colorScheme.onSurfaceVariant,
         )
         AppSegmented(
             options = FontScaleOptions.map { (scale, _) -> strings.fontScaleLabel(scale) },
-            selectedIndex = FontScaleOptions.indexOfFirst { (scale, _) ->
-                config.fontScale == scale
-            }.coerceAtLeast(0),
+            selectedIndex =
+                FontScaleOptions.indexOfFirst { (scale, _) -> config.fontScale == scale }
+                    .coerceAtLeast(0),
             onSelect = { index ->
                 FontScaleOptions.getOrNull(index)?.let { (scale, _) ->
                     onChange(config.copy(fontScale = scale))
@@ -61,7 +61,7 @@ fun PreviewSettingsDialog(
         Text(
             text = strings.previewSyntax,
             style = MochiTheme.textStyles.labelLarge,
-            color = MochiTheme.colorScheme.onSurfaceVariant
+            color = MochiTheme.colorScheme.onSurfaceVariant,
         )
         AppSegmented(
             options = listOf("CommonMark", "GitHub"),
@@ -69,8 +69,7 @@ fun PreviewSettingsDialog(
             onSelect = { index ->
                 onChange(
                     config.copy(
-                        flavor = if (index == 1) PreviewFlavor.GITHUB
-                        else PreviewFlavor.COMMONMARK
+                        flavor = if (index == 1) PreviewFlavor.GITHUB else PreviewFlavor.COMMONMARK
                     )
                 )
             },
@@ -97,14 +96,14 @@ private fun SettingToggle(label: String, checked: Boolean, onCheckedChange: (Boo
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MochiTheme.textStyles.bodyLarge,
             color = MochiTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
-        MochiSwitch(checked = checked,onCheckedChange = onCheckedChange)
+        MochiSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

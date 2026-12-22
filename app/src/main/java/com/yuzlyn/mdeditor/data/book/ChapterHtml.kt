@@ -1,13 +1,13 @@
 package com.yuzlyn.mdeditor.data.book
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import java.util.Locale
 
 /**
  * 翻頁方式：整頁翻動，或連續滾動（可選滾動軸）。
  *
- * 滾動軸之所以要能選，是因為閱讀習慣差異很大：橫排的人多半想往下滑，
- * 直排的人習慣從右往左滑；也有人橫排時偏好左右滑（像看長卷）。
- * 所以不把「滾動方向」綁死在排版方向上，三種都給。
+ * 滾動軸之所以要能選，是因為閱讀習慣差異很大：橫排的人多半想往下滑， 直排的人習慣從右往左滑；也有人橫排時偏好左右滑（像看長卷）。 所以不把「滾動方向」綁死在排版方向上，三種都給。
  */
 enum class ReaderMode(val id: String) {
     /** 一屏一頁，點左右（直排是左右相反）翻頁。 */
@@ -19,20 +19,22 @@ enum class ReaderMode(val id: String) {
     /** 連續滾動，往左滑（直排就是從右往左）。 */
     SCROLL_HORIZONTAL("scroll-h");
 
-    val isScroll: Boolean get() = this != PAGED
+    val isScroll: Boolean
+        get() = this != PAGED
 
     /** 滾動軸是不是橫向。 */
-    val scrollsHorizontally: Boolean get() = this == SCROLL_HORIZONTAL
+    val scrollsHorizontally: Boolean
+        get() = this == SCROLL_HORIZONTAL
 
     companion object {
-        fun fromId(id: String?): ReaderMode = entries.firstOrNull { it.id == id }
-            // 舊版只有 `scroll` 一個值，當時靠排版方向決定軸向；
-            // 讀到舊值時由呼叫端用 [defaultFor] 換算，這裡只保證不炸。
-            ?: PAGED
+        fun fromId(id: String?): ReaderMode =
+            entries.firstOrNull { it.id == id }
+                // 舊版只有 `scroll` 一個值，當時靠排版方向決定軸向；
+                // 讀到舊值時由呼叫端用 [defaultFor] 換算，這裡只保證不炸。
+                ?: PAGED
 
         /** 這個 id 認不認得（`scroll` 是舊版的單一滾動值）。 */
-        fun isKnown(id: String?): Boolean =
-            id == "scroll" || entries.any { it.id == id }
+        fun isKnown(id: String?): Boolean = id == "scroll" || entries.any { it.id == id }
 
         /** 該排版方向下最順手的預設：直排橫滑、橫排下滾。 */
         fun defaultFor(vertical: Boolean): ReaderMode =
@@ -43,11 +45,10 @@ enum class ReaderMode(val id: String) {
 /**
  * 閱讀版面的外觀設定。
  *
- * 只描述「怎麼排」，不涉及 Compose 型別，所以這個檔案可以進純 JVM 單元測試。
+ * 顏色以 RGB 數值傳遞，明暗判斷與 Compose 介面共用亮度計算。
  *
- * 排版數值參考 Apple HIG 與 Apple Books 的閱讀版面：
- * 正文行高 1.7（HIG 的 body 是 17pt/22pt ≈ 1.29，但中文長文獻要更鬆才不擠）、
- * 頁邊留白 20（HIG 建議 16–20pt）、標題不跨頁、段落至少留兩行。
+ * 排版數值參考 Apple HIG 與 Apple Books 的閱讀版面： 正文行高 1.7（HIG 的 body 是 17pt/22pt ≈ 1.29，但中文長文獻要更鬆才不擠）、 頁邊留白
+ * 20（HIG 建議 16–20pt）、標題不跨頁、段落至少留兩行。
  */
 data class ReaderStyle(
     val background: Long,
@@ -57,9 +58,8 @@ data class ReaderStyle(
     /**
      * 字級百分比（100 = 書自己的大小）。
      *
-     * 由 WebView 的 `textZoom` 套用，不寫進 CSS：`-webkit-text-size-adjust` 在
-     * `width=device-width` 的頁面上會被 Chrome 忽略，而書裡的字級有 px 也有 em，
-     * 只有 textZoom 能一次蓋住兩種。
+     * 由 WebView 的 `textZoom` 套用，不寫進 CSS：`-webkit-text-size-adjust` 在 `width=device-width` 的頁面上會被
+     * Chrome 忽略，而書裡的字級有 px 也有 em， 只有 textZoom 能一次蓋住兩種。
      */
     val textScale: Int = 100,
     /** 直排（由上而下、由右而左）。 */
@@ -67,8 +67,7 @@ data class ReaderStyle(
     /**
      * 中文引號改排直角引號（“” → 「」）。見 [CornerQuotes]。
      *
-     * 這一項在**生成 HTML 時**就改掉，不是載入後才用腳本換：分頁是靠量測 DOM 算出來的，
-     * 字形寬度一變就得重新分頁，先換好只量一次，頁碼才不會跳。
+     * 這一項在**生成 HTML 時**就改掉，不是載入後才用腳本換：分頁是靠量測 DOM 算出來的， 字形寬度一變就得重新分頁，先換好只量一次，頁碼才不會跳。
      */
     val cornerQuotes: Boolean = false,
     /** 頁邊留白，單位 px（等於 dp）。寫進 CSS，書頁才會整窗翻動而不是在框裡滑。 */
@@ -78,8 +77,7 @@ data class ReaderStyle(
     /**
      * 深底淺字。
      *
-     * 只用來宣告 `color-scheme`：WebView 的捲軸、選取反白、書裡沒指定顏色的
-     * 表單控件都會跟著這個值轉深，否則會在墨黑紙上留下一條亮白捲軸。
+     * 只用來宣告 `color-scheme`：WebView 的捲軸、選取反白、書裡沒指定顏色的 表單控件都會跟著這個值轉深，否則會在墨黑紙上留下一條亮白捲軸。
      */
     val dark: Boolean = false,
     /**
@@ -87,7 +85,7 @@ data class ReaderStyle(
      *
      * 由呼叫端組好再傳進來：這一層不該知道字型檔存在哪，也不該碰檔案系統。
      */
-    val fontFamilyCss: String = ""
+    val fontFamilyCss: String = "",
 ) {
 
     fun css(): String {
@@ -325,20 +323,14 @@ data class ReaderStyle(
               -webkit-tap-highlight-color: transparent;
             }
             /* 章末不放任何「下一章」按鈕：滑到盡頭再推一下就換章，頁面上不該多一塊東西。 */
-        """.trimIndent()
+        """
+            .trimIndent()
     }
 
-    val isDark: Boolean get() = luminance(background) < 0.45
+    val isDark: Boolean
+        get() = Color(background.toInt()).luminance() < 0.45f
 
     private fun hex(value: Long): String = "#%06X".format(value and 0xFFFFFF)
-
-    private fun luminance(value: Long): Double {
-        fun channel(shift: Int): Double {
-            val raw = ((value shr shift) and 0xFF) / 255.0
-            return if (raw <= 0.04045) raw / 12.92 else Math.pow((raw + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-    }
 }
 
 /**
@@ -346,26 +338,18 @@ data class ReaderStyle(
  *
  * ## 為什麼一次只裝一章
  *
- * 這是 Readest（它的渲染內核是 foliate-js 的 `paginator.js`）的骨架，
- * 也是「不卡」的唯一原因。
+ * 這是 Readest（它的渲染內核是 foliate-js 的 `paginator.js`）的骨架， 也是「不卡」的唯一原因。
  *
- * 先前試過把整本書排進同一份文件（331 章、51 萬 px 寬的單一圖層），
- * 結果 WebView 的渲染行程直接卡死——真機日誌是
- * `Choreographer: Skipped 10599 frames!`（約 3 分鐘沒有回應）。
- * 而一章只有十來頁、幾千 px，排版與捲動都是毫秒級。
+ * 先前試過把整本書排進同一份文件（331 章、51 萬 px 寬的單一圖層）， 結果 WebView 的渲染行程直接卡死——真機日誌是 `Choreographer: Skipped 10599
+ * frames!`（約 3 分鐘沒有回應）。 而一章只有十來頁、幾千 px，排版與捲動都是毫秒級。
  *
- * 「整本書一路讀到底」不是靠把書塞進一個文件，而是靠腳本在章界**就地換內容**：
- * [fragment] 生成下一章的片段，替換 `#__stage` 的子樹。沒有 `loadData`、
+ * 「整本書一路讀到底」不是靠把書塞進一個文件，而是靠腳本在章界**就地換內容**： [fragment] 生成下一章的片段，替換 `#__stage` 的子樹。沒有 `loadData`、
  * 沒有白屏、也沒有重新解析書的樣式表。
  *
  * ## 三件事必須自己做
- *
- * 1. **剝掉腳本**。EPUB 允許書裡帶 JavaScript，那是別人的程式碼，在我們的
- *    WebView 裡跑等於把本機能力交出去；閱讀用不到，一律移除。
- * 2. **改寫資源路徑**。書裡的 `../Images/a.jpg`、`kindle:embed:0001` 全部換成
- *    閱讀器自己的 URL 空間，圖片與樣式才載得到。
- * 3. **注入排版與翻頁腳本**。書原本的 `<head>` 在前、閱讀器的樣式在後，
- *    同優先級時我們才蓋得過它。
+ * 1. **剝掉腳本**。EPUB 允許書裡帶 JavaScript，那是別人的程式碼，在我們的 WebView 裡跑等於把本機能力交出去；閱讀用不到，一律移除。
+ * 2. **改寫資源路徑**。書裡的 `../Images/a.jpg`、`kindle:embed:0001` 全部換成 閱讀器自己的 URL 空間，圖片與樣式才載得到。
+ * 3. **注入排版與翻頁腳本**。書原本的 `<head>` 在前、閱讀器的樣式在後， 同優先級時我們才蓋得過它。
  *
  * @param chapter 目前章節的絕對章號（0 基）。腳本回報位置、換章都用它。
  * @param chapterCount 全書章數；腳本靠它判斷「還有沒有下一章」。
@@ -383,7 +367,7 @@ object ChapterHtml {
         chapter: Int = 0,
         chapterCount: Int = 1,
         initialAnchor: String? = null,
-        initialFraction: Float = 0f
+        initialFraction: Float = 0f,
     ): String {
         val lang = book.metadata.language?.takeIf { it.isNotBlank() } ?: "zh"
         val cover = isCoverPage(content.html)
@@ -392,7 +376,9 @@ object ChapterHtml {
             if (style.vertical) append(" rd-vertical")
             if (style.mode.isScroll) append(" rd-scroll")
             append("\"><head><meta charset=\"utf-8\">")
-            append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no\">")
+            append(
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no\">"
+            )
             // 告訴內核這一頁是深底：捲軸、選取、原生控件才會用深色版本。
             append("<meta name=\"color-scheme\" content=\"")
             append(if (style.dark) "dark" else "light")
@@ -416,7 +402,7 @@ object ChapterHtml {
                     chapterCount = chapterCount.coerceAtLeast(1),
                     initialAnchor = initialAnchor,
                     initialFraction = initialFraction,
-                    hasCustomFont = style.fontFamilyCss.isNotBlank()
+                    hasCustomFont = style.fontFamilyCss.isNotBlank(),
                 )
             )
             append("</body></html>")
@@ -426,18 +412,16 @@ object ChapterHtml {
     /**
      * 只生成一章的內容片段，供頁內腳本換章時塞進 `#__stage`。
      *
-     * 片段帶 `<link>`：換到用另一套樣式表的章時，腳本的 `adoptLinks()`
-     * 會把它們搬進 `<head>`，所以換章之後的版式跟第一次打開時完全一樣。
+     * 片段帶 `<link>`：換到用另一套樣式表的章時，腳本的 `adoptLinks()` 會把它們搬進 `<head>`，所以換章之後的版式跟第一次打開時完全一樣。
      *
-     * [cornerQuotes] 一定要跟主文件的 [ReaderStyle.cornerQuotes] 一致：
-     * 換章是就地換 DOM，沒有第二次改寫的機會，這裡漏掉就會出現「前半本是「」、
+     * [cornerQuotes] 一定要跟主文件的 [ReaderStyle.cornerQuotes] 一致： 換章是就地換 DOM，沒有第二次改寫的機會，這裡漏掉就會出現「前半本是「」、
      * 翻過章界又變回 “”」。
      */
     fun fragment(
         book: Book,
         content: ChapterContent,
         chapter: Int,
-        cornerQuotes: Boolean = false
+        cornerQuotes: Boolean = false,
     ): String = sectionOf(book, content, chapter, cornerQuotes, withLinks = true)
 
     private fun sectionOf(
@@ -445,22 +429,29 @@ object ChapterHtml {
         content: ChapterContent,
         chapter: Int,
         cornerQuotes: Boolean,
-        withLinks: Boolean
+        withLinks: Boolean,
     ): String {
         val raw = content.html
         val head = HEAD.find(raw)?.groupValues?.get(1).orEmpty()
-        val body = BODY.find(raw)?.groupValues?.get(1)
-            ?: if (HEAD.containsMatchIn(raw)) raw.substringAfter("</head>", "") else raw
-        val cleanHead = rewriteStyleBlocks(
-            book, content.basePath, rewriteUrls(book, content.basePath, stripScripts(head))
-        )
-        val cleanBody = rewriteStyleBlocks(
-            book, content.basePath, rewriteUrls(book, content.basePath, stripScripts(body))
-        )
+        val body =
+            BODY.find(raw)?.groupValues?.get(1)
+                ?: if (HEAD.containsMatchIn(raw)) raw.substringAfter("</head>", "") else raw
+        val cleanHead =
+            rewriteStyleBlocks(
+                book,
+                content.basePath,
+                rewriteUrls(book, content.basePath, stripScripts(head)),
+            )
+        val cleanBody =
+            rewriteStyleBlocks(
+                book,
+                content.basePath,
+                rewriteUrls(book, content.basePath, stripScripts(body)),
+            )
         // 引號改寫放在最後：前面的路徑改寫與腳本剝除都按原樣比對，不該先看到「」。
         val quotedBody = if (cornerQuotes) CornerQuotes.apply(cleanBody) else cleanBody
         // `<link>` 一律由呼叫端決定放哪裡：主文件放 <head>，換章片段放最前面
-        //（腳本會搬去 <head>）。留在這裡會重複載入同一份 CSS。
+        // （腳本會搬去 <head>）。留在這裡會重複載入同一份 CSS。
         // `<title>` / `<meta>` / `<base>` 是文件級的，塞進 body 沒有意義，一併清掉。
         val headStyle = DOC_META.replace(LINK.replace(cleanHead, ""), "")
         return buildString {
@@ -484,8 +475,7 @@ object ChapterHtml {
     /**
      * 這一章 `<head>` 裡的樣式表連結（已改寫成閱讀器的 URL 空間）。
      *
-     * 每個 `<link>` 都打上 `data-ch-style`：它標明「這份樣式表是**這一章**帶來的」。
-     * 換章時腳本靠這個記號把上一章的樣式表撤掉，見 `adoptLinks`。
+     * 每個 `<link>` 都打上 `data-ch-style`：它標明「這份樣式表是**這一章**帶來的」。 換章時腳本靠這個記號把上一章的樣式表撤掉，見 `adoptLinks`。
      */
     private fun headLinks(book: Book, content: ChapterContent): List<String> {
         val head = HEAD.find(content.html)?.groupValues?.get(1).orEmpty()
@@ -502,8 +492,7 @@ object ChapterHtml {
     /**
      * 這一章是不是「只有一張圖」。
      *
-     * 封面章節各家做法不同：有的 `img`、有的 `svg` 包 `<image>`；共通點是沒有正文。
-     * 這種頁面要鋪滿整屏，不能按一般正文排版（否則就是上圖下白）。
+     * 封面章節各家做法不同：有的 `img`、有的 `svg` 包 `<image>`；共通點是沒有正文。 這種頁面要鋪滿整屏，不能按一般正文排版（否則就是上圖下白）。
      */
     fun isCoverPage(html: String): Boolean {
         val pictures = IMG.findAll(html).count() + SVG_IMAGE.findAll(html).count()
@@ -515,7 +504,8 @@ object ChapterHtml {
     fun stripScripts(html: String): String {
         var result = SCRIPT.replace(html, "")
         result = HANDLER.replace(result, "")
-        result = result.replace(Regex("""(?i)href\s*=\s*(["'])\s*javascript:[^"']*\1"""), "href=\"#\"")
+        result =
+            result.replace(Regex("""(?i)href\s*=\s*(["'])\s*javascript:[^"']*\1"""), "href=\"#\"")
         return result
     }
 
@@ -537,11 +527,17 @@ object ChapterHtml {
             "<style>" + css + "</style>"
         }
 
-    private fun resolveValue(book: Book, basePath: String, value: String, attrName: String): String? {
+    private fun resolveValue(
+        book: Book,
+        basePath: String,
+        value: String,
+        attrName: String,
+    ): String? {
         val trimmed = value.trim()
         if (trimmed.isEmpty()) return null
         val lower = trimmed.lowercase()
-        if (lower.startsWith("data:") || lower.startsWith("mailto:") || lower.startsWith("tel:")) return null
+        if (lower.startsWith("data:") || lower.startsWith("mailto:") || lower.startsWith("tel:"))
+            return null
         if (lower.startsWith("javascript:")) {
             return if (attrName.equals("href", true)) "#" else null
         }
@@ -550,7 +546,8 @@ object ChapterHtml {
         if (trimmed.startsWith("#")) return null
 
         val key = book.resolveHref(basePath, trimmed)
-        val isImageLike = attrName.equals("src", true) ||
+        val isImageLike =
+            attrName.equals("src", true) ||
                 attrName.equals("poster", true) ||
                 attrName.equals("xlink:href", true)
         if (key == null) {
@@ -561,18 +558,25 @@ object ChapterHtml {
                 else -> null
             }
         }
-        val base = when {
-            key.startsWith("chapter:") -> ReaderPaths.PREFIX + "chapter/" + key.removePrefix("chapter:")
-            // EPUB 的章節就是 ZIP 裡的一般檔案，靠 book 自己回答「這個路徑是不是正文」。
-            else -> book.chapterOfResource(key)?.let { ReaderPaths.PREFIX + "chapter/$it" }
-                ?: ReaderPaths.absoluteResource(key)
-        }
-        val fragment = if (trimmed.contains('#')) trimmed.substringAfter('#').takeIf { it.isNotEmpty() } else null
+        val base =
+            when {
+                key.startsWith("chapter:") ->
+                    ReaderPaths.PREFIX + "chapter/" + key.removePrefix("chapter:")
+                // EPUB 的章節就是 ZIP 裡的一般檔案，靠 book 自己回答「這個路徑是不是正文」。
+                else ->
+                    book.chapterOfResource(key)?.let { ReaderPaths.PREFIX + "chapter/$it" }
+                        ?: ReaderPaths.absoluteResource(key)
+            }
+        val fragment =
+            if (trimmed.contains('#')) trimmed.substringAfter('#').takeIf { it.isNotEmpty() }
+            else null
         return if (fragment != null) "$base#$fragment" else base
     }
 
     private fun bodyClassOf(raw: String): String =
-        BODY_TAG.find(raw)?.groupValues?.get(1)
+        BODY_TAG.find(raw)
+            ?.groupValues
+            ?.get(1)
             ?.let { Xml.attrs(it)["class"] }
             .orEmpty()
             .replace(Regex("""\brd(-\w+)?\b"""), "")
@@ -590,11 +594,11 @@ object ChapterHtml {
         initialAnchor: String?,
         initialFraction: Float,
         /** 由 [`ReaderStyle.fontFamilyCss`] 決定：有 `@font-face` 才需要等字型重排。 */
-        hasCustomFont: Boolean
+        hasCustomFont: Boolean,
     ): String {
-        val anchor = initialAnchor
-            ?.let { "'" + it.replace("\\", "\\\\").replace("'", "\\'") + "'" }
-            ?: "null"
+        val anchor =
+            initialAnchor?.let { "'" + it.replace("\\", "\\\\").replace("'", "\\'") + "'" }
+                ?: "null"
         val start = String.format(Locale.US, "%.4f", initialFraction.coerceIn(0f, 1f))
         return """
 <script>
@@ -2110,28 +2114,29 @@ object ChapterHtml {
   }
 })();
 </script>
-        """.trimIndent()
+        """
+            .trimIndent()
     }
 
-    private fun escape(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
+    private fun escape(value: String): String =
+        value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
 
     private val HEAD = Regex("""(?is)<head[^>]*>(.*?)</head>""")
     private val BODY = Regex("""(?is)<body[^>]*>(.*?)</body>""")
     private val BODY_TAG = Regex("""(?is)<body\b([^>]*)>""")
     private val LINK = Regex("""(?is)<link\b[^>]*>""")
     /** 文件級的標籤：抽章節片段時要去掉，塞進 `<section>` 裡沒有意義。 */
-    private val DOC_META = Regex("""(?is)<title\b[^>]*>.*?</title\s*>|<meta\b[^>]*>|<base\b[^>]*>""")
+    private val DOC_META =
+        Regex("""(?is)<title\b[^>]*>.*?</title\s*>|<meta\b[^>]*>|<base\b[^>]*>""")
     private val STYLESHEET = Regex("""(?i)rel\s*=\s*["']?[^"'>]*stylesheet""")
     private val SCRIPT = Regex("""(?is)<script\b[^>]*>.*?</script\s*>|<script\b[^>]*/\s*>""")
     private val HANDLER = Regex("""(?i)\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')""")
     private val STYLE_BLOCK = Regex("""(?is)<style\b[^>]*>(.*?)</style\s*>""")
-    private val ATTR = Regex(
-        """(?i)\b(src|href|poster|xlink:href)\s*=\s*("([^"]*)"|'([^']*)')"""
-    )
+    private val ATTR = Regex("""(?i)\b(src|href|poster|xlink:href)\s*=\s*("([^"]*)"|'([^']*)')""")
     private val IMG = Regex("""(?i)<img\b""")
     private val SVG_IMAGE = Regex("""(?i)<svg\b[^>]*>[\s\S]*?<image\b""")
     private val TEXT_ONLY = Regex("""(?is)<[^>]+>""")

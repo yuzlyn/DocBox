@@ -4,10 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * 插入圖片時「檔名／MIME／替代文字」的推導規則。
- * 這些值會直接寫進使用者的 Markdown，錯了就是一個壞掉的連結。
- */
+/** 插入圖片時「檔名／MIME／替代文字」的推導規則。 這些值會直接寫進使用者的 Markdown，錯了就是一個壞掉的連結。 */
 class ImageAttachmentTest {
 
     @Test

@@ -14,20 +14,19 @@ DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | 打开 APK，按提示选择「更新」。从 2.4.8 或 2.4.9 测试版升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | 打开 APK，按提示选择「更新」。从 2.4.9 或 2.4.10 测试版升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.13 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
 
-Android 版本代码为 261，沿用 2.4.8 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 263，沿用 2.4.9 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
 
-## 2.4.9 更新内容 (Android)
+## 2.4.10 更新内容
 
-- **修复大型 TXT 引发的闪退。** 如果旧版曾将整本书导入为笔记，更新后即可重新打开 DocBox，无需清除数据。大型笔记和草稿会分段读取。
-- **直接阅读 TXT。** 在其他应用选择「用 DocBox 打开」，书籍就会加入书库并在阅读器中打开。DocBox 会识别常见章节标题并记住阅读进度。
-- **直接打开 PDF 和 Word。** PDF 保留原始版面。你可以编辑 `.docx` 的段落和表格文字，再另存副本，保留原文件。
-- **编辑页转场。** 笔记和文档页面采用 Mochi Compose 组件和转场动画。
+- **词典导入。** Android、Windows 和 ChromeOS／Linux 都能读取 CSV 引号内的逗号、换行和双引号，避免把一条多行释义拆成多个词条。
+- **电子书与笔记。** Android 和 Windows 改进了 EPUB 图片路径解析，导入 HTML 时会保留包含段落的列表项编号。ChromeOS／Linux 可读取使用中文文件名的 EPUB 章节，并能识别不完整的压缩包。
+- **阅读统计。** Android 和 Windows 批量整理历史记录，减少加载大量记录时的重复计算。Android 压缩统计记录时会先写入临时文件，成功后再替换旧文件。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
@@ -39,8 +38,8 @@ Android 版本代码为 261，沿用 2.4.8 的项目调试证书。Windows 使�
 在 ChromeOS 上先启用 Linux 开发环境，并将压缩包复制到「Linux 文件」。安装 Node.js LTS 后，在压缩包所在目录运行以下命令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -132,7 +131,9 @@ cd DocBox
 ./gradlew assembleDebug
 ```
 
-`./gradlew test` 跑 JVM 测试。`./gradlew connectedDebugAndroidTest` 跑仪器测试，其中一组会把 PNG／PDF 导出样张写进 App 的外部文件目录，方便逐张看。
+运行 `./gradlew check --continue` 检查格式、Android Lint 和单元测试。`./gradlew spotlessApply` 可自动排版 Kotlin 和 Java。修改预览引擎时，在 `preview-engine` 运行 `npm ci` 和 `npm test`。Windows 前端及 ChromeOS 也可在各自目录运行 `npm run lint` 检查代码，用 `npm run format:fix` 自动排版。
+
+`./gradlew connectedDebugAndroidTest` 跑仪器测试，其中一组会把 PNG／PDF 导出样张写进 App 的外部文件目录，方便逐张看。
 
 `./gradlew assembleRelease` 出的包用 `app/build.gradle.kts` 里指定的 debug keystore 签名。要发布到别处，先换成自己的 keystore。
 
@@ -150,8 +151,8 @@ cd DocBox
 | PDF 取文 | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
 | PDF 查看 | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
 | Word 编辑 | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
-| 配色 | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
-| 构建 | Gradle 9.4.1、AGP 9.2.1、KSP 2.2.10-2.0.2、version catalog |
+| 配色 | [material-kolor](https://github.com/jordond/materialkolor) 4.1.1 |
+| 构建 | Gradle 9.4.1、AGP 9.2.1、KSP 2.3.16、version catalog |
 
 ## 目录结构
 

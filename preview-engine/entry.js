@@ -16,7 +16,7 @@
     showToc: true,
     syntaxHighlight: true,
     headingAnchors: false,
-    math: true
+    math: true,
   };
   var lastMarkdown = '';
 
@@ -94,21 +94,37 @@
   function mathPlugin(md) {
     md.inline.ruler.after('backticks', 'math_inline', mathInlineRule);
     md.block.ruler.before('fence', 'math_block', mathBlockRule, {
-      alt: ['paragraph', 'reference', 'blockquote', 'list']
+      alt: ['paragraph', 'reference', 'blockquote', 'list'],
     });
     md.renderer.rules.math_inline = function (tokens, idx) {
       var content = tokens[idx].content;
       if (!cfg.math) {
-        return '<code class="math-raw">' + escapeHtml('$' + content + '$') + '</code>';
+        return (
+          '<code class="math-raw">' +
+          escapeHtml('$' + content + '$') +
+          '</code>'
+        );
       }
-      return '<span class="math-inline">' + escapeHtml('$' + content + '$') + '</span>';
+      return (
+        '<span class="math-inline">' +
+        escapeHtml('$' + content + '$') +
+        '</span>'
+      );
     };
     md.renderer.rules.math_block = function (tokens, idx) {
       var content = tokens[idx].content;
       if (!cfg.math) {
-        return '<pre class="math-raw"><code>' + escapeHtml('$$\n' + content + '\n$$') + '</code></pre>';
+        return (
+          '<pre class="math-raw"><code>' +
+          escapeHtml('$$\n' + content + '\n$$') +
+          '</code></pre>'
+        );
       }
-      return '<div class="math-block">' + escapeHtml('$$' + content + '$$') + '</div>';
+      return (
+        '<div class="math-block">' +
+        escapeHtml('$$' + content + '$$') +
+        '</div>'
+      );
     };
   }
 
@@ -116,22 +132,33 @@
     if (!cfg.syntaxHighlight) return '';
     if (lang && hljs.getLanguage(lang)) {
       try {
-        return '<pre class="hljs"><code class="language-' + escapeHtml(lang) + '">' +
-          hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
-          '</code></pre>';
-      } catch (e) { /* fall through */ }
+        return (
+          '<pre class="hljs"><code class="language-' +
+          escapeHtml(lang) +
+          '">' +
+          hljs.highlight(str, {language: lang, ignoreIllegals: true}).value +
+          '</code></pre>'
+        );
+      } catch (e) {
+        /* fall through */
+      }
     }
     return '<pre class="hljs"><code>' + escapeHtml(str) + '</code></pre>';
   }
 
-  var options = { html: true, linkify: true, breaks: true, highlight: highlightCode };
+  var options = {
+    html: true,
+    linkify: true,
+    breaks: true,
+    highlight: highlightCode,
+  };
   var mdGithub = new MarkdownIt(options);
   var mdCommon = new MarkdownIt('commonmark', options);
 
   function install(md, full) {
     md.use(mathPlugin);
     if (full) {
-      md.use(taskLists, { enabled: false, label: true });
+      md.use(taskLists, {enabled: false, label: true});
       md.use(footnote);
       md.use(mark);
       md.use(sub);
@@ -144,7 +171,9 @@
   install(mdCommon, false);
 
   function slug(text, index) {
-    var s = String(text || '').trim().toLowerCase()
+    var s = String(text || '')
+      .trim()
+      .toLowerCase()
       .replace(/\s+/g, '-')
       .replace(/[^\p{L}\p{N}\-]/gu, '');
     return s || 'section-' + index;
@@ -152,8 +181,9 @@
 
   // 允許內聯 HTML 之後，文件內容就能帶任意標籤。這裡只拿掉會執行、會外連、
   // 會改版面骨架的那幾類，其餘（b / i / u / mark / span style / table / kbd…）保留。
-  var BLOCKED_TAGS = 'script,iframe,frame,frameset,object,embed,applet,link,meta,base,form';
-  var URL_ATTRS = { href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1 };
+  var BLOCKED_TAGS =
+    'script,iframe,frame,frameset,object,embed,applet,link,meta,base,form';
+  var URL_ATTRS = {href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1};
   var BAD_URL = /^\s*(javascript|vbscript|data:text\/html)/i;
 
   function sanitizeHtml(root) {
@@ -181,7 +211,8 @@
   function postProcess(root) {
     sanitizeHtml(root);
     root.querySelectorAll('table').forEach(function (table) {
-      if (table.parentNode && table.parentNode.classList.contains('table-wrap')) return;
+      if (table.parentNode && table.parentNode.classList.contains('table-wrap'))
+        return;
       var wrapper = document.createElement('div');
       wrapper.className = 'table-wrap';
       table.parentNode.insertBefore(wrapper, table);
@@ -198,7 +229,7 @@
         suffix++;
       }
       heading.id = id;
-      headings.push({ level: level, id: id, text: heading.textContent });
+      headings.push({level: level, id: id, text: heading.textContent});
       if (cfg.headingAnchors) {
         var anchor = document.createElement('a');
         anchor.className = 'heading-anchor';
@@ -241,7 +272,9 @@
 
     root.querySelectorAll('img').forEach(function (img) {
       img.setAttribute('loading', 'lazy');
-      img.addEventListener('error', function () { img.classList.add('img-broken'); });
+      img.addEventListener('error', function () {
+        img.classList.add('img-broken');
+      });
     });
 
     root.querySelectorAll('pre').forEach(function (pre) {
@@ -254,7 +287,9 @@
         if (window.AndroidClipboard && window.AndroidClipboard.copy) {
           window.AndroidClipboard.copy(code.textContent);
           btn.textContent = '已複製';
-          setTimeout(function () { btn.textContent = '複製'; }, 1500);
+          setTimeout(function () {
+            btn.textContent = '複製';
+          }, 1500);
         }
       });
       pre.appendChild(btn);
@@ -292,12 +327,21 @@
 
   // Markdown 渲染不依赖 MathJax；公式在 MathJax 就绪后补一次排版
   function typesetWhenReady(attempt) {
-    if (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise) {
-      window.MathJax.startup.promise.then(function () {
-        if (lastMarkdown) renderNow();
-      }, function () {});
+    if (
+      window.MathJax &&
+      window.MathJax.startup &&
+      window.MathJax.startup.promise
+    ) {
+      window.MathJax.startup.promise.then(
+        function () {
+          if (lastMarkdown) renderNow();
+        },
+        function () {},
+      );
     } else if (attempt < 40) {
-      setTimeout(function () { typesetWhenReady(attempt + 1); }, 100);
+      setTimeout(function () {
+        typesetWhenReady(attempt + 1);
+      }, 100);
     }
   }
   typesetWhenReady(0);

@@ -7,16 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HelpContentTest {
-    @Test fun bundledReadmeFollowsLanguage() {
+    @Test
+    fun bundledReadmeFollowsLanguage() {
         assertEquals("README.zh-TW.md", Readme.forLanguage(AppLanguage.ZH_TW).fileName)
         assertEquals("README.zh-CN.md", Readme.forLanguage(AppLanguage.ZH_CN).fileName)
         assertEquals("README.md", Readme.forLanguage(AppLanguage.EN_US).fileName)
         assertEquals("README.fr-FR.md", Readme.forLanguage(AppLanguage.FR_FR).fileName)
     }
 
-    @Test fun offlineDocumentPreservesFormattingAndNotices() {
-        val body = "## Title\n\n![Screenshot](docs/screenshots/example.png)\n\n```sh\n  command\n```"
-        val source = "# DocBox\n[![API](https://img.shields.io/badge/test)](https://example.com)\n$body"
+    @Test
+    fun offlineDocumentPreservesFormattingAndNotices() {
+        val body =
+            "## Title\n\n![Screenshot](docs/screenshots/example.png)\n\n```sh\n  command\n```"
+        val source =
+            "# DocBox\n[![API](https://img.shields.io/badge/test)](https://example.com)\n$body"
         for (language in AppLanguage.entries) {
             val doc = language.helpDoc()
             val markdown = doc.renderReadme(source, "DocBox 1.2.3")

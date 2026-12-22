@@ -9,10 +9,8 @@ import org.jsoup.select.Selector
 /**
  * Legado「默认规则」语法的求值器（按公开的规则语法独立实现）。
  *
- * 要害在于：**索引作用于「匹配集」** —— 某一段选择器在当前元素下选出的那个扁平结果列表 ——
- * 而不是 CSS 的兄弟序号（`:eq`/`:last-of-type` 是「在各自父节点里排第几」）。两者只在所有匹配
- * 恰好同父时才等价，且无法在转换期判定。这就是把规则译成 CSS 选择器补不完窟窿的根因，
- * 也是这里改为原样求值的原因。
+ * 要害在于：**索引作用于「匹配集」** —— 某一段选择器在当前元素下选出的那个扁平结果列表 —— 而不是 CSS 的兄弟序号（`:eq`/`:last-of-type`
+ * 是「在各自父节点里排第几」）。两者只在所有匹配 恰好同父时才等价，且无法在转换期判定。这就是把规则译成 CSS 选择器补不完窟窿的根因， 也是这里改为原样求值的原因。
  *
  * 语法：
  * - 组合：`A||B` 取首个非空、`A&&B` 依次拼接、`A%%B` 交错合并
@@ -24,8 +22,7 @@ import org.jsoup.select.Selector
  *     - `!a:b`：排除第 a、b 个
  *     - `[n, a:b, a:b:step]`：方括号写法，此处 `:` 是区间；端点可省略、可为负
  *     - `[!...]`：方括号排除；`[-1:0]`：逆序
- * - 提取：取字符串时最后一段是提取器 `text` / `textNodes` / `ownText` / `html` / `all`，
- *   其余当作属性名
+ * - 提取：取字符串时最后一段是提取器 `text` / `textNodes` / `ownText` / `html` / `all`， 其余当作属性名
  * - 前缀：`@css:` 整条按 CSS 选择器处理，最后一个 `@` 之后是提取器
  */
 object LegadoSelector {
@@ -40,7 +37,13 @@ object LegadoSelector {
 
     // ---------- 组合 ----------
 
-    internal enum class Combine(val token: String) { OR("||"), AND("&&"), MIX("%%") }
+    internal enum class Combine(val token: String) {
+        OR("||"),
+        AND("&&"),
+        MIX("%%"),
+    }
+
+    private val ASCII_SPACE: (Char) -> Boolean = { it <= ' ' }
 
     private fun <T> combine(rule: String, eval: (String) -> List<T>): List<T> {
         val op = firstTopLevelOp(rule) ?: return eval(rule.trim())
@@ -93,8 +96,14 @@ object LegadoSelector {
         var i = 0
         while (i < s.length) {
             when {
-                s[i] == '[' || s[i] == '(' -> { depth++; i++ }
-                s[i] == ']' || s[i] == ')' -> { if (depth > 0) depth--; i++ }
+                s[i] == '[' || s[i] == '(' -> {
+                    depth++
+                    i++
+                }
+                s[i] == ']' || s[i] == ')' -> {
+                    if (depth > 0) depth--
+                    i++
+                }
                 depth == 0 && s.startsWith(token, i) -> {
                     out += s.substring(start, i)
                     i += token.length
@@ -164,17 +173,21 @@ object LegadoSelector {
      * 解析好的 CSS 选择器。jsoup 1.23 的 `select(String)` 每次都现解析一遍，不缓存 ——
      * 目录每章两三个字段、每个字段一两段，三千章就是上万次解析；几百个源一起搜也一样。
      *
-     * Evaluator 可以跨线程、跨文档复用：结构型求值器（`a > b`、`:has` 等）的备忘表是 ThreadLocal，
-     * 每次 select 收尾都会 reset 清掉，不会攥着上一份 DOM 不放。
-     * 不合法的选择器也记一笔（[NEVER]），否则每个条目都要再抛一次解析异常。
+     * Evaluator 可以跨线程、跨文档复用：结构型求值器（`a > b`、`:has` 等）的备忘表是 ThreadLocal， 每次 select 收尾都会 reset
+     * 清掉，不会攥着上一份 DOM 不放。 不合法的选择器也记一笔（[NEVER]），否则每个条目都要再抛一次解析异常。
      */
-    private val evaluators = object : LinkedHashMap<String, Evaluator>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Evaluator>?): Boolean =
-            size > 512
-    }
+    private val evaluators =
+        object : LinkedHashMap<String, Evaluator>(64, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<String, Evaluator>?
+            ): Boolean = size > 512
+        }
 
     private fun evaluatorOf(query: String): Evaluator {
-        synchronized(evaluators) { evaluators[query] }?.let { return it }
+        synchronized(evaluators) { evaluators[query] }
+            ?.let {
+                return it
+            }
         val parsed = runCatching { Selector.evaluatorOf(query) }.getOrDefault(NEVER)
         synchronized(evaluators) { evaluators[query] = parsed }
         return parsed
@@ -187,8 +200,11 @@ object LegadoSelector {
 
     private sealed interface Elements {
         data object Children : Elements
+
         data class Css(val query: String) : Elements
+
         data class Tag(val name: String) : Elements
+
         data class OwnText(val text: String) : Elements
     }
 
@@ -200,7 +216,9 @@ object LegadoSelector {
         return when {
             // class 名里的 `.` 与空格都表示「同时具有这些 class」
             head == "class" && name.isNotEmpty() ->
-                Elements.Css(name.split(' ', '.').filter { it.isNotBlank() }.joinToString(".", prefix = "."))
+                Elements.Css(
+                    name.split(' ', '.').filter { it.isNotBlank() }.joinToString(".", prefix = ".")
+                )
             head == "id" && name.isNotEmpty() -> Elements.Css("#$name")
             // 标签名里不会有点：`tag.div.bg-light-secondary` 同 Legado 只认 `div`（它按 `.` 切开只取第二段，后面不是数字就不当索引）。
             // 从前整串当标签名，一个都选不到 —— 瀚海书阁的书链全空、一本书都搜不到
@@ -213,12 +231,13 @@ object LegadoSelector {
     private fun baseElements(el: Element, selector: String): List<Element> =
         baseElements(el, elementSelection(selector))
 
-    private fun baseElements(el: Element, selection: Elements): List<Element> = when (selection) {
-        Elements.Children -> el.children().toList()
-        is Elements.Css -> cssSelect(el, selection.query)
-        is Elements.Tag -> el.getElementsByTag(selection.name).toList()
-        is Elements.OwnText -> el.getElementsContainingOwnText(selection.text).toList()
-    }
+    private fun baseElements(el: Element, selection: Elements): List<Element> =
+        when (selection) {
+            Elements.Children -> el.children().toList()
+            is Elements.Css -> cssSelect(el, selection.query)
+            is Elements.Tag -> el.getElementsByTag(selection.name).toList()
+            is Elements.OwnText -> el.getElementsContainingOwnText(selection.text).toList()
+        }
 
     // ---------- 索引 ----------
 
@@ -242,11 +261,12 @@ object LegadoSelector {
         }
 
         /** 负数从末尾数；越界丢弃 */
-        private fun normalize(i: Int, len: Int): Int? = when {
-            i in 0 until len -> i
-            i < 0 && -i <= len -> i + len
-            else -> null
-        }
+        private fun normalize(i: Int, len: Int): Int? =
+            when {
+                i in 0 until len -> i
+                i < 0 && -i <= len -> i + len
+                else -> null
+            }
 
         /** 区间：端点省略表示首/末，负数从末尾数，越界夹到边界；end < start 时逆序展开 */
         private fun expand(span: Span, len: Int): List<Int> {
@@ -309,10 +329,11 @@ object LegadoSelector {
             if (t.contains(':')) {
                 val parts = t.split(':')
                 if (parts.size > 3) return null
-                val nums = parts.map { p ->
-                    val v = p.trim()
-                    if (v.isEmpty()) null else (v.toIntOrNull() ?: return null)
-                }
+                val nums =
+                    parts.map { p ->
+                        val v = p.trim()
+                        if (v.isEmpty()) null else (v.toIntOrNull() ?: return null)
+                    }
                 items += Span(nums[0], nums.getOrNull(1), nums.getOrNull(2))
             } else {
                 items += (t.toIntOrNull() ?: return null)
@@ -335,28 +356,38 @@ object LegadoSelector {
             //   Character.isWhitespace 判断，而全角空格 U+3000 在 Java 里算空白，会被一起剥掉。
             //   段首那两个全角空格正是分段的唯一标记，剥了就再也认不出段落边界。
             //   Legado 原版用的也是 `trim { it <= ' ' }`，这里与它对齐。
-            "textNodes" -> els.mapNotNull { el ->
-                el.textNodes().map { node -> node.wholeText.trim { it <= ' ' } }
-                    .filter { it.isNotEmpty() }
-                    .takeIf { it.isNotEmpty() }
-                    ?.joinToString("\n")
-            }
+            "textNodes" ->
+                els.mapNotNull { el ->
+                    el.textNodes()
+                        .map { node -> node.wholeText.trim(ASCII_SPACE) }
+                        .filter { it.isNotEmpty() }
+                        .takeIf { it.isNotEmpty() }
+                        ?.joinToString("\n")
+                }
             // html/all：整个匹配集合成一段 HTML（正文规则几乎都靠这个），html 还要去掉脚本与样式。
             // 克隆后再删，避免污染同一份文档 —— 后面的规则还要在上面求值。
-            "html" -> els.asSequence().map { it.clone() }
-                .onEach { it.select("script, style").remove() }
-                .joinToString("") { it.outerHtml() }
-                .let { if (it.isEmpty()) emptyList() else listOf(it) }
-            "all" -> els.joinToString("") { it.outerHtml() }
-                .let { if (it.isEmpty()) emptyList() else listOf(it) }
+            "html" ->
+                els.asSequence()
+                    .map { it.clone() }
+                    .onEach { it.select("script, style").remove() }
+                    .joinToString("") { it.outerHtml() }
+                    .let { if (it.isEmpty()) emptyList() else listOf(it) }
+            "all" ->
+                els.joinToString("") { it.outerHtml() }
+                    .let { if (it.isEmpty()) emptyList() else listOf(it) }
             // 其余当属性名；属性常在上下两处导航里重复，去重。
             // （列表规则按条目逐项求值，每次 els 只含单个条目元素，去重不会跨条目丢合法重复值。）
             "previousText" -> els.mapNotNull { (it.previousSibling() as? TextNode)?.text()?.trim() }
             // Catalogs often put the author's name before a run of sibling book links.
-            "previousFont" -> els.mapNotNull { element ->
-                generateSequence(element.previousElementSibling()) { it.previousElementSibling() }
-                    .take(128).firstOrNull { it.normalName() == "font" }?.text()
-            }
+            "previousFont" ->
+                els.mapNotNull { element ->
+                    generateSequence(element.previousElementSibling()) {
+                            it.previousElementSibling()
+                        }
+                        .take(128)
+                        .firstOrNull { it.normalName() == "font" }
+                        ?.text()
+                }
             else -> els.map { it.attr(name) }.filter { it.isNotBlank() }.distinct()
         }
 }

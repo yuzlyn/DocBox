@@ -1,192 +1,179 @@
 package com.yuzlyn.mdeditor.data.importer
 
-/**
- * HTML → Markdown。
- *
- * 匯入 HTML／EPUB 時不能只是把標籤扒掉留下一團文字——標題、清單、連結、圖片、
- * 程式碼區塊都是結構資訊，直接丟掉會讓匯入結果變成無法編輯的麵條。
- * 這裡做的是「保留結構的降級」：能對應到 Markdown 的就轉過去，對應不到的才退成純文字。
- *
- * 設計上刻意不用完整的 HTML 解析器：
- * - 電子書章節動輒上百 KB，正則掃一遍比建 DOM 快一個量級；
- * - 匯入只需要「大致正確」，遇到破損 HTML 也要能吐出東西，而不是整個失敗。
- */
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
+import org.jsoup.nodes.TextNode
+import org.jsoup.select.NodeFilter
+import org.jsoup.select.NodeFilter.FilterResult
+
+/** jsoup 處理 HTML 結構與實體，轉換時沿用預覽引擎支援的 Markdown 語法。 */
 object HtmlReader {
+    private val language = Regex("""(?i)language-([\w+#.-]+)""")
+    private val inline =
+        mapOf(
+            "strong" to "**",
+            "b" to "**",
+            "em" to "*",
+            "i" to "*",
+            "del" to "~~",
+            "s" to "~~",
+            "strike" to "~~",
+            "mark" to "==",
+            "sup" to "^",
+            "sub" to "~",
+            "code" to "`",
+        )
 
     fun toMarkdown(html: String): String {
-        var text = html.replace("\r\n", "\n").replace('\r', '\n')
-
-        // 1) 先把程式碼區塊整段抽走：裡面的空白、標籤、星號都不能被後面的規則動到。
-        val codeBlocks = mutableListOf<String>()
-        text = Regex("""(?is)<pre\b[^>]*>(.*?)</pre>""").replace(text) { match ->
-            val inner = match.groupValues[1]
-            val language = LANGUAGE.find(inner)?.groupValues?.get(1)?.lowercase()
-            val body = decodeEntities(inner.replace(TAG, ""))
-                .lineSequence()
-                .joinToString("\n") { it.trimEnd() }
-                .trim('\n')
-            codeBlocks += "```" + (language ?: "") + "\n" + body + "\n```"
-            "\n\n\u0000CODE${codeBlocks.lastIndex}\u0000\n\n"
-        }
-
-        // 2) 整段丟掉的：head／script／style／註解／noscript。
-        text = Regex("""(?is)<head\b[^>]*>.*?</head>""").replace(text, "")
-        text = Regex("""(?is)<(script|style|noscript)\b[^>]*>.*?</\1>""").replace(text, "")
-        text = Regex("""(?s)<!--.*?-->""").replace(text, "")
-
-        // 3) 表格要先處理：等到 <td> 被當成一般標籤扒掉就分不出欄了。
-        text = TABLE.replace(text) { match -> tableToMarkdown(match.groupValues[1]) }
-
-        // 4) 標題。
-        text = Regex("""(?is)<h([1-6])\b[^>]*>(.*?)</h\1>""").replace(text) { match ->
-            val level = match.groupValues[1].toInt()
-            val body = match.groupValues[2].trim()
-            "\n\n" + "#".repeat(level) + " " + body + "\n\n"
-        }
-
-        // 6) 有序清單先編號，再處理剩下的無序清單。
-        text = Regex("""(?is)<ol\b[^>]*>(.*?)</ol>""").replace(text) { match ->
-            var index = 0
-            val body = Regex("""(?is)<li\b[^>]*>(.*?)</li>""").replace(match.groupValues[1]) { item ->
-                index++
-                "\n$index. " + item.groupValues[1].trim()
-            }
-            "\n\n" + body.trim() + "\n\n"
-        }
-        text = Regex("""(?i)<li\b[^>]*>""").replace(text, "\n- ")
-        text = Regex("""(?i)</li>""").replace(text, "")
-
-        // 7) 行內樣式。
-        text = Regex("""(?is)<(strong|b)\b[^>]*>(.*?)</\1>""").replace(text) { "**${it.groupValues[2].trim()}**" }
-        text = Regex("""(?is)<(em|i)\b[^>]*>(.*?)</\1>""").replace(text) { "*${it.groupValues[2].trim()}*" }
-        text = Regex("""(?is)<(del|s|strike)\b[^>]*>(.*?)</\1>""").replace(text) { "~~${it.groupValues[2].trim()}~~" }
-        text = Regex("""(?is)<mark\b[^>]*>(.*?)</mark>""").replace(text) { "==${it.groupValues[1].trim()}==" }
-        text = Regex("""(?is)<sup\b[^>]*>(.*?)</sup>""").replace(text) { "^${it.groupValues[1].trim()}^" }
-        text = Regex("""(?is)<sub\b[^>]*>(.*?)</sub>""").replace(text) { "~${it.groupValues[1].trim()}~" }
-        text = Regex("""(?is)<code\b[^>]*>(.*?)</code>""").replace(text) {
-            "`" + it.groupValues[1].replace("`", "ˋ").trim() + "`"
-        }
-        // <u> 沒有 Markdown 對應語法，但預覽支援內聯 HTML，直接留著比丟掉好。
-        text = Regex("""(?is)</?u\b[^>]*>""").replace(text, "")
-        text = text.replace(Regex("""(?is)<a\b[^>]*href\s*=\s*["']([^"']*)["'][^>]*>(.*?)</a>""")) { match ->
-            val href = match.groupValues[1].trim()
-            val label = match.groupValues[2].trim()
-            if (href.isEmpty() || href.startsWith("javascript:", true) || label.isEmpty()) {
-                label
-            } else {
-                "[$label]($href)"
-            }
-        }
-        text = Regex("""(?is)<img\b[^>]*>""").replace(text) { match ->
-            val tag = match.value
-            val src = ATTR_SRC.find(tag)?.groupValues?.get(1)?.trim().orEmpty()
-            val alt = ATTR_ALT.find(tag)?.groupValues?.get(1)?.trim().orEmpty()
-            // data: 圖片塞進 Markdown 會變成幾百 KB 的亂碼，直接放棄。
-            if (src.isEmpty() || src.startsWith("data:", true)) "" else "![$alt]($src)"
-        }
-
-        // 8) 引用要放在行內樣式之後：這樣 > 裡面也能保留粗體、連結。
-        text = Regex("""(?is)<blockquote\b[^>]*>(.*?)</blockquote>""").replace(text) { match ->
-            val body = match.groupValues[1]
-                .replace(BLOCK_TAG, "\n")
-                .replace(TAG, "")
-                .lines()
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-            if (body.isEmpty()) "" else "\n\n" + body.joinToString("\n") { "> $it" } + "\n\n"
-        }
-
-        // 9) 區塊邊界 → 換行；其餘標籤（div/section/span/p/…）扒掉只留內容。
-        text = Regex("""(?i)<(?:br|hr)\s*/?>""").replace(text, "\n")
-        text = BLOCK_TAG.replace(text, "\n\n")
-        text = TAG.replace(text, "")
-
-        // 10) 實體還原（放在扒標籤之後，免得還原出的 < 又被當成標籤）。
-        text = decodeEntities(text)
-
-        // 11) 把程式碼區塊放回去。
-        text = Regex("""\u0000CODE(\d+)\u0000""").replace(text) { match ->
-            codeBlocks.getOrNull(match.groupValues[1].toInt()) ?: ""
-        }
-
-        return normalize(text)
+        val body = Jsoup.parse(html).body()
+        body.select("script, style, noscript").remove()
+        // A paragraph wrapping the first child belongs on the same line as its list marker.
+        body.select("li > p:first-child").unwrap()
+        val writer = MarkdownWriter()
+        body.filter(writer)
+        return writer.result()
     }
 
-    private fun tableToMarkdown(inner: String): String {
-        val rows = Regex("""(?is)<tr\b[^>]*>(.*?)</tr>""").findAll(inner).map { row ->
-            Regex("""(?is)<t([dh])\b[^>]*>(.*?)</t\1>""").findAll(row.groupValues[1]).map { cell ->
-                decodeEntities(cell.groupValues[2].replace(TAG, ""))
-                    .replace("|", "\\|")
-                    .replace(Regex("""\s+"""), " ")
-                    .trim()
-            }.toList()
-        }.filter { it.isNotEmpty() }.toList()
+    private class MarkdownWriter : NodeFilter {
+        private val output = StringBuilder()
+        private val listCounters = ArrayDeque<Int>()
+        private val starts = ArrayDeque<Int>()
 
-        if (rows.isEmpty()) return ""
-        val columns = rows.maxOf { it.size }
-        return buildString {
-            append("\n\n")
-            rows.forEachIndexed { index, row ->
-                append("| ")
-                append((0 until columns).joinToString(" | ") { row.getOrElse(it) { "" } })
-                append(" |\n")
-                if (index == 0) {
-                    append("| ")
-                    append((0 until columns).joinToString(" | ") { "---" })
-                    append(" |\n")
+        override fun head(node: Node, depth: Int): FilterResult {
+            if (node is TextNode) output.append(node.wholeText)
+            if (node !is Element) return FilterResult.CONTINUE
+            val tag = node.normalName()
+            when (tag) {
+                "pre" -> {
+                    val classes = node.selectFirst("[class*=language-]")?.className().orEmpty()
+                    val lang = language.find(classes)?.groupValues?.get(1)?.lowercase().orEmpty()
+                    output.append("\n\n```").appendLine(lang)
+                    output.appendLine(node.wholeText().trim('\r', '\n')).append("```\n\n")
+                    return FilterResult.SKIP_ENTIRELY
                 }
+                "table" -> {
+                    appendTable(node)
+                    return FilterResult.SKIP_ENTIRELY
+                }
+                "img" -> {
+                    val src = node.attr("src").trim()
+                    if (src.isNotEmpty() && !src.startsWith("data:", ignoreCase = true)) {
+                        output.append("![${node.attr("alt").trim()}]($src)")
+                    }
+                }
+                "br",
+                "hr" -> output.append('\n')
+                "li" -> {
+                    val number = listCounters.lastOrNull() ?: 0
+                    output.append('\n')
+                    if (number == 0) output.append("- ")
+                    else {
+                        output.append("$number. ")
+                        listCounters[listCounters.lastIndex] = number + 1
+                    }
+                }
+                "ol",
+                "ul" -> {
+                    output.append("\n\n")
+                    listCounters.addLast(if (tag == "ol") 1 else 0)
+                }
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "h5",
+                "h6" -> {
+                    output.append("\n\n").append("#".repeat(tag.last().digitToInt())).append(' ')
+                }
+                "a",
+                "blockquote" -> starts.addLast(output.length)
+                in inline -> {
+                    output.append(inline.getValue(tag))
+                    starts.addLast(output.length)
+                }
+                else -> if (node.isBlock) output.append("\n\n")
             }
-            append('\n')
+            return FilterResult.CONTINUE
         }
-    }
 
-    private fun normalize(text: String): String {
-        val lines = text.replace("\u00A0", " ").split('\n').map { line ->
-            if (line.startsWith("    ") || line.startsWith("\t")) line.trimEnd() else line.trim()
-        }
-        val builder = StringBuilder()
-        var blanks = 0
-        lines.forEach { line ->
-            if (line.isEmpty()) {
-                blanks++
-                if (blanks <= 1) builder.append('\n')
-            } else {
-                blanks = 0
-                builder.append(line).append('\n')
+        override fun tail(node: Node, depth: Int): FilterResult {
+            if (node !is Element) return FilterResult.CONTINUE
+            val tag = node.normalName()
+            when (tag) {
+                "a" -> {
+                    val label = popText().trim()
+                    val href = node.attr("href").trim()
+                    if (label.isEmpty() || href.isEmpty() || href.startsWith("javascript:", true)) {
+                        output.append(label)
+                    } else {
+                        output.append("[$label]($href)")
+                    }
+                }
+                "blockquote" -> {
+                    val quote =
+                        popText().lineSequence().map(String::trim).filter(String::isNotEmpty)
+                    output.append("\n\n")
+                    quote.forEach { output.append("> ").appendLine(it) }
+                    output.append('\n')
+                }
+                in inline -> {
+                    val text = popText().trim()
+                    output.append(if (tag == "code") text.replace('`', 'ˋ') else text)
+                    output.append(inline.getValue(tag))
+                }
+                "ol",
+                "ul" -> {
+                    listCounters.removeLast()
+                    output.append("\n\n")
+                }
+                "li",
+                "hr",
+                "br" -> Unit
+                else -> if (node.isBlock) output.append("\n\n")
             }
+            return FilterResult.CONTINUE
         }
-        return builder.toString().trim()
-    }
 
-    internal fun decodeEntities(text: String): String {
-        var result = text
-            .replace("&nbsp;", " ")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
-            .replace("&#39;", "'")
-            .replace("&mdash;", "—")
-            .replace("&ndash;", "–")
-            .replace("&hellip;", "…")
-            .replace("&amp;", "&")
-        result = Regex("""&#(\d+);""").replace(result) { match ->
-            val code = match.groupValues[1].toIntOrNull() ?: return@replace match.value
-            runCatching { String(Character.toChars(code)) }.getOrDefault(match.value)
+        private fun popText(): String {
+            val start = starts.removeLast()
+            return output.substring(start).also { output.setLength(start) }
         }
-        result = Regex("""&#x([0-9a-fA-F]+);""").replace(result) { match ->
-            val code = match.groupValues[1].toIntOrNull(16) ?: return@replace match.value
-            runCatching { String(Character.toChars(code)) }.getOrDefault(match.value)
-        }
-        return result
-    }
 
-    private val TAG = Regex("""(?s)<[^>]+>""")
-    private val TABLE = Regex("""(?is)<table\b[^>]*>(.*?)</table>""")
-    private val BLOCK_TAG = Regex(
-        """(?i)</?(?:p|div|section|article|main|header|footer|figure|figcaption|dl|dt|dd|ul|ol|h[1-6])\b[^>]*>"""
-    )
-    private val LANGUAGE = Regex("""(?i)language-([\w+#.-]+)""")
-    private val ATTR_SRC = Regex("""(?i)\bsrc\s*=\s*["']([^"']*)["']""")
-    private val ATTR_ALT = Regex("""(?i)\balt\s*=\s*["']([^"']*)["']""")
+        private fun appendTable(table: Element) {
+            val rows =
+                table
+                    .select("tr")
+                    .map { row ->
+                        row.children()
+                            .filter { it.normalName() == "th" || it.normalName() == "td" }
+                            .map { it.text().replace("|", "\\|") }
+                    }
+                    .filter { it.isNotEmpty() }
+            val columns = rows.maxOfOrNull { it.size } ?: return
+            output.append("\n\n")
+            rows.forEachIndexed { index, cells ->
+                output.append("| ")
+                repeat(columns) { output.append(cells.getOrNull(it).orEmpty()).append(" | ") }
+                output.append('\n')
+                if (index == 0) output.append("| ").append("--- | ".repeat(columns)).append('\n')
+            }
+            output.append('\n')
+        }
+
+        fun result(): String =
+            buildString {
+                    var blank = false
+                    for (line in output.lineSequence()) {
+                        val text = line.replace('\u00A0', ' ')
+                        if (text.isBlank() && blank) continue
+                        blank = text.isBlank()
+                        appendLine(
+                            if (text.startsWith("    ") || text.startsWith('\t')) text.trimEnd()
+                            else text.trim()
+                        )
+                    }
+                }
+                .trim()
+    }
 }

@@ -30,12 +30,14 @@ class BookReaderPreferencesTest {
     private suspend fun withStore(test: suspend AppSettingsPreferences.() -> Unit) {
         val job = SupervisorJob()
         // Windows 的 File.renameTo 無法取代既有檔案，使用 AndroidX 提供的 Okio 後端。
-        val store = PreferenceDataStoreFactory.create(
-            storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) {
-                directory.root.toOkioPath() / "reader.preferences_pb"
-            },
-            scope = CoroutineScope(Dispatchers.IO + job)
-        )
+        val store =
+            PreferenceDataStoreFactory.create(
+                storage =
+                    OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) {
+                        directory.root.toOkioPath() / "reader.preferences_pb"
+                    },
+                scope = CoroutineScope(Dispatchers.IO + job),
+            )
         try {
             AppSettingsPreferences.fromStore(store).test()
         } finally {
@@ -43,15 +45,30 @@ class BookReaderPreferencesTest {
         }
     }
 
-    @Test fun bothLayoutsAndBooksSurviveReopeningTheStore() = runBlocking {
-        val horizontal = ReaderSettings(false, "a.ttf", ReadingTheme.CREAM, ReaderMode.SCROLL_VERTICAL, 120, 18, 28, false)
-        val vertical = ReaderSettings(true, "v.ttf", ReadingTheme.NIGHT, ReaderMode.PAGED, 90, 15, 16, true)
+    @Test
+    fun bothLayoutsAndBooksSurviveReopeningTheStore() = runBlocking {
+        val horizontal =
+            ReaderSettings(
+                false,
+                "a.ttf",
+                ReadingTheme.CREAM,
+                ReaderMode.SCROLL_VERTICAL,
+                120,
+                18,
+                28,
+                false,
+            )
+        val vertical =
+            ReaderSettings(true, "v.ttf", ReadingTheme.NIGHT, ReaderMode.PAGED, 90, 15, 16, true)
         withStore {
             val original = settings.first()
             val other = readerSettings(b).first()
             updateReaderSettings(a) { horizontal }
             updateReaderSettings(a) { it.copy(vertical = true) }
-            assertEquals(other.copy(vertical = true, mode = ReaderMode.SCROLL_HORIZONTAL), readerSettings(a).first())
+            assertEquals(
+                other.copy(vertical = true, mode = ReaderMode.SCROLL_HORIZONTAL),
+                readerSettings(a).first(),
+            )
             updateReaderSettings(a) { vertical }
             assertEquals(original, settings.first())
             assertEquals(other, readerSettings(b).first())
@@ -70,9 +87,17 @@ class BookReaderPreferencesTest {
         }
     }
 
-    @Test fun legacyDefaultsDoNotOverwriteBookOverrides() = runBlocking {
+    @Test
+    fun legacyDefaultsDoNotOverwriteBookOverrides() = runBlocking {
         withStore {
-            update { it.copy(readerVertical = true, readerMode = "scroll", readerFont = "old.ttf", readerMargin = 24) }
+            update {
+                it.copy(
+                    readerVertical = true,
+                    readerMode = "scroll",
+                    readerFont = "old.ttf",
+                    readerMargin = 24,
+                )
+            }
             val legacy = readerSettings(a).first()
             assertTrue(legacy.vertical)
             assertEquals(ReaderMode.SCROLL_HORIZONTAL, legacy.mode)
@@ -89,7 +114,8 @@ class BookReaderPreferencesTest {
         }
     }
 
-    @Test fun deletingFontOnlyClearsMatchingOverrides() = runBlocking {
+    @Test
+    fun deletingFontOnlyClearsMatchingOverrides() = runBlocking {
         withStore {
             update { it.copy(noteFont = "remove.ttf", readerFont = "default.ttf") }
             updateReaderSettings(a) { it.copy(font = "remove.ttf", margin = 32) }
@@ -107,7 +133,8 @@ class BookReaderPreferencesTest {
         }
     }
 
-    @Test fun noteAndLibraryLayoutAreIndependent() = runBlocking {
+    @Test
+    fun noteAndLibraryLayoutAreIndependent() = runBlocking {
         withStore {
             update { it.copy(noteLayout = it.noteLayout.toggled()) }
             assertEquals(NoteLayout.LIST, settings.first().noteLayout)
@@ -121,10 +148,13 @@ class BookReaderPreferencesTest {
         }
     }
 
-    @Test fun rapidEditsUseTheLatestValueAndStayInRange() = runBlocking {
+    @Test
+    fun rapidEditsUseTheLatestValueAndStayInRange() = runBlocking {
         withStore {
             coroutineScope {
-                repeat(5) { launch { updateReaderSettings(a) { it.copy(textScale = it.textScale + 10) } } }
+                repeat(5) {
+                    launch { updateReaderSettings(a) { it.copy(textScale = it.textScale + 10) } }
+                }
                 launch { updateReaderSettings(a) { it.copy(margin = 99, lineHeightTenths = 1) } }
                 launch { update { it.copy(verticalLayout = true) } }
             }

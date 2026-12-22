@@ -5,8 +5,7 @@ import java.io.RandomAccessFile
 /**
  * PalmDB 容器（MOBI / AZW3 / PRC 的外殼）與 MOBI 的兩種壓縮。
  *
- * 這些格式沒有官方規格書，欄位全靠社群逆向（MobileRead wiki、KindleUnpack）；
- * 這裡把「位移 + 語意」集中在一處，上層才不必到處散落魔數。
+ * 這些格式沒有官方規格書，欄位全靠社群逆向（MobileRead wiki、KindleUnpack）； 這裡把「位移 + 語意」集中在一處，上層才不必到處散落魔數。
  */
 internal class PalmDb(private val raf: RandomAccessFile) {
 
@@ -44,7 +43,8 @@ internal class PalmDb(private val raf: RandomAccessFile) {
 
     @Synchronized
     fun record(index: Int): ByteArray {
-        if (index < 0 || index >= recordCount) throw BookException(BookError.CORRUPT_STRUCTURE, "$index/$recordCount")
+        if (index < 0 || index >= recordCount)
+            throw BookException(BookError.CORRUPT_STRUCTURE, "$index/$recordCount")
         val start = offsets[index].toLong()
         val end = offsets[index + 1].toLong().coerceAtMost(fileLength)
         val size = (end - start).toInt()
@@ -92,9 +92,9 @@ internal object Bytes {
     fun u32(bytes: ByteArray, offset: Int): Int {
         if (offset + 4 > bytes.size || offset < 0) return 0
         return ((bytes[offset].toInt() and 0xFF) shl 24) or
-                ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
-                ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
-                (bytes[offset + 3].toInt() and 0xFF)
+            ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
+            ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
+            (bytes[offset + 3].toInt() and 0xFF)
     }
 
     /** 無號 32 位元；位移表用得到（超過 2GB 的檔案雖然罕見，但欄位本身是無號的）。 */
@@ -134,10 +134,8 @@ internal object Bytes {
 /**
  * 可增長的位元組緩衝。
  *
- * PalmDOC 的回溯參照可能「來源還沒寫完就邊讀邊寫」（distance 小於 length），
- * 所以一定要逐位元組往前複製，不能整段 arraycopy。
- * 舊版每次回溯都 `toByteArray()` 複製整份輸出，複雜度 O(n²) —— 一本 2MB 的書
- * 要複製上百 GB，這就是「打開就卡死、甚至閃退」的真正原因。
+ * PalmDOC 的回溯參照可能「來源還沒寫完就邊讀邊寫」（distance 小於 length）， 所以一定要逐位元組往前複製，不能整段 arraycopy。 舊版每次回溯都
+ * `toByteArray()` 複製整份輸出，複雜度 O(n²) —— 一本 2MB 的書 要複製上百 GB，這就是「打開就卡死、甚至閃退」的真正原因。
  */
 internal class ByteSink(initialCapacity: Int = 8192) {
 
@@ -238,7 +236,8 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
     private val dictionary = mutableListOf<DictionaryEntry>()
 
     init {
-        if (huffIndex < 0 || huffIndex >= db.recordCount) throw BookException(BookError.CORRUPT_STRUCTURE, "HUFF")
+        if (huffIndex < 0 || huffIndex >= db.recordCount)
+            throw BookException(BookError.CORRUPT_STRUCTURE, "HUFF")
         val huff = db.record(huffIndex)
         if (String(huff, 0, 4, Charsets.ISO_8859_1) != "HUFF") {
             throw BookException(BookError.CORRUPT_STRUCTURE, "HUFF")
@@ -271,11 +270,12 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
                 val meta = Bytes.u16(record, start)
                 val length = meta and 0x7FFF
                 val preDecompressed = meta and 0x8000 != 0
-                val body = if (start + 2 + length <= record.size) {
-                    record.copyOfRange(start + 2, start + 2 + length)
-                } else {
-                    ByteArray(0)
-                }
+                val body =
+                    if (start + 2 + length <= record.size) {
+                        record.copyOfRange(start + 2, start + 2 + length)
+                    } else {
+                        ByteArray(0)
+                    }
                 dictionary += DictionaryEntry(body, preDecompressed)
             }
             collected += inThisRecord
@@ -294,8 +294,8 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
             var value = value1[head]
             if (!found[head]) {
                 // 前 8 位不足以決定碼長時，往更長的碼找：比較「目前讀到的前 N 位」與該長度的最小碼。
-                while (codeLength <= 32 &&
-                    (bits ushr (32 - codeLength)) < minCode[codeLength].toLong()
+                while (
+                    codeLength <= 32 && (bits ushr (32 - codeLength)) < minCode[codeLength].toLong()
                 ) {
                     codeLength++
                 }
@@ -308,10 +308,13 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
             val code = value.toLong() - (bits ushr (32 - codeLength))
             if (code < 0 || code >= dictionary.size) break
             val entry = dictionary[code.toInt()]
-            val bytes = if (entry.preDecompressed) entry.data else decode(entry.data).also {
-                // 字典項自己也是壓縮的，解一次就快取住，整本書會反覆用到。
-                dictionary[code.toInt()] = DictionaryEntry(it, true)
-            }
+            val bytes =
+                if (entry.preDecompressed) entry.data
+                else
+                    decode(entry.data).also {
+                        // 字典項自己也是壓縮的，解一次就快取住，整本書會反覆用到。
+                        dictionary[code.toInt()] = DictionaryEntry(it, true)
+                    }
             out.write(bytes)
         }
         return out.toByteArray()
@@ -343,8 +346,7 @@ internal class IndexData(val entries: List<IndexEntry>, val cncx: Map<Int, Strin
 /**
  * INDX 索引表解析（KF8 的骨架表、碎片表、NCX 都是這個結構）。
  *
- * 三層：主記錄放標籤定義（TAGX）、後續記錄放資料列（每列以 IDXT 的位移表定位）、
- * 再後面是 CNCX 字串池。
+ * 三層：主記錄放標籤定義（TAGX）、後續記錄放資料列（每列以 IDXT 的位移表定位）、 再後面是 CNCX 字串池。
  */
 internal object IndexReader {
 
@@ -365,12 +367,13 @@ internal object IndexReader {
         val tags = ArrayList<TagSpec>(numTags)
         for (i in 0 until numTags) {
             val at = tagxOffset + 12 + i * 4
-            tags += TagSpec(
-                tag = Bytes.u8(main, at),
-                numValues = Bytes.u8(main, at + 1),
-                mask = Bytes.u8(main, at + 2),
-                endFlag = Bytes.u8(main, at + 3)
-            )
+            tags +=
+                TagSpec(
+                    tag = Bytes.u8(main, at),
+                    numValues = Bytes.u8(main, at + 1),
+                    mask = Bytes.u8(main, at + 2),
+                    endFlag = Bytes.u8(main, at + 3),
+                )
         }
 
         val cncx = HashMap<Int, String>()
@@ -413,7 +416,7 @@ internal object IndexReader {
         record: ByteArray,
         startPos: Int,
         numControlBytes: Int,
-        tags: List<TagSpec>
+        tags: List<TagSpec>,
     ): Map<Int, IntArray> {
         val result = HashMap<Int, IntArray>()
         var controlIndex = 0

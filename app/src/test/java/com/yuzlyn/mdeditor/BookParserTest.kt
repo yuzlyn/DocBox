@@ -1,28 +1,25 @@
 package com.yuzlyn.mdeditor
 
-import com.yuzlyn.mdeditor.data.book.Book
 import com.yuzlyn.mdeditor.data.book.BookFormat
-import com.yuzlyn.mdeditor.data.book.BookOpener
 import com.yuzlyn.mdeditor.data.book.ChapterHtml
 import com.yuzlyn.mdeditor.data.book.EpubBook
 import com.yuzlyn.mdeditor.data.book.MobiBook
 import com.yuzlyn.mdeditor.data.book.PalmDocDecoder
 import com.yuzlyn.mdeditor.data.book.ReaderPaths
 import com.yuzlyn.mdeditor.data.book.ReaderStyle
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * 原生電子書解析的驗證。
  *
- * 樣本由 `tools/make_test_books.py` 生成：真的 ZIP、真的 PalmDB、真的 KF8 索引表。
- * 這裡不 mock 任何東西 —— 解析器最怕的就是「單元測試全綠、真書全崩」。
+ * 樣本由 `tools/make_test_books.py` 生成：真的 ZIP、真的 PalmDB、真的 KF8 索引表。 這裡不 mock 任何東西 ——
+ * 解析器最怕的就是「單元測試全綠、真書全崩」。
  */
 class BookParserTest {
 
@@ -143,27 +140,29 @@ class BookParserTest {
 
     @Test
     fun `PalmDOC 解压支持回溯与空格缩写`() {
-        val input = byteArrayOf(
-            'a'.code.toByte(), 'b'.code.toByte(), 'c'.code.toByte(),
-            0x80.toByte(), 0x1B, // distance = 3, length = 6 → 再补 abcabc
-            0xC1.toByte(),       // 空格 + 'A'
-            0x00                 // 字面 0
-        )
+        val input =
+            byteArrayOf(
+                'a'.code.toByte(),
+                'b'.code.toByte(),
+                'c'.code.toByte(),
+                0x80.toByte(),
+                0x1B, // distance = 3, length = 6 → 再补 abcabc
+                0xC1.toByte(), // 空格 + 'A'
+                0x00, // 字面 0
+            )
         val text = String(PalmDocDecoder.decode(input), Charsets.ISO_8859_1)
         assertEquals("abcabcabc A\u0000", text)
     }
 
     @Test
     fun `ReaderPaths 编解码可逆`() {
-        val keys = listOf(
-            "OEBPS/Images/图 1.png",
-            "embed:1",
-            "flow:2",
-            "a?b#c%d"
-        )
+        val keys = listOf("OEBPS/Images/图 1.png", "embed:1", "flow:2", "a?b#c%d")
         keys.forEach { key ->
             val encoded = ReaderPaths.encode(key)
-            assertTrue("編碼後不該出現非法字元：$encoded", encoded.all { it.isLetterOrDigit() || it == '-' || it == '_' })
+            assertTrue(
+                "編碼後不該出現非法字元：$encoded",
+                encoded.all { it.isLetterOrDigit() || it == '-' || it == '_' },
+            )
             assertEquals(key, ReaderPaths.decode(encoded))
             assertEquals(key, ReaderPaths.resourceKeyFromPath("raw/$encoded"))
             // WebView 送進來的會是帶前綴的完整路徑，兩邊都要認得。
@@ -177,16 +176,23 @@ class BookParserTest {
     fun `章节 HTML 会剥掉脚本并改写资源路径`() = runBlocking {
         EpubBook.open(sample("sample.epub")).use { book ->
             val content = book.readChapter(0)
-            val html = ChapterHtml.build(
-                book,
-                content,
-                ReaderStyle(background = 0xFFFAF6EF, foreground = 0xFF241F19, link = 0xFF7A5320)
-            )
+            val html =
+                ChapterHtml.build(
+                    book,
+                    content,
+                    ReaderStyle(background = 0xFFFAF6EF, foreground = 0xFF241F19, link = 0xFF7A5320),
+                )
             assertTrue("腳本必須被剝掉", !html.contains("alert('evil')"))
             assertTrue("必須有翻頁容器", html.contains("id=\"__stage\""))
-            assertTrue("圖片路徑必須被改寫", html.contains(ReaderPaths.absoluteResource("OEBPS/Images/pic.png")))
+            assertTrue(
+                "圖片路徑必須被改寫",
+                html.contains(ReaderPaths.absoluteResource("OEBPS/Images/pic.png")),
+            )
             assertTrue("章節連結必須指向閱讀器路由", html.contains("/reader/chapter/1"))
-            assertTrue("樣式表連結必須被改寫", html.contains(ReaderPaths.absoluteResource("OEBPS/Styles/main.css")))
+            assertTrue(
+                "樣式表連結必須被改寫",
+                html.contains(ReaderPaths.absoluteResource("OEBPS/Styles/main.css")),
+            )
         }
     }
 
@@ -207,8 +213,8 @@ class BookParserTest {
     }
 
     /**
-     * DOCX 也是 PK 開頭的 zip，不能只憑前兩個位元組就當成 EPUB。
-     * 這裡刻意做一個「像 DOCX 的 zip 頭」：有 [Content_Types].xml、沒有 epub 的 mimetype。
+     * DOCX 也是 PK 開頭的 zip，不能只憑前兩個位元組就當成 EPUB。 這裡刻意做一個「像 DOCX 的 zip 頭」：有 [Content_Types].xml、沒有 epub
+     * 的 mimetype。
      */
     @Test
     fun `zip 开头但沒有 epub mimetype 不算書`() {

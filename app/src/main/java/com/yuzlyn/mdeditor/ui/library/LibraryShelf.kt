@@ -14,7 +14,11 @@ import com.yuzlyn.mdeditor.data.book.BookLibrary
 import com.yuzlyn.mdeditor.data.book.ShelfBook
 import java.util.Locale
 
-internal enum class BookSort { RECENT, TITLE, ADDED }
+internal enum class BookSort {
+    RECENT,
+    TITLE,
+    ADDED,
+}
 
 internal fun ShelfBook.matchesSearch(keyword: String): Boolean =
     title.contains(keyword, ignoreCase = true) || displayName.contains(keyword, ignoreCase = true)
@@ -24,11 +28,12 @@ internal class LibraryShelf(
     val library: BookLibrary,
     sortState: MutableState<BookSort>,
     val masonryState: LazyStaggeredGridState,
-    val listState: LazyStaggeredGridState
+    val listState: LazyStaggeredGridState,
 ) {
     val covers = BookCoverCache(library)
     var sort by sortState
         private set
+
     private var entries by mutableStateOf<List<ShelfBook>>(emptyList())
     val books by derivedStateOf {
         when (sort) {

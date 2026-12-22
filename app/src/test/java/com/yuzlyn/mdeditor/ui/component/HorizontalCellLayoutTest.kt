@@ -12,8 +12,8 @@ import org.junit.Test
 class HorizontalCellLayoutTest {
 
     private val cell = 10f
-    private fun layout(text: String, columns: Int) =
-        buildHCellLayout(text, columns)
+
+    private fun layout(text: String, columns: Int) = buildHCellLayout(text, columns)
 
     @Test
     fun `中文每字一格並依欄數換列`() {

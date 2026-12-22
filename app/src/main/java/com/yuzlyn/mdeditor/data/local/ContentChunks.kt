@@ -7,9 +7,10 @@ import androidx.room.Embedded
 internal const val CHUNK_BYTES = 262144
 internal const val CONTENT_COLUMNS =
     "length(CAST(content AS BLOB)) AS byteCount, " +
-    "CASE WHEN length(CAST(content AS BLOB)) <= $CHUNK_BYTES THEN content ELSE '' END AS content"
+        "CASE WHEN length(CAST(content AS BLOB)) <= $CHUNK_BYTES THEN content ELSE '' END AS content"
 
 data class NoteRow(@Embedded val note: NoteEntity, val byteCount: Int)
+
 data class DraftRow(@Embedded val draft: NoteDraftEntity, val byteCount: Int)
 
 internal suspend fun readChunks(size: Int, fetch: suspend (Int) -> ByteArray): String {

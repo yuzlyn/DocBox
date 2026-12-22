@@ -1,57 +1,54 @@
 package com.yuzlyn.mdeditor.ui.theme
 
-import ui.feice.mochi.theme.MochiColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import ui.feice.mochi.theme.PaletteStyle
-import ui.feice.mochi.theme.darkColorScheme
-import ui.feice.mochi.theme.lightColorScheme
 import com.materialkolor.hct.Hct
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ui.feice.mochi.theme.MochiColorScheme
+import ui.feice.mochi.theme.PaletteStyle
+import ui.feice.mochi.theme.darkColorScheme
+import ui.feice.mochi.theme.lightColorScheme
 
 /**
  * 深色表面色階的上抬。
  *
- * 這裡顧三件事：卡片真的浮起來了、階梯沒被壓平或反轉、亮色方案一個位元都沒動。
- * 配色是算出來的，換種子色、換莫奈壁紙都會重算，所以每次動這條規則都要重跑。
+ * 這裡顧三件事：卡片真的浮起來了、階梯沒被壓平或反轉、亮色方案一個位元都沒動。 配色是算出來的，換種子色、換莫奈壁紙都會重算，所以每次動這條規則都要重跑。
  */
 class DarkSurfacesTest {
 
-    private val seeds = listOf(
-        "紫" to Color(0xFF6750A4),
-        "藍" to Color(0xFF1F6FEB),
-        "橙" to Color(0xFFFF7A00),
-        "綠" to Color(0xFF2E7D32),
-        "灰" to Color(0xFF6B6B6B)
-    )
+    private val seeds =
+        listOf(
+            "紫" to Color(0xFF6750A4),
+            "藍" to Color(0xFF1F6FEB),
+            "橙" to Color(0xFFFF7A00),
+            "綠" to Color(0xFF2E7D32),
+            "灰" to Color(0xFF6B6B6B),
+        )
 
     /**
      * 深色「容器階梯」的順序（由暗到亮）。
      *
      * 只列**容器家族**：lowest → surface → low → container → high → highest。
-     * 這六層是本專案真正在用的一條階梯（頁面底色、卡片、抽屜、對話框），
-     * 「越靠使用者越亮」的語義必須守著，`liftDarkSurfaces()` 也不能把它壓平。
+     * 這六層是本專案真正在用的一條階梯（頁面底色、卡片、抽屜、對話框）， 「越靠使用者越亮」的語義必須守著，`liftDarkSurfaces()` 也不能把它壓平。
      *
-     * 刻意**不**列入 `surfaceBright` 與 `surfaceVariant`：
-     * 換到 Mochi 之後配色改用 materialkolor 的 `ColorSpec.SPEC_2025`，
-     * 這兩個角色在深色下的 tone 與舊的 M3 規範不同——`surfaceVariant`（約 22.8）
-     * 比 `surfaceBright`（約 26.1）暗，也就是「最亮的一階」換人了。
-     * 那是配色庫的既定輸出，不是這支函數造成的；把它們塞進容器階梯比較，
-     * 等於用舊規範去否決新規範，測到的不是本專案的行為。
-     * 這兩個角色另外用下面的獨立斷言檢查「有沒有被抬過頭」。
+     * 刻意**不**列入 `surfaceBright` 與 `surfaceVariant`： 換到 Mochi 之後配色改用 materialkolor 的
+     * `ColorSpec.SPEC_2025`， 這兩個角色在深色下的 tone 與舊的 M3 規範不同——`surfaceVariant`（約 22.8） 比
+     * `surfaceBright`（約 26.1）暗，也就是「最亮的一階」換人了。 那是配色庫的既定輸出，不是這支函數造成的；把它們塞進容器階梯比較，
+     * 等於用舊規範去否決新規範，測到的不是本專案的行為。 這兩個角色另外用下面的獨立斷言檢查「有沒有被抬過頭」。
      */
-    private fun ladder(scheme: MochiColorScheme): List<Pair<String, Double>> = listOf(
-        "surfaceContainerLowest" to tone(scheme.surfaceContainerLowest),
-        "surface" to tone(scheme.surface),
-        "surfaceContainerLow" to tone(scheme.surfaceContainerLow),
-        "surfaceContainer" to tone(scheme.surfaceContainer),
-        "surfaceContainerHigh" to tone(scheme.surfaceContainerHigh),
-        "surfaceContainerHighest" to tone(scheme.surfaceContainerHighest)
-    )
+    private fun ladder(scheme: MochiColorScheme): List<Pair<String, Double>> =
+        listOf(
+            "surfaceContainerLowest" to tone(scheme.surfaceContainerLowest),
+            "surface" to tone(scheme.surface),
+            "surfaceContainerLow" to tone(scheme.surfaceContainerLow),
+            "surfaceContainer" to tone(scheme.surfaceContainer),
+            "surfaceContainerHigh" to tone(scheme.surfaceContainerHigh),
+            "surfaceContainerHighest" to tone(scheme.surfaceContainerHighest),
+        )
 
     private fun dark(seed: Color): MochiColorScheme =
         darkColorScheme(keyColor = seed, style = PaletteStyle.TonalSpot)
@@ -78,10 +75,7 @@ class DarkSurfacesTest {
             for (i in 0 until steps.size - 1) {
                 val (lowerName, lower) = steps[i]
                 val (higherName, higher) = steps[i + 1]
-                assertTrue(
-                    "$name：$lowerName($lower) 應該暗於 $higherName($higher)",
-                    higher > lower
-                )
+                assertTrue("$name：$lowerName($lower) 應該暗於 $higherName($higher)", higher > lower)
                 // 相鄰兩層要有肉眼可見的差，否則抽屜／對話框／卡片會看起來是同一塊。
                 assertTrue("$name：$lowerName 與 $higherName 黏在一起", higher - lower >= 1.0)
             }
@@ -90,8 +84,7 @@ class DarkSurfacesTest {
 
     /**
      * `surfaceBright` / `surfaceVariant` 不在容器階梯裡（見 [ladder] 的說明），
-     * 但「抬過頭」一樣會壞事：這兩個角色是頂欄收合、分隔線、次要底色的依據，
-     * 抬到超過 `surfaceContainerHighest` 就等於把「最亮一階」讓給了一片本該退後的底紙。
+     * 但「抬過頭」一樣會壞事：這兩個角色是頂欄收合、分隔線、次要底色的依據， 抬到超過 `surfaceContainerHighest` 就等於把「最亮一階」讓給了一片本該退後的底紙。
      * 所以另外釘一條：抬完之後兩者都必須仍然亮於（或等於）最高的容器層。
      */
     @Test
@@ -101,19 +94,20 @@ class DarkSurfacesTest {
             val highest = tone(after.surfaceContainerHighest)
             assertTrue(
                 "$name：surfaceBright(${tone(after.surfaceBright)}) 掉到容器階梯之下（$highest）",
-                tone(after.surfaceBright) >= highest
+                tone(after.surfaceBright) >= highest,
             )
             // surfaceVariant 在 SPEC_2025 的深色方案裡本來就比 surfaceBright 暗，
             // 它只需要「比最高的容器層亮」，不必比 surfaceBright 亮。
             assertTrue(
                 "$name：surfaceVariant(${tone(after.surfaceVariant)}) 掉到容器階梯之下（$highest）",
-                tone(after.surfaceVariant) >= highest
+                tone(after.surfaceVariant) >= highest,
             )
         }
     }
 
     @Test
-    fun `亮色方案原樣返回`() {        for ((_, seed) in seeds) {
+    fun `亮色方案原樣返回`() {
+        for ((_, seed) in seeds) {
             val light = lightColorScheme(keyColor = seed, style = PaletteStyle.TonalSpot)
             assertSame(light, light.liftDarkSurfaces())
         }

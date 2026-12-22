@@ -1,27 +1,28 @@
 package com.yuzlyn.mdeditor.ui.component
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.shape.RoundedCornerShape
-import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -34,8 +35,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.note.TaskLine
-import kotlin.math.roundToInt
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import kotlin.math.roundToInt
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiTheme
 
 /** 方框的可視尺寸與觸控區。行內控制項搆不到 48dp，40dp 是可點又不會壓到上下行的上限。 */
 private val BOX_SIZE = 18.dp
@@ -44,16 +47,14 @@ private val TOUCH_SIZE = 40.dp
 /**
  * 把 `- [ ]` 這段語法藏起來，並把已勾選那行變灰、加刪除線。
  *
- * 只加 SpanStyle、不改字串長度，所以位移對映可以用 [OffsetMapping.Identity]：
- * 游標、選取、輸入法組字都還對得回原始文字，不必自己維護一張容易錯的換算表。
+ * 只加 SpanStyle、不改字串長度，所以位移對映可以用 [OffsetMapping.Identity]： 游標、選取、輸入法組字都還對得回原始文字，不必自己維護一張容易錯的換算表。
  *
- * 方框本身不是文字，由 [TaskCheckboxOverlay] 畫在同樣的位置上——文字藏起來但保留寬度，
- * 版面因此不會因為勾選而跳動。
+ * 方框本身不是文字，由 [TaskCheckboxOverlay] 畫在同樣的位置上——文字藏起來但保留寬度， 版面因此不會因為勾選而跳動。
  */
 class TaskListTransformation(
     private val tasks: List<TaskLine>,
     /** 已勾選那行的文字色，通常是 `onSurfaceVariant` 再淡一點。 */
-    private val checkedColor: Color
+    private val checkedColor: Color,
 ) : VisualTransformation {
 
     override fun filter(text: AnnotatedString): TransformedText {
@@ -64,16 +65,13 @@ class TaskListTransformation(
             builder.addStyle(
                 SpanStyle(color = Color.Transparent),
                 task.lineStart.coerceIn(0, text.length),
-                task.boxEnd.coerceIn(0, text.length)
+                task.boxEnd.coerceIn(0, text.length),
             )
             if (task.checked) {
                 builder.addStyle(
-                    SpanStyle(
-                        color = checkedColor,
-                        textDecoration = TextDecoration.LineThrough
-                    ),
+                    SpanStyle(color = checkedColor, textDecoration = TextDecoration.LineThrough),
                     task.contentStart.coerceIn(0, text.length),
-                    task.lineEnd.coerceIn(0, text.length)
+                    task.lineEnd.coerceIn(0, text.length),
                 )
             }
         }
@@ -84,8 +82,8 @@ class TaskListTransformation(
 /**
  * 把方框畫在每一行待辦的語法位置上。
  *
- * 位置從 [layout] 算：`[` 與 `]` 的 bounding box 取中點，正好是藏起來的 `[ ]` 的位置。
- * 點整塊（含 40dp 觸控區）就翻狀態，並帶 `Role.Checkbox`，TalkBack 會唸出勾選與否。
+ * 位置從 [layout] 算：`[` 與 `]` 的 bounding box 取中點，正好是藏起來的 `[ ]` 的位置。 點整塊（含 40dp 觸控區）就翻狀態，並帶
+ * `Role.Checkbox`，TalkBack 會唸出勾選與否。
  */
 @Composable
 fun TaskCheckboxOverlay(
@@ -93,7 +91,7 @@ fun TaskCheckboxOverlay(
     tasks: List<TaskLine>,
     checkedColor: Color,
     onToggle: (TaskLine) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     if (tasks.isEmpty()) return
     val density = LocalDensity.current
@@ -115,50 +113,43 @@ fun TaskCheckboxOverlay(
             // 而且它不跟方框的圓角。這裡改用自繪波紋並裁成同一個圓角方框，
             // 波紋只畫在 18dp 的框上（波紋跟手勢共用同一個 InteractionSource）。
             val interactionSource = remember { MutableInteractionSource() }
-            val boxShape = RoundedCornerShape(TASK_PRESS_CORNER)
+            val boxShape = remember { MochiRoundedRectangle(BOX_SIZE * TASK_CORNER_FRACTION) }
             Box(
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (centerX - touchPx / 2f).roundToInt(),
-                            (centerY - touchPx / 2f).roundToInt()
+                modifier =
+                    Modifier.offset {
+                            IntOffset(
+                                (centerX - touchPx / 2f).roundToInt(),
+                                (centerY - touchPx / 2f).roundToInt(),
+                            )
+                        }
+                        .size(TOUCH_SIZE)
+                        .toggleable(
+                            value = task.checked,
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Checkbox,
+                            onValueChange = { onToggle(task) },
                         )
-                    }
-                    .size(TOUCH_SIZE)
-                    .toggleable(
-                        value = task.checked,
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Checkbox,
-                        onValueChange = { onToggle(task) }
-                    )
-                    .padding((TOUCH_SIZE - BOX_SIZE) / 2)
-                    .pressRipple(
-                        interactionSource = interactionSource,
-                        shape = boxShape,
-                        pressedAlpha = 0.12f
-                    ),
-                contentAlignment = Alignment.Center
+                        .padding((TOUCH_SIZE - BOX_SIZE) / 2)
+                        .pressRipple(
+                            interactionSource = interactionSource,
+                            shape = boxShape,
+                            pressedAlpha = 0.12f,
+                        ),
+                contentAlignment = Alignment.Center,
             ) {
                 TaskCheckMark(
                     checked = task.checked,
                     borderColor = borderColor,
                     fillColor = fillColor,
-                    markColor = markColor
+                    markColor = markColor,
                 )
             }
         }
     }
 }
 
-/**
- * 任務方框按壓波紋的圓角。
- *
- * `pressRipple` 排在 `.padding((TOUCH_SIZE - BOX_SIZE) / 2)` **之後**，所以它拿到的
- * 繪製區域就是 18dp 的方框本身（不是外層 40dp 的熱區）。圓角因此直接取方框
- * `CornerRadius(min * 0.22f)` 同一個比例，遮罩邊緣才會跟畫出來的框貼在同一個位置。
- */
-private val TASK_PRESS_CORNER = (BOX_SIZE.value * 0.22f).dp
+private const val TASK_CORNER_FRACTION = 0.22f
 
 /** 勾選時只改填色並畫出筆畫。方框與勾的尺寸固定，避免重複操作時跳動。 */
 @Composable
@@ -166,64 +157,82 @@ private fun TaskCheckMark(
     checked: Boolean,
     borderColor: Color,
     fillColor: Color,
-    markColor: Color
+    markColor: Color,
 ) {
-    val fill by animateColorAsState(
-        targetValue = if (checked) fillColor else Color.Transparent,
-        animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
-        label = "task-fill"
-    )
-    val stroke by animateColorAsState(
-        targetValue = if (checked) fillColor else borderColor,
-        animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
-        label = "task-stroke"
-    )
-    val mark by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = AppMotion.fastSpatial<Float>(),
-        label = "task-mark"
-    )
+    val fill by
+        animateColorAsState(
+            targetValue = if (checked) fillColor else Color.Transparent,
+            animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
+            label = "task-fill",
+        )
+    val stroke by
+        animateColorAsState(
+            targetValue = if (checked) fillColor else borderColor,
+            animationSpec = AppMotion.defaultEffects<androidx.compose.ui.graphics.Color>(),
+            label = "task-stroke",
+        )
+    val mark by
+        animateFloatAsState(
+            targetValue = if (checked) 1f else 0f,
+            animationSpec = AppMotion.fastSpatial<Float>(),
+            label = "task-mark",
+        )
 
     Canvas(modifier = Modifier.size(BOX_SIZE)) {
-        val radius = CornerRadius(size.minDimension * 0.22f)
-        drawRoundRect(color = fill, cornerRadius = radius)
-        drawRoundRect(
-            color = stroke,
-            cornerRadius = radius,
-            style = Stroke(width = size.minDimension * 0.12f)
-        )
-        // 未勾選時 mark 停在 0（或 0 附近的彈簧餘量），沒有筆畫要畫。
-        if (mark <= 0.01f) return@Canvas
-        val progress = mark.coerceIn(0f, 1f)
-        val w = size.width
-        val h = size.height
-        val start = Offset(w * 0.27f, h * 0.52f)
-        val corner = Offset(w * 0.44f, h * 0.69f)
-        val end = Offset(w * 0.75f, h * 0.32f)
-        val firstLength = (corner - start).getDistance()
-        val secondLength = (end - corner).getDistance()
-        val drawn = (firstLength + secondLength) * progress
-        val pathEffect = PathEffect.cornerPathEffect(size.minDimension * 0.12f)
-        val strokeWidth = size.minDimension * 0.14f
-        val firstPart = (drawn / firstLength).coerceIn(0f, 1f)
+        drawTaskCheck(size.minDimension, fill, stroke, markColor, mark)
+    }
+}
+
+/** 橫排和直排共用方框和勾號。直排的描邊需留在文字格內。 */
+internal fun DrawScope.drawTaskCheck(
+    side: Float,
+    fill: Color,
+    stroke: Color,
+    markColor: Color,
+    mark: Float,
+    insetBorder: Boolean = false,
+) {
+    val shape = MochiRoundedRectangle((side * TASK_CORNER_FRACTION).toDp())
+    val outline = shape.createOutline(Size(side, side), layoutDirection, this)
+    if (fill.alpha > 0f) drawOutline(outline, fill)
+    val border = Stroke(width = side * 0.12f)
+    if (insetBorder) {
+        val inner = side - border.width
+        val inset = shape.createOutline(Size(inner, inner), layoutDirection, this)
+        translate(border.width / 2f, border.width / 2f) {
+            drawOutline(inset, stroke, style = border)
+        }
+    } else {
+        drawOutline(outline, stroke, style = border)
+    }
+    if (mark <= 0.01f) return
+    val progress = mark.coerceIn(0f, 1f)
+    val start = Offset(side * 0.27f, side * 0.52f)
+    val corner = Offset(side * 0.44f, side * 0.69f)
+    val end = Offset(side * 0.75f, side * 0.32f)
+    val firstLength = (corner - start).getDistance()
+    val secondLength = (end - corner).getDistance()
+    val drawn = (firstLength + secondLength) * progress
+    val pathEffect = PathEffect.cornerPathEffect(side * 0.12f)
+    val strokeWidth = side * 0.14f
+    val firstPart = (drawn / firstLength).coerceIn(0f, 1f)
+    drawLine(
+        color = markColor,
+        start = start,
+        end = start + (corner - start) * firstPart,
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round,
+        pathEffect = pathEffect,
+    )
+    if (drawn > firstLength + 0.01f) {
+        val secondPart = ((drawn - firstLength) / secondLength).coerceIn(0f, 1f)
         drawLine(
             color = markColor,
-            start = start,
-            end = start + (corner - start) * firstPart,
+            start = corner,
+            end = corner + (end - corner) * secondPart,
             strokeWidth = strokeWidth,
             cap = StrokeCap.Round,
-            pathEffect = pathEffect
+            pathEffect = pathEffect,
         )
-        if (drawn > firstLength + 0.01f) {
-            val secondPart = ((drawn - firstLength) / secondLength).coerceIn(0f, 1f)
-            drawLine(
-                color = markColor,
-                start = corner,
-                end = corner + (end - corner) * secondPart,
-                strokeWidth = strokeWidth,
-                cap = StrokeCap.Round,
-                pathEffect = pathEffect
-            )
-        }
     }
 }

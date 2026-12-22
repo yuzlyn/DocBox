@@ -3,10 +3,7 @@ package com.yuzlyn.mdeditor.ui.theme
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * M3 spacing scale: spaceN = N/100 × 8dp.
- * padding = 元素內部、gap = 同層兄弟之間、margin = 版面外緣。
- */
+/** M3 spacing scale: spaceN = N/100 × 8dp. padding = 元素內部、gap = 同層兄弟之間、margin = 版面外緣。 */
 object Space {
     val s0: Dp = 0.dp
     val s25: Dp = 2.dp

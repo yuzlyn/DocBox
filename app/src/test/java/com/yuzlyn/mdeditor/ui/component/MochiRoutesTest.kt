@@ -7,18 +7,18 @@ import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
 import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
 import com.yuzlyn.mdeditor.ui.navigation.FontSettings
+import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.Home
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
 import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
+import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
 import com.yuzlyn.mdeditor.ui.navigation.NavKey
 import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
 import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
-import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
-import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Search
 import com.yuzlyn.mdeditor.ui.navigation.Settings
 import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
@@ -33,23 +33,38 @@ import org.junit.Test
  *
  * ## 為什麼這幾條值得測
  *
- * 全量換成 `MochiNavigator` 之後，route 字符串是**唯一的導航真相**：
- * `encode` 寫進棧、`decode` 從棧裡讀回來。這兩支一旦對不上，
- * 表現是「點了目的地卻停在原地」或「回來時變成另一個頁面」——
- * 兩者在真機上都不會拋例外，只會安靜地錯，非常難查。
+ * 全量換成 `MochiNavigator` 之後，route 字符串是**唯一的導航真相**： `encode` 寫進棧、`decode` 從棧裡讀回來。這兩支一旦對不上，
+ * 表現是「點了目的地卻停在原地」或「回來時變成另一個頁面」—— 兩者在真機上都不會拋例外，只會安靜地錯，非常難查。
  *
- * 尤其 `Reader` / `PdfViewer` 帶著使用者檔案路徑（`content://` 或 `file://`，
- * 含中文書名、空格、`%`、`?`、`#`），沒有 URL 編碼就會被截斷。
- * 這裡刻意用「難看的」字串把這件事釘住。
+ * 尤其 `Reader` / `PdfViewer` 帶著使用者檔案路徑（`content://` 或 `file://`， 含中文書名、空格、`%`、`?`、`#`），沒有 URL
+ * 編碼就會被截斷。 這裡刻意用「難看的」字串把這件事釘住。
  */
 class MochiRoutesTest {
 
     /** 所有無參數目的地，漏一個就會在 `encode` 的 `else` 分支炸掉。 */
-    private val noArgKeys: List<NavKey> = listOf(
-        Home, Settings, Search, LibrarySearch, GlobalSearch, Profile, ThemeSettings, FontSettings,
-        Dictionaries, NoteBackgroundSettings, DarkModeSettings,
-        LanguageSettings, LayoutSettings, CursorSettings, BookCoverSettings, BookSourceSettings, Help, StatsSettings, Author, Support
-    )
+    private val noArgKeys: List<NavKey> =
+        listOf(
+            Home,
+            Settings,
+            Search,
+            LibrarySearch,
+            GlobalSearch,
+            Profile,
+            ThemeSettings,
+            FontSettings,
+            Dictionaries,
+            NoteBackgroundSettings,
+            DarkModeSettings,
+            LanguageSettings,
+            LayoutSettings,
+            CursorSettings,
+            BookCoverSettings,
+            BookSourceSettings,
+            Help,
+            StatsSettings,
+            Author,
+            Support,
+        )
 
     @Test
     fun `每個無參數目的地往返一致`() {
@@ -79,19 +94,11 @@ class MochiRoutesTest {
         assertEquals(key, MochiRoutes.decode(MochiRoutes.encode(key)))
     }
 
-    /**
-     * 書名是最容易出問題的一段：它接在 `?name=` 後面，
-     * 若沒有編碼，書名裡的 `?`、`&`、`#` 都會把後半段吃掉。
-     */
+    /** 書名是最容易出問題的一段：它接在 `?name=` 後面， 若沒有編碼，書名裡的 `?`、`&`、`#` 都會把後半段吃掉。 */
     @Test
     fun `讀者帶刁鑽書名也能往返`() {
         val uri = "content://media/external/file%3A1000000034"
-        val names = listOf(
-            "萬有漢字《說文解字》部首解讀",
-            "book & notes #1 ?really",
-            "a+b=c 100%",
-            "帶 空白 的 名字"
-        )
+        val names = listOf("萬有漢字《說文解字》部首解讀", "book & notes #1 ?really", "a+b=c 100%", "帶 空白 的 名字")
         for (name in names) {
             val key = Reader(uri, name)
             assertEquals("書名「$name」往返後變了", key, MochiRoutes.decode(MochiRoutes.encode(key)))

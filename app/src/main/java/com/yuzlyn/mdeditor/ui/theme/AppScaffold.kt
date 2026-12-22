@@ -33,12 +33,14 @@ internal fun ScrollingScaffold(
     scrollOffset: () -> Int,
     topBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable (topInset: Dp) -> Unit
+    content: @Composable (topInset: Dp) -> Unit,
 ) {
-    SubcomposeLayout(modifier.fillMaxSize().background(MochiTheme.colorScheme.surface)) { constraints ->
-        val bar = subcompose("bar") {
-            Box(Modifier.collapseTopBar(scrollOffset)) { topBar() }
-        }.single().measure(constraints.copy(minHeight = 0))
+    SubcomposeLayout(modifier.fillMaxSize().background(MochiTheme.colorScheme.surface)) {
+        constraints ->
+        val bar =
+            subcompose("bar") { Box(Modifier.collapseTopBar(scrollOffset)) { topBar() } }
+                .single()
+                .measure(constraints.copy(minHeight = 0))
         val top = bar.height.toDp()
         val body = subcompose("body") { Box { content(top) } }.single().measure(constraints)
         layout(body.width, body.height) {
@@ -55,15 +57,20 @@ internal fun AppScaffold(
     modifier: Modifier = Modifier,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
-    content: @Composable (topInset: Dp) -> Unit
+    content: @Composable (topInset: Dp) -> Unit,
 ) {
-    ScrollingScaffold(scrollOffset, topBar = {
-        MochiTitleBar(
-            title = title,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            background = MochiTheme.colorScheme.surface,
-            barHeight = Space.s700,
-        )
-    }, modifier = modifier, content = content)
+    ScrollingScaffold(
+        scrollOffset,
+        topBar = {
+            MochiTitleBar(
+                title = title,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                background = MochiTheme.colorScheme.surface,
+                barHeight = Space.s700,
+            )
+        },
+        modifier = modifier,
+        content = content,
+    )
 }

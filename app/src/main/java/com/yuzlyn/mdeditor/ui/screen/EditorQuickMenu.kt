@@ -20,16 +20,36 @@ import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiItem
 
-internal enum class QuickAction { LINK, IMAGE, TABLE, CODE, EQUATION, RULE, DETAILS, TIMESTAMP, CUT, COPY, PASTE, ALL }
+internal enum class QuickAction {
+    LINK,
+    IMAGE,
+    TABLE,
+    CODE,
+    EQUATION,
+    RULE,
+    DETAILS,
+    TIMESTAMP,
+    CUT,
+    COPY,
+    PASTE,
+    ALL,
+}
 
 internal fun TextFieldValue.insertMarkup(action: QuickAction, strings: AppStrings): TextFieldValue {
     val start = selection.min
     val end = selection.max
     val selected = text.substring(start, end)
-    fun wrap(before: String, after: String, placeholder: String = strings.editorText): TextFieldValue {
+    fun wrap(
+        before: String,
+        after: String,
+        placeholder: String = strings.editorText,
+    ): TextFieldValue {
         val content = if (placeholder.isEmpty()) "" else selected.ifEmpty { placeholder }
         val from = start + before.length
-        return TextFieldValue(text.replaceRange(start, end, before + content + after), TextRange(from, from + content.length))
+        return TextFieldValue(
+            text.replaceRange(start, end, before + content + after),
+            TextRange(from, from + content.length),
+        )
     }
     if (action == QuickAction.LINK) return wrap("[", "](https://)")
     val left = text.substring((start - 2).coerceAtLeast(0), start)
@@ -44,30 +64,38 @@ internal fun TextFieldValue.insertMarkup(action: QuickAction, strings: AppString
         QuickAction.CODE -> wrap("$lead```\n", "\n```$tail", "code")
         QuickAction.EQUATION -> wrap("$lead$$\n", "\n$$$tail", "E = mc^2")
         QuickAction.RULE -> wrap("$lead---" + if (right.isEmpty()) "\n\n" else tail, "", "")
-        QuickAction.DETAILS -> wrap("$lead<details>\n<summary>${strings.editorHeading}</summary>\n\n", "\n\n</details>$tail")
+        QuickAction.DETAILS ->
+            wrap(
+                "$lead<details>\n<summary>${strings.editorHeading}</summary>\n\n",
+                "\n\n</details>$tail",
+            )
         else -> error("Not a markup action: $action")
     }
 }
 
 internal fun TextFieldValue.prefixLines(marker: String): TextFieldValue {
     val start = text.lastIndexOf('\n', selection.min - 1) + 1
-    val last = if (!selection.collapsed && text[selection.max - 1] == '\n') selection.max - 1 else selection.max
+    val last =
+        if (!selection.collapsed && text[selection.max - 1] == '\n') selection.max - 1
+        else selection.max
     val end = text.indexOf('\n', last).let { if (it < 0) text.length else it }
     val lines = text.substring(start, end).split('\n')
     val heading = marker.startsWith('#')
     val prefixes = lines.indices.map { if (marker == "1. ") "${it + 1}. " else marker }
     val remove = lines.indices.all { lines[it].startsWith(prefixes[it]) }
     val headingPrefix = Regex("^#{1,6} +")
-    val updated = lines.mapIndexed { index, line ->
-        when {
-            remove -> line.removePrefix(prefixes[index])
-            heading -> marker + line.replaceFirst(headingPrefix, "")
-            else -> prefixes[index] + line
+    val updated =
+        lines.mapIndexed { index, line ->
+            when {
+                remove -> line.removePrefix(prefixes[index])
+                heading -> marker + line.replaceFirst(headingPrefix, "")
+                else -> prefixes[index] + line
+            }
         }
-    }
     val result = updated.joinToString("\n")
     val delta = updated.first().length - lines.first().length
-    val range = if (selection.collapsed) TextRange((selection.start + delta).coerceAtLeast(start))
+    val range =
+        if (selection.collapsed) TextRange((selection.start + delta).coerceAtLeast(start))
         else TextRange(start, start + result.length)
     return TextFieldValue(text.replaceRange(start, end, result), range)
 }
@@ -79,12 +107,13 @@ internal fun Modifier.editorShortcuts(
     onMenu: () -> Unit,
     onLink: () -> Unit,
     onHeading: (Int) -> Unit,
-    onFormat: (FormatAction) -> Unit
+    onFormat: (FormatAction) -> Unit,
 ) = onPreviewKeyEvent { event ->
     val key = event.nativeKeyEvent
     if (key.action != KeyEvent.ACTION_DOWN || key.isAltPressed) return@onPreviewKeyEvent false
     when {
-        key.keyCode == KeyEvent.KEYCODE_MENU || (key.keyCode == KeyEvent.KEYCODE_F10 && key.isShiftPressed) -> onMenu()
+        key.keyCode == KeyEvent.KEYCODE_MENU ||
+            (key.keyCode == KeyEvent.KEYCODE_F10 && key.isShiftPressed) -> onMenu()
         !key.isCtrlPressed && !key.isMetaPressed -> return@onPreviewKeyEvent false
         key.keyCode == KeyEvent.KEYCODE_S -> onSave()
         key.keyCode == KeyEvent.KEYCODE_Z -> if (key.isShiftPressed) onRedo() else onUndo()
@@ -92,7 +121,8 @@ internal fun Modifier.editorShortcuts(
         key.keyCode == KeyEvent.KEYCODE_B -> onFormat(FormatAction.BOLD)
         key.keyCode == KeyEvent.KEYCODE_I -> onFormat(FormatAction.ITALIC)
         key.keyCode == KeyEvent.KEYCODE_K -> onLink()
-        key.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_6 -> onHeading(key.keyCode - KeyEvent.KEYCODE_0)
+        key.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_6 ->
+            onHeading(key.keyCode - KeyEvent.KEYCODE_0)
         else -> return@onPreviewKeyEvent false
     }
     true
@@ -105,7 +135,7 @@ internal fun EditorQuickMenu(
     onDismiss: () -> Unit,
     onAction: (QuickAction) -> Unit,
     onHeading: (Int) -> Unit,
-    onFormat: (FormatAction) -> Unit
+    onFormat: (FormatAction) -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val entries = buildList {
@@ -120,12 +150,34 @@ internal fun EditorQuickMenu(
         action(strings.divider, QuickAction.RULE)
         action(strings.editorDetails, QuickAction.DETAILS)
         action(strings.editorTimestamp, QuickAction.TIMESTAMP)
-        add(MochiItem(strings.editorHeading, submenu = (1..6).map { level ->
-            MochiItem("${strings.editorHeading} $level", onClick = { onHeading(level) })
-        }.toImmutableList()))
-        add(MochiItem(strings.format, submenu = FormatAction.entries.filter {
-            it.wrap != null || (it.prefix != null && !it.prefix.startsWith('#'))
-        }.map { format -> MochiItem(format.label(strings), onClick = { onFormat(format) }) }.toImmutableList()))
+        add(
+            MochiItem(
+                strings.editorHeading,
+                submenu =
+                    (1..6)
+                        .map { level ->
+                            MochiItem(
+                                "${strings.editorHeading} $level",
+                                onClick = { onHeading(level) },
+                            )
+                        }
+                        .toImmutableList(),
+            )
+        )
+        add(
+            MochiItem(
+                strings.format,
+                submenu =
+                    FormatAction.entries
+                        .filter {
+                            it.wrap != null || (it.prefix != null && !it.prefix.startsWith('#'))
+                        }
+                        .map { format ->
+                            MochiItem(format.label(strings), onClick = { onFormat(format) })
+                        }
+                        .toImmutableList(),
+            )
+        )
         if (selected) {
             action(strings.cutSelection, QuickAction.CUT)
             action(strings.copySelection, QuickAction.COPY)
@@ -139,9 +191,13 @@ internal fun EditorQuickMenu(
         items = entries.toImmutableList(),
         onItemClick = {},
         modifier = Modifier.absoluteOffset { anchor.round() }.size(1.dp),
-        colors = MochiDropdownDefaults.dropdownColors(buttonColor = Color.Transparent, glowColor = Color.Transparent),
+        colors =
+            MochiDropdownDefaults.dropdownColors(
+                buttonColor = Color.Transparent,
+                glowColor = Color.Transparent,
+            ),
         buttonMinHeight = 1.dp,
         buttonPadding = PaddingValues(0.dp),
-        buttonContent = {}
+        buttonContent = {},
     )
 }

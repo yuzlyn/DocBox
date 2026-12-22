@@ -15,7 +15,7 @@ fun ReaderSelectionMenu(
     onClear: () -> Unit,
     onCopy: () -> Unit,
     onSelectAll: () -> Unit,
-    onLookUp: () -> Unit
+    onLookUp: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     // Mochi 點選動作後也會要求收起。全選和查詞仍需保留 Range，由各動作決定何時清除。
@@ -23,13 +23,14 @@ fun ReaderSelectionMenu(
     MochiEditMenu(
         visible = true,
         anchorBoundsInWindow = selection.bounds.translate(origin),
-        items = persistentListOf(
-            MochiEditMenuItem(strings.copySelection, onClick = onCopy),
-            MochiEditMenuItem(strings.selectAll, onClick = onSelectAll),
-            MochiEditMenuItem(strings.lookUp, onClick = onLookUp)
-        ),
+        items =
+            persistentListOf(
+                MochiEditMenuItem(strings.copySelection, onClick = onCopy),
+                MochiEditMenuItem(strings.selectAll, onClick = onSelectAll),
+                MochiEditMenuItem(strings.lookUp, onClick = onLookUp),
+            ),
         onDismissRequest = {},
         dismissOnBack = false,
-        dismissOnOutsideTap = false // WebView 處理拖曳把手與點空白取消。
+        dismissOnOutsideTap = false, // WebView 處理拖曳把手與點空白取消。
     )
 }

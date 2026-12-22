@@ -24,7 +24,7 @@ AndroidManifest 与 Kotlin 两侧由本脚本和 `LauncherGlyph` 共同保证这
 # 产出（全部由本脚本生成，勿手改）
 
   1. res/values/launcher_palette.xml            —— 色轮各格底色
-  2. res/mipmap-anydpi-v26/ic_launcher_*_*.xml  —— 438 份 adaptive-icon
+  2. res/mipmap-anydpi/ic_launcher_*_*.xml  —— 438 份 adaptive-icon
   3. ui/theme/LauncherWheelData.kt              —— 色轮 66 格（标签 + 底色资源）
   4. AndroidManifest.xml 的 LAUNCHER_ICONS 区段 —— 438 条 activity-alias
 """
@@ -33,7 +33,7 @@ import re
 
 ROOT = r"D:/android_project/MDEditor4"
 RES = os.path.join(ROOT, "app/src/main/res")
-MIP = os.path.join(RES, "mipmap-anydpi-v26")
+MIP = os.path.join(RES, "mipmap-anydpi")
 KOTLIN = os.path.join(ROOT, "app/src/main/java/com/yuzlyn/mdeditor/ui/theme/LauncherWheelData.kt")
 MANIFEST = os.path.join(ROOT, "app/src/main/AndroidManifest.xml")
 TABLE = os.path.join(ROOT, "app/build/launcher_wheel.txt")

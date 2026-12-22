@@ -4,19 +4,18 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 import java.util.zip.GZIPInputStream
+import org.jsoup.Jsoup
 
 /**
  * StarDict 辭書（`.ifo` + `.idx` + `.dict`／`.dict.dz`）的讀取器。
  *
- * 為什麼要支援它：這是免費辭書最大的現成生態——ECDICT、FreeDict、漢德辭典、
- * 各種語言對照表都同時發佈 StarDict 版。使用者從上游下載下來就是這三個檔案，
+ * 為什麼要支援它：這是免費辭書最大的現成生態——ECDICT、FreeDict、漢德辭典、 各種語言對照表都同時發佈 StarDict 版。使用者從上游下載下來就是這三個檔案，
  * 不支援這一種，前面做的 JSON／TSV／CEDICT 匯入就只覆蓋得到一半的來源。
  *
  * 三個檔案的分工（全部由 `ifo` 開頭描述）：
  * - `.ifo`：純文字描述檔，`bookname`、`wordcount`、`sametypesequence` 都在這裡；
  * - `.idx`：排序後的索引，每筆是「詞（\0）+ 4 或 8 byte 位移 + 4 byte 長度」；
- * - `.dict`：資料本體，依索引的位移去切；`.dict.dz` 是同一份內容的 dictzip
- *   （gzip 的變體，多了隨機存取用的 block 表）。
+ * - `.dict`：資料本體，依索引的位移去切；`.dict.dz` 是同一份內容的 dictzip （gzip 的變體，多了隨機存取用的 block 表）。
  *
  * 這裡只回資料，不碰 SAF、不寫 App 目錄；解密、解壓到暫存檔由呼叫端準備。
  */
@@ -34,31 +33,28 @@ internal object StarDictReader {
     /** 一條釋義的字元上限。與其他解析器一致，避免某條超長條目把詞庫包撐大。 */
     private const val MAX_DEFINITION_CHARS = 4000
 
-    /**
-     * `sametypesequence` 為空時，每個欄位前面都有一個型別位元組；
-     * 這一份清單用來跳過我們不想要的二進位欄位（發音檔、圖片、資源列表）。
-     */
+    /** `sametypesequence` 為空時，每個欄位前面都有一個型別位元組； 這一份清單用來跳過我們不想要的二進位欄位（發音檔、圖片、資源列表）。 */
     private const val BINARY_TYPES = "WPXr"
 
     /**
      * `.ifo` 裡真正會用到的欄位。
      *
-     * [sameTypeSequence] 是關鍵：有值代表每個資料塊的欄位順序固定、而且**不寫型別位元組**；
-     * 沒值就得逐個欄位讀型別位元組。兩種都存在的現實，靠這一個欄位決定走哪條路。
+     * [sameTypeSequence] 是關鍵：有值代表每個資料塊的欄位順序固定、而且**不寫型別位元組**； 沒值就得逐個欄位讀型別位元組。兩種都存在的現實，靠這一個欄位決定走哪條路。
      */
     data class Header(
         val bookName: String?,
         val wordCount: Int,
         val sameTypeSequence: String,
-        val offsetBits: Int
+        val offsetBits: Int,
     )
 
     fun readHeader(ifo: File): Header {
-        val text = try {
-            ifo.readText(StandardCharsets.UTF_8)
-        } catch (failure: Exception) {
-            throw DictionaryException(DictionaryError.UNREADABLE, ifo.name)
-        }
+        val text =
+            try {
+                ifo.readText(StandardCharsets.UTF_8)
+            } catch (failure: Exception) {
+                throw DictionaryException(DictionaryError.UNREADABLE, ifo.name)
+            }
         var name: String? = null
         var count = 0
         var same = ""
@@ -107,10 +103,7 @@ internal object StarDictReader {
                     val definition = decode(block, header.sameTypeSequence)
                     val head = word.trim()
                     if (head.isEmpty() || definition.isEmpty()) return@readIndex
-                    entries += DictionaryEntry(
-                        head,
-                        definition.take(MAX_DEFINITION_CHARS)
-                    )
+                    entries += DictionaryEntry(head, definition.take(MAX_DEFINITION_CHARS))
                 }
             }
         } catch (failure: DictionaryException) {
@@ -122,17 +115,12 @@ internal object StarDictReader {
         return Parsed(header.bookName, entries)
     }
 
-    data class Parsed(
-        val name: String?,
-        val entries: List<DictionaryEntry>
-    )
+    data class Parsed(val name: String?, val entries: List<DictionaryEntry>)
 
     /**
-     * dictzip 其實是合法的 gzip：多出來的隨機存取表放在 FEXTRA 欄位裡，
-     * 標準的 `GZIPInputStream` 會跳過它、照樣解出完整內容。
+     * dictzip 其實是合法的 gzip：多出來的隨機存取表放在 FEXTRA 欄位裡， 標準的 `GZIPInputStream` 會跳過它、照樣解出完整內容。
      *
-     * 沒有直接用「邊解邊查」：`GZIPInputStream` 不支援 seek，而索引是亂序取用的。
-     * 先解到暫存檔，後面就能照位移直接讀；代價是匯入期間多佔一份磁碟空間。
+     * 沒有直接用「邊解邊查」：`GZIPInputStream` 不支援 seek，而索引是亂序取用的。 先解到暫存檔，後面就能照位移直接讀；代價是匯入期間多佔一份磁碟空間。
      */
     fun unpackDict(dictFile: File, workDir: File): File {
         if (!dictFile.name.endsWith(".dz", ignoreCase = true)) return dictFile
@@ -168,17 +156,18 @@ internal object StarDictReader {
     private inline fun readIndex(
         idx: File,
         offsetBits: Int,
-        onEntry: (word: String, offset: Long, size: Long) -> Unit
+        onEntry: (word: String, offset: Long, size: Long) -> Unit,
     ) {
-        val bytes = try {
-            if (idx.name.endsWith(".gz", ignoreCase = true)) {
-                GZIPInputStream(idx.inputStream().buffered()).use { it.readBytes() }
-            } else {
-                idx.readBytes()
+        val bytes =
+            try {
+                if (idx.name.endsWith(".gz", ignoreCase = true)) {
+                    GZIPInputStream(idx.inputStream().buffered()).use { it.readBytes() }
+                } else {
+                    idx.readBytes()
+                }
+            } catch (failure: Exception) {
+                throw DictionaryException(DictionaryError.UNREADABLE, idx.name)
             }
-        } catch (failure: Exception) {
-            throw DictionaryException(DictionaryError.UNREADABLE, idx.name)
-        }
         if (bytes.isEmpty()) throw DictionaryException(DictionaryError.EMPTY, idx.name)
         // 32 位元：詞 + 4 + 4；64 位元：詞 + 8 + 4。詞長不定，只能一筆一筆往前推。
         val offsetBytes = offsetBits / 8
@@ -219,10 +208,8 @@ internal object StarDictReader {
     /**
      * 把一個資料塊拆成欄位。
      *
-     * 有 `sametypesequence` 時欄位順序固定、不帶型別位元組；沒有時每個欄位前面
-     * 有一個型別位元組。兩種的共同點是：**除了最後一個欄位，其餘都以 NUL 結束**
-     * （StarDict 沒有欄位長度欄位，這是它唯一能切開相鄰文字欄位的辦法）。
-     * 因此一律「先找 NUL，找不到就把剩下的全算成這一個欄位」。
+     * 有 `sametypesequence` 時欄位順序固定、不帶型別位元組；沒有時每個欄位前面 有一個型別位元組。兩種的共同點是：**除了最後一個欄位，其餘都以 NUL 結束**
+     * （StarDict 沒有欄位長度欄位，這是它唯一能切開相鄰文字欄位的辦法）。 因此一律「先找 NUL，找不到就把剩下的全算成這一個欄位」。
      */
     private fun decode(block: ByteArray, sameTypeSequence: String): String {
         val builder = StringBuilder()
@@ -254,7 +241,8 @@ internal object StarDictReader {
                 at = end + 1
             }
         }
-        return builder.toString()
+        return builder
+            .toString()
             .replace("\r\n", "\n")
             .replace('\r', '\n')
             .lines()
@@ -264,14 +252,21 @@ internal object StarDictReader {
             .trim()
     }
 
-    private fun appendField(builder: StringBuilder, type: Char, block: ByteArray, from: Int, to: Int) {
+    private fun appendField(
+        builder: StringBuilder,
+        type: Char,
+        block: ByteArray,
+        from: Int,
+        to: Int,
+    ) {
         if (type in BINARY_TYPES) return
         if (to <= from) return
         val raw = String(block, from, to - from, StandardCharsets.UTF_8)
         when (type) {
             // 音標：StarDict 用 `t`（國際音標）與 `y`（漢語拼音）分開存，
             // 兩種都放到方括號裡，跟 ECDICT／CEDICT 的釋義同一個樣子。
-            't', 'y' -> {
+            't',
+            'y' -> {
                 val text = raw.trim()
                 if (text.isEmpty()) return
                 if (builder.isNotEmpty()) builder.append('\n')
@@ -279,7 +274,9 @@ internal object StarDictReader {
             }
 
             // 純文字：不動內容，只把段落接起來。
-            'm', 'l', 'n' -> {
+            'm',
+            'l',
+            'n' -> {
                 val text = raw.trim()
                 if (text.isEmpty()) return
                 if (builder.isNotEmpty()) builder.append('\n')
@@ -288,7 +285,10 @@ internal object StarDictReader {
 
             // 標記語言：HTML（h）、Pango（g）、XDXF（x）、金山詞霸（k）都是標籤包文字，
             // 去掉標籤、還原實體就是可讀的釋義；留著標籤只會在面板上印出一堆角括號。
-            'h', 'g', 'x', 'k' -> {
+            'h',
+            'g',
+            'x',
+            'k' -> {
                 val text = stripMarkup(raw)
                 if (text.isEmpty()) return
                 if (builder.isNotEmpty()) builder.append('\n')
@@ -297,103 +297,29 @@ internal object StarDictReader {
 
             else -> {
                 val text = raw.trim()
-                if (text.isEmpty() || text.any { it.code < 0x20 && it != '\n' && it != '\t' }) return
+                if (text.isEmpty() || text.any { it.code < 0x20 && it != '\n' && it != '\t' })
+                    return
                 if (builder.isNotEmpty()) builder.append('\n')
                 builder.append(text)
             }
         }
     }
 
-    /**
-     * 去掉標籤、還原常見實體。
-     *
-     * 刻意不引入 HTML 解析器：詞條是片段、不是完整文件，這裡只需要
-     * 「標籤丟掉、換行留住、實體解開」，多一個依賴換不到什麼。
-     *
-     * 塊級標籤（`div`／`p`／`li`／`ol`…）開頭與結尾都要斷行，不能只斷結尾：
-     * FreeDict 的條目是 `<div>英文釋義<div>中文</div></div>`，只斷結尾的話
-     * 中文會黏在英文句尾變成「…of”.蜂」，兩種語言糊成一行，查詞時很難讀。
-     */
+    /** FreeDict 會在外文釋義內嵌中文區塊，兩側都要斷行。表格儲存格以空格隔開。 */
     internal fun stripMarkup(raw: String): String {
-        val out = StringBuilder(raw.length)
-        var index = 0
-        while (index < raw.length) {
-            val c = raw[index]
-            when {
-                c == '<' -> {
-                    val end = raw.indexOf('>', index)
-                    if (end < 0) {
-                        index = raw.length
-                    } else {
-                        val tag = raw.substring(index + 1, end).trim().lowercase()
-                        // 取出標籤名：`</div>`、`<div class="x">`、`<br/>` 都要認得。
-                        val name = tag.removePrefix("/").takeWhile { it.isLetterOrDigit() }
-                        when {
-                            name == "br" -> out.append('\n')
-                            name in CELL_TAGS -> out.append(' ')
-                            name in BLOCK_TAGS -> out.append('\n')
-                        }
-                        index = end + 1
-                    }
-                }
-
-                c == '&' -> {
-                    val end = raw.indexOf(';', index)
-                    // 實體名很少超過 8 個字元；找不到分號就當成一般的 & 字元。
-                    if (end in (index + 1)..(index + 10)) {
-                        val name = raw.substring(index + 1, end)
-                        val decoded = decodeEntity(name)
-                        if (decoded != null) {
-                            out.append(decoded)
-                            index = end + 1
-                        } else {
-                            out.append(c)
-                            index++
-                        }
-                    } else {
-                        out.append(c)
-                        index++
-                    }
-                }
-
-                else -> {
-                    out.append(c)
-                    index++
-                }
-            }
-        }
-        return out.toString()
-            .replace("\r\n", "\n")
-            .lines()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+        val body = Jsoup.parseBodyFragment(raw).body()
+        body.select("script, style, noscript").remove()
+        body.select("td, th").forEach { it.prependText(" ").appendText(" ") }
+        body.select(BLOCKS).forEach { it.prependText("\n").appendText("\n") }
+        return body
+            .wholeText()
+            .replace('\u00A0', ' ')
+            .lineSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
             .joinToString("\n")
-            .trim()
     }
 
-    /** 表格儲存格只留一個空白，不然整張表會被拆成一行一欄。 */
-    private val CELL_TAGS = setOf("td", "th")
-
-    /** 這些標籤前後都要斷行；漏掉任何一個都會讓兩種語言黏在同一行。 */
-    private val BLOCK_TAGS = setOf(
-        "p", "div", "ol", "ul", "li", "tr", "table", "dl", "dt", "dd",
-        "blockquote", "pre", "section", "article",
-        "h1", "h2", "h3", "h4", "h5", "h6"
-    )
-
-    private fun decodeEntity(name: String): String? = when {
-        name == "amp" -> "&"
-        name == "lt" -> "<"
-        name == "gt" -> ">"
-        name == "quot" -> "\""
-        name == "apos" -> "'"
-        name == "nbsp" -> " "
-        name.startsWith("#x", ignoreCase = true) ->
-            name.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
-
-        name.startsWith("#") ->
-            name.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) }
-
-        else -> null
-    }
+    private const val BLOCKS =
+        "p, div, ol, ul, li, tr, table, dl, dt, dd, blockquote, pre, section, article, h1, h2, h3, h4, h5, h6"
 }

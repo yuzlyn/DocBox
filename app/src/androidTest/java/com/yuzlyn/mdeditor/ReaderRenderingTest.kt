@@ -18,23 +18,21 @@ import com.yuzlyn.mdeditor.data.book.ReaderPaths
 import com.yuzlyn.mdeditor.data.book.ReadingColors
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
 import com.yuzlyn.mdeditor.ui.reader.ReaderResourceHandler
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * 書頁渲染的**真機**驗證。
  *
- * 為什麼要儀器測試：翻頁、直排、資源載入全部發生在 WebView 裡，
- * JVM 單元測試只能證明 HTML 字串長得對，證明不了瀏覽器真的排得出來。
- * 這幾個點（整章當一條長條平移、直排的 `width: max-content`、攔截器餵圖）
- * 也是最容易「看起來對、實際一片空白」的地方，必須在真機上跑一次。
+ * 為什麼要儀器測試：翻頁、直排、資源載入全部發生在 WebView 裡， JVM 單元測試只能證明 HTML 字串長得對，證明不了瀏覽器真的排得出來。 這幾個點（整章當一條長條平移、直排的
+ * `width: max-content`、攔截器餵圖） 也是最容易「看起來對、實際一片空白」的地方，必須在真機上跑一次。
  */
 @RunWith(AndroidJUnit4::class)
 class ReaderRenderingTest {
@@ -69,7 +67,7 @@ class ReaderRenderingTest {
         val pages: Int,
         val extent: Int,
         val imageWidth: Int,
-        val console: String
+        val console: String,
     )
 
     private fun render(assetName: String, vertical: Boolean): Rendered {
@@ -83,12 +81,13 @@ class ReaderRenderingTest {
 
         val book: Book = runBlocking { BookOpener.open(context, Uri.fromFile(file), assetName) }
         val content = runBlocking { book.readChapter(0) }
-        val html = ChapterHtml.build(
-            book,
-            content,
-            ReadingTheme.PAPER.style(ReadingColors.PAPER, 100, vertical),
-            initialAnchor = null
-        )
+        val html =
+            ChapterHtml.build(
+                book,
+                content,
+                ReadingTheme.PAPER.style(ReadingColors.PAPER, 100, vertical),
+                initialAnchor = null,
+            )
 
         val initialStep = AtomicInteger(0)
         val pages = AtomicInteger(0)
@@ -98,15 +97,19 @@ class ReaderRenderingTest {
         val loaded = CountDownLatch(1)
         val ready = CountDownLatch(1)
         // 只回傳「長度,圖片寬」這種純文字，省得在 Kotlin 裡拆 JSON。
-        val measureScript = StringBuilder("(function(){")
-            .append("var s=document.getElementById('__stage');")
-            .append("var img=document.querySelector('img');")
-            .append("var extent=s?(")
-            .append(if (vertical) "Math.max(s.offsetWidth,s.scrollWidth)" else "Math.max(s.offsetHeight,s.scrollHeight)")
-            .append("):0;")
-            .append("return extent+','+(img?img.naturalWidth:0);")
-            .append("})()")
-            .toString()
+        val measureScript =
+            StringBuilder("(function(){")
+                .append("var s=document.getElementById('__stage');")
+                .append("var img=document.querySelector('img');")
+                .append("var extent=s?(")
+                .append(
+                    if (vertical) "Math.max(s.offsetWidth,s.scrollWidth)"
+                    else "Math.max(s.offsetHeight,s.scrollHeight)"
+                )
+                .append("):0;")
+                .append("return extent+','+(img?img.naturalWidth:0);")
+                .append("})()")
+                .toString()
 
         // 必須掛在真的 Activity 上：離屏的 WebView 不會排版，頁數與尺寸都會是 0。
         val scenario = ActivityScenario.launch(ReaderHostActivity::class.java)
@@ -130,46 +133,46 @@ class ReaderRenderingTest {
                         pages.set(total)
                     }
 
-                    @JavascriptInterface
-                    fun onChapter(delta: Int) = Unit
+                    @JavascriptInterface fun onChapter(delta: Int) = Unit
 
-                    @JavascriptInterface
-                    fun onTap(zone: String?) = Unit
+                    @JavascriptInterface fun onTap(zone: String?) = Unit
                 },
-                "Android"
+                "Android",
             )
-            view.webChromeClient = object : WebChromeClient() {
-                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                    if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                        console.set(message.message())
+            view.webChromeClient =
+                object : WebChromeClient() {
+                    override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                        if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                            console.set(message.message())
+                        }
+                        return true
                     }
-                    return true
                 }
-            }
             val handler = ReaderResourceHandler(book)
-            view.webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(
-                    v: WebView,
-                    request: WebResourceRequest
-                ): WebResourceResponse? =
-                    if (request.isForMainFrame) null else handler.response(request.url)
+            view.webViewClient =
+                object : WebViewClient() {
+                    override fun shouldInterceptRequest(
+                        v: WebView,
+                        request: WebResourceRequest,
+                    ): WebResourceResponse? =
+                        if (request.isForMainFrame) null else handler.response(request.url)
 
-                // onReady 在 DOMContentLoaded 時就會送出，圖片要等到載入完成才有 naturalWidth。
-                override fun onPageFinished(view: WebView, url: String) {
-                    view.evaluateJavascript(measureScript) { raw ->
-                        val parts = raw.trim().trim('"').split(',')
-                        extent.set(parts.getOrNull(0)?.toIntOrNull() ?: 0)
-                        imageWidth.set(parts.getOrNull(1)?.toIntOrNull() ?: 0)
-                        loaded.countDown()
+                    // onReady 在 DOMContentLoaded 時就會送出，圖片要等到載入完成才有 naturalWidth。
+                    override fun onPageFinished(view: WebView, url: String) {
+                        view.evaluateJavascript(measureScript) { raw ->
+                            val parts = raw.trim().trim('"').split(',')
+                            extent.set(parts.getOrNull(0)?.toIntOrNull() ?: 0)
+                            imageWidth.set(parts.getOrNull(1)?.toIntOrNull() ?: 0)
+                            loaded.countDown()
+                        }
                     }
                 }
-            }
             view.loadDataWithBaseURL(
                 ReaderPaths.ORIGIN + ReaderPaths.chapter(0),
                 html,
                 "text/html",
                 "utf-8",
-                null
+                null,
             )
         }
 

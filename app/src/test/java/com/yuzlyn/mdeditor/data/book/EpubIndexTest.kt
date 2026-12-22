@@ -1,13 +1,13 @@
 package com.yuzlyn.mdeditor.data.book
 
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 class EpubIndexTest {
     @get:Rule val folder = TemporaryFolder()
@@ -20,19 +20,24 @@ class EpubIndexTest {
                 archive.closeEntry()
             }
             entry("META-INF/container.xml", """<rootfile full-path="$root/book.opf"/>""")
-            entry("$root/book.opf", """<package><metadata><dc:title>$title</dc:title></metadata>
+            entry(
+                "$root/book.opf",
+                """<package><metadata><dc:title>$title</dc:title></metadata>
                 <manifest><item id="a" href="a.html"/><item id='b' href='b.html'/>
                 <item id="nav" href="toc.ncx"/></manifest>
-                <spine toc="nav"><itemref idref="a"/><itemref idref="b"/></spine></package>""")
-            val targets = chapters.joinToString("") { name ->
-                entry("$root/$name.html", "<p>$name</p>")
-                """<navPoint><navLabel><text>$name</text></navLabel><content src="$name.html#title"/></navPoint>"""
-            }
+                <spine toc="nav"><itemref idref="a"/><itemref idref="b"/></spine></package>""",
+            )
+            val targets =
+                chapters.joinToString("") { name ->
+                    entry("$root/$name.html", "<p>$name</p>")
+                    """<navPoint><navLabel><text>$name</text></navLabel><content src="$name.html#title"/></navPoint>"""
+                }
             entry("$root/toc.ncx", "<ncx>$targets</ncx>")
         }
     }
 
-    @Test fun cachedPackageUsesCurrentArchiveAndDirectory() = runBlocking {
+    @Test
+    fun cachedPackageUsesCurrentArchiveAndDirectory() = runBlocking {
         val file = folder.newFile("one.epub")
         write(file, "第一版", listOf("a", "b"))
         EpubBook.open(file).use { book ->

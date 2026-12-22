@@ -11,27 +11,28 @@ import org.junit.Test
 /**
  * 閱讀主題的莫奈派生。
  *
- * 這裡顧的是「換了種子色之後，每一套紙還能不能讀」——配色是算出來的，
- * 不是校過的常數，所以每次動派生規則都要重跑一次對比度。
+ * 這裡顧的是「換了種子色之後，每一套紙還能不能讀」——配色是算出來的， 不是校過的常數，所以每次動派生規則都要重跑一次對比度。
  */
 class ReadingPaletteTest {
 
     /** 幾個色相差很遠的種子：紫（M3 預設）、藍、橙、綠、幾乎無彩。 */
-    private val seeds = listOf(
-        "紫" to Color(0xFF6750A4),
-        "藍" to Color(0xFF1F6FEB),
-        "橙" to Color(0xFFFF7A00),
-        "綠" to Color(0xFF2E7D32),
-        "灰" to Color(0xFF6B6B6B)
-    )
+    private val seeds =
+        listOf(
+            "紫" to Color(0xFF6750A4),
+            "藍" to Color(0xFF1F6FEB),
+            "橙" to Color(0xFFFF7A00),
+            "綠" to Color(0xFF2E7D32),
+            "灰" to Color(0xFF6B6B6B),
+        )
 
-    private fun palettes(seed: Color, dark: Boolean = false) = readingPalettes(
-        seed = seed,
-        appDark = dark,
-        appSurface = if (dark) Color(0xFF141218) else Color(0xFFFFF7FF),
-        appOnSurface = if (dark) Color(0xFFE6E0E9) else Color(0xFF1D1B20),
-        appPrimary = seed
-    )
+    private fun palettes(seed: Color, dark: Boolean = false) =
+        readingPalettes(
+            seed = seed,
+            appDark = dark,
+            appSurface = if (dark) Color(0xFF141218) else Color(0xFFFFF7FF),
+            appOnSurface = if (dark) Color(0xFFE6E0E9) else Color(0xFF1D1B20),
+            appPrimary = seed,
+        )
 
     @Test
     fun `每套主題正文都過 WCAG AA`() {
@@ -40,10 +41,7 @@ class ReadingPaletteTest {
             assertEquals(ReadingTheme.entries.size, palettes.size)
             for (theme in ReadingTheme.entries) {
                 val ratio = contrast(palettes.getValue(theme))
-                assertTrue(
-                    "$name／${theme.id} 對比只有 ${"%.2f".format(ratio)}",
-                    ratio >= 4.5
-                )
+                assertTrue("$name／${theme.id} 對比只有 ${"%.2f".format(ratio)}", ratio >= 4.5)
             }
         }
     }
@@ -72,19 +70,12 @@ class ReadingPaletteTest {
         // 素白與墨黑刻意不吃種子色：一張白紙、一張黑紙，換壁紙也該還是白的/黑的。
         for (theme in listOf(ReadingTheme.PAPER, ReadingTheme.INK)) {
             val paper = purple.getValue(theme).background
-            assertEquals(
-                "${theme.id} 的底紙不該隨種子色變",
-                paper,
-                orange.getValue(theme).background
-            )
+            assertEquals("${theme.id} 的底紙不該隨種子色變", paper, orange.getValue(theme).background)
             assertEquals("${theme.id} 的底紙應該是純灰階", 0L, chroma(paper))
         }
 
         for (theme in listOf(ReadingTheme.CREAM, ReadingTheme.NIGHT)) {
-            assertTrue(
-                "${theme.id} 換了種子色卻沒變色",
-                purple.getValue(theme) != orange.getValue(theme)
-            )
+            assertTrue("${theme.id} 換了種子色卻沒變色", purple.getValue(theme) != orange.getValue(theme))
         }
     }
 

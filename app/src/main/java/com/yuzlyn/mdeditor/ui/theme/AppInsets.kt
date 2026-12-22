@@ -25,16 +25,22 @@ internal fun appBarInsets(bars: WindowInsets, cutout: WindowInsets) =
 
 /** 僅供固定操作區使用。捲動容器要把留白放在內容末端。 */
 @Composable
-internal fun Modifier.appNavigationBarsPadding() = windowInsetsPadding(WindowInsets.appNavigationBars)
+internal fun Modifier.appNavigationBarsPadding() =
+    windowInsetsPadding(WindowInsets.appNavigationBars)
 
 internal fun scrollInsets(spacing: WindowInsets, bars: WindowInsets, ime: WindowInsets) =
     spacing.union(bars.only(WindowInsetsSides.Bottom).exclude(ime))
 
 /** 外層已避讓左右系統列和鍵盤。底邊沿用設計間距與可見導覽列的較大值，不裁切捲動視窗。 */
 @Composable
-internal fun appScrollPadding(horizontal: Dp = 0.dp, top: Dp = horizontal, bottom: Dp = horizontal): PaddingValues =
+internal fun appScrollPadding(
+    horizontal: Dp = 0.dp,
+    top: Dp = horizontal,
+    bottom: Dp = horizontal,
+): PaddingValues =
     scrollInsets(
-        WindowInsets(left = horizontal, top = top, right = horizontal, bottom = bottom),
-        WindowInsets.appNavigationBars,
-        WindowInsets.ime
-    ).asPaddingValues()
+            WindowInsets(left = horizontal, top = top, right = horizontal, bottom = bottom),
+            WindowInsets.appNavigationBars,
+            WindowInsets.ime,
+        )
+        .asPaddingValues()

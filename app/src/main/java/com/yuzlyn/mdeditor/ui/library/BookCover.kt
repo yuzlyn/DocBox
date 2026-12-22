@@ -6,10 +6,10 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -17,19 +17,22 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.yuzlyn.mdeditor.data.book.BookLibrary
 import com.yuzlyn.mdeditor.data.book.ShelfBook
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 internal class BookCoverCache(private val library: BookLibrary) {
     data class Entry(val image: ImageBitmap?)
+
     private data class Key(val id: String, val addedAt: Long, val trim: Boolean)
+
     private val worker = Dispatchers.IO.limitedParallelism(1)
-    private val cache = object : LruCache<Key, Entry>(12 * 1024 * 1024) {
-        override fun sizeOf(key: Key, value: Entry): Int =
-            value.image?.let { it.width * it.height * 4 } ?: 1024
-    }
+    private val cache =
+        object : LruCache<Key, Entry>(12 * 1024 * 1024) {
+            override fun sizeOf(key: Key, value: Entry): Int =
+                value.image?.let { it.width * it.height * 4 } ?: 1024
+        }
 
     private var onlineRevision by androidx.compose.runtime.mutableIntStateOf(0)
 
@@ -48,27 +51,32 @@ internal class BookCoverCache(private val library: BookLibrary) {
         }
     }
 
-    suspend fun load(book: ShelfBook, trim: Boolean = false): ImageBitmap? = withContext(worker) {
-        val key = Key(book.id, book.addedAt, trim)
-        cache.get(key)?.let { return@withContext it.image }
-        val image = try {
-            library.coverOf(book)?.let(::thumbnail)?.let { bitmap ->
-                (if (trim) trimCoverMargins(bitmap) else bitmap).asImageBitmap()
+    suspend fun load(book: ShelfBook, trim: Boolean = false): ImageBitmap? =
+        withContext(worker) {
+            val key = Key(book.id, book.addedAt, trim)
+            cache.get(key)?.let {
+                return@withContext it.image
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
+            val image =
+                try {
+                    library.coverOf(book)?.let(::thumbnail)?.let { bitmap ->
+                        (if (trim) trimCoverMargins(bitmap) else bitmap).asImageBitmap()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            cache.put(key, Entry(image))
+            image
         }
-        cache.put(key, Entry(image))
-        image
-    }
 
     private fun thumbnail(bytes: ByteArray): Bitmap? {
-        val options = BitmapFactory.Options().apply {
-            inJustDecodeBounds = true
-            inSampleSize = 1
-        }
+        val options =
+            BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+                inSampleSize = 1
+            }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         if (options.outWidth <= 0 || options.outHeight <= 0) return null
         val edge = maxOf(options.outWidth, options.outHeight)
@@ -94,7 +102,8 @@ internal fun trimCoverMargins(bitmap: Bitmap): Bitmap {
             for (pixel in 0 until length) {
                 val color = line[pixel]
                 for (shift in 0..24 step 8) {
-                    if (abs(((color ushr shift) and 255) - ((reference ushr shift) and 255)) > 18) return distance
+                    if (abs(((color ushr shift) and 255) - ((reference ushr shift) and 255)) > 18)
+                        return distance
                 }
             }
         }
@@ -109,12 +118,17 @@ internal fun trimCoverMargins(bitmap: Bitmap): Bitmap {
 }
 
 @Composable
-internal fun BookCover(image: ImageBitmap, modifier: Modifier, title: String? = null, crop: Boolean = false) {
+internal fun BookCover(
+    image: ImageBitmap,
+    modifier: Modifier,
+    title: String? = null,
+    crop: Boolean = false,
+) {
     Image(
         bitmap = image,
         contentDescription = title,
         modifier = modifier,
         contentScale = if (crop) ContentScale.Crop else ContentScale.Fit,
-        filterQuality = FilterQuality.Medium
+        filterQuality = FilterQuality.Medium,
     )
 }

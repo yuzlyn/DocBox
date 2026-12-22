@@ -25,7 +25,7 @@ data class NoteEntity(
     /** 來源檔案類型（ImportFormat.id）；空字串＝App 內新建。 */
     val sourceFormat: String = "",
     /** 來源檔案 Uri；空字串＝沒有可回open 的原始檔（或權限沒拿到）。 */
-    val sourceUri: String = ""
+    val sourceUri: String = "",
 ) {
     companion object {
         const val TABLE_NAME = "mdeditor_notes"

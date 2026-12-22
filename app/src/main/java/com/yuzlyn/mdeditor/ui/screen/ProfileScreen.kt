@@ -1,42 +1,21 @@
 package com.yuzlyn.mdeditor.ui.screen
 
-import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.basic.MochiAvatar
-import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.basic.MochiTextField
-import ui.feice.mochi.navigation.MochiCompactTitleScaffold
-import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.theme.contentColorFor
-import ui.feice.mochi.basic.Text
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,26 +25,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.profile.ProfileData
-import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.data.profile.githubHandle
+import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
+import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.ui.component.PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
-import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
+import com.yuzlyn.mdeditor.ui.theme.AppTextButton
+import com.yuzlyn.mdeditor.ui.theme.Space
+import com.yuzlyn.mdeditor.ui.theme.appScrollPadding
+import ui.feice.mochi.basic.MochiAvatar
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.theme.MochiTheme
 
 /** 讀取本地頭像檔案為 ImageBitmap；路徑為空或解碼失敗時回傳 null。 */
 @Composable
-fun rememberAvatarBitmap(avatarPath: String): ImageBitmap? = remember(avatarPath) {
-    avatarPath.takeIf { it.isNotBlank() }?.let { path ->
-        runCatching { BitmapFactory.decodeFile(path) }.getOrNull()?.asImageBitmap()
+fun rememberAvatarBitmap(avatarPath: String): ImageBitmap? =
+    remember(avatarPath) {
+        avatarPath
+            .takeIf { it.isNotBlank() }
+            ?.let { path ->
+                runCatching { BitmapFactory.decodeFile(path) }.getOrNull()?.asImageBitmap()
+            }
     }
-}
 
 @Composable
 fun Avatar(
@@ -73,7 +66,7 @@ fun Avatar(
     size: Dp,
     contentDescription: String?,
     onClick: () -> Unit,
-    touchSize: Dp = Space.s600
+    touchSize: Dp = Space.s600,
 ) {
     val bitmap = rememberAvatarBitmap(avatarPath)
     // 熱區下限只作用在按鈕容器；圓形本身照呼叫端給的 size 畫。
@@ -83,15 +76,15 @@ fun Avatar(
         // 觸控區至少 48dp：頭像在側欄只有 40dp，熱區仍要夠大（頂欄例外，
         // 那裡的頭像要跟展開鈕一起縮小，兩顆才對稱）。
         // 無障礙說明掛在按鈕上，圓形本身不重複報讀（讀屏只念一次）。
-        modifier = Modifier
-            .size(buttonSize)
-            .then(
-                if (contentDescription != null) {
-                    Modifier.semantics { this.contentDescription = contentDescription }
-                } else {
-                    Modifier
-                }
-            ),
+        modifier =
+            Modifier.size(buttonSize)
+                .then(
+                    if (contentDescription != null) {
+                        Modifier.semantics { this.contentDescription = contentDescription }
+                    } else {
+                        Modifier
+                    }
+                ),
         colors = MochiButtonDefaults.barColors(),
         size = buttonSize,
         behavior = MochiButtonDefaults.behavior(pressScale = PRESSED_SCALE, follow = Space.s0),
@@ -102,14 +95,14 @@ fun Avatar(
                     bitmap = bitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 MochiIonicon(
                     name = AppIcons.Person,
                     contentDescription = null,
                     modifier = Modifier.size(size / 2),
-                    tint = MochiTheme.colorScheme.onPrimaryContainer
+                    tint = MochiTheme.colorScheme.onPrimaryContainer,
                 )
             }
         }
@@ -121,7 +114,7 @@ fun Avatar(
 fun ProfileScreen(
     profile: ProfileData,
     onProfileChange: ((ProfileData) -> ProfileData) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -137,79 +130,83 @@ fun ProfileScreen(
         }
     }
 
-    val pickImage = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            val dest = java.io.File(context.filesDir, "avatar.jpg")
-            val copied = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    dest.outputStream().use { output -> input.copyTo(output) }
-                    true
-                } ?: false
-            }.getOrDefault(false)
-            if (copied) {
-                avatarPath = dest.absolutePath
-                persist()
+    val pickImage =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) {
+            uri ->
+            if (uri != null) {
+                val dest = java.io.File(context.filesDir, "avatar.jpg")
+                val copied =
+                    runCatching {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                dest.outputStream().use { output -> input.copyTo(output) }
+                                true
+                            } ?: false
+                        }
+                        .getOrDefault(false)
+                if (copied) {
+                    avatarPath = dest.absolutePath
+                    persist()
+                }
             }
         }
-    }
 
     fun launchPicker() {
-        pickImage.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        )
+        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
     val scroll = rememberScrollState()
     AppScaffold(
         title = strings.profileTitle,
         scrollOffset = { scroll.value },
-        navigationIcon = { BackNavigationIcon(onBack, strings.back) }
+        navigationIcon = { BackNavigationIcon(onBack, strings.back) },
     ) { topInset ->
-        ConstrainedContent(
-            maxWidth = 560.dp,
-            modifier = Modifier.imePadding()
-        ) {
+        ConstrainedContent(maxWidth = 560.dp, modifier = Modifier.imePadding()) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .padding(top = topInset)
-                    .padding(horizontal = Space.s300),
+                modifier =
+                    Modifier.fillMaxSize()
+                        .verticalScroll(scroll)
+                        .padding(top = topInset)
+                        .padding(horizontal = Space.s300),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Space.s200)
+                verticalArrangement = Arrangement.spacedBy(Space.s200),
             ) {
-            Spacer(modifier = Modifier.height(Space.s200))
-            Avatar(
-                avatarPath = avatarPath,
-                size = Space.s900 * 2f,
-                contentDescription = strings.avatar,
-                onClick = { launchPicker() }
-            )
-            MochiButton(onClick = { launchPicker() }, style = MochiButtonStyle.Text) {
-                Text(strings.uploadAvatar)
-            }
-            ProfileField(
-                value = nickname,
-                label = strings.nickname,
-                onValueChange = { value -> nickname = value; persist() }
-            )
-            ProfileField(
-                value = email,
-                label = strings.email,
-                onValueChange = { value -> email = value; persist() }
-            )
-            ProfileField(
-                value = github,
-                label = strings.github,
-                // 使用者只填 yuzlyn，欄位下方就即時顯示名片上會長成什麼樣：
-                // 「自動補 github.com」這件事必須看得見，不然他會自己再貼一次完整網址。
-                supporting = githubHandle(github)
-                    ?.let { handle -> strings.githubPreview(handle) },
-                onValueChange = { value -> github = value; persist() }
-            )
-            Spacer(modifier = Modifier.padding(appScrollPadding(bottom = Space.s300)))
+                Spacer(modifier = Modifier.height(Space.s200))
+                Avatar(
+                    avatarPath = avatarPath,
+                    size = Space.s900 * 2f,
+                    contentDescription = strings.avatar,
+                    onClick = { launchPicker() },
+                )
+                AppTextButton(onClick = { launchPicker() }) { Text(strings.uploadAvatar) }
+                ProfileField(
+                    value = nickname,
+                    label = strings.nickname,
+                    onValueChange = { value ->
+                        nickname = value
+                        persist()
+                    },
+                )
+                ProfileField(
+                    value = email,
+                    label = strings.email,
+                    onValueChange = { value ->
+                        email = value
+                        persist()
+                    },
+                )
+                ProfileField(
+                    value = github,
+                    label = strings.github,
+                    // 使用者只填 yuzlyn，欄位下方就即時顯示名片上會長成什麼樣：
+                    // 「自動補 github.com」這件事必須看得見，不然他會自己再貼一次完整網址。
+                    supporting =
+                        githubHandle(github)?.let { handle -> strings.githubPreview(handle) },
+                    onValueChange = { value ->
+                        github = value
+                        persist()
+                    },
+                )
+                Spacer(modifier = Modifier.padding(appScrollPadding(bottom = Space.s300)))
             }
         }
     }
@@ -220,7 +217,7 @@ private fun ProfileField(
     value: String,
     label: String,
     supporting: String? = null,
-    onValueChange: (String) -> Unit
+    onValueChange: (String) -> Unit,
 ) {
     // M3 的 OutlinedTextField 用 `label` 當框內浮動標籤、`supportingText` 當欄位下方說明。
     // Mochi 的 MochiTextField 沒有 label 槽位，但有 `placeholder`（未輸入時顯示在框內）
@@ -236,6 +233,6 @@ private fun ProfileField(
         modifier = Modifier.fillMaxWidth(),
         placeholder = label,
         singleLine = true,
-        supportingText = supporting
+        supportingText = supporting,
     )
 }

@@ -9,8 +9,7 @@ import org.junit.Test
 /**
  * 彎引號改排直角引號時的邊界。
  *
- * 這個轉換動的是**正文的字**，所以「哪裡不能動」比「哪裡要動」更重要：
- * 屬性值、`<style>` 內容、註解全都是結構的一部分，改了就排版跑掉；
+ * 這個轉換動的是**正文的字**，所以「哪裡不能動」比「哪裡要動」更重要： 屬性值、`<style>` 內容、註解全都是結構的一部分，改了就排版跑掉；
  * 而純西文的引號本來就該是彎的，換成「」才是錯的。
  */
 class CornerQuotesTest {
@@ -24,20 +23,14 @@ class CornerQuotesTest {
     @Test
     fun `標籤與屬性一個字都不動`() {
         val html = """<p class="a“b”c" title="“提示”">“正文”</p>"""
-        assertEquals(
-            """<p class="a“b”c" title="“提示”">「正文」</p>""",
-            CornerQuotes.apply(html)
-        )
+        assertEquals("""<p class="a“b”c" title="“提示”">「正文」</p>""", CornerQuotes.apply(html))
     }
 
     @Test
     fun `屬性值裡的尖括號不讓標籤提早結束`() {
         // alt 裡有一個 `>`：若掃描器只找第一個 `>`，後面的「正文」會被當成屬性。
         val html = """<img alt="a > “說明”" src="x.png"><p>“正文”</p>"""
-        assertEquals(
-            """<img alt="a > “說明”" src="x.png"><p>「正文」</p>""",
-            CornerQuotes.apply(html)
-        )
+        assertEquals("""<img alt="a > “說明”" src="x.png"><p>「正文」</p>""", CornerQuotes.apply(html))
     }
 
     @Test
@@ -45,7 +38,7 @@ class CornerQuotesTest {
         val html = """<style>p::before { content: "“引號”"; }</style><p>“正文”</p>"""
         assertEquals(
             """<style>p::before { content: "“引號”"; }</style><p>「正文」</p>""",
-            CornerQuotes.apply(html)
+            CornerQuotes.apply(html),
         )
     }
 
@@ -97,26 +90,36 @@ class CornerQuotesTest {
 
     // ── 接到生成鏈路上：開關真的有效，而且主文件與換章片段一致 ──────────
 
-    private val chapter = ChapterContent(
-        html = """
-            <html><head><style>p::before { content: "“樣式”"; }</style></head>
-            <body><p>他說：“走吧。”</p></body></html>
-        """.trimIndent(),
-        basePath = "OEBPS"
-    )
+    private val chapter =
+        ChapterContent(
+            html =
+                """
+                    <html><head><style>p::before { content: "“樣式”"; }</style></head>
+                    <body><p>他說：“走吧。”</p></body></html>
+                """
+                    .trimIndent(),
+            basePath = "OEBPS",
+        )
 
-    private val book = object : Book {
-        override val metadata = BookMetadata(title = "測試書", format = BookFormat.EPUB)
-        override val chapterCount = 1
-        override val toc = emptyList<TocEntry>()
-        override val readingDirection = "ltr"
-        override suspend fun readChapter(index: Int) = chapter
-        override fun resolveHref(basePath: String, href: String): String? = null
-        override fun chapterOfResource(key: String): Int? = null
-        override suspend fun readResource(key: String): BookResource? = null
-        override suspend fun cover(): ByteArray? = null
-        override fun close() = Unit
-    }
+    private val book =
+        object : Book {
+            override val metadata = BookMetadata(title = "測試書", format = BookFormat.EPUB)
+            override val chapterCount = 1
+            override val toc = emptyList<TocEntry>()
+            override val readingDirection = "ltr"
+
+            override suspend fun readChapter(index: Int) = chapter
+
+            override fun resolveHref(basePath: String, href: String): String? = null
+
+            override fun chapterOfResource(key: String): Int? = null
+
+            override suspend fun readResource(key: String): BookResource? = null
+
+            override suspend fun cover(): ByteArray? = null
+
+            override fun close() = Unit
+        }
 
     private val style = ReaderStyle(background = 0xFFFFFF, foreground = 0x1F1D1B, link = 0x2E6DA4)
 

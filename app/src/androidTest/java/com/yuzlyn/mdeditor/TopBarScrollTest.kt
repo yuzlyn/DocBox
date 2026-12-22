@@ -27,28 +27,56 @@ import org.junit.Test
 
 class TopBarScrollTest {
     @get:Rule val compose = createComposeRule()
-    private val settings = AppSettings(language = AppLanguage.ZH_TW, statsEnabled = true, noteLayout = NoteLayout.LIST)
+    private val settings =
+        AppSettings(language = AppLanguage.ZH_TW, statsEnabled = true, noteLayout = NoteLayout.LIST)
     private val notes = List(50) { NoteModel("$it", "Note $it", "", "", "", 0, 0) }
 
-    @Test fun notesFollowGrid() {
+    @Test
+    fun notesFollowGrid() {
         compose.setContent {
             MDEditorTheme(settings) {
-                MainScreen(notes, emptyList(), true, false, settings, {}, "", section = HomeSection.NOTES,
-                    onSectionChange = {}, selectedTag = null, onSelectTag = {}, onNoteClick = {},
-                    onCreateNewNote = { _, _ -> }, onFolderSelected = {})
+                MainScreen(
+                    notes,
+                    emptyList(),
+                    true,
+                    false,
+                    settings,
+                    {},
+                    "",
+                    section = HomeSection.NOTES,
+                    onSectionChange = {},
+                    selectedTag = null,
+                    onSelectTag = {},
+                    onNoteClick = {},
+                    onCreateNewNote = { _, _ -> },
+                    onFolderSelected = {},
+                )
             }
         }
         checkBar(ZhTwStrings.menu)
     }
 
-    @Test fun notebookBarFollowsTheActiveLayoutOnly() {
+    @Test
+    fun notebookBarFollowsTheActiveLayoutOnly() {
         val layout = mutableStateOf(NoteLayout.LIST)
         compose.setContent {
             MDEditorTheme(settings) {
-                MainScreen(emptyList(), notes.map { it.title }, true, false,
-                    settings.copy(noteLayout = layout.value), {}, "", section = HomeSection.NOTEBOOKS,
-                    onSectionChange = {}, selectedTag = null, onSelectTag = {}, onNoteClick = {},
-                    onCreateNewNote = { _, _ -> }, onFolderSelected = {})
+                MainScreen(
+                    emptyList(),
+                    notes.map { it.title },
+                    true,
+                    false,
+                    settings.copy(noteLayout = layout.value),
+                    {},
+                    "",
+                    section = HomeSection.NOTEBOOKS,
+                    onSectionChange = {},
+                    selectedTag = null,
+                    onSelectTag = {},
+                    onNoteClick = {},
+                    onCreateNewNote = { _, _ -> },
+                    onFolderSelected = {},
+                )
             }
         }
         val menu = compose.onNodeWithContentDescription(ZhTwStrings.menu, useUnmergedTree = true)
@@ -60,16 +88,24 @@ class TopBarScrollTest {
         menu.assertIsNotDisplayed()
     }
 
-    @Test fun statsFollowList() {
+    @Test
+    fun statsFollowList() {
         compose.setContent {
             MDEditorTheme(settings) {
-                StatsScreen(StatsSnapshot(), settings, onOpenDrawer = {}, onOpenStatsSettings = {}, onEnableStats = {})
+                StatsScreen(
+                    StatsSnapshot(),
+                    settings,
+                    onOpenDrawer = {},
+                    onOpenStatsSettings = {},
+                    onEnableStats = {},
+                )
             }
         }
         checkBar(ZhTwStrings.statsSettingsTitle)
     }
 
-    @Test fun settingsFollowColumn() {
+    @Test
+    fun settingsFollowColumn() {
         compose.setContent {
             MDEditorTheme(settings) {
                 SettingsDetailScaffold("Options", {}) { Spacer(Modifier.height(2000.dp)) }
@@ -78,7 +114,8 @@ class TopBarScrollTest {
         checkBar(ZhTwStrings.back)
     }
 
-    @Test fun searchFollowsResultsAndResetsForNewQuery() {
+    @Test
+    fun searchFollowsResultsAndResetsForNewQuery() {
         compose.setContent { MDEditorTheme(settings) { SearchScreen(notes, {}, {}) } }
         val input = compose.onNode(hasSetTextAction())
         input.performTextInput("Note")
@@ -89,8 +126,13 @@ class TopBarScrollTest {
     }
 
     private fun scroll(dp: Float) {
-        val list = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, with(compose.density) { dp.dp.toPx() }) }
+        val list =
+            compose.onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            )
+        list.performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, with(compose.density) { dp.dp.toPx() })
+        }
         compose.waitForIdle()
     }
 
@@ -98,7 +140,11 @@ class TopBarScrollTest {
         val button = compose.onNodeWithContentDescription(description, useUnmergedTree = true)
         val start = button.assertIsDisplayed().fetchSemanticsNode().positionInRoot.y
         scroll(16f)
-        assertEquals(start - with(compose.density) { 16.dp.toPx() }, button.fetchSemanticsNode().positionInRoot.y, 1f)
+        assertEquals(
+            start - with(compose.density) { 16.dp.toPx() },
+            button.fetchSemanticsNode().positionInRoot.y,
+            1f,
+        )
         scroll(150f)
         button.assertIsNotDisplayed()
         scroll(-200f)

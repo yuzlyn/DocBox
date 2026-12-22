@@ -15,13 +15,17 @@ internal class EditableDocx(private val source: File) {
     private fun paragraphs(body: IBody): List<XWPFParagraph> = buildList {
         for (item in body.bodyElements) when (item) {
             is XWPFParagraph -> add(item)
-            is XWPFTable -> for (row in item.rows) for (cell in row.tableCells) addAll(paragraphs(cell))
+            is XWPFTable ->
+                for (row in item.rows) for (cell in row.tableCells) addAll(paragraphs(cell))
         }
     }
 
-    val paragraphs = open().use { doc ->
-        paragraphs(doc).map { p -> p.runs.joinToString("") { it.text() } }.also { require(it.isNotEmpty()) }
-    }
+    val paragraphs =
+        open().use { doc ->
+            paragraphs(doc)
+                .map { p -> p.runs.joinToString("") { it.text() } }
+                .also { require(it.isNotEmpty()) }
+        }
 
     private fun XWPFRun.replaceText(value: String) {
         val run = ctr
@@ -49,8 +53,11 @@ internal class EditableDocx(private val source: File) {
             val part = run.text()
             val next = offset + part.length
             if ((next > start && offset < end) || (!inserted && start == end && next >= start)) {
-                run.replaceText(part.take((start - offset).coerceAtLeast(0)) +
-                    (if (inserted) "" else replacement) + part.drop((end - offset).coerceAtLeast(0)))
+                run.replaceText(
+                    part.take((start - offset).coerceAtLeast(0)) +
+                        (if (inserted) "" else replacement) +
+                        part.drop((end - offset).coerceAtLeast(0))
+                )
                 inserted = true
             }
             offset = next
@@ -70,7 +77,10 @@ internal class EditableDocx(private val source: File) {
         init {
             // poi-on-android 以 Aalto 提供重新定位後的 StAX 介面。
             for (factory in listOf("InputFactory", "OutputFactory", "EventFactory")) {
-                System.setProperty("org.apache.poi.javax.xml.stream.XML$factory", "com.fasterxml.aalto.stax.${factory}Impl")
+                System.setProperty(
+                    "org.apache.poi.javax.xml.stream.XML$factory",
+                    "com.fasterxml.aalto.stax.${factory}Impl",
+                )
             }
         }
     }

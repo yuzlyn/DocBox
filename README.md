@@ -14,20 +14,19 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | Open the APK and choose **Update** to upgrade from 2.4.8 or any 2.4.9 test build. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.12 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | Open the APK and choose **Update** to upgrade from 2.4.9 or any 2.4.10 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.13 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
 
-Android build 261 uses the same project debug certificate as 2.4.8. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 263 uses the same project debug certificate as 2.4.9. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.9 (Android)
+## What’s new in 2.4.10
 
-- **Recover from crashes after opening large TXT files.** If an older version imported an entire book as a note, update and reopen DocBox without clearing your data. DocBox now reads large notes and drafts in chunks.
-- **Read TXT books directly.** Choose DocBox in another app’s **Open with** menu to add the book to your library and start reading. DocBox recognizes common chapter headings and saves your place.
-- **Open PDFs and Word documents directly.** View PDFs in their original layout. Edit paragraph and table text in `.docx` files and save a copy, keeping the original intact.
-- **Editor transitions.** Note and document screens use Mochi Compose components and animated transitions.
+- **Dictionary imports.** All three editions keep commas, line breaks and escaped quotes inside quoted CSV fields. A definition that spans several lines stays in one entry.
+- **Books and notes.** Android and Windows handle encoded image paths in EPUB books and keep list numbering when importing HTML list items that contain paragraphs. ChromeOS and Linux can read EPUB chapters with Chinese filenames and detect truncated archives.
+- **Reading statistics.** Android and Windows process history in batches to reduce repeated work on large logs. When compacting the log, Android writes statistics to a temporary file and replaces the previous file only after the write succeeds.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -39,8 +38,8 @@ Android build 261 uses the same project debug certificate as 2.4.8. Windows uses
 On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -132,7 +131,9 @@ cd DocBox
 ./gradlew assembleDebug
 ```
 
-`./gradlew test` runs the JVM test suite. `./gradlew connectedDebugAndroidTest` runs the instrumentation tests, which include a rendering suite that writes sample PNG and PDF exports to the app's external files directory for visual inspection.
+Run `./gradlew check --continue` for formatting checks, Android Lint and unit tests. Use `./gradlew spotlessApply` to format Kotlin and Java. For preview changes, run `npm ci` and `npm test` in `preview-engine`. In the Windows frontend and ChromeOS directories, use `npm run lint` to check the code and `npm run format:fix` to format it.
+
+`./gradlew connectedDebugAndroidTest` runs the instrumentation tests, which include a rendering suite that writes sample PNG and PDF exports to the app's external files directory for visual inspection.
 
 A release build (`./gradlew assembleRelease`) is signed with the debug keystore named in `app/build.gradle.kts`. Point it at your own keystore before publishing anywhere else.
 
@@ -150,8 +151,8 @@ A release build (`./gradlew assembleRelease`) is signed with the debug keystore 
 | PDF text extraction | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
 | PDF viewing | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
 | Word editing | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
-| Colour | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
-| Build | Gradle 9.4.1, AGP 9.2.1, KSP 2.2.10-2.0.2, version catalog |
+| Colour | [material-kolor](https://github.com/jordond/materialkolor) 4.1.1 |
+| Build | Gradle 9.4.1, AGP 9.2.1, KSP 2.3.16, version catalog |
 
 ## Project layout
 

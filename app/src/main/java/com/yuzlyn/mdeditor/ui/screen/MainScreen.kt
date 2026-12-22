@@ -1,6 +1,6 @@
 package com.yuzlyn.mdeditor.ui.screen
 
-import ui.feice.mochi.basic.rememberMochiToastState
+// `BasicText` 只在 NoteTitle 用（需要 AnnotatedString 的 inlineContent）。
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,8 +11,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -33,43 +31,19 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import com.yuzlyn.mdeditor.ui.theme.appNavigationBars
-import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
-import com.yuzlyn.mdeditor.ui.component.HomeGrid
-import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
-import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
-// `BasicText` 只在 NoteTitle 用（需要 AnnotatedString 的 inlineContent）。
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.BasicText
-import com.yuzlyn.mdeditor.ui.theme.AppIcons
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
-import com.yuzlyn.mdeditor.ui.theme.AppSegmented
-import ui.feice.mochi.list.MochiListCard
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.basic.MochiProgressRing
-import ui.feice.mochi.list.MochiLazyItemDefaults
-import ui.feice.mochi.theme.MochiTheme
-import com.yuzlyn.mdeditor.ui.theme.AppSheet
-import ui.feice.mochi.basic.MochiTextField
-import ui.feice.mochi.basic.MochiToastHost
-import ui.feice.mochi.list.MochiListRow
-import com.yuzlyn.mdeditor.ui.theme.AppSurface
-import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
-import com.yuzlyn.mdeditor.ui.component.ScrollingHomeBar
-import com.yuzlyn.mdeditor.ui.component.homeContentTopInset
-import ui.feice.mochi.basic.Text
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,7 +63,6 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuzlyn.mdeditor.data.NoteModel
@@ -100,44 +73,74 @@ import com.yuzlyn.mdeditor.data.settings.NoteLayout
 import com.yuzlyn.mdeditor.data.settings.NoteSort
 import com.yuzlyn.mdeditor.ui.component.APPEAR_ITEM_LIMIT
 import com.yuzlyn.mdeditor.ui.component.APPEAR_WINDOW_MS
+import com.yuzlyn.mdeditor.ui.component.AddMenuButton
 import com.yuzlyn.mdeditor.ui.component.Appear
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuItems
+import com.yuzlyn.mdeditor.ui.component.HomeGrid
+import com.yuzlyn.mdeditor.ui.component.HomeTopBar
+import com.yuzlyn.mdeditor.ui.component.ScrollingHomeBar
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
-import com.yuzlyn.mdeditor.ui.component.noteSource
-import com.yuzlyn.mdeditor.ui.component.noteGridColumns
-import com.yuzlyn.mdeditor.ui.component.sortNotes
-import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
 import com.yuzlyn.mdeditor.ui.component.TopBarTextButton
-import com.yuzlyn.mdeditor.ui.component.AddMenuButton
+import com.yuzlyn.mdeditor.ui.component.homeContentTopInset
+import com.yuzlyn.mdeditor.ui.component.homeScrollTransition
+import com.yuzlyn.mdeditor.ui.component.noteGridColumns
+import com.yuzlyn.mdeditor.ui.component.noteSource
+import com.yuzlyn.mdeditor.ui.component.pressRipple
+import com.yuzlyn.mdeditor.ui.component.sortNotes
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
+import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.theme.AppFilledButton
+import com.yuzlyn.mdeditor.ui.theme.AppIcons
+import com.yuzlyn.mdeditor.ui.theme.AppMotion
+import com.yuzlyn.mdeditor.ui.theme.AppSegmented
+import com.yuzlyn.mdeditor.ui.theme.AppSheet
+import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
+import com.yuzlyn.mdeditor.ui.theme.AppSurface
+import com.yuzlyn.mdeditor.ui.theme.AppSurfaceFill
+import com.yuzlyn.mdeditor.ui.theme.AppTextButton
 import com.yuzlyn.mdeditor.ui.theme.Space
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBars
+import com.yuzlyn.mdeditor.ui.theme.appNavigationBarsPadding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
-import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
-import com.yuzlyn.mdeditor.ui.theme.AppShapes
-import com.yuzlyn.mdeditor.ui.theme.AppMotion
-import ui.feice.mochi.shape.MochiSuperellipse
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiLazyItemDefaults
+import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.shape.MochiRoundedRectangle
-import com.yuzlyn.mdeditor.ui.component.HomeTopBar
+import ui.feice.mochi.shape.MochiSuperellipse
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 主頁的兩個平級視圖：筆記列表與筆記本列表。
  *
- * 這個「段」放在 MainScreen 之外由呼叫端持有：抽屜現在站在兩個主頁之上，
- * 從書庫那一頁也要能直接跳到「筆記本」，段就不能只活在這一頁裡面。
+ * 這個「段」放在 MainScreen 之外由呼叫端持有：抽屜現在站在兩個主頁之上， 從書庫那一頁也要能直接跳到「筆記本」，段就不能只活在這一頁裡面。
  */
-enum class HomeSection { NOTES, NOTEBOOKS }
+enum class HomeSection {
+    NOTES,
+    NOTEBOOKS,
+}
 
 /** 內容區的互斥狀態。 */
-private enum class HomeContent { LOADING, WELCOME, NOTEBOOKS, EMPTY_NOTEBOOKS, EMPTY_NOTES, NOTES }
+private enum class HomeContent {
+    LOADING,
+    WELCOME,
+    NOTEBOOKS,
+    EMPTY_NOTEBOOKS,
+    EMPTY_NOTES,
+    NOTES,
+}
 
 @Composable
 fun MainScreen(
@@ -150,16 +153,14 @@ fun MainScreen(
      * 用 transform 寫入，而不是傳一份組合時算好的完整設定。
      *
      * `updateAppSettings` 會在 DataStore 的鎖內讀「最新」值再套用；若這裡傳
-     * `settings.copy(...)`，連點兩下時第二下仍拿著重組前的舊值，會把第一下的結果
-     * 原封不動寫回去——看起來就是「切換有時沒反應，反而書庫的排版變了」。
+     * `settings.copy(...)`，連點兩下時第二下仍拿著重組前的舊值，會把第一下的結果 原封不動寫回去——看起來就是「切換有時沒反應，反而書庫的排版變了」。
      */
     onSettingsChange: ((AppSettings) -> AppSettings) -> Unit,
     avatarPath: String,
     /**
      * 平板側欄的「排序」只送一個請求進來。
      *
-     * 側欄已經提到導覽之上，不在這一頁裡面；但排序面板（三個單選）帶著這一頁自己的
-     * 暫時狀態，硬搬上去會變成全域狀態。用「請求 → 這一頁開面板 → 回報已處理」最小化耦合。
+     * 側欄已經提到導覽之上，不在這一頁裡面；但排序面板（三個單選）帶著這一頁自己的 暫時狀態，硬搬上去會變成全域狀態。用「請求 → 這一頁開面板 → 回報已處理」最小化耦合。
      */
     sortRequest: Boolean = false,
     onSortRequestHandled: () -> Unit = {},
@@ -177,7 +178,7 @@ fun MainScreen(
     onOpenDrawer: () -> Unit = {},
     importError: String? = null,
     onImportErrorShown: () -> Unit = {},
-    onImportDocument: (Uri) -> Unit = {}
+    onImportDocument: (Uri) -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
@@ -194,16 +195,18 @@ fun MainScreen(
     // 型別參數照語義挑：位移 `IntOffset`、尺寸 `IntSize`、顏色 `Color`、
     // 透明度／縮放 `Float`。Mochi 的 token 本體固定是 `FiniteAnimationSpec<Float>`，
     // 這裡由 AppMotion 用同一組阻尼比／勁度重建目標型別，曲線不變。
-    val fabScrimAlpha by animateFloatAsState(
-        targetValue = if (fabMenuOpen) 1f else 0f,
-        animationSpec = AppMotion.defaultEffects<Float>(),
-        label = "fab-scrim"
-    )
+    val fabScrimAlpha by
+        animateFloatAsState(
+            targetValue = if (fabMenuOpen) 1f else 0f,
+            animationSpec = AppMotion.defaultEffects<Float>(),
+            label = "fab-scrim",
+        )
 
     val motionDefaultEffects = AppMotion.defaultEffects<Float>()
     val motionFastEffects = AppMotion.fastEffects<Float>()
     val contentTopInset = homeContentTopInset()
-    val navigationBarBottom = WindowInsets.appNavigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBarBottom =
+        WindowInsets.appNavigationBars.asPaddingValues().calculateBottomPadding()
     var showNewNoteDialog by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
     // **換排序＝把筆記內容整塊重建，等同「重新進這一頁」。**
@@ -242,15 +245,19 @@ fun MainScreen(
     }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    val folderLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri -> if (uri != null) onFolderSelected(uri) }
+    val folderLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocumentTree()) {
+            uri ->
+            if (uri != null) onFolderSelected(uri)
+        }
 
     // 匯入只有一個入口：不論 Word／PDF／EPUB／HTML，都先用同一個選擇器挑檔，
     // 選完交給 DocumentImporter 依副檔名與檔頭判斷類型，再走各自的解析器。
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) onImportDocument(uri) }
+    val importLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri
+            ->
+            if (uri != null) onImportDocument(uri)
+        }
 
     LaunchedEffect(importError) {
         if (importError != null) {
@@ -259,26 +266,26 @@ fun MainScreen(
         }
     }
 
-    val filteredNotes = remember(notes, selectedTag) {
-        notes.filter { note -> selectedTag == null || note.notebookTag == selectedTag }
-    }
+    val filteredNotes =
+        remember(notes, selectedTag) {
+            notes.filter { note -> selectedTag == null || note.notebookTag == selectedTag }
+        }
 
     val filteredTags = remember(notebookTags) { notebookTags }
 
     // 排序結果是「換排序時畫面有沒有變」的來源，也是 `animateItem` 位移的前提：
     // 新舊順序若相同，就沒有任何一張卡會動。規則集中在 [sortNotes]，三處共用。
-    val sortedNotes = remember(filteredNotes, localSort) {
-        sortNotes(filteredNotes, localSort)
-    }
+    val sortedNotes = remember(filteredNotes, localSort) { sortNotes(filteredNotes, localSort) }
 
-    val content = when {
-        isImporting -> HomeContent.LOADING
-        !hasFolderSelected -> HomeContent.WELCOME
-        section == HomeSection.NOTEBOOKS ->
-            if (filteredTags.isEmpty()) HomeContent.EMPTY_NOTEBOOKS else HomeContent.NOTEBOOKS
-        filteredNotes.isEmpty() -> HomeContent.EMPTY_NOTES
-        else -> HomeContent.NOTES
-    }
+    val content =
+        when {
+            isImporting -> HomeContent.LOADING
+            !hasFolderSelected -> HomeContent.WELCOME
+            section == HomeSection.NOTEBOOKS ->
+                if (filteredTags.isEmpty()) HomeContent.EMPTY_NOTEBOOKS else HomeContent.NOTEBOOKS
+            filteredNotes.isEmpty() -> HomeContent.EMPTY_NOTES
+            else -> HomeContent.NOTES
+        }
 
     LaunchedEffect(selectedIds.isEmpty()) {
         if (selectedIds.isNotEmpty()) keyboardController?.hide()
@@ -292,22 +299,16 @@ fun MainScreen(
     // 狀態沒被觀察到（例如進入多選的那一刻剛好換區段），`fabMenuOpen` 就會留在 true，
     // 而按鈕本身已經被隱藏；等它重新出現時，第一下點擊只是把這個看不見的 true 收成
     // false——看起來就是「點了完全沒反應」。現在一律跟著可見性走。
-    val fabVisible = hasFolderSelected &&
-            selectedIds.isEmpty() &&
-            section == HomeSection.NOTES
-    LaunchedEffect(fabVisible) {
-        if (!fabVisible) fabMenuOpen = false
-    }
-    BackHandler(enabled = selectedIds.isNotEmpty()) {
-        selectedIds = emptySet()
-    }
+    val fabVisible = hasFolderSelected && selectedIds.isEmpty() && section == HomeSection.NOTES
+    LaunchedEffect(fabVisible) { if (!fabVisible) fabMenuOpen = false }
+    BackHandler(enabled = selectedIds.isNotEmpty()) { selectedIds = emptySet() }
 
     NewNoteDialog(
         visible = showNewNoteDialog,
         existingTags = notebookTags,
         initialTag = selectedTag,
         onDismiss = { showNewNoteDialog = false },
-        onConfirm = onCreateNewNote
+        onConfirm = onCreateNewNote,
     )
 
     if (showSortSheet) {
@@ -316,57 +317,57 @@ fun MainScreen(
             // 不要再自己 navigationBarsPadding()（MochiSheet 已補底部安全區）。
             AppSheetBody(title = strings.sortTitle) {
                 listOf(
-                    NoteSort.CUSTOM to strings.sortCustom,
-                    NoteSort.CREATED to strings.sortCreated,
-                    NoteSort.MODIFIED to strings.sortModified
-                ).forEach { (option, label) ->
-                    MochiListRow(
-                        title = label,
-                        checked = localSort == option,
-                        onClick = {
-                            localSort = option
-                            notesGeneration++
-                            onSettingsChange { current -> current.copy(noteSort = option) }
-                            sortSheetState.hide()
-                        }
+                        NoteSort.CUSTOM to strings.sortCustom,
+                        NoteSort.CREATED to strings.sortCreated,
+                        NoteSort.MODIFIED to strings.sortModified,
                     )
-                }
+                    .forEach { (option, label) ->
+                        MochiListRow(
+                            title = label,
+                            checked = localSort == option,
+                            onClick = {
+                                localSort = option
+                                notesGeneration++
+                                onSettingsChange { current -> current.copy(noteSort = option) }
+                                sortSheetState.hide()
+                            },
+                        )
+                    }
             }
         }
     }
 
-    val masonryState = key(content, selectedTag, notesGeneration) { rememberLazyStaggeredGridState() }
+    val masonryState =
+        key(content, selectedTag, notesGeneration) { rememberLazyStaggeredGridState() }
     val listState = key(content, selectedTag, notesGeneration) { rememberLazyStaggeredGridState() }
     fun gridFor(layout: NoteLayout) = if (layout == NoteLayout.MASONRY) masonryState else listState
     AppSurfaceFill {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // 側欄已經提到導覽之上（MainActivity），這一頁只管右邊的內容區；
-                // 所以這裡不再有 Row / weight，也不再有「側欄從 0 寬展開」的問題。
-                when (content) {
-                    HomeContent.LOADING -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize().padding(top = contentTopInset),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // `MochiProgressRing` 沒有預設值可省：`progress = null`
-                            // 代表「不確定進度（轉圈）」，對應原本的
-                            // `CircularProgressIndicator()` 無引數版本。
-                            MochiProgressRing(
-                                progress = null,
-                                modifier = Modifier.size(Space.s600)
-                            )
-                        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // 側欄已經提到導覽之上（MainActivity），這一頁只管右邊的內容區；
+            // 所以這裡不再有 Row / weight，也不再有「側欄從 0 寬展開」的問題。
+            when (content) {
+                HomeContent.LOADING -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(top = contentTopInset),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // `MochiProgressRing` 沒有預設值可省：`progress = null`
+                        // 代表「不確定進度（轉圈）」，對應原本的
+                        // `CircularProgressIndicator()` 無引數版本。
+                        MochiProgressRing(progress = null, modifier = Modifier.size(Space.s600))
                     }
+                }
 
-                    HomeContent.WELCOME -> {
-                        WelcomeState(
-                            innerPadding = PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
-                            onChooseFolder = { folderLauncher.launch(null) }
-                        )
-                    }
+                HomeContent.WELCOME -> {
+                    WelcomeState(
+                        innerPadding =
+                            PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
+                        onChooseFolder = { folderLauncher.launch(null) },
+                    )
+                }
 
-                    HomeContent.NOTEBOOKS -> {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                HomeContent.NOTEBOOKS -> {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val contentWidth = maxWidth - Space.s150 * 2
                         // 進場動效只覆蓋第一屏：延遲列表是懶載入的，之後捲進來的項目
                         // 若也重播，每滑一段就浮一次，比沒有動效更糟。
@@ -377,250 +378,276 @@ fun MainScreen(
                         }
                         AnimatedContent(
                             targetState = settings.noteLayout,
-                            transitionSpec = { fadeIn(motionDefaultEffects).togetherWith(fadeOut(motionFastEffects)) },
-                            label = "notebooks-layout"
+                            transitionSpec = {
+                                fadeIn(motionDefaultEffects)
+                                    .togetherWith(fadeOut(motionFastEffects))
+                            },
+                            label = "notebooks-layout",
                         ) { layout ->
-                        HomeGrid(
-                            // 和「全部筆記」讀同一份排版設定與同一支欄數計算：
-                            // 這裡原本把列數寫死成瀑布流，按切換鈕只改了設定、畫面不動。
-                            columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
-                            state = gridFor(layout),
-                            contentPadding = PaddingValues(
-                                start = Space.s150,
-                                top = contentTopInset + Space.s200,
-                                end = Space.s150,
-                                bottom = navigationBarBottom + Space.s200
-                            )
-                        ) {
-                            itemsIndexed(
-                                items = filteredTags,
-                                key = { _, tag -> tag }
-                            ) { index, tag ->
-                                Appear(
-                                    enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
-                                    modifier = Modifier.homeScrollTransition().animateItem(
-                                        fadeInSpec = motionDefaultEffects,
-                                        placementSpec = MochiLazyItemDefaults.Placement,
-                                        fadeOutSpec = motionFastEffects
-                                    )
-                                ) {
-                                    NotebookCard(
-                                        name = tag,
-                                        count = notes.count { it.notebookTag == tag },
-                                        cardShape = settings.cardShape,
-                                        lastModified = notes.asSequence()
-                                            .filter { it.notebookTag == tag }
-                                            .maxOfOrNull { it.lastModified } ?: 0L,
-                                        onClick = {
-                                            onSectionChange(HomeSection.NOTES)
-                                            onSelectTag(tag)
-                                        }
-                                    )
+                            HomeGrid(
+                                // 和「全部筆記」讀同一份排版設定與同一支欄數計算：
+                                // 這裡原本把列數寫死成瀑布流，按切換鈕只改了設定、畫面不動。
+                                columns =
+                                    StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
+                                state = gridFor(layout),
+                                contentPadding =
+                                    PaddingValues(
+                                        start = Space.s150,
+                                        top = contentTopInset + Space.s200,
+                                        end = Space.s150,
+                                        bottom = navigationBarBottom + Space.s200,
+                                    ),
+                            ) {
+                                itemsIndexed(items = filteredTags, key = { _, tag -> tag }) {
+                                    index,
+                                    tag ->
+                                    Appear(
+                                        enabled = notebookEntrance && index < APPEAR_ITEM_LIMIT,
+                                        modifier =
+                                            Modifier.homeScrollTransition()
+                                                .animateItem(
+                                                    fadeInSpec = motionDefaultEffects,
+                                                    placementSpec = MochiLazyItemDefaults.Placement,
+                                                    fadeOutSpec = motionFastEffects,
+                                                ),
+                                    ) {
+                                        NotebookCard(
+                                            name = tag,
+                                            count = notes.count { it.notebookTag == tag },
+                                            cardShape = settings.cardShape,
+                                            lastModified =
+                                                notes
+                                                    .asSequence()
+                                                    .filter { it.notebookTag == tag }
+                                                    .maxOfOrNull { it.lastModified } ?: 0L,
+                                            onClick = {
+                                                onSectionChange(HomeSection.NOTES)
+                                                onSelectTag(tag)
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
-                        }
-                        }
                     }
+                }
 
-                    HomeContent.EMPTY_NOTEBOOKS -> {
-                        EmptyState(
-                            innerPadding = PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
-                            title = strings.noNotebooks
-                        )
-                    }
+                HomeContent.EMPTY_NOTEBOOKS -> {
+                    EmptyState(
+                        innerPadding =
+                            PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
+                        title = strings.noNotebooks,
+                    )
+                }
 
-                    HomeContent.EMPTY_NOTES -> {
-                        EmptyState(
-                            innerPadding = PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
-                            title = strings.noNotes
-                        )
-                    }
+                HomeContent.EMPTY_NOTES -> {
+                    EmptyState(
+                        innerPadding =
+                            PaddingValues(top = contentTopInset, bottom = navigationBarBottom),
+                        title = strings.noNotes,
+                    )
+                }
 
-                    HomeContent.NOTES -> {
-                        // 內容區實際寬度算欄數：平板扣掉 260dp 常駐側欄後，
-                        // 列表模式才不會又退回單列、左右留白。
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                HomeContent.NOTES -> {
+                    // 內容區實際寬度算欄數：平板扣掉 260dp 常駐側欄後，
+                    // 列表模式才不會又退回單列、左右留白。
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val contentWidth = maxWidth - Space.s150 * 2
                         // 換排序時首屏在新位置同步淡入，保留上層頂欄狀態。
                         key(notesGeneration) {
-                        var notesEntrance by remember { mutableStateOf(true) }
-                        LaunchedEffect(Unit) {
-                            delay(APPEAR_WINDOW_MS)
-                            notesEntrance = false
-                        }
-                        AnimatedContent(
-                            targetState = settings.noteLayout,
-                            transitionSpec = { fadeIn(motionDefaultEffects).togetherWith(fadeOut(motionFastEffects)) },
-                            label = "notes-layout"
-                        ) { layout ->
-                        HomeGrid(
-                            // 欄數由「排版 + 實際寬度」一起決定（見 noteGridColumns）：
-                            // 瀑布流按 168dp 基準加欄，列表在寬螢幕上兩列並排。
-                            columns = StaggeredGridCells.Fixed(noteGridColumns(layout, contentWidth)),
-                            state = gridFor(layout),
-                            contentPadding = PaddingValues(
-                                start = Space.s150,
-                                // 頂欄留白在這裡（與書庫頁同一條，且已實測：
-                                // 第一排卡片頂端 360px、頂欄底邊 312px）。
-                                top = contentTopInset + Space.s200,
-                                end = Space.s150,
-                                bottom = navigationBarBottom + Space.s800 + Space.s200 * 2
-                            )
-                        ) {
-                            // 一定要用 itemsIndexed（直接把項目傳進來），不要用 items(count)
-                            // 再回頭 sortedNotes[index]：刪除時 animateItem 會讓消失的那張卡
-                            // 多活幾幀，這期間只要它重組一次，舊 index 就已經超出縮短後的清單。
-                            itemsIndexed(
-                                items = sortedNotes,
-                                key = { _, note -> note.id }
-                            ) { index, note ->
-                                // **不要再包一層 `key(note.id)`。**
-                                // `itemsIndexed(key = …)` 已經用筆記 id 當 key，
-                                // Compose 會據此復用 `Appear` 的 `remember` 狀態。
-                                // 多包一層會多出一個組，`animateItem` 追蹤的是
-                                // lazy item 的 key，兩層並存時它的對應關係容易錯位。
-                                Appear(
-                                    // 與書庫頁完全一致：只有「進頁 180ms」這一個條件。
-                                    // 換排序時 `key(notesGeneration)` 會把這整塊重建、
-                                    // 觀察窗重新計時，所以這裡不必再掛任何重播旗標。
-                                    enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
-                                    // **`placementSpec = null` 必須顯式寫出來。**
-                                    //
-                                    // 這是 20 輪排查的最終答案，也是先前一直沒修好的原因：
-                                    // `animateItem()` 的 `placementSpec` **預設值不是 null**，
-                                    // 而是 `spring(stiffness = Spring.StiffnessMediumLow)`
-                                    // （`LazyStaggeredGridItemScope.kt:50`，官方文件亦同）。
-                                    // 所以「省略這個參數」等於「用一條很軟、會過衝的彈簧演位移」，
-                                    // 而不是「不演位移」。
-                                    //
-                                    // 位移一啟動就同時造成兩個症狀：
-                                    // ① 途中兩張卡的矩形必然重疊 → 「上下黏成一塊」；
-                                    // ② 被判定為「由上緣進場」的卡片
-                                    //   （`previousIndex < previousFirstVisibleIndex`）
-                                    //   會被 `initializeAnimation` 擺到
-                                    //   `layoutMinOffset - accumulatedOffset`，也就是
-                                    //   內容區上緣再往上——實測抓到 y = 0，直接畫進頂欄。
-                                    //
-                                    // 顯式傳 null 之後，`placementDelta` 恆為 Zero，
-                                    // 佈局位置一步到位，卡片永遠照最終位置排。
-                                    // 新增時淡入，移除時立即釋放舊卡片，避免和下一批內容重疊。
-                                    modifier = Modifier.homeScrollTransition().animateItem(
-                                        fadeInSpec = motionDefaultEffects,
-                                        placementSpec = null,
-                                        fadeOutSpec = motionFastEffects
-                                    )
+                            var notesEntrance by remember { mutableStateOf(true) }
+                            LaunchedEffect(Unit) {
+                                delay(APPEAR_WINDOW_MS)
+                                notesEntrance = false
+                            }
+                            AnimatedContent(
+                                targetState = settings.noteLayout,
+                                transitionSpec = {
+                                    fadeIn(motionDefaultEffects)
+                                        .togetherWith(fadeOut(motionFastEffects))
+                                },
+                                label = "notes-layout",
+                            ) { layout ->
+                                HomeGrid(
+                                    // 欄數由「排版 + 實際寬度」一起決定（見 noteGridColumns）：
+                                    // 瀑布流按 168dp 基準加欄，列表在寬螢幕上兩列並排。
+                                    columns =
+                                        StaggeredGridCells.Fixed(
+                                            noteGridColumns(layout, contentWidth)
+                                        ),
+                                    state = gridFor(layout),
+                                    contentPadding =
+                                        PaddingValues(
+                                            start = Space.s150,
+                                            // 頂欄留白在這裡（與書庫頁同一條，且已實測：
+                                            // 第一排卡片頂端 360px、頂欄底邊 312px）。
+                                            top = contentTopInset + Space.s200,
+                                            end = Space.s150,
+                                            bottom =
+                                                navigationBarBottom + Space.s800 + Space.s200 * 2,
+                                        ),
                                 ) {
-                                        NoteCard(
-                                            note = note,
-                                            selected = note.id in selectedIds,
-                                            cardShape = settings.cardShape,
-                                            showDetails = layout == NoteLayout.MASONRY,
-                                            onClick = {
-                                                if (selectedIds.isNotEmpty()) {
-                                                    selectedIds = if (note.id in selectedIds) {
-                                                        selectedIds - note.id
+                                    // 一定要用 itemsIndexed（直接把項目傳進來），不要用 items(count)
+                                    // 再回頭 sortedNotes[index]：刪除時 animateItem 會讓消失的那張卡
+                                    // 多活幾幀，這期間只要它重組一次，舊 index 就已經超出縮短後的清單。
+                                    itemsIndexed(
+                                        items = sortedNotes,
+                                        key = { _, note -> note.id },
+                                    ) { index, note ->
+                                        // **不要再包一層 `key(note.id)`。**
+                                        // `itemsIndexed(key = …)` 已經用筆記 id 當 key，
+                                        // Compose 會據此復用 `Appear` 的 `remember` 狀態。
+                                        // 多包一層會多出一個組，`animateItem` 追蹤的是
+                                        // lazy item 的 key，兩層並存時它的對應關係容易錯位。
+                                        Appear(
+                                            // 與書庫頁完全一致：只有「進頁 180ms」這一個條件。
+                                            // 換排序時 `key(notesGeneration)` 會把這整塊重建、
+                                            // 觀察窗重新計時，所以這裡不必再掛任何重播旗標。
+                                            enabled = notesEntrance && index < APPEAR_ITEM_LIMIT,
+                                            // **`placementSpec = null` 必須顯式寫出來。**
+                                            //
+                                            // 這是 20 輪排查的最終答案，也是先前一直沒修好的原因：
+                                            // `animateItem()` 的 `placementSpec` **預設值不是 null**，
+                                            // 而是 `spring(stiffness = Spring.StiffnessMediumLow)`
+                                            // （`LazyStaggeredGridItemScope.kt:50`，官方文件亦同）。
+                                            // 所以「省略這個參數」等於「用一條很軟、會過衝的彈簧演位移」，
+                                            // 而不是「不演位移」。
+                                            //
+                                            // 位移一啟動就同時造成兩個症狀：
+                                            // ① 途中兩張卡的矩形必然重疊 → 「上下黏成一塊」；
+                                            // ② 被判定為「由上緣進場」的卡片
+                                            //   （`previousIndex < previousFirstVisibleIndex`）
+                                            //   會被 `initializeAnimation` 擺到
+                                            //   `layoutMinOffset - accumulatedOffset`，也就是
+                                            //   內容區上緣再往上——實測抓到 y = 0，直接畫進頂欄。
+                                            //
+                                            // 顯式傳 null 之後，`placementDelta` 恆為 Zero，
+                                            // 佈局位置一步到位，卡片永遠照最終位置排。
+                                            // 新增時淡入，移除時立即釋放舊卡片，避免和下一批內容重疊。
+                                            modifier =
+                                                Modifier.homeScrollTransition()
+                                                    .animateItem(
+                                                        fadeInSpec = motionDefaultEffects,
+                                                        placementSpec = null,
+                                                        fadeOutSpec = motionFastEffects,
+                                                    ),
+                                        ) {
+                                            NoteCard(
+                                                note = note,
+                                                selected = note.id in selectedIds,
+                                                cardShape = settings.cardShape,
+                                                showDetails = layout == NoteLayout.MASONRY,
+                                                onClick = {
+                                                    if (selectedIds.isNotEmpty()) {
+                                                        selectedIds =
+                                                            if (note.id in selectedIds) {
+                                                                selectedIds - note.id
+                                                            } else {
+                                                                selectedIds + note.id
+                                                            }
                                                     } else {
-                                                        selectedIds + note.id
+                                                        // 「從卡片放大」的幾何交給 Mochi 的源元素導航：
+                                                        // 卡片上掛了 noteSource(note.id)，宿主會自己算。
+                                                        onNoteClick(note)
                                                     }
-                                                } else {
-                                                    // 「從卡片放大」的幾何交給 Mochi 的源元素導航：
-                                                    // 卡片上掛了 noteSource(note.id)，宿主會自己算。
-                                                    onNoteClick(note)
-                                                }
-                                            },
-                                            onLongClick = { selectedIds = selectedIds + note.id }
-                                        )
+                                                },
+                                                onLongClick = {
+                                                    selectedIds = selectedIds + note.id
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                        }
-                        }
-                        }
-                }
-                }
-
-                ScrollingHomeBar(grid = gridFor(settings.noteLayout), selecting = selectedIds.isNotEmpty()) { selecting ->
-                    if (selecting) {
-                        SelectionTopBar(
-                            count = selectedIds.size,
-                            onClose = { selectedIds = emptySet() },
-                            onDelete = {
-                                onDeleteNotes(selectedIds.toList())
-                                selectedIds = emptySet()
-                            },
-                            // 側欄是 Row 的左半，這個頂欄本來就畫在「右邊那一塊」裡，
-                            // 不必再為側欄內縮——舊版多墊了一次 80dp，平板多選時整條頂欄
-                            // 會往右推、關閉鈕跟著跑到中間。
-                        ) {
-                            // 分享／匯出目前是筆記頁獨有的占位動作；書庫不傳這個插槽。
-                            // 兩顆都走 TopBarTextButton：多選頂欄的小鈕與平常態那兩顆同尺寸、
-                            // 同按壓倍率，切換時不會一邊大一邊小。
-                            TopBarTextButton(onClick = {
-                                scope.launch { toast.show(strings.share) }
-                            }) {
-                                MochiIonicon(
-                                    name = AppIcons.Share,
-                                    contentDescription = strings.share,
-                                    modifier = Modifier.size(TopBarButtonIconSize)
-                                )
-                            }
-                            TopBarTextButton(onClick = {
-                                scope.launch { toast.show(strings.export) }
-                            }) {
-                                MochiIonicon(
-                                    name = AppIcons.SaveAlt,
-                                    contentDescription = strings.export,
-                                    modifier = Modifier.size(TopBarButtonIconSize)
-                                )
-                            }
-                        }
-                    } else {
-                        HomeTopBar(
-                            searchLabel = strings.searchNotes,
-                            avatarPath = avatarPath,
-                            noteLayout = settings.noteLayout,
-                            onToggleLayout = {
-                                onSettingsChange { current ->
-                                    current.copy(noteLayout = current.noteLayout.toggled())
-                                }
-                            },
-                            onOpenSort = { showSortSheet = true },
-                            onOpenSearch = onOpenSearch,
-                            onOpenProfile = onOpenProfile,
-                            onMenu = onOpenDrawer
-                        )
                     }
                 }
+            }
 
-                // 遮罩比頂欄晚繪製，所以連頂欄一起壓暗；加號與選單再往上疊一層。
-                if (fabScrimAlpha > 0.001f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
+            ScrollingHomeBar(
+                grid = gridFor(settings.noteLayout),
+                selecting = selectedIds.isNotEmpty(),
+            ) { selecting ->
+                if (selecting) {
+                    SelectionTopBar(
+                        count = selectedIds.size,
+                        onClose = { selectedIds = emptySet() },
+                        onDelete = {
+                            onDeleteNotes(selectedIds.toList())
+                            selectedIds = emptySet()
+                        },
+                        // 側欄是 Row 的左半，這個頂欄本來就畫在「右邊那一塊」裡，
+                        // 不必再為側欄內縮——舊版多墊了一次 80dp，平板多選時整條頂欄
+                        // 會往右推、關閉鈕跟著跑到中間。
+                    ) {
+                        // 分享／匯出目前是筆記頁獨有的占位動作；書庫不傳這個插槽。
+                        // 兩顆都走 TopBarTextButton：多選頂欄的小鈕與平常態那兩顆同尺寸、
+                        // 同按壓倍率，切換時不會一邊大一邊小。
+                        TopBarTextButton(onClick = { scope.launch { toast.show(strings.share) } }) {
+                            MochiIonicon(
+                                name = AppIcons.Share,
+                                contentDescription = strings.share,
+                                modifier = Modifier.size(TopBarButtonIconSize),
+                            )
+                        }
+                        TopBarTextButton(
+                            onClick = { scope.launch { toast.show(strings.export) } }
+                        ) {
+                            MochiIonicon(
+                                name = AppIcons.SaveAlt,
+                                contentDescription = strings.export,
+                                modifier = Modifier.size(TopBarButtonIconSize),
+                            )
+                        }
+                    }
+                } else {
+                    HomeTopBar(
+                        searchLabel = strings.searchNotes,
+                        avatarPath = avatarPath,
+                        noteLayout = settings.noteLayout,
+                        onToggleLayout = {
+                            onSettingsChange { current ->
+                                current.copy(noteLayout = current.noteLayout.toggled())
+                            }
+                        },
+                        onOpenSort = { showSortSheet = true },
+                        onOpenSearch = onOpenSearch,
+                        onOpenProfile = onOpenProfile,
+                        onMenu = onOpenDrawer,
+                    )
+                }
+            }
+
+            // 遮罩比頂欄晚繪製，所以連頂欄一起壓暗；加號與選單再往上疊一層。
+            if (fabScrimAlpha > 0.001f) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxSize()
                             .graphicsLayer { alpha = fabScrimAlpha }
                             .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { fabMenuOpen = false }
-                    )
-                }
-
-                FabOverlay(
-                    visible = fabVisible,
-                    expanded = fabMenuOpen,
-                    onToggle = { fabMenuOpen = !fabMenuOpen },
-                    onImport = {
-                        fabMenuOpen = false
-                        importLauncher.launch(ImportFormat.pickerMimeTypes)
-                    },
-                    onNewNote = {
-                        fabMenuOpen = false
-                        showNewNoteDialog = true
-                    }
+                                indication = null,
+                            ) {
+                                fabMenuOpen = false
+                            }
                 )
             }
+
+            FabOverlay(
+                visible = fabVisible,
+                expanded = fabMenuOpen,
+                onToggle = { fabMenuOpen = !fabMenuOpen },
+                onImport = {
+                    fabMenuOpen = false
+                    importLauncher.launch(ImportFormat.pickerMimeTypes)
+                },
+                onNewNote = {
+                    fabMenuOpen = false
+                    showNewNoteDialog = true
+                },
+            )
+        }
     }
 }
 
@@ -629,49 +656,49 @@ private fun WelcomeState(innerPadding: PaddingValues, onChooseFolder: () -> Unit
     val strings = LocalAppStrings.current
     Box(
         modifier = Modifier.fillMaxSize().padding(innerPadding),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.s200),
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(Space.s400)
+            modifier =
+                Modifier.widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(Space.s400),
         ) {
             Box(
-                modifier = Modifier
-                    .size(Space.s900)
-                    .background(
-                        color = MochiTheme.colorScheme.primaryContainer,
-                        shape = MochiSuperellipse()
-                    ),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier.size(Space.s900)
+                        .background(
+                            color = MochiTheme.colorScheme.primaryContainer,
+                            shape = MochiSuperellipse(),
+                        ),
+                contentAlignment = Alignment.Center,
             ) {
                 MochiIonicon(
-name = AppIcons.CreateNewFolder,
+                    name = AppIcons.CreateNewFolder,
                     contentDescription = null,
                     modifier = Modifier.size(Space.s400),
-                    tint = MochiTheme.colorScheme.onPrimaryContainer
-)
+                    tint = MochiTheme.colorScheme.onPrimaryContainer,
+                )
             }
             Text(
                 text = strings.welcomeTitle,
                 style = MochiTheme.textStyles.headlineSmall,
-                color = MochiTheme.colorScheme.onSurface
+                color = MochiTheme.colorScheme.onSurface,
             )
             Text(
                 text = strings.welcomeBody,
                 style = MochiTheme.textStyles.bodyMedium,
-                color = MochiTheme.colorScheme.onSurfaceVariant
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
-            MochiButton(onClick = onChooseFolder,style = MochiButtonStyle.Filled) {
+            AppFilledButton(onClick = onChooseFolder) {
                 MochiIonicon(
-name = AppIcons.CreateNewFolder,
+                    name = AppIcons.CreateNewFolder,
                     contentDescription = null,
-                    modifier = Modifier.size(Space.s250)
-)
+                    modifier = Modifier.size(Space.s250),
+                )
                 Spacer(modifier = Modifier.width(Space.s100))
                 Text(strings.chooseFolder)
             }
@@ -683,23 +710,23 @@ name = AppIcons.CreateNewFolder,
 private fun EmptyState(innerPadding: PaddingValues, title: String) {
     Box(
         modifier = Modifier.fillMaxSize().padding(innerPadding),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.s100),
-            modifier = Modifier.padding(Space.s400)
+            modifier = Modifier.padding(Space.s400),
         ) {
             MochiIonicon(
-name = AppIcons.BookmarkBorder,
+                name = AppIcons.BookmarkBorder,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s800),
-                tint = MochiTheme.colorScheme.onSurfaceVariant
-)
+                tint = MochiTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 text = title,
                 style = MochiTheme.textStyles.bodyLarge,
-                color = MochiTheme.colorScheme.onSurface
+                color = MochiTheme.colorScheme.onSurface,
             )
         }
     }
@@ -708,8 +735,7 @@ name = AppIcons.BookmarkBorder,
 /**
  * 取卡片摘要。
  *
- * 不能直接 `take(n)`：emoji 在 UTF-16 是代理對，剛好切在中間就會留下半個字，
- * 畫出來是一個方塊。這裡退到安全的邊界，順便把收尾的組合字／變體選擇符一起收掉。
+ * 不能直接 `take(n)`：emoji 在 UTF-16 是代理對，剛好切在中間就會留下半個字， 畫出來是一個方塊。這裡退到安全的邊界，順便把收尾的組合字／變體選擇符一起收掉。
  */
 private fun summaryOf(text: String, limit: Int): String {
     if (text.length <= limit) return text
@@ -717,7 +743,10 @@ private fun summaryOf(text: String, limit: Int): String {
     if (end > 0 && Character.isHighSurrogate(text[end - 1])) end--
     while (end > 0) {
         val last = text[end - 1]
-        val isModifier = last == '\u200D' || last == '\uFE0F' || last == '\uFE0E' ||
+        val isModifier =
+            last == '\u200D' ||
+                last == '\uFE0F' ||
+                last == '\uFE0E' ||
                 Character.getType(last) == Character.NON_SPACING_MARK.toInt()
         if (!isModifier) break
         end--
@@ -732,10 +761,10 @@ fun NoteCard(
     note: NoteModel,
     selected: Boolean,
     cardShape: CardShape,
-    showDetails: Boolean = true,
     modifier: Modifier = Modifier,
+    showDetails: Boolean = true,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
@@ -743,15 +772,17 @@ fun NoteCard(
     // 卡片不描邊：選中與否改由容器色表達。細邊在這套配色裡幾乎看不見，
     // 卻讓整頁多出一圈噪點；色塊分層已經足夠說明「這張被選中」。
     // 顏色過場要 `AnimationSpec<Color>`，所以 AppMotion 的型別參數明寫 `Color`。
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MochiTheme.colorScheme.secondaryContainer
-        } else {
-            MochiTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = AppMotion.defaultEffects<Color>(),
-        label = "card-container"
-    )
+    val containerColor by
+        animateColorAsState(
+            targetValue =
+                if (selected) {
+                    MochiTheme.colorScheme.secondaryContainer
+                } else {
+                    MochiTheme.colorScheme.surfaceContainerLow
+                },
+            animationSpec = AppMotion.defaultEffects<Color>(),
+            label = "card-container",
+        )
 
     // M3 的 `Card(color = …, shape = …)` 換成 `AppSurface(shape = …, color = …)`。
     //
@@ -772,32 +803,33 @@ fun NoteCard(
     AppSurface(
         shape = shape,
         color = containerColor,
-        modifier = modifier
-            .fillMaxWidth()
-            // 登記成 Mochi 的源元素：打開編輯器時，MochiNavHost 會拿這張卡**活的**
-            // LayoutCoordinates 與 GraphicsLayer 去插值，所以卡片滾到哪就跟到哪，
-            // 不會像「量一次矩形快照」那樣只有第一次對得上。
-            .noteSource(key = note.id, cornerRadius = cardShape.radiusDp.dp)
-            // 官方 ripple 由原生 RippleDrawable 繪製，外層 clip 裁不到它，
-            // 按住時四角會冒出方形遮罩；改用自繪且依 shape 裁切的波紋。
-            // `animateScale` 交給 pressRipple：卡片的面積大，輕微回縮本身就看得出來，
-            // 不需要 `pressScale` 再補一層（那就是兩套彈簧）。
-            .pressRipple(
-                interactionSource = interactionSource,
-                shape = shape,
-                pressedAlpha = CARD_RIPPLE_ALPHA,
-                pressedScale = CARD_PRESSED_SCALE,
-            )
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+        modifier =
+            modifier
+                .fillMaxWidth()
+                // 登記成 Mochi 的源元素：打開編輯器時，MochiNavHost 會拿這張卡**活的**
+                // LayoutCoordinates 與 GraphicsLayer 去插值，所以卡片滾到哪就跟到哪，
+                // 不會像「量一次矩形快照」那樣只有第一次對得上。
+                .noteSource(key = note.id, cornerRadius = cardShape.radiusDp.dp)
+                // 官方 ripple 由原生 RippleDrawable 繪製，外層 clip 裁不到它，
+                // 按住時四角會冒出方形遮罩；改用自繪且依 shape 裁切的波紋。
+                // `animateScale` 交給 pressRipple：卡片的面積大，輕微回縮本身就看得出來，
+                // 不需要 `pressScale` 再補一層（那就是兩套彈簧）。
+                .pressRipple(
+                    interactionSource = interactionSource,
+                    shape = shape,
+                    pressedAlpha = CARD_RIPPLE_ALPHA,
+                    pressedScale = CARD_PRESSED_SCALE,
+                )
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
     ) {
         Column(
             modifier = Modifier.padding(Space.s200),
-            verticalArrangement = Arrangement.spacedBy(Space.s100)
+            verticalArrangement = Arrangement.spacedBy(Space.s100),
         ) {
             val sourceFormat = ImportFormat.fromId(note.sourceFormat)
             // 筆記本標籤留在最上面一行；格式徽章已經改成標題行內的元素，
@@ -808,7 +840,7 @@ fun NoteCard(
                     style = MochiTheme.textStyles.labelMedium,
                     color = MochiTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             NoteTitle(
@@ -816,7 +848,7 @@ fun NoteCard(
                 format = sourceFormat,
                 // 瀑布流卡片窄，標題多留一行，行內徽章才不會因為截斷被擠掉；
                 // 列表模式整列很寬，兩行已經足夠。
-                maxLines = if (showDetails) 3 else 2
+                maxLines = if (showDetails) 3 else 2,
             )
             // 列表模式原本只剩標題，一列看過去很空；補一行摘要（含時間），
             // 和瀑布流共用同一組字級與顏色，只是行數少一點。
@@ -826,13 +858,13 @@ fun NoteCard(
                     style = MochiTheme.textStyles.bodySmall,
                     color = MochiTheme.colorScheme.onSurfaceVariant,
                     maxLines = if (showDetails) 3 else 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 text = dateFormat.format(Date(note.lastModified)),
                 style = MochiTheme.textStyles.labelSmall,
-                color = MochiTheme.colorScheme.onSurfaceVariant
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -848,42 +880,44 @@ private val BADGE_HEIGHT = 22.sp
 /**
  * 標題 + 行內格式徽章。
  *
- * 徽章不是另起一列，而是 `AnnotatedString` 的行內內容：標題只有一行時它跟在字尾，
- * 換行時它就跟著最後一行，符合「貼在標題最後一行最右側」的要求——用 Row 排的話
+ * 徽章不是另起一列，而是 `AnnotatedString` 的行內內容：標題只有一行時它跟在字尾， 換行時它就跟著最後一行，符合「貼在標題最後一行最右側」的要求——用 Row 排的話
  * 徽章會佔掉每一行的寬度，168dp 的瀑布流卡片上標題會被擠成三行。
  *
  * 佔位用 sp 定義，所以 200% 字級時徽章與標題一起放大，不會出現「小徽章配大字」。
  */
 @Composable
 private fun NoteTitle(title: String, format: ImportFormat?, maxLines: Int) {
-    val text = remember(title, format) {
-        buildAnnotatedString {
-            append(title)
-            if (format != null) {
-                // 不換行空格：徽章不要和最後一個字被拆到不同行。
-                append('\u00A0')
-                appendInlineContent(FORMAT_BADGE_KEY, format.shortLabel)
+    val text =
+        remember(title, format) {
+            buildAnnotatedString {
+                append(title)
+                if (format != null) {
+                    // 不換行空格：徽章不要和最後一個字被拆到不同行。
+                    append('\u00A0')
+                    appendInlineContent(FORMAT_BADGE_KEY, format.shortLabel)
+                }
             }
         }
-    }
     // 行內內容對照表只在格式變了才重建：每次重組都配一份新 map 會讓 Text 重排。
-    val inlineContent = remember(format) {
-        if (format == null) {
-            emptyMap()
-        } else {
-            mapOf(
-                FORMAT_BADGE_KEY to InlineTextContent(
-                    Placeholder(
-                        width = BADGE_WIDTH,
-                        height = BADGE_HEIGHT,
-                        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
-                    )
-                ) {
-                    FormatBadge(format)
-                }
-            )
+    val inlineContent =
+        remember(format) {
+            if (format == null) {
+                emptyMap()
+            } else {
+                mapOf(
+                    FORMAT_BADGE_KEY to
+                        InlineTextContent(
+                            Placeholder(
+                                width = BADGE_WIDTH,
+                                height = BADGE_HEIGHT,
+                                placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter,
+                            )
+                        ) {
+                            FormatBadge(format)
+                        }
+                )
+            }
         }
-    }
     // 這裡必須用 foundation 的 `BasicText`，不能用 Mochi 的 `Text`。
     //
     // 徽章是 `AnnotatedString` 的行內內容，而 Mochi 的 `Text` 只收 `String`
@@ -895,41 +929,40 @@ private fun NoteTitle(title: String, format: ImportFormat?, maxLines: Int) {
         style = MochiTheme.textStyles.titleLarge.copy(color = MochiTheme.colorScheme.onSurface),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        inlineContent = inlineContent
+        inlineContent = inlineContent,
     )
 }
 
 /**
  * 來源格式徽章。
  *
- * 用 MD3 的成對色票（容器色＋前景色），每個格式一組，深色模式與 Monet 取色都成立；
- * 同時帶圖示與短標籤，不靠顏色單獨傳達資訊（色弱也分得出來）。
+ * 用 MD3 的成對色票（容器色＋前景色），每個格式一組，深色模式與 Monet 取色都成立； 同時帶圖示與短標籤，不靠顏色單獨傳達資訊（色弱也分得出來）。
  */
 @Composable
 private fun FormatBadge(format: ImportFormat, modifier: Modifier = Modifier) {
     val scheme = MochiTheme.colorScheme
-    val (container, content) = when (format) {
-        ImportFormat.DOCX -> scheme.primaryContainer to scheme.onPrimaryContainer
-        ImportFormat.PDF -> scheme.errorContainer to scheme.onErrorContainer
-        ImportFormat.MARKDOWN -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        ImportFormat.TEXT -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
-        ImportFormat.EPUB, ImportFormat.MOBI, ImportFormat.AZW3 ->
-            scheme.tertiaryContainer to scheme.onTertiaryContainer
-        ImportFormat.HTML -> scheme.primaryContainer to scheme.onPrimaryContainer
-    }
-    AppSurface(modifier = modifier,color = container,contentColor = content) {
+    val (container, content) =
+        when (format) {
+            ImportFormat.DOCX -> scheme.primaryContainer to scheme.onPrimaryContainer
+            ImportFormat.PDF -> scheme.errorContainer to scheme.onErrorContainer
+            ImportFormat.MARKDOWN -> scheme.secondaryContainer to scheme.onSecondaryContainer
+            ImportFormat.TEXT -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+            ImportFormat.EPUB,
+            ImportFormat.MOBI,
+            ImportFormat.AZW3 -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+            ImportFormat.HTML -> scheme.primaryContainer to scheme.onPrimaryContainer
+        }
+    AppSurface(modifier = modifier, color = container, contentColor = content) {
         // 行內內容給的是固定佔位，填滿它、置中排列，每個格式的膠囊寬度才會一致。
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = Space.s75),
+            modifier = Modifier.fillMaxSize().padding(horizontal = Space.s75),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.Center,
         ) {
             MochiIonicon(
                 name = format.icon,
                 contentDescription = null,
-                modifier = Modifier.size(Space.s150)
+                modifier = Modifier.size(Space.s150),
             )
             Text(text = format.shortLabel, style = MochiTheme.textStyles.labelSmall)
         }
@@ -939,18 +972,20 @@ private fun FormatBadge(format: ImportFormat, modifier: Modifier = Modifier) {
 /**
  * 每種格式的代表圖示；搭配短標籤一起看，不只是靠顏色分辨。
  *
- * 型別是 `String`（`AppIcons` 的名字）而不是 `ImageVector`：Mochi 的圖示在執行期
- * 由名字解析成 `ImageVector`，編譯期拿不到常數。
+ * 型別是 `String`（`AppIcons` 的名字）而不是 `ImageVector`：Mochi 的圖示在執行期 由名字解析成 `ImageVector`，編譯期拿不到常數。
  */
 private val ImportFormat.icon: String
-    get() = when (this) {
-        ImportFormat.DOCX -> AppIcons.Description
-        ImportFormat.PDF -> AppIcons.PictureAsPdf
-        ImportFormat.MARKDOWN -> AppIcons.Code
-        ImportFormat.TEXT -> AppIcons.Notes
-        ImportFormat.EPUB, ImportFormat.MOBI, ImportFormat.AZW3 -> AppIcons.MenuBook
-        ImportFormat.HTML -> AppIcons.Html
-    }
+    get() =
+        when (this) {
+            ImportFormat.DOCX -> AppIcons.Description
+            ImportFormat.PDF -> AppIcons.PictureAsPdf
+            ImportFormat.MARKDOWN -> AppIcons.Code
+            ImportFormat.TEXT -> AppIcons.Notes
+            ImportFormat.EPUB,
+            ImportFormat.MOBI,
+            ImportFormat.AZW3 -> AppIcons.MenuBook
+            ImportFormat.HTML -> AppIcons.Html
+        }
 
 @Composable
 private fun NotebookCard(
@@ -959,7 +994,7 @@ private fun NotebookCard(
     lastModified: Long,
     cardShape: CardShape,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
@@ -973,48 +1008,49 @@ private fun NotebookCard(
         // 兩頁是同一個層級的內容，卡片底色不一樣會像是不同元件。
         color = MochiTheme.colorScheme.surfaceContainerLow,
         shape = shape,
-        modifier = modifier
-            .fillMaxWidth()
-            // 單次點擊即開啟，不需要 combinedClickable 的長按判定延遲。
-            .pressRipple(
-                interactionSource = interactionSource,
-                shape = shape,
-                pressedAlpha = CARD_RIPPLE_ALPHA,
-                pressedScale = CARD_PRESSED_SCALE,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
+        modifier =
+            modifier
+                .fillMaxWidth()
+                // 單次點擊即開啟，不需要 combinedClickable 的長按判定延遲。
+                .pressRipple(
+                    interactionSource = interactionSource,
+                    shape = shape,
+                    pressedAlpha = CARD_RIPPLE_ALPHA,
+                    pressedScale = CARD_PRESSED_SCALE,
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                ),
     ) {
         Column(
             modifier = Modifier.padding(Space.s200),
-            verticalArrangement = Arrangement.spacedBy(Space.s100)
+            verticalArrangement = Arrangement.spacedBy(Space.s100),
         ) {
             MochiIonicon(
                 name = AppIcons.Folder,
                 contentDescription = null,
                 modifier = Modifier.size(Space.s250),
-                tint = MochiTheme.colorScheme.onSurfaceVariant
+                tint = MochiTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = name,
                 style = MochiTheme.textStyles.titleLarge,
                 color = MochiTheme.colorScheme.onSurface,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = strings.notesCount(count),
                 style = MochiTheme.textStyles.bodySmall,
-                color = MochiTheme.colorScheme.onSurfaceVariant
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
             if (lastModified > 0L) {
                 Text(
                     text = dateFormat.format(Date(lastModified)),
                     style = MochiTheme.textStyles.labelSmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -1028,22 +1064,19 @@ fun NewNoteDialog(
     onDismiss: () -> Unit,
     onConfirm: (title: String, tag: String) -> Unit,
     /** 目前正在看的筆記本；新筆記預設放這裡。null 表示「全部筆記」。 */
-    initialTag: String? = null
+    initialTag: String? = null,
 ) {
     val strings = LocalAppStrings.current
     var title by remember { mutableStateOf("") }
     // 把「目前這一本」排在最前面：清單可能因為刪除而少掉它，但它仍是最好的預設值。
-    val tags = remember(existingTags, initialTag) {
-        buildList {
-            if (!initialTag.isNullOrBlank()) add(initialTag)
-            existingTags.forEach { tag -> if (tag !in this) add(tag) }
+    val tags =
+        remember(existingTags, initialTag) {
+            buildList {
+                if (!initialTag.isNullOrBlank()) add(initialTag)
+                existingTags.forEach { tag -> if (tag !in this) add(tag) }
+            }
         }
-    }
-    var selectedTag by remember {
-        mutableStateOf(
-            tags.firstOrNull() ?: strings.defaultNotebook
-        )
-    }
+    var selectedTag by remember { mutableStateOf(tags.firstOrNull() ?: strings.defaultNotebook) }
     var showTagInput by remember { mutableStateOf(false) }
     var customTag by remember { mutableStateOf("") }
 
@@ -1064,19 +1097,19 @@ fun NewNoteDialog(
         onConfirm = {
             val finalTag = if (showTagInput && customTag.isNotBlank()) customTag else selectedTag
             onConfirm(title.ifBlank { strings.untitled }, finalTag)
-        }
+        },
     ) {
         MochiTextField(
             value = title,
             onValueChange = { title = it },
             placeholder = strings.noteTitle,
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
         )
         Text(
             text = strings.notebookCategory,
             style = MochiTheme.textStyles.labelLarge,
-            color = MochiTheme.colorScheme.onSurfaceVariant
+            color = MochiTheme.colorScheme.onSurfaceVariant,
         )
         // 沒有任何既有筆記本時（例如剛把筆記刪光）不要放一個空的選項列：
         // 空分段控制器量出來是 0 高，對話框會只剩標題與輸入框。
@@ -1088,8 +1121,8 @@ fun NewNoteDialog(
             // 所以這時夾回 0，但視覺上不要再回寫 selectedTag。
             AppSegmented(
                 options = shownTags,
-                selectedIndex = shownTags.indexOf(selectedTag)
-                    .takeIf { it >= 0 && !showTagInput } ?: 0,
+                selectedIndex =
+                    shownTags.indexOf(selectedTag).takeIf { it >= 0 && !showTagInput } ?: 0,
                 onSelect = { index ->
                     selectedTag = shownTags[index]
                     showTagInput = false
@@ -1105,12 +1138,10 @@ fun NewNoteDialog(
                 onValueChange = { customTag = it },
                 placeholder = strings.newCategoryName,
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
             )
         } else {
-            MochiButton(onClick = { showTagInput = true },style = MochiButtonStyle.Text) {
-                Text(strings.newCategory)
-            }
+            AppTextButton(onClick = { showTagInput = true }) { Text(strings.newCategory) }
         }
     }
 }
@@ -1118,8 +1149,7 @@ fun NewNoteDialog(
 /**
  * 首頁的新增入口：右下的加號，加上往上展開的兩列選單。
  *
- * 選單與加號包在同一個 `Column`：兩者間距、右緣對齊都只由這一個容器決定，
- * 不會再出現「選單壓到加號」或各自算一次 inset 的錯位。
+ * 選單與加號包在同一個 `Column`：兩者間距、右緣對齊都只由這一個容器決定， 不會再出現「選單壓到加號」或各自算一次 inset 的錯位。
  */
 @Composable
 private fun FabOverlay(
@@ -1127,7 +1157,7 @@ private fun FabOverlay(
     expanded: Boolean,
     onToggle: () -> Unit,
     onImport: () -> Unit,
-    onNewNote: () -> Unit
+    onNewNote: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     // 動效 token 在組合期先取成 val：AnimatedVisibility 的 enter/exit 是一般參數。
@@ -1149,30 +1179,27 @@ private fun FabOverlay(
     AnimatedVisibility(
         visible = visible,
         modifier = Modifier.fillMaxSize(),
-        enter = fadeIn(fabEffects) +
-            slideInHorizontally(animationSpec = fabSlideX) { it },
-        exit = fadeOut(fabEffectsFast) +
-            slideOutHorizontally(animationSpec = fabSlideXFast) { it }
+        enter = fadeIn(fabEffects) + slideInHorizontally(animationSpec = fabSlideX) { it },
+        exit = fadeOut(fabEffectsFast) + slideOutHorizontally(animationSpec = fabSlideXFast) { it },
     ) {
         // 用 `Box` 對齊右下角，不要用 `Column(fillMaxSize, Arrangement.Bottom)`：
         // 後者會讓裡面那個 `Column` 先吃滿剩餘高度，FAB 就被推到中間去。
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .appNavigationBarsPadding(),
-            contentAlignment = Alignment.BottomEnd
+            modifier = Modifier.fillMaxSize().appNavigationBarsPadding(),
+            contentAlignment = Alignment.BottomEnd,
         ) {
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(Space.s100),
-                modifier = Modifier.padding(end = Space.s200, bottom = Space.s200)
+                modifier = Modifier.padding(end = Space.s200, bottom = Space.s200),
             ) {
                 FabMenuItems(
                     expanded = expanded,
-                    entries = listOf(
-                        FabMenuEntry(AppIcons.FileOpen, strings.importDocument, onImport),
-                        FabMenuEntry(AppIcons.Edit, strings.newNote, onNewNote)
-                    )
+                    entries =
+                        listOf(
+                            FabMenuEntry(AppIcons.FileOpen, strings.importDocument, onImport),
+                            FabMenuEntry(AppIcons.Edit, strings.newNote, onNewNote),
+                        ),
                 )
                 AddMenuButton(expanded, strings.newNote, onToggle)
             }

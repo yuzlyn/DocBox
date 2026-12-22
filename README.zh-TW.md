@@ -14,20 +14,19 @@ DocBox（文書匣子）是適用於 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平臺 | 下載 | 安裝方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.9 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-2.4.9.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.8 或 2.4.9 測試版升級無需解除安裝。 |
-| Windows x64 | [DocBox 桌面版 0.1.12 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-Setup-0.1.12-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.5 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.9 或 2.4.10 測試版升級無需解除安裝。 |
+| Windows x64 | [DocBox 桌面版 0.1.13 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
 
-[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.9) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.9/SHA256SUMS.txt)
+[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
 
-Android 建置編號為 261，沿用 2.4.8 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.12-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
+Android 建置編號為 263，沿用 2.4.9 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
 
-## 2.4.9 更新內容 (Android)
+## 2.4.10 更新內容
 
-- **修正大型 TXT 引發的閃退。** 若舊版曾將整本書匯入為筆記，更新後即可重新開啟 DocBox，無需清除資料。大型筆記與草稿會分段讀取。
-- **直接閱讀 TXT。** 在其他 App 選「用 DocBox 開啟」，書籍就會加入書庫並在閱讀器開啟。DocBox 會辨識常見章節標題並記住閱讀進度。
-- **直接開啟 PDF 和 Word。** PDF 保留原始版面。你可以編輯 `.docx` 的段落和表格文字，再另存副本，保留原檔。
-- **編輯頁轉場。** 筆記與文件頁面採用 Mochi Compose 元件和轉場動畫。
+- **詞典匯入。** Android、Windows 和 ChromeOS／Linux 都能讀取 CSV 引號內的逗號、換行和雙引號，避免把一條多行釋義拆成多個詞條。
+- **電子書與筆記。** Android 和 Windows 改善了 EPUB 圖片路徑解析，匯入 HTML 時會保留包住段落的清單項目編號。ChromeOS／Linux 可讀取使用中文檔名的 EPUB 章節，並能辨識不完整的壓縮檔。
+- **閱讀統計。** Android 和 Windows 批次整理歷史紀錄，減少載入大量紀錄時的重複計算。Android 壓縮統計紀錄時會先寫入暫存檔，成功後再替換舊檔。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 線上搜尋與下一頁按鈕">
@@ -39,8 +38,8 @@ Android 建置編號為 261，沿用 2.4.8 的專案偵錯憑證。Windows 使�
 在 ChromeOS 上先啟用 Linux 開發環境，並將壓縮包複製到「Linux 檔案」。安裝 Node.js LTS 後，在壓縮包所在目錄執行以下命令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.5-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.5-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -132,7 +131,9 @@ cd DocBox
 ./gradlew assembleDebug
 ```
 
-`./gradlew test` 跑 JVM 測試。`./gradlew connectedDebugAndroidTest` 跑儀器測試，其中一組會把 PNG／PDF 匯出樣張寫進 App 的外部檔案目錄，方便逐張看。
+執行 `./gradlew check --continue` 檢查格式、Android Lint 和單元測試。`./gradlew spotlessApply` 可自動排版 Kotlin 和 Java。修改預覽引擎時，在 `preview-engine` 執行 `npm ci` 和 `npm test`。Windows 前端及 ChromeOS 也可在各自目錄執行 `npm run lint` 檢查程式碼，用 `npm run format:fix` 自動排版。
+
+`./gradlew connectedDebugAndroidTest` 跑儀器測試，其中一組會把 PNG／PDF 匯出樣張寫進 App 的外部檔案目錄，方便逐張看。
 
 `./gradlew assembleRelease` 產生的 APK 會使用 `app/build.gradle.kts` 指定的偵錯金鑰簽署。自行發布前請改用自己的金鑰。
 
@@ -150,8 +151,8 @@ cd DocBox
 | PDF 取文 | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
 | PDF 檢視 | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
 | Word 編輯 | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
-| 配色 | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
-| 建置 | Gradle 9.4.1、AGP 9.2.1、KSP 2.2.10-2.0.2、version catalog |
+| 配色 | [material-kolor](https://github.com/jordond/materialkolor) 4.1.1 |
+| 建置 | Gradle 9.4.1、AGP 9.2.1、KSP 2.3.16、version catalog |
 
 ## 目錄結構
 

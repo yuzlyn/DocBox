@@ -3,8 +3,8 @@ package com.yuzlyn.mdeditor.data.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -12,11 +12,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.yuzlyn.mdeditor.data.book.ReaderMode
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
 import com.yuzlyn.mdeditor.data.export.CardPosition
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 private val Context.appSettingsStore by preferencesDataStore(name = "app_settings")
 
@@ -87,8 +87,8 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
         const val MARGIN_STEP = 4
     }
 
-    private val data = store.data
-        .catch { exception ->
+    private val data =
+        store.data.catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
 
@@ -99,7 +99,10 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
         return data.map { book.read(it, readSettings(it)) }.distinctUntilChanged()
     }
 
-    internal suspend fun updateReaderSettings(uri: String, transform: (ReaderSettings) -> ReaderSettings) {
+    internal suspend fun updateReaderSettings(
+        uri: String,
+        transform: (ReaderSettings) -> ReaderSettings,
+    ) {
         val book = BookReaderPreferences(uri)
         store.edit { values ->
             val current = book.read(values, readSettings(values))
@@ -117,55 +120,86 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
     }
 
     private fun readSettings(preferences: Preferences): AppSettings {
-        val noteLayout = NoteLayout.entries.find { it.name == preferences[Keys.NOTE_LAYOUT] } ?: NoteLayout.MASONRY
+        val noteLayout =
+            NoteLayout.entries.find { it.name == preferences[Keys.NOTE_LAYOUT] }
+                ?: NoteLayout.MASONRY
         return AppSettings(
             language = AppLanguage.fromTag(preferences[Keys.LANGUAGE]),
-            themeMode = runCatching {
-                ThemeMode.valueOf(preferences[Keys.THEME_MODE] ?: ThemeMode.CUSTOM_SEED.name)
-            }.getOrDefault(ThemeMode.CUSTOM_SEED),
-            seedColor = runCatching {
-                SeedColor.valueOf(preferences[Keys.SEED_COLOR] ?: SeedColor.LOTUS.name)
-            }.getOrDefault(SeedColor.LOTUS),
-            catAccent = CatAccent.entries.find { it.name == preferences[Keys.CAT_ACCENT] } ?: CatAccent.Blue,
+            themeMode =
+                runCatching {
+                        ThemeMode.valueOf(
+                            preferences[Keys.THEME_MODE] ?: ThemeMode.CUSTOM_SEED.name
+                        )
+                    }
+                    .getOrDefault(ThemeMode.CUSTOM_SEED),
+            seedColor =
+                runCatching {
+                        SeedColor.valueOf(preferences[Keys.SEED_COLOR] ?: SeedColor.LOTUS.name)
+                    }
+                    .getOrDefault(SeedColor.LOTUS),
+            catAccent =
+                CatAccent.entries.find { it.name == preferences[Keys.CAT_ACCENT] }
+                    ?: CatAccent.Blue,
             launcherGlyph = LauncherGlyph.fromId(preferences[Keys.LAUNCHER_GLYPH]),
-            darkMode = runCatching {
-                DarkModeOption.valueOf(
-                    preferences[Keys.DARK_MODE] ?: DarkModeOption.FOLLOW_SYSTEM.name
-                )
-            }.getOrDefault(DarkModeOption.FOLLOW_SYSTEM),
+            darkMode =
+                runCatching {
+                        DarkModeOption.valueOf(
+                            preferences[Keys.DARK_MODE] ?: DarkModeOption.FOLLOW_SYSTEM.name
+                        )
+                    }
+                    .getOrDefault(DarkModeOption.FOLLOW_SYSTEM),
             noteLayout = noteLayout,
-            libraryLayout = NoteLayout.entries.find { it.name == preferences[Keys.LIBRARY_LAYOUT] } ?: noteLayout,
-            noteSort = runCatching {
-                NoteSort.valueOf(preferences[Keys.NOTE_SORT] ?: NoteSort.CUSTOM.name)
-            }.getOrDefault(NoteSort.CUSTOM),
-            cardShape = runCatching {
-                CardShape.valueOf(preferences[Keys.CARD_SHAPE] ?: CardShape.DEFAULT.name)
-            }.getOrDefault(CardShape.DEFAULT),
+            libraryLayout =
+                NoteLayout.entries.find { it.name == preferences[Keys.LIBRARY_LAYOUT] }
+                    ?: noteLayout,
+            noteSort =
+                runCatching {
+                        NoteSort.valueOf(preferences[Keys.NOTE_SORT] ?: NoteSort.CUSTOM.name)
+                    }
+                    .getOrDefault(NoteSort.CUSTOM),
+            cardShape =
+                runCatching {
+                        CardShape.valueOf(preferences[Keys.CARD_SHAPE] ?: CardShape.DEFAULT.name)
+                    }
+                    .getOrDefault(CardShape.DEFAULT),
             noteFont = preferences[Keys.NOTE_FONT] ?: "system",
             readerFont = preferences[Keys.READER_FONT] ?: "system",
             noteBackground = preferences[Keys.NOTE_BACKGROUND] ?: "",
-            noteBackgroundPreset = NoteBackground.fromId(preferences[Keys.NOTE_BACKGROUND_PRESET]).id,
+            noteBackgroundPreset =
+                NoteBackground.fromId(preferences[Keys.NOTE_BACKGROUND_PRESET]).id,
             noteBackgroundInk = NoteBackgroundInk.fromId(preferences[Keys.NOTE_BACKGROUND_INK]).id,
             verticalLayout = preferences[Keys.VERTICAL_LAYOUT] ?: false,
             showLineNumbers = preferences[Keys.SHOW_LINE_NUMBERS] ?: true,
-            caret = CaretSettings(
-                shape = CaretShape.entries.find { it.name == preferences[Keys.CARET_SHAPE] } ?: CaretShape.BAR,
-                blink = preferences[Keys.CARET_BLINK] ?: true,
-                duration = preferences[Keys.CARET_DURATION]?.takeIf { it in CaretSettings.durations } ?: 90
-            ),
+            caret =
+                CaretSettings(
+                    shape =
+                        CaretShape.entries.find { it.name == preferences[Keys.CARET_SHAPE] }
+                            ?: CaretShape.BAR,
+                    blink = preferences[Keys.CARET_BLINK] ?: true,
+                    duration =
+                        preferences[Keys.CARET_DURATION]?.takeIf { it in CaretSettings.durations }
+                            ?: 90,
+                ),
             showBookCovers = preferences[Keys.SHOW_BOOK_COVERS] ?: true,
-            coverStyle = CoverStyle.entries.find { it.name == preferences[Keys.COVER_STYLE] } ?: CoverStyle.FIT,
+            coverStyle =
+                CoverStyle.entries.find { it.name == preferences[Keys.COVER_STYLE] }
+                    ?: CoverStyle.FIT,
             writingGuide = WritingGuide.fromId(preferences[Keys.WRITING_GUIDE]).id,
             readerTheme = ReadingTheme.fromId(preferences[Keys.READER_THEME]).id,
             readerVertical = preferences[Keys.READER_VERTICAL] ?: false,
-            readerTextScale = (preferences[Keys.READER_TEXT_SCALE] ?: 100)
-                .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
-            readerMode = preferences[Keys.READER_MODE]
-                ?.takeIf(ReaderMode::isKnown) ?: ReaderMode.PAGED.id,
-            readerLineHeightTenths = (preferences[Keys.READER_LINE_HEIGHT] ?: 17)
-                .coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS),
-            readerMargin = (preferences[Keys.READER_MARGIN] ?: 20)
-                .coerceIn(MIN_MARGIN, MAX_MARGIN),
+            readerTextScale =
+                (preferences[Keys.READER_TEXT_SCALE] ?: 100).coerceIn(
+                    MIN_TEXT_SCALE,
+                    MAX_TEXT_SCALE,
+                ),
+            readerMode =
+                preferences[Keys.READER_MODE]?.takeIf(ReaderMode::isKnown) ?: ReaderMode.PAGED.id,
+            readerLineHeightTenths =
+                (preferences[Keys.READER_LINE_HEIGHT] ?: 17).coerceIn(
+                    MIN_LINE_HEIGHT_TENTHS,
+                    MAX_LINE_HEIGHT_TENTHS,
+                ),
+            readerMargin = (preferences[Keys.READER_MARGIN] ?: 20).coerceIn(MIN_MARGIN, MAX_MARGIN),
             // 沒存過就當開：這是閱讀器預設的引號排法，只有明確關掉的人才讀原文。
             readerCornerQuotes = preferences[Keys.READER_CORNER_QUOTES] ?: true,
             homeTarget = HomeTarget.fromId(preferences[Keys.HOME_TARGET]),
@@ -179,7 +213,7 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
             cardShowAvatar = preferences[Keys.CARD_SHOW_AVATAR] ?: true,
             cardShowNickname = preferences[Keys.CARD_SHOW_NICKNAME] ?: true,
             cardShowEmail = preferences[Keys.CARD_SHOW_EMAIL] ?: true,
-            cardShowGithub = preferences[Keys.CARD_SHOW_GITHUB] ?: true
+            cardShowGithub = preferences[Keys.CARD_SHOW_GITHUB] ?: true,
         )
     }
 
@@ -211,15 +245,11 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
             preferences[Keys.WRITING_GUIDE] = next.writingGuide
             preferences[Keys.READER_THEME] = next.readerTheme
             preferences[Keys.READER_VERTICAL] = next.readerVertical
-            preferences[Keys.READER_TEXT_SCALE] = next.readerTextScale.coerceIn(
-                MIN_TEXT_SCALE,
-                MAX_TEXT_SCALE
-            )
+            preferences[Keys.READER_TEXT_SCALE] =
+                next.readerTextScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
             preferences[Keys.READER_MODE] = next.readerMode
-            preferences[Keys.READER_LINE_HEIGHT] = next.readerLineHeightTenths.coerceIn(
-                MIN_LINE_HEIGHT_TENTHS,
-                MAX_LINE_HEIGHT_TENTHS
-            )
+            preferences[Keys.READER_LINE_HEIGHT] =
+                next.readerLineHeightTenths.coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS)
             preferences[Keys.READER_MARGIN] = next.readerMargin.coerceIn(MIN_MARGIN, MAX_MARGIN)
             preferences[Keys.READER_CORNER_QUOTES] = next.readerCornerQuotes
             preferences[Keys.HOME_TARGET] = next.homeTarget.id

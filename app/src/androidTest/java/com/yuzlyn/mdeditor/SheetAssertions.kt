@@ -10,7 +10,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import org.junit.Assert.assertTrue
 
-/** Measure after the keyboard closes. The sheet renders its full content even at the medium stop. */
+/**
+ * Measure after the keyboard closes. The sheet renders its full content even at the medium stop.
+ */
 internal fun ComposeTestRule.assertHalfSheetExpands(anchor: SemanticsNodeInteraction) {
     waitUntil(6000) { anchor.isDisplayed() }
     waitForIdle()

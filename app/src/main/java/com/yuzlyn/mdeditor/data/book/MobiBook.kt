@@ -9,18 +9,14 @@ import java.nio.charset.Charset
  *
  * 兩種書其實是同一個容器（PalmDB）的兩個世代：
  * - **MOBI6**：文字記錄直接就是一段 HTML，章節靠 `<mbp:pagebreak>` 切。
- * - **KF8 / AZW3**：文字被拆成「骨架 + 碎片」，骨架是一份殘缺的 XHTML，
- *   碎片按插入位移補進去才是完整章節；索引記在 `FDST` / `skel` / `frag` 三張表裡。
+ * - **KF8 / AZW3**：文字被拆成「骨架 + 碎片」，骨架是一份殘缺的 XHTML， 碎片按插入位移補進去才是完整章節；索引記在 `FDST` / `skel` / `frag`
+ *   三張表裡。
  *
- * 圖片不內嵌在正文，而是獨立記錄，正文用 `kindle:embed:0001` 這種編號引用；
- * 這裡把它換成內部 key，讓上層不必知道編號規則。
+ * 圖片不內嵌在正文，而是獨立記錄，正文用 `kindle:embed:0001` 這種編號引用； 這裡把它換成內部 key，讓上層不必知道編號規則。
  *
  * 全程用 [RandomAccessFile] 隨機讀取，只解真正要看的章節。
  */
-class MobiBook private constructor(
-    private val file: File,
-    private val db: PalmDb
-) : Book {
+class MobiBook private constructor(private val file: File, private val db: PalmDb) : Book {
 
     /** 複合檔（MOBI + KF8）裡 KF8 那半的起始記錄；純 MOBI 是 0。 */
     private val start: Int
@@ -53,7 +49,8 @@ class MobiBook private constructor(
     override val toc: List<TocEntry>
     override val readingDirection: String
 
-    override val chapterCount: Int get() = sections.size
+    override val chapterCount: Int
+        get() = sections.size
 
     init {
         val record0 = db.record(0)
@@ -82,8 +79,10 @@ class MobiBook private constructor(
         val boundary = exthInt(121)
         if (effectiveVersion < 8 && boundary != null && boundary > 0 && boundary < db.recordCount) {
             val candidate = runCatching { db.record(boundary) }.getOrNull()
-            if (candidate != null && candidate.size > 132 &&
-                String(candidate, 16, 4, Charsets.ISO_8859_1) == "MOBI"
+            if (
+                candidate != null &&
+                    candidate.size > 132 &&
+                    String(candidate, 16, 4, Charsets.ISO_8859_1) == "MOBI"
             ) {
                 effectiveStart = boundary
                 effectiveVersion = Bytes.u32(candidate, 36)
@@ -100,10 +99,12 @@ class MobiBook private constructor(
             throw BookException(BookError.CORRUPT_STRUCTURE, "text records")
         }
         when (compression) {
-            1, 2 -> Unit
-            17480 -> if (huffIndex <= 0 || huffCount <= 0) {
-                throw BookException(BookError.CORRUPT_STRUCTURE, "HUFF/CDIC")
-            }
+            1,
+            2 -> Unit
+            17480 ->
+                if (huffIndex <= 0 || huffCount <= 0) {
+                    throw BookException(BookError.CORRUPT_STRUCTURE, "HUFF/CDIC")
+                }
 
             else -> throw BookException(BookError.UNSUPPORTED_COMPRESSION, compression.toString())
         }
@@ -118,14 +119,15 @@ class MobiBook private constructor(
         }
         if (sections.isEmpty()) throw BookException(BookError.NO_CONTENT)
 
-        metadata = BookMetadata(
-            title = exthString(503) ?: fullName ?: file.nameWithoutExtension,
-            author = exthStrings(100).takeIf { it.isNotEmpty() }?.joinToString("、"),
-            language = exthString(524) ?: languageTagOf(Bytes.u32(record0, 92)),
-            publisher = exthString(101),
-            description = exthString(103),
-            format = if (isKf8) BookFormat.AZW3 else BookFormat.MOBI
-        )
+        metadata =
+            BookMetadata(
+                title = exthString(503) ?: fullName ?: file.nameWithoutExtension,
+                author = exthStrings(100).takeIf { it.isNotEmpty() }?.joinToString("、"),
+                language = exthString(524) ?: languageTagOf(Bytes.u32(record0, 92)),
+                publisher = exthString(101),
+                description = exthString(103),
+                format = if (isKf8) BookFormat.AZW3 else BookFormat.MOBI,
+            )
         readingDirection = if (exthString(525)?.equals("rtl", true) == true) "rtl" else "ltr"
         toc = runCatching { buildToc(indx) }.getOrDefault(emptyList()).ifEmpty { fallbackToc() }
     }
@@ -133,7 +135,9 @@ class MobiBook private constructor(
     // ------------------------------------------------------------------ 讀取
 
     override suspend fun readChapter(index: Int): ChapterContent {
-        val section = sections.getOrNull(index) ?: throw BookException(BookError.CHAPTER_NOT_FOUND, index.toString())
+        val section =
+            sections.getOrNull(index)
+                ?: throw BookException(BookError.CHAPTER_NOT_FOUND, index.toString())
         val html = readSection(section)
         return ChapterContent(if (isKf8) html else normalizeMobi6(html), "")
     }
@@ -205,16 +209,19 @@ class MobiBook private constructor(
     // ------------------------------------------------------------------ 文字
 
     private fun decompressor(): (ByteArray) -> ByteArray {
-        decoder?.let { return it }
-        val created: (ByteArray) -> ByteArray = when (compression) {
-            1 -> { data -> data }
-            2 -> { data -> PalmDocDecoder.decode(data) }
-            else -> {
-                val huff = HuffCdicDecoder(db, huffIndex, huffCount)
-                val inflate: (ByteArray) -> ByteArray = { data -> huff.decode(data) }
-                inflate
-            }
+        decoder?.let {
+            return it
         }
+        val created: (ByteArray) -> ByteArray =
+            when (compression) {
+                1 -> { data -> data }
+                2 -> { data -> PalmDocDecoder.decode(data) }
+                else -> {
+                    val huff = HuffCdicDecoder(db, huffIndex, huffCount)
+                    val inflate: (ByteArray) -> ByteArray = { data -> huff.decode(data) }
+                    inflate
+                }
+            }
         decoder = created
         return created
     }
@@ -222,12 +229,12 @@ class MobiBook private constructor(
     /**
      * 把整本書的正文解成一段連續位元組。
      *
-     * 為什麼不逐段解：KF8 的骨架位移是「整本書」的絕對位移、會跨記錄取值，
-     * 沒有連續緩衝就得反覆重解前綴。正文本身通常只有幾 MB（圖片在別的記錄），
-     * 一次解完換來的簡單與速度都值得。
+     * 為什麼不逐段解：KF8 的骨架位移是「整本書」的絕對位移、會跨記錄取值， 沒有連續緩衝就得反覆重解前綴。正文本身通常只有幾 MB（圖片在別的記錄）， 一次解完換來的簡單與速度都值得。
      */
     private fun body(): ByteArray {
-        textCache?.let { return it }
+        textCache?.let {
+            return it
+        }
         val inflate = decompressor()
         val sink = ByteSink(1 shl 20)
         for (index in 0 until textRecordCount) {
@@ -293,23 +300,24 @@ class MobiBook private constructor(
     }
 
     /**
-     * MOBI6 的圖片是 `<img recindex="00001">`，改成標準的 `src` 才畫得出來；
-     * 內部連結用 `filepos`（整本書的位元組位移），換算成章節跳轉。
+     * MOBI6 的圖片是 `<img recindex="00001">`，改成標準的 `src` 才畫得出來； 內部連結用 `filepos`（整本書的位元組位移），換算成章節跳轉。
      */
     private fun normalizeMobi6(html: String): String {
-        var result = RECINDEX.replace(html) { match ->
-            val before = match.groupValues[1]
-            val after = match.groupValues[3]
-            val id = match.groupValues[2].toIntOrNull(32) ?: 0
-            "<img$before src=\"$EMBED_PREFIX$id\"$after>"
-        }
-        result = FILEPOS_ANCHOR.replace(result) { match ->
-            val before = match.groupValues[1]
-            val after = match.groupValues[3]
-            val offset = match.groupValues[2].toIntOrNull() ?: return@replace match.value
-            val chapter = sectionOfOffset(offset) ?: return@replace match.value
-            "<a$before href=\"$CHAPTER_PREFIX$chapter\"$after>"
-        }
+        var result =
+            RECINDEX.replace(html) { match ->
+                val before = match.groupValues[1]
+                val after = match.groupValues[3]
+                val id = match.groupValues[2].toIntOrNull(32) ?: 0
+                "<img$before src=\"$EMBED_PREFIX$id\"$after>"
+            }
+        result =
+            FILEPOS_ANCHOR.replace(result) { match ->
+                val before = match.groupValues[1]
+                val after = match.groupValues[3]
+                val offset = match.groupValues[2].toIntOrNull() ?: return@replace match.value
+                val chapter = sectionOfOffset(offset) ?: return@replace match.value
+                "<a$before href=\"$CHAPTER_PREFIX$chapter\"$after>"
+            }
         return result
     }
 
@@ -327,9 +335,8 @@ class MobiBook private constructor(
     /**
      * 拆出 KF8 的章節。
      *
-     * `FDST` 給出幾個「流」的位移；`skel` 表列出每個骨架的位移與碎片數，
-     * `frag` 表接續給出每一塊碎片要插在哪、長度多少。
-     * 章節 = 骨架 + 依序插入的碎片，插入位置是整本書的絕對位移。
+     * `FDST` 給出幾個「流」的位移；`skel` 表列出每個骨架的位移與碎片數， `frag` 表接續給出每一塊碎片要插在哪、長度多少。 章節 = 骨架 +
+     * 依序插入的碎片，插入位置是整本書的絕對位移。
      */
     private fun buildKf8Sections(): Pair<List<Section>, Map<Int, Int>> {
         if (kf8Skel <= 0 || kf8Skel >= db.recordCount) {
@@ -339,33 +346,36 @@ class MobiBook private constructor(
             val fdst = db.record(kf8Fdst)
             if (fdst.size >= 12 && String(fdst, 0, 4, Charsets.ISO_8859_1) == "FDST") {
                 val count = Bytes.u32(fdst, 8)
-                fdstTable = (0 until count).map { index ->
-                    val at = 12 + index * 8
-                    intArrayOf(Bytes.u32(fdst, at), Bytes.u32(fdst, at + 4))
-                }
+                fdstTable =
+                    (0 until count).map { index ->
+                        val at = 12 + index * 8
+                        intArrayOf(Bytes.u32(fdst, at), Bytes.u32(fdst, at + 4))
+                    }
             }
         }
 
         val skelData = IndexReader.read(db, kf8Skel, charset)
         val fragData = IndexReader.read(db, kf8Frag, charset)
 
-        val skeletonSpans = skelData.entries.map { entry ->
-            val span = entry.tags[6]
-            intArrayOf(
-                entry.tags[1]?.firstOrNull() ?: 0,
-                span?.getOrNull(0) ?: 0,
-                span?.getOrNull(1) ?: 0
-            )
-        }
-        val fragments = fragData.entries.map { entry ->
-            val span = entry.tags[6]
-            Frag(
-                insertOffset = entry.name.trim().toIntOrNull() ?: 0,
-                fid = entry.tags[4]?.firstOrNull() ?: -1,
-                offset = span?.getOrNull(0) ?: 0,
-                length = span?.getOrNull(1) ?: 0
-            )
-        }
+        val skeletonSpans =
+            skelData.entries.map { entry ->
+                val span = entry.tags[6]
+                intArrayOf(
+                    entry.tags[1]?.firstOrNull() ?: 0,
+                    span?.getOrNull(0) ?: 0,
+                    span?.getOrNull(1) ?: 0,
+                )
+            }
+        val fragments =
+            fragData.entries.map { entry ->
+                val span = entry.tags[6]
+                Frag(
+                    insertOffset = entry.name.trim().toIntOrNull() ?: 0,
+                    fid = entry.tags[4]?.firstOrNull() ?: -1,
+                    offset = span?.getOrNull(0) ?: 0,
+                    length = span?.getOrNull(1) ?: 0,
+                )
+            }
 
         val result = mutableListOf<Section>()
         val fidMap = mutableMapOf<Int, Int>()
@@ -393,7 +403,10 @@ class MobiBook private constructor(
             val insert = (fragment.insertOffset - section.skeletonOffset).coerceIn(0, skeleton.size)
             sink.write(skeleton, 0, insert)
             sink.write(
-                textAt(section.skeletonOffset + section.skeletonLength + fragment.offset, fragment.length)
+                textAt(
+                    section.skeletonOffset + section.skeletonLength + fragment.offset,
+                    fragment.length,
+                )
             )
             sink.write(skeleton, insert, skeleton.size - insert)
             skeleton = sink.toByteArray()
@@ -417,10 +430,11 @@ class MobiBook private constructor(
         }
     }
 
-    private fun fallbackToc(): List<TocEntry> = sections.map {
-        // 標題留空，交由介面按語言補（「第 N 節」只在中文成立）。
-        TocEntry(title = "", chapter = it.index)
-    }
+    private fun fallbackToc(): List<TocEntry> =
+        sections.map {
+            // 標題留空，交由介面按語言補（「第 N 節」只在中文成立）。
+            TocEntry(title = "", chapter = it.index)
+        }
 
     // ------------------------------------------------------------------ 資源
 
@@ -430,10 +444,7 @@ class MobiBook private constructor(
         return runCatching { db.record(record) }.getOrNull()
     }
 
-    /**
-     * KF8 的字型記錄（`FONT`）可能是壓縮的、還可能被 XOR 混淆過，
-     * 原樣丟給 WebView 會得到一整片豆腐字。
-     */
+    /** KF8 的字型記錄（`FONT`）可能是壓縮的、還可能被 XOR 混淆過， 原樣丟給 WebView 會得到一整片豆腐字。 */
     private fun decodeFont(raw: ByteArray): Pair<ByteArray, String> {
         if (raw.size < 24 || String(raw, 0, 4, Charsets.ISO_8859_1) != "FONT") {
             return raw to (sniffMime(raw) ?: "image/jpeg")
@@ -452,26 +463,29 @@ class MobiBook private constructor(
             }
         }
         if (flags and 0x01 != 0) {
-            data = runCatching {
-                // 這是 raw deflate，沒有 zlib 包頭，所以 nowrap = true。
-                val inflater = java.util.zip.Inflater(true)
-                inflater.setInput(data)
-                val sink = ByteSink(data.size * 4)
-                val buffer = ByteArray(8192)
-                while (!inflater.finished()) {
-                    val n = inflater.inflate(buffer)
-                    if (n <= 0) break
-                    sink.write(buffer, 0, n)
-                }
-                inflater.end()
-                sink.toByteArray()
-            }.getOrDefault(data)
+            data =
+                runCatching {
+                        // 這是 raw deflate，沒有 zlib 包頭，所以 nowrap = true。
+                        val inflater = java.util.zip.Inflater(true)
+                        inflater.setInput(data)
+                        val sink = ByteSink(data.size * 4)
+                        val buffer = ByteArray(8192)
+                        while (!inflater.finished()) {
+                            val n = inflater.inflate(buffer)
+                            if (n <= 0) break
+                            sink.write(buffer, 0, n)
+                        }
+                        inflater.end()
+                        sink.toByteArray()
+                    }
+                    .getOrDefault(data)
         }
-        val mime = when {
-            data.size > 4 && String(data, 0, 4, Charsets.ISO_8859_1) == "OTTO" -> "font/otf"
-            data.size > 4 && String(data, 0, 4, Charsets.ISO_8859_1) == "wOFF" -> "font/woff"
-            else -> "font/ttf"
-        }
+        val mime =
+            when {
+                data.size > 4 && String(data, 0, 4, Charsets.ISO_8859_1) == "OTTO" -> "font/otf"
+                data.size > 4 && String(data, 0, 4, Charsets.ISO_8859_1) == "wOFF" -> "font/woff"
+                else -> "font/ttf"
+            }
         return data to mime
     }
 
@@ -492,7 +506,8 @@ class MobiBook private constructor(
             val type = Bytes.u32(record0, cursor)
             val length = Bytes.u32(record0, cursor + 4)
             if (length < 8 || cursor + length > record0.size) break
-            result.getOrPut(type) { mutableListOf() }
+            result
+                .getOrPut(type) { mutableListOf() }
                 .add(record0.copyOfRange(cursor + 8, cursor + length))
             cursor += length
         }
@@ -503,7 +518,9 @@ class MobiBook private constructor(
         exth[type]?.firstOrNull()?.let { String(it, charset) }?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun exthStrings(type: Int): List<String> =
-        exth[type].orEmpty().mapNotNull { String(it, charset).trim().takeIf { s -> s.isNotEmpty() } }
+        exth[type].orEmpty().mapNotNull {
+            String(it, charset).trim().takeIf { s -> s.isNotEmpty() }
+        }
 
     private fun exthInt(type: Int): Int? =
         exth[type]?.firstOrNull()?.takeIf { it.size >= 4 }?.let { Bytes.u32(it, 0) }
@@ -513,18 +530,21 @@ class MobiBook private constructor(
         val length = Bytes.u32(record0, 88)
         if (offset <= 0 || length <= 0 || offset + length > record0.size) return null
         return runCatching { String(record0, offset, length, charset).trim() }
-            .getOrNull()?.takeIf { it.isNotEmpty() }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
     }
 
-    private fun charsetOf(code: Int): Charset = when (code) {
-        65001 -> Charsets.UTF_8
-        1252 -> runCatching { Charset.forName("windows-1252") }.getOrDefault(Charsets.ISO_8859_1)
-        936 -> runCatching { Charset.forName("GBK") }.getOrDefault(Charsets.UTF_8)
-        950 -> runCatching { Charset.forName("Big5") }.getOrDefault(Charsets.UTF_8)
-        932 -> runCatching { Charset.forName("Shift_JIS") }.getOrDefault(Charsets.UTF_8)
-        949 -> runCatching { Charset.forName("EUC-KR") }.getOrDefault(Charsets.UTF_8)
-        else -> Charsets.UTF_8
-    }
+    private fun charsetOf(code: Int): Charset =
+        when (code) {
+            65001 -> Charsets.UTF_8
+            1252 ->
+                runCatching { Charset.forName("windows-1252") }.getOrDefault(Charsets.ISO_8859_1)
+            936 -> runCatching { Charset.forName("GBK") }.getOrDefault(Charsets.UTF_8)
+            950 -> runCatching { Charset.forName("Big5") }.getOrDefault(Charsets.UTF_8)
+            932 -> runCatching { Charset.forName("Shift_JIS") }.getOrDefault(Charsets.UTF_8)
+            949 -> runCatching { Charset.forName("EUC-KR") }.getOrDefault(Charsets.UTF_8)
+            else -> Charsets.UTF_8
+        }
 
     private fun languageTagOf(locale: Int): String? {
         if (locale == 0) return null
@@ -561,15 +581,10 @@ class MobiBook private constructor(
         val index: Int,
         val skeletonOffset: Int,
         val skeletonLength: Int,
-        val fragments: List<Frag>
+        val fragments: List<Frag>,
     )
 
-    private class Frag(
-        val insertOffset: Int,
-        val fid: Int,
-        val offset: Int,
-        val length: Int
-    )
+    private class Frag(val insertOffset: Int, val fid: Int, val offset: Int, val length: Int)
 
     companion object {
         private const val EMBED_PREFIX = "embed:"
@@ -578,23 +593,32 @@ class MobiBook private constructor(
 
         private val PAGEBREAK = "<mbp:pagebreak".toByteArray(Charsets.US_ASCII)
         private val RECINDEX =
-            Regex("""<img\b([^>]*?)\brecindex\s*=\s*["']([0-9]+)["']([^>]*)>""", RegexOption.IGNORE_CASE)
+            Regex(
+                """<img\b([^>]*?)\brecindex\s*=\s*["']([0-9]+)["']([^>]*)>""",
+                RegexOption.IGNORE_CASE,
+            )
         private val FILEPOS_ANCHOR =
-            Regex("""<a\b([^>]*?)\bfilepos\s*=\s*["']([0-9]+)["']([^>]*)>""", RegexOption.IGNORE_CASE)
+            Regex(
+                """<a\b([^>]*?)\bfilepos\s*=\s*["']([0-9]+)["']([^>]*)>""",
+                RegexOption.IGNORE_CASE,
+            )
         private val POS_FID = Regex("""fid:(\w+)""")
+
         fun open(file: File): MobiBook {
-            val raf = try {
-                RandomAccessFile(file, "r")
-            } catch (e: Exception) {
-                throw BookException(BookError.OPEN_FAILED, e.message, e)
-            }
-            val db = try {
-                PalmDb(raf)
-            } catch (e: Throwable) {
-                runCatching { raf.close() }
-                if (e is BookException) throw e
-                throw BookException(BookError.NOT_MOBI, cause = e)
-            }
+            val raf =
+                try {
+                    RandomAccessFile(file, "r")
+                } catch (e: Exception) {
+                    throw BookException(BookError.OPEN_FAILED, e.message, e)
+                }
+            val db =
+                try {
+                    PalmDb(raf)
+                } catch (e: Throwable) {
+                    runCatching { raf.close() }
+                    if (e is BookException) throw e
+                    throw BookException(BookError.NOT_MOBI, cause = e)
+                }
             return try {
                 MobiBook(file, db)
             } catch (e: Throwable) {

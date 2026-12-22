@@ -1,16 +1,13 @@
 package com.yuzlyn.mdeditor.data.export
 
 import com.yuzlyn.mdeditor.data.profile.ProfileData
+import java.util.zip.ZipInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.zip.ZipInputStream
 
-/**
- * 匯出的純邏輯：Markdown 清理、檔名、名片、docx 封裝。
- * PDF／圖片要跑 Android 繪圖，留給真機驗收；這裡鎖住「內容對不對」。
- */
+/** 匯出的純邏輯：Markdown 清理、檔名、名片、docx 封裝。 PDF／圖片要跑 Android 繪圖，留給真機驗收；這裡鎖住「內容對不對」。 */
 class NoteExportTest {
 
     @Test
@@ -64,9 +61,8 @@ class NoteExportTest {
 
     @Test
     fun `名片只收有填的欄位且信箱網址各佔一行`() {
-        val card = buildExportCard(
-            ProfileData(nickname = "小明", email = "a@b.c", github = "github.com/x")
-        )
+        val card =
+            buildExportCard(ProfileData(nickname = "小明", email = "a@b.c", github = "github.com/x"))
         assertEquals("小明\na@b.c\ngithub.com/x", card?.text)
 
         assertEquals("小明", buildExportCard(ProfileData(nickname = "小明"))?.text)
@@ -75,12 +71,13 @@ class NoteExportTest {
 
     @Test
     fun `名片逐欄開關與位置`() {
-        val profile = ProfileData(
-            nickname = "小明",
-            email = "a@b.c",
-            github = "yuzlyn",
-            avatarPath = "/tmp/avatar.png"
-        )
+        val profile =
+            ProfileData(
+                nickname = "小明",
+                email = "a@b.c",
+                github = "yuzlyn",
+                avatarPath = "/tmp/avatar.png",
+            )
 
         val onlyGithub = buildExportCard(profile, showNickname = false, showEmail = false)
         assertEquals("github.com/yuzlyn", onlyGithub?.text)
@@ -113,22 +110,22 @@ class NoteExportTest {
         assertEquals("github.com/yuzlyn", ProfileData(github = "@yuzlyn").githubUrl)
         assertEquals(
             "github.com/yuzlyn",
-            ProfileData(github = "https://github.com/yuzlyn/").githubUrl
+            ProfileData(github = "https://github.com/yuzlyn/").githubUrl,
         )
-        assertEquals("github.com/yuzlyn", ProfileData(github = "  www.github.com/yuzlyn ").githubUrl)
+        assertEquals(
+            "github.com/yuzlyn",
+            ProfileData(github = "  www.github.com/yuzlyn ").githubUrl,
+        )
         assertNull(ProfileData(github = "   ").githubUrl)
         assertNull(ProfileData(github = "github.com/").githubUrl)
     }
 
     @Test
     fun `docx 具備最小部件且文字有轉義`() {
-        val bytes = DocxWriter.build(
-            listOf(
-                DocxBlock("標題 <測試>", headingLevel = 1),
-                DocxBlock("A & B"),
-                DocxBlock("")
+        val bytes =
+            DocxWriter.build(
+                listOf(DocxBlock("標題 <測試>", headingLevel = 1), DocxBlock("A & B"), DocxBlock(""))
             )
-        )
 
         val entries = mutableMapOf<String, String>()
         ZipInputStream(bytes.inputStream()).use { zip ->
@@ -138,10 +135,7 @@ class NoteExportTest {
             }
         }
 
-        assertEquals(
-            setOf("[Content_Types].xml", "_rels/.rels", "word/document.xml"),
-            entries.keys
-        )
+        assertEquals(setOf("[Content_Types].xml", "_rels/.rels", "word/document.xml"), entries.keys)
         val document = entries.getValue("word/document.xml")
         assertTrue(document.contains("&lt;測試&gt;"))
         assertTrue(document.contains("A &amp; B"))
@@ -153,10 +147,7 @@ class NoteExportTest {
 
     @Test
     fun `docx 轉義處理五個 XML 實體並過濾控制字元`() {
-        assertEquals(
-            "a&amp;b&lt;c&gt;d&quot;e&apos;f",
-            DocxWriter.escapeXml("a&b<c>d\"e'f")
-        )
+        assertEquals("a&amp;b&lt;c&gt;d&quot;e&apos;f", DocxWriter.escapeXml("a&b<c>d\"e'f"))
         assertEquals("ab", DocxWriter.escapeXml("a\u0001b"))
     }
 

@@ -6,44 +6,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuzlyn.mdeditor.data.NoteModel
-import com.yuzlyn.mdeditor.data.source.SourceStore
-import kotlinx.coroutines.runBlocking
 import com.yuzlyn.mdeditor.data.book.ShelfBook
-import com.yuzlyn.mdeditor.ui.screen.GlobalSearchScreen
+import com.yuzlyn.mdeditor.data.source.SourceStore
 import com.yuzlyn.mdeditor.ui.component.TopBarCircleButton
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
+import com.yuzlyn.mdeditor.ui.screen.GlobalSearchScreen
 import com.yuzlyn.mdeditor.ui.screen.LibrarySearchScreen
 import com.yuzlyn.mdeditor.ui.screen.SearchScreen
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.MDEditorTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,26 +60,38 @@ class SearchHeaderTest {
         var backLabel = ""
         var clearLabel = ""
         compose.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(width.value, 800.dp))) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(width.value, 800.dp))
+            ) {
                 MDEditorTheme {
                     backLabel = LocalAppStrings.current.back
                     clearLabel = LocalAppStrings.current.clear
                     Box(Modifier.fillMaxSize().testTag("pane")) {
                         if (searching.value) {
-                            SearchScreen(emptyList(), onOpenNote = {}, onBack = { searching.value = false })
+                            SearchScreen(
+                                emptyList(),
+                                onOpenNote = {},
+                                onBack = { searching.value = false },
+                            )
                         } else {
-                            TopBarCircleButton(AppIcons.Menu, "menu", onClick = { searching.value = true })
+                            TopBarCircleButton(
+                                AppIcons.Menu,
+                                "menu",
+                                onClick = { searching.value = true },
+                            )
                         }
                     }
                 }
             }
         }
 
-        fun topButton(description: String) = compose.onNode(
-            hasClickAction() and hasAnyDescendant(hasContentDescription(description)) and
-                !hasAnyDescendant(hasSetTextAction()),
-            useUnmergedTree = true
-        )
+        fun topButton(description: String) =
+            compose.onNode(
+                hasClickAction() and
+                    hasAnyDescendant(hasContentDescription(description)) and
+                    !hasAnyDescendant(hasSetTextAction()),
+                useUnmergedTree = true,
+            )
 
         for (paneWidth in listOf(360.dp, 960.dp)) {
             compose.runOnIdle { width.value = paneWidth }
@@ -88,10 +100,11 @@ class SearchHeaderTest {
             menu.performClick()
             val back = topButton(backLabel)
             val button = back.getUnclippedBoundsInRoot()
-            val field = compose.onNode(
-                hasClickAction() and hasAnyDescendant(hasSetTextAction()),
-                useUnmergedTree = true
-            )
+            val field =
+                compose.onNode(
+                    hasClickAction() and hasAnyDescendant(hasSetTextAction()),
+                    useUnmergedTree = true,
+                )
             val input = field.getUnclippedBoundsInRoot()
             val pane = compose.onNodeWithTag("pane").getUnclippedBoundsInRoot()
             assertEquals(homeButton.width.value, button.width.value, 0.5f)
@@ -99,7 +112,7 @@ class SearchHeaderTest {
             assertEquals(
                 (button.top + button.height / 2).value,
                 (input.top + input.height / 2).value,
-                1f
+                1f,
             )
             assertTrue(input.left > button.right)
             assertEquals(60f, (input.left - pane.left).value, 1f)
@@ -127,7 +140,11 @@ class SearchHeaderTest {
             MDEditorTheme {
                 noMatch = LocalAppStrings.current.libraryNoMatch
                 online = LocalAppStrings.current.sourceOnline
-                LibrarySearchScreen(listOf(first, second), onOpenBook = { opened = it }, onBack = {})
+                LibrarySearchScreen(
+                    listOf(first, second),
+                    onOpenBook = { opened = it },
+                    onBack = {},
+                )
             }
         }
 
@@ -157,14 +174,16 @@ class SearchHeaderTest {
         var openedNote: String? = null
         var openedBook: ShelfBook? = null
         compose.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(width.value, 760.dp))) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(width.value, 760.dp))
+            ) {
                 MDEditorTheme {
                     GlobalSearchScreen(
                         notes = listOf(note),
                         books = listOf(book),
                         onOpenNote = { openedNote = it },
                         onOpenBook = { openedBook = it },
-                        onBack = {}
+                        onBack = {},
                     )
                 }
             }
