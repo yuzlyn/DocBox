@@ -1,4 +1,4 @@
-import {useEffect, type RefObject} from 'react';
+export {useHorizontalWheel} from './pdf/useHorizontalWheel';
 
 export function manuscriptHtml(html: string) {
   const body = document.createElement('div');
@@ -40,35 +40,6 @@ export function verticalPages(paper: HTMLElement) {
   }
   document.body.append(stack);
   return stack;
-}
-
-export function useHorizontalWheel(
-  ref: RefObject<HTMLElement | null>,
-  direction: number,
-) {
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !direction) return;
-    function scroll(event: WheelEvent) {
-      if (
-        !element ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        Math.abs(event.deltaX) >= Math.abs(event.deltaY)
-      )
-        return;
-      event.preventDefault();
-      const unit =
-        event.deltaMode === 1
-          ? 28
-          : event.deltaMode === 2
-            ? element.clientWidth
-            : 1;
-      element.scrollLeft += direction * event.deltaY * unit;
-    }
-    element.addEventListener('wheel', scroll, {passive: false});
-    return () => element.removeEventListener('wheel', scroll);
-  });
 }
 
 export function guidePattern(guide: string, vertical: boolean, dark: boolean) {

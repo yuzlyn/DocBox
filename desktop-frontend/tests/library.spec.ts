@@ -255,20 +255,94 @@ test('線上搜尋由使用者送出，閱讀進度、目錄與書庫結果保�
   await expect(page.locator('.src-chapter [aria-current]')).toHaveCount(0);
   await button(page, '加入書庫').click();
   await button(page, '閱讀').click();
-  await expect(page.locator('.src-reader')).toHaveText('山間的清晨 & 霧');
+  await expect(page.locator('.reader .prose')).toHaveText('山間的清晨 & 霧');
   await expect(button(page, '上一章')).toBeDisabled();
   await button(page, '下一章').click();
-  await expect(page.locator('.src-reader')).toHaveText('海上的月光');
+  await expect(page.locator('.reader .prose')).toHaveText('海上的月光');
   await expect(button(page, '下一章')).toBeDisabled();
-  await button(page, '返回').click();
-  await expect(page.locator('.src-chapter [aria-current]')).toHaveText(
-    '第二章',
-  );
-  await expect(page.locator('.src-chapter [aria-current]')).toBeFocused();
-  await page.keyboard.press('Escape');
+  await button(page, '返回書庫').click();
   await expect(page.locator('.bookName strong')).toHaveText('旅記');
   await expect(page.getByText('旅記', {exact: true})).toHaveCount(1);
   await button(page, '旅記').click();
+  await expect(page.locator('.src-chapter [aria-current]')).toHaveText(
+    '第二章',
+  );
   await button(page, '閱讀').click();
-  await expect(page.locator('.src-reader')).toHaveText('海上的月光');
+  await expect(page.locator('.reader .prose')).toHaveText('海上的月光');
+});
+
+test('書庫首頁依資料夾收納 PDF，搜尋可跨系列，返回時保留原系列', async ({
+  page,
+}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await library(page);
+  const folders = ['漫畫甲', '漫畫乙'].map((name, i) => ({
+    name,
+    id: `f${i}`,
+    path: `D:/${name}`,
+  }));
+  const pdfs = folders.flatMap(f =>
+    [10, 2].map(n => ({
+      id: f.id + '-' + n,
+      folderId: f.id,
+      title: `第${n}卷`,
+      displayName: `第${n}卷.PDF`,
+      extension: 'PDF',
+    })),
+  );
+  await page.route('**/api/books', r =>
+    r.fulfill({
+      headers: {'Access-Control-Allow-Origin': '*'},
+      json: {ok: true, data: {books: [...books, ...pdfs], folders}},
+    }),
+  );
+  const fixture = await page.context().newPage();
+  await fixture.setContent(
+    '<article style="break-after:page">A</article><article style="break-after:page">B</article>C',
+  );
+  const pdf = await fixture.pdf();
+  await fixture.close();
+  await page.route('**/api/books/pdf?*', r =>
+    r.fulfill({
+      headers: {'Access-Control-Allow-Origin': '*'},
+      contentType: 'application/pdf',
+      body: pdf,
+    }),
+  );
+  await page.reload();
+  await expect(page.locator('.seriesIcon')).toHaveCount(2);
+  await expect(page.locator('.book')).toHaveCount(5);
+  await button(page, '卡片檢視').click();
+  await expect(button(page, '漫畫甲')).toContainText('2 本');
+  await button(page, '漫畫甲').click();
+  await expect(page.locator('.bookName strong')).toHaveText([
+    '第2卷',
+    '第10卷',
+  ]);
+  await button(page, '第2卷').click();
+  await expect(page.locator('.pdf-page[data-page="1"] canvas')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.pdf-progress output')).toHaveText('2 / 3');
+  await button(page, '閱讀設定').click();
+  await page.getByRole('switch', {name: '由右向左翻頁'}).click();
+  await button(page, '閱讀設定').click();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.pdf-progress output')).toHaveText('3 / 3');
+  await button(page, '返回書庫').click();
+  await button(page, '第2卷').click();
+  await expect(page.locator('.pdf-pages[dir=rtl] output')).toHaveText('3 / 3');
+  await button(page, '返回書庫').click();
+  await button(page, '第10卷').click();
+  await expect(page.locator('.pdf-pages[dir=ltr] output')).toHaveText('1 / 3');
+  await button(page, '返回書庫').click();
+  await button(page, '第2卷').click();
+  await button(page, '返回書庫').click();
+  await expect(page.locator('.library h1')).toHaveText('漫畫甲');
+  await expect(button(page, '第2卷')).toBeFocused();
+  await button(page, '返回書庫').click();
+  await page.locator('.search input').fill('第2卷');
+  await expect(page.locator('.bookName small')).toHaveText([
+    '漫畫甲',
+    '漫畫乙',
+  ]);
 });

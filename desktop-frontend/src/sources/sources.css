@@ -236,11 +236,6 @@
 .src-panel .src-line + h3 {
   margin-top: 8px;
 }
-.src-panel .src-paging {
-  padding-bottom: 4px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
 dialog:has(.src-panel) {
   width: min(680px, 92vw);
   max-height: 90dvh;
@@ -254,34 +249,8 @@ dialog:has(.src-panel) .dialogBody > [data-slot] > .row h2 {
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
-dialog:has(.src-reader) {
-  width: min(960px, 96vw);
-  max-height: 94dvh;
-}
-.src-reader {
-  font-size: 18px;
-  line-height: 1.9;
-  max-height: calc(94dvh - 240px);
-  height: 60dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
-  white-space: pre-wrap;
-  user-select: text;
-  padding: 8px max(10px, calc((100% - 38em) / 2)) 36px;
-  scrollbar-gutter: stable both-edges;
-}
-.src-reader img {
-  display: block;
-  max-width: 100%;
-  margin: auto;
-}
-.src-reader:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .src-results,
-  .src-reader {
+  .src-results {
     animation: fade 150ms ease-out;
   }
 }

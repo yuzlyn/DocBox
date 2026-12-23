@@ -16,14 +16,14 @@ import type {Source} from './transport';
 import {
   ArrowDownload20Regular,
   BookOpen20Regular,
-  ChevronLeft20Regular,
-  ChevronRight20Regular,
   Globe20Regular,
   CheckmarkCircle20Regular,
 } from '@fluentui/react-icons';
 import {Icon, Button} from '../ui';
 import {useStrings} from '../i18n';
+export type OnlineRequest = {book: Listing; source?: Source; index?: number};
 export function Online({
+  onRead,
   query,
   manage,
   savedBooks = [],
@@ -32,6 +32,7 @@ export function Online({
   submit = 0,
 }: {
   query: string;
+  onRead: (request: OnlineRequest) => void;
   manage: () => void;
   savedBooks?: Listing[];
   refresh?: () => void;
@@ -267,6 +268,7 @@ export function Online({
       )}
       {opened && (
         <BookPanel
+          onRead={onRead}
           hits={opened}
           sources={list}
           savedBooks={savedBooks}
@@ -280,11 +282,13 @@ export function Online({
   );
 }
 export function BookPanel({
+  onRead,
   hits,
   sources,
   savedBooks,
   close,
 }: {
+  onRead: (request: OnlineRequest) => void;
   hits: Hit[];
   sources: Source[];
   savedBooks: Listing[];
@@ -300,12 +304,7 @@ export function BookPanel({
     [msg, message] = useState(''),
     [busy, setBusy] = useState(false),
     [added, mark] = useState(!!saved),
-    [confirm, ask] = useState(false),
-    [reading, read] = useState<{
-      index: number;
-      text: string;
-      pictures: Blob[];
-    }>();
+    [confirm, ask] = useState(false);
   const source = sources.find(s => s.id === hit.sourceId);
   const op = useRef<AbortController | null>(null);
   const id = book && bookKey(book);
@@ -369,20 +368,9 @@ export function BookPanel({
       message(t.done);
     });
   }
-  function open(index: number) {
-    void run(async signal => {
-      if (!book) return;
-      const body = await content(
-        book,
-        book.chapters[index],
-        source,
-        false,
-        signal,
-      );
-      signal.throwIfAborted();
-      localStorage.setItem(position, String(index));
-      read({...body, index});
-    });
+  function open(index?: number) {
+    if (!book) return;
+    onRead({book, source, index});
   }
   function files(items: Hit[]) {
     void run(async signal => {
@@ -398,223 +386,152 @@ export function BookPanel({
       message(t.saved);
     });
   }
-  const bodyRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    bodyRef.current?.focus({preventScroll: true});
-    bodyRef.current?.scrollTo(0, 0);
-  }, [reading]);
   const chapters = book?.chapters ?? [];
   const single = chapters.length === 1 && chapters[0].title === hit.title;
-  const buttons =
-    reading && book ? (
-      <div className="src-line src-paging">
-        <Action
-          disabled={busy}
-          onClick={() => {
-            read(undefined);
-            requestAnimationFrame(() =>
-              document
-                .querySelector<HTMLElement>('.src-chapter [aria-current]')
-                ?.focus(),
-            );
-          }}
-        >
-          <ChevronLeft20Regular />
-          {t.back}
-        </Action>
-        <div className="grow" />
-        <Icon
-          label={t.prev}
-          disabled={!reading.index || busy}
-          onClick={() => open(reading.index - 1)}
-        >
-          <ChevronLeft20Regular />
-        </Icon>
-        <span>
-          {reading.index + 1} / {chapters.length}
-        </span>
-        <Icon
-          label={t.next}
-          disabled={reading.index + 1 >= chapters.length || busy}
-          onClick={() => open(reading.index + 1)}
-        >
-          <ChevronRight20Regular />
-        </Icon>
-      </div>
-    ) : null;
   return (
-    <Panel
-      title={reading && book ? book.chapters[reading.index].title : hit.title}
-      close={close}
-    >
+    <Panel title={hit.title} close={close}>
       <div className="src-stack">
-        {buttons}
         {(busy || msg) && <output>{msg || t.busy}</output>}
-        {reading ? (
-          <article
-            className="src-reader"
-            tabIndex={0}
-            ref={bodyRef}
-            key={reading.index}
-          >
-            {reading.text}
-            {reading.pictures.map((blob, i) => (
-              <Picture key={i} blob={blob} index={i} />
+        <div className="src-byline">
+          {[
+            hit.author,
+            hits.length === 1 ? source?.name : '',
+            added ? t.saved : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+        {!busy && !book && msg && <Action onClick={update}>{t.retry}</Action>}
+        {hits.length > 1 && (
+          <div className="src-line">
+            {hits.map(h => (
+              <Action
+                key={h.sourceId + h.url}
+                primary={hit === h}
+                disabled={busy && !!book}
+                onClick={() => {
+                  if (hit !== h) {
+                    ask(false);
+                    mark(false);
+                    setBook(undefined);
+                    select(h);
+                  }
+                }}
+              >
+                {sources.find(s => s.id === h.sourceId)?.name}
+              </Action>
             ))}
-          </article>
-        ) : (
+          </div>
+        )}
+        {book?.hit.intro && <p>{book.hit.intro}</p>}
+        {book && !!book.files.length && (
           <>
-            <div className="src-byline">
-              {[
-                hit.author,
-                hits.length === 1 ? source?.name : '',
-                added ? t.saved : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+            <div className="src-line">
+              <Action primary disabled={busy} onClick={() => files(book.files)}>
+                {book.files.length > 1
+                  ? t.all
+                  : `${t.download} ${book.files[0].format?.toUpperCase()}`}
+              </Action>
             </div>
-            {!busy && !book && msg && (
-              <Action onClick={update}>{t.retry}</Action>
+            {book.files.length > 1 && (
+              <Group
+                kind="files"
+                items={book.files.map(v => ({
+                  id: v.url,
+                  disabled: busy,
+                  title: v.title,
+                  subtitle: v.format,
+                  onClick: () => {
+                    if (!busy) files([v]);
+                  },
+                }))}
+              />
             )}
-            {hits.length > 1 && (
-              <div className="src-line">
-                {hits.map(h => (
-                  <Action
-                    key={h.sourceId + h.url}
-                    primary={hit === h}
-                    disabled={busy && !!book}
-                    onClick={() => {
-                      if (hit !== h) {
-                        ask(false);
-                        mark(false);
-                        setBook(undefined);
-                        select(h);
-                      }
-                    }}
-                  >
-                    {sources.find(s => s.id === h.sourceId)?.name}
+          </>
+        )}
+        {book && !!book.chapters.length && (
+          <>
+            <div className="src-line">
+              <Action primary disabled={busy} onClick={() => open()}>
+                <BookOpen20Regular />
+                {t.read}
+              </Action>
+              <Action
+                disabled={busy}
+                onClick={() => fetchChapters(book.chapters.map((_, i) => i))}
+              >
+                {t.all}
+              </Action>
+              {added ? (
+                <>
+                  <Action disabled={busy} onClick={update}>
+                    {t.refresh}
                   </Action>
-                ))}
+                  <Button
+                    className="flat src-remove"
+                    disabled={busy}
+                    onClick={() => ask(true)}
+                  >
+                    {t.remove}
+                  </Button>
+                </>
+              ) : (
+                <Action disabled={busy} onClick={() => run(save)}>
+                  {t.save}
+                </Action>
+              )}
+            </div>
+            {confirm && (
+              <div className="src-line src-confirm">
+                <span className="grow">{t.deleteOffline}</span>
+                <Action onClick={() => ask(false)}>{t.cancel}</Action>
+                <Action
+                  danger
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await removeBook(book);
+                      close();
+                    })
+                  }
+                >
+                  {t.remove}
+                </Action>
               </div>
             )}
-            {book?.hit.intro && <p>{book.hit.intro}</p>}
-            {book && !!book.files.length && (
+            {!single && (
               <>
-                <div className="src-line">
-                  <Action
-                    primary
-                    disabled={busy}
-                    onClick={() => files(book.files)}
-                  >
-                    {book.files.length > 1
-                      ? t.all
-                      : `${t.download} ${book.files[0].format?.toUpperCase()}`}
-                  </Action>
-                </div>
-                {book.files.length > 1 && (
-                  <Group
-                    kind="files"
-                    items={book.files.map(v => ({
-                      id: v.url,
-                      disabled: busy,
-                      title: v.title,
-                      subtitle: v.format,
-                      onClick: () => {
-                        if (!busy) files([v]);
-                      },
-                    }))}
-                  />
-                )}
-              </>
-            )}
-            {book && !!book.chapters.length && (
-              <>
-                <div className="src-line">
-                  <Action primary disabled={busy} onClick={() => open(start)}>
-                    <BookOpen20Regular />
-                    {t.read}
-                  </Action>
-                  <Action
-                    disabled={busy}
-                    onClick={() =>
-                      fetchChapters(book.chapters.map((_, i) => i))
-                    }
-                  >
-                    {t.all}
-                  </Action>
-                  {added ? (
-                    <>
-                      <Action disabled={busy} onClick={update}>
-                        {t.refresh}
-                      </Action>
+                <h3>
+                  {ui.contents} <span className="count">{chapters.length}</span>
+                </h3>
+                <div className="src-chapters">
+                  {chapters.map((c, i) => (
+                    <div key={c.url} className="src-chapter row">
                       <Button
-                        className="flat src-remove"
+                        className="flat"
                         disabled={busy}
-                        onClick={() => ask(true)}
+                        aria-current={
+                          progress !== null && start === i
+                            ? 'location'
+                            : undefined
+                        }
+                        onClick={() => open(i)}
                       >
-                        {t.remove}
+                        {progress !== null && start === i && (
+                          <CheckmarkCircle20Regular />
+                        )}
+                        {c.title}
                       </Button>
-                    </>
-                  ) : (
-                    <Action disabled={busy} onClick={() => run(save)}>
-                      {t.save}
-                    </Action>
-                  )}
-                </div>
-                {confirm && (
-                  <div className="src-line src-confirm">
-                    <span className="grow">{t.deleteOffline}</span>
-                    <Action onClick={() => ask(false)}>{t.cancel}</Action>
-                    <Action
-                      danger
-                      disabled={busy}
-                      onClick={() =>
-                        run(async () => {
-                          await removeBook(book);
-                          close();
-                        })
-                      }
-                    >
-                      {t.remove}
-                    </Action>
-                  </div>
-                )}
-                {!single && (
-                  <>
-                    <h3>
-                      {ui.contents}{' '}
-                      <span className="count">{chapters.length}</span>
-                    </h3>
-                    <div className="src-chapters">
-                      {chapters.map((c, i) => (
-                        <div key={c.url} className="src-chapter row">
-                          <Button
-                            className="flat"
-                            disabled={busy}
-                            aria-current={
-                              progress !== null && start === i
-                                ? 'location'
-                                : undefined
-                            }
-                            onClick={() => open(i)}
-                          >
-                            {progress !== null && start === i && (
-                              <CheckmarkCircle20Regular />
-                            )}
-                            {c.title}
-                          </Button>
-                          <Icon
-                            label={`${t.download} · ${c.title}`}
-                            disabled={busy}
-                            onClick={() => fetchChapters([i])}
-                          >
-                            <ArrowDownload20Regular />
-                          </Icon>
-                        </div>
-                      ))}
+                      <Icon
+                        label={`${t.download} · ${c.title}`}
+                        disabled={busy}
+                        onClick={() => fetchChapters([i])}
+                      >
+                        <ArrowDownload20Regular />
+                      </Icon>
                     </div>
-                  </>
-                )}
+                  ))}
+                </div>
               </>
             )}
           </>
@@ -622,13 +539,4 @@ export function BookPanel({
       </div>
     </Panel>
   );
-}
-function Picture({blob, index}: {blob: Blob; index: number}) {
-  const [url, set] = useState('');
-  useEffect(() => {
-    const src = URL.createObjectURL(blob);
-    set(src);
-    return () => URL.revokeObjectURL(src);
-  }, [blob]);
-  return url ? <img loading="lazy" src={url} alt={`${index + 1}`} /> : null;
 }

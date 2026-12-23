@@ -1,5 +1,5 @@
 import {_electron} from 'playwright';
-import {copyFile, mkdtemp, readFile, rm} from 'node:fs/promises';
+import {copyFile, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
@@ -29,14 +29,18 @@ try {
     resolve('../desktop-backend/src/test/resources/books/sample.epub'),
     sample,
   );
-  for (const phase of ['create', 'reopen', 'open-with']) {
+  for (const phase of ['create', 'reopen', 'open-with', 'pdf']) {
     const first = phase === 'create';
     const app = await _electron.launch({
       executablePath,
       env,
       args: [
         '--user-data-dir=' + join(root, 'profile'),
-        ...(phase === 'open-with' ? [sample] : []),
+        ...(phase === 'open-with'
+          ? [sample]
+          : phase === 'pdf'
+            ? [join(root, 'comic.pdf')]
+            : []),
       ],
       timeout: 20000,
     });
@@ -57,7 +61,48 @@ try {
         assert.equal(display, displayId);
         console.log(phase, 'display', display);
       }
+      if (phase === 'pdf') {
+        page.on('console', msg => {
+          if (['error', 'warning'].includes(msg.type()))
+            console.log(msg.text().slice(0, 200));
+        });
+        await page
+          .locator('.pdfReader .pdf-page[data-page="1"] canvas')
+          .waitFor();
+        assert.equal(
+          await page.locator('.pdf-pages').getAttribute('dir'),
+          'rtl',
+        );
+        assert.equal(
+          await page
+            .locator('.pdf-page')
+            .first()
+            .evaluate(el => getComputedStyle(el).padding),
+          '0px',
+        );
+        await page.keyboard.press('F11');
+        await page.locator('.pdfReader[data-fullscreen="true"]').waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('.pdfReader[data-fullscreen="false"]').waitFor();
+        console.log(
+          'Open With PDF, native PDF.js worker, RTL, zero margins and fullscreen passed',
+        );
+        continue;
+      }
       if (phase === 'open-with') {
+        await writeFile(
+          join(root, 'comic.pdf'),
+          Buffer.from(
+            await app.evaluate(async ({BrowserWindow}) =>
+              (
+                await BrowserWindow.getAllWindows()[0].webContents.printToPDF(
+                  {},
+                )
+              ).toString('base64'),
+            ),
+            'base64',
+          ),
+        );
         await page.locator('.reader .prose p').first().waitFor();
         await page.keyboard.press('F11');
         await page
@@ -149,6 +194,8 @@ try {
             await request('settings', 'PATCH', {
               themeMode: 'MOCHA',
               seedColor: 'TEAL',
+              pdfRightToLeft: true,
+              pdfMargin: 0,
               caretShape: 'OUTLINE',
               caretBlink: false,
               caretDuration: 0,

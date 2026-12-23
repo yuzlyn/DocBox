@@ -37,7 +37,7 @@ fun main() {
     server.start()
 
     println("DocBox desktop backend 已启动：http://${config.host}:${server.port}")
-    println("笔记目录：${config.notesDir}")
+    println("笔记目录：${config.activeNotesDir}")
     println("数据目录：${config.dataDir}")
 
     Runtime.getRuntime()

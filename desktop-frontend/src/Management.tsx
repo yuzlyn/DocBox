@@ -222,6 +222,7 @@ export function Selections({
 }
 
 export function AssetRow({
+  action,
   icon,
   title,
   value,
@@ -232,6 +233,7 @@ export function AssetRow({
   icon?: ReactNode;
   title: string;
   value?: string;
+  action?: ReactNode;
   remove?: () => void;
   checked?: boolean;
   select?: () => void;
@@ -277,6 +279,7 @@ export function AssetRow({
           />
         </>
       )}
+      {!confirm && action}
       {remove &&
         (confirm ? (
           <div className="row">

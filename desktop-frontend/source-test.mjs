@@ -121,14 +121,14 @@ try {
   await p.context().setOffline(true);
   await click('Fixture comic');
   await click('閱讀');
-  await p.locator('.src-reader img').waitFor();
+  await p.locator('.reader .prose img').waitFor();
   assert.equal(
     await p
-      .locator('.src-reader img')
+      .locator('.reader .prose img')
       .evaluate(img => img.decode().then(() => img.naturalWidth)),
     1,
   );
-  await p.keyboard.press('Escape');
+  await p.locator('.readerTop button').first().click();
   await click('Fixture novel');
   await click('閱讀');
   await text('Offline text').waitFor();

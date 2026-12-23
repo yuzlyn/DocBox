@@ -12,6 +12,7 @@ import com.yuzlyn.mdeditor.data.book.BookException
 import com.yuzlyn.mdeditor.data.book.BookOpener
 import com.yuzlyn.mdeditor.data.book.ChapterHtml
 import com.yuzlyn.mdeditor.data.book.ReadingProgress
+import com.yuzlyn.mdeditor.data.book.ShelfBook
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryException
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryInfo
 import com.yuzlyn.mdeditor.data.dictionary.DictionaryKind
@@ -135,7 +136,8 @@ class ApiServer(private val app: DocBoxApp, private val config: AppConfig) {
                         "status" to "ok",
                         "database" to if (config.database.embedded) "H2" else "MySQL",
                         "version" to "0.1.0",
-                        "notesDir" to config.notesDir.toString(),
+                        "notesDir" to config.activeNotesDir.toString(),
+                        "preferredNotesDir" to config.preferredNotesDir().toString(),
                         "dataDir" to config.dataDir.toString(),
                     ),
                 )
@@ -178,6 +180,13 @@ class ApiServer(private val app: DocBoxApp, private val config: AppConfig) {
                         else -> filtered.sortedByDescending { it.lastModified }
                     }
                 ok(exchange, sorted)
+            }
+
+            method == "POST" && path == "notes/folder" -> {
+                val pathValue =
+                    body.str("path") ?: throw ApiException(400, "MISSING_PATH", "缺少目录路径")
+                val target = config.selectNotesDir(Path.of(pathValue))
+                ok(exchange, mapOf("path" to target.toString()))
             }
 
             method == "POST" && path == "notes/scan" -> ok(exchange, app.scanNotes())
@@ -436,14 +445,31 @@ class ApiServer(private val app: DocBoxApp, private val config: AppConfig) {
                 }
             }
 
+            method == "GET" && path == "books/pdf" -> {
+                val shelf = shelfBook(query["id"])
+                if (shelf.extension != "PDF") throw ApiException(400, "BAD_FORMAT", "非 PDF 文件")
+                val file = app.bookLibrary.fileOf(shelf)
+                app.bookLibrary.touch(shelf)
+                exchange.responseHeaders.set("Content-Type", "application/pdf")
+                exchange.responseHeaders.set("X-Content-Type-Options", "nosniff")
+                exchange.responseHeaders.set("Cache-Control", "no-store")
+                exchange.sendResponseHeaders(200, Files.size(file))
+                exchange.responseBody.use { Files.copy(file, it) }
+            }
+
             method == "GET" && path == "books/cover" -> {
-                val (_, book) = openBook(query["id"])
-                book.use {
-                    val cover =
-                        runBlocking { it.cover() }
-                            ?: throw ApiException(404, "COVER_NOT_FOUND", "这本书没有封面")
-                    respondBytes(exchange, 200, cover, "image/jpeg")
-                }
+                val shelf = shelfBook(query["id"])
+                val cover =
+                    if (shelf.extension == "PDF") {
+                        app.bookLibrary.pdfCover(shelf)
+                    } else {
+                        BookOpener.open(app.bookLibrary.fileOf(shelf), shelf.displayName).use { book
+                            ->
+                            runBlocking { book.cover() }
+                                ?: throw ApiException(404, "COVER_NOT_FOUND", "这本书没有封面")
+                        }
+                    }
+                respondBytes(exchange, 200, cover, "image/jpeg")
             }
 
             method == "GET" && path == "books/progress" -> {
@@ -646,11 +672,14 @@ class ApiServer(private val app: DocBoxApp, private val config: AppConfig) {
             ?: throw ApiException(404, "NOTE_NOT_FOUND", "笔记不存在：$noteId")
     }
 
-    private fun openBook(id: String?): Pair<com.yuzlyn.mdeditor.data.book.ShelfBook, Book> {
+    private fun shelfBook(id: String?): ShelfBook {
         val bookId = id ?: throw ApiException(400, "MISSING_ID", "缺少书籍 id")
-        val shelf =
-            app.bookLibrary.books().firstOrNull { it.id == bookId }
-                ?: throw ApiException(404, "BOOK_NOT_FOUND", "书籍不存在：$bookId")
+        return app.bookLibrary.books().firstOrNull { it.id == bookId }
+            ?: throw ApiException(404, "BOOK_NOT_FOUND", "书籍不存在：$bookId")
+    }
+
+    private fun openBook(id: String?): Pair<ShelfBook, Book> {
+        val shelf = shelfBook(id)
         val book = BookOpener.open(app.bookLibrary.fileOf(shelf), shelf.displayName)
         return shelf to book
     }
@@ -724,6 +753,20 @@ class ApiServer(private val app: DocBoxApp, private val config: AppConfig) {
         body["readerTextScale"]?.let {
             next = next.copy(readerTextScale = body.int("readerTextScale", 100))
         }
+        body
+            .str("pdfMode")
+            ?.takeIf { it in setOf("paged", "scroll-h", "scroll-v") }
+            ?.let { next = next.copy(pdfMode = it) }
+        body["pdfMargin"]?.let {
+            next = next.copy(pdfMargin = body.int("pdfMargin", 20).coerceIn(0, 40))
+        }
+        body["pdfRightToLeft"]?.let {
+            next = next.copy(pdfRightToLeft = body.bool("pdfRightToLeft"))
+        }
+        body
+            .str("coverStyle")
+            ?.takeIf { it in setOf("fit", "large", "trim", "caption", "hidden") }
+            ?.let { next = next.copy(coverStyle = it) }
         body.str("readerMode")?.let { next = next.copy(readerMode = it) }
         body["readerLineHeightTenths"]?.let {
             next = next.copy(readerLineHeightTenths = body.int("readerLineHeightTenths", 17))

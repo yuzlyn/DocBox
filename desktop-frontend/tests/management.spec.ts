@@ -41,6 +41,10 @@ async function setup(page: Page) {
       notes: [],
       settings,
       profile: {},
+      books: {
+        books: [],
+        folders: [{name: '小說', id: 'f1', path: 'D:/Books/小說'}],
+      },
       fonts: {fonts: [{fileName: 'moon.ttf', displayName: '月光'}]},
       backgrounds: {files: ['file:///C:/demo/paper.jpg']},
       dictionaries,
@@ -90,6 +94,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       'reader',
       'export',
       'packs',
+      'folders',
       'home',
       'language',
       'stats',
@@ -235,7 +240,15 @@ test('字體、背景與閱讀數值的選取及巢狀返回', async ({page}) =>
   await expect.poll(() => settings.readerTextScale).toBe(105);
   await page.getByRole('slider', {name: '行距'}).press('Home');
   await expect.poll(() => settings.readerLineHeightTenths).toBe(13);
-  await page.getByRole('slider', {name: '頁邊留白'}).press('End');
+  const comics = page.getByRole('region', {name: 'PDF 漫畫'});
+  await comics.getByRole('slider', {name: '頁邊留白'}).press('Home');
+  await expect.poll(() => settings.pdfMargin).toBe(0);
+  await comics.getByRole('switch', {name: '由右向左翻頁'}).click();
+  await expect.poll(() => settings.pdfRightToLeft).toBe(true);
+  await page
+    .getByRole('region', {name: '電子書'})
+    .getByRole('slider', {name: '頁邊留白'})
+    .press('End');
   await expect.poll(() => settings.readerMargin).toBe(40);
   await button(page, '設定').click();
   await expect(button(page, '閱讀設定')).toContainText('105%');
@@ -271,4 +284,23 @@ test('連續調整先顯示最新選項，早先寫入失敗只還原該筆', as
   await expect(size).toHaveAttribute('aria-valuetext', '100%');
   await expect.poll(() => settings.readerLineHeightTenths).toBe(21);
   await expect(spacing).toHaveAttribute('aria-valuetext', '2.1');
+});
+
+test('資料夾管理區分筆記與書籍，移除前可取消', async ({page}) => {
+  const {calls} = await setup(page);
+  await button(page, '管理資料夾').click();
+  await button(page, '重新掃描筆記目錄').click();
+  await expect.poll(() => calls.map(c => c.path)).toContain('notes/scan');
+  await button(page, '掃描資料夾').click();
+  await expect
+    .poll(() => calls)
+    .toContainEqual({path: 'books/folder', body: {path: 'D:/Books/小說'}});
+  await button(page, '移除 小說').click();
+  await button(page, '取消').click();
+  await expect(button(page, '移除 小說')).toBeVisible();
+  page.once('dialog', d => d.accept('D:/Notes'));
+  await button(page, '變更筆記資料夾').click();
+  await expect
+    .poll(() => calls)
+    .toContainEqual({path: 'notes/folder', body: {path: 'D:/Notes'}});
 });

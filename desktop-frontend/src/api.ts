@@ -59,6 +59,10 @@ export type Settings = {
   readerMode: string;
   readerTheme: string;
   readerLineHeightTenths: number;
+  coverStyle: string;
+  pdfMode: string;
+  pdfMargin: number;
+  pdfRightToLeft: boolean;
   readerMargin: number;
   homeTarget: string;
   cardPosition: string;
@@ -93,6 +97,7 @@ export type Profile = {
 export type Health = {
   dataDir: string;
   notesDir: string;
+  preferredNotesDir?: string;
   version: string;
   database?: string;
 };
@@ -109,7 +114,11 @@ export async function api<T>(
     method,
     headers: body ? {'Content-Type': 'application/json'} : {},
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(path === 'health' ? 3000 : 60000),
+    // 匯入整套漫畫需複製多個大檔案，等待後端完成才更新書庫。
+    signal:
+      path === 'books/folder' || path === 'books/import'
+        ? undefined
+        : AbortSignal.timeout(path === 'health' ? 3000 : 60000),
   });
   const json = await response.json();
   if (!response.ok || !json.ok)
@@ -132,6 +141,10 @@ export const defaults: Settings = {
   readerMode: 'paged',
   readerTheme: 'default',
   readerLineHeightTenths: 17,
+  coverStyle: 'fit',
+  pdfMode: 'paged',
+  pdfMargin: 20,
+  pdfRightToLeft: false,
   readerMargin: 20,
   homeTarget: 'NOTES',
   cardPosition: 'after',

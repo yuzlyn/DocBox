@@ -37,9 +37,11 @@ class DocBoxApp(val config: AppConfig) : Closeable {
     private val log = LoggerFactory.getLogger(DocBoxApp::class.java)
 
     val database: Database = Database(config.database)
-    val noteStore = NoteStore(database)
+    private val notesDatabase =
+        if (config.activeNotesDir == config.notesDir) database else Database(config.notesDatabase())
+    val noteStore = NoteStore(notesDatabase)
     val noteRepository = NoteRepository(noteStore)
-    val files = FsNoteDataSource(config.notesDir)
+    val files = FsNoteDataSource(config.activeNotesDir)
     val autoSaver = NoteAutoSaver(noteRepository, files)
 
     val settingsStore = SettingsStore(database)
@@ -64,6 +66,7 @@ class DocBoxApp(val config: AppConfig) : Closeable {
     fun bootstrap() {
         config.ensureDirectories()
         database.migrate()
+        if (notesDatabase !== database) notesDatabase.migrate()
         runBlocking {
             noteRepository.refresh()
             autoSaver.recoverPendingDrafts()
@@ -77,7 +80,7 @@ class DocBoxApp(val config: AppConfig) : Closeable {
         if (installed > 0) log.info("已展开 {} 本内置词典", installed)
         // 笔记扫描失败时不覆盖数据库（与手机版同一条保护）。
         scanNotes()
-        log.info("笔记根目录：{}，数据目录：{}", config.notesDir, config.dataDir)
+        log.info("笔记根目录：{}，数据目录：{}", config.activeNotesDir, config.dataDir)
     }
 
     /** 重新扫描笔记目录；根目录不可读时只刷新内存快照，不动数据库。 */
@@ -136,6 +139,7 @@ class DocBoxApp(val config: AppConfig) : Closeable {
     }
 
     override fun close() {
+        if (notesDatabase !== database) notesDatabase.close()
         database.close()
     }
 }

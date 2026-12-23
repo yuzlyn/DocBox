@@ -1,5 +1,7 @@
 import type {ReactNode} from 'react';
 import {
+  Folder20Regular,
+  ArrowSync20Regular,
   Color20Regular,
   DarkTheme20Regular,
   TextFont20Regular,
@@ -21,13 +23,22 @@ import {
 } from '@fluentui/react-icons';
 import {HaloSwitch} from '@/components/ui/halo-switch';
 import {homepage, version} from '../package.json';
-import {api, fileUrl, post, query, type Health, type Settings} from './api';
+import {
+  api,
+  byId,
+  choose,
+  fileUrl,
+  post,
+  query,
+  type Health,
+  type Settings,
+} from './api';
 import {languages, preference, useStrings} from './i18n';
 import {themeFor, themes} from './theme';
 import {Button, Setting, type Feedback} from './ui';
 import {ReadingOptions, WritingOptions} from './Layout';
 import {Support} from './Support';
-import {Dictionary, useData} from './Pages';
+import {Dictionary, useData, type Shelf} from './Pages';
 import {Manager} from './sources/Manager';
 import {useText} from './sources/platform';
 import {
@@ -44,6 +55,7 @@ type Props = Feedback & {
   settings: Settings;
   update: (changes: Partial<Settings>) => void;
   health: Health | null;
+  rescan: () => Promise<void>;
 };
 const basename = (path: string) => path.split(/[\\/]/).pop() || path;
 function imagePath(file: string) {
@@ -53,7 +65,14 @@ function imagePath(file: string) {
         .replace(/^([A-Z]:.*)/i, v => v.replaceAll('/', '\\'))
     : file;
 }
-export function Preferences({settings: s, update, health, run, notify}: Props) {
+export function Preferences({
+  settings: s,
+  update,
+  health,
+  rescan,
+  run,
+  notify,
+}: Props) {
   const ui = useStrings();
   const sourceText = useText();
   const {theme, accents, accent} = themeFor(s);
@@ -66,6 +85,7 @@ export function Preferences({settings: s, update, health, run, notify}: Props) {
     writing: ui.writing,
     caret: ui.caretSection,
     reader: ui.reader,
+    folders: ui.manageFolders,
     sources: sourceText.manage,
     packs: ui.managePacks,
     language: ui.language,
@@ -170,6 +190,12 @@ export function Preferences({settings: s, update, health, run, notify}: Props) {
           {health && link('packs', <BookLetter20Regular />)}
         </Group>
         <Group title={ui.general}>
+          {health &&
+            link(
+              'folders',
+              <Folder20Regular />,
+              `${ui.notesFolder} · ${ui.booksFolder}`,
+            )}
           {link(
             'language',
             <LocalLanguage20Regular />,
@@ -182,6 +208,16 @@ export function Preferences({settings: s, update, health, run, notify}: Props) {
           {link('about', <Info20Regular />, version)}
         </Group>
       </ManagementPage>
+    );
+  if (route === 'folders' && health)
+    return (
+      <Folders
+        health={health}
+        rescan={rescan}
+        close={back}
+        run={run}
+        notify={notify}
+      />
     );
   if (route === 'support') return <Support close={back} />;
   if (route === 'sources') return <Manager close={back} />;
@@ -281,7 +317,31 @@ export function Preferences({settings: s, update, health, run, notify}: Props) {
     case 'writing':
       return page(<WritingOptions settings={s} update={update} />);
     case 'reader':
-      return page(<ReadingOptions page settings={s} update={update} />);
+      return page(
+        <>
+          <Selections
+            name={ui.bookCovers}
+            value={s.coverStyle}
+            items={{
+              fit: ui.fitCover,
+              large: ui.largeCover,
+              trim: ui.trimCover,
+              caption: ui.captionCover,
+              hidden: ui.hiddenCover,
+            }}
+            change={coverStyle => update({coverStyle})}
+          />
+          {[true, false].map(pdf => {
+            const name = pdf ? ui.pdfComics : ui.readerEbooks;
+            return (
+              <section key={name} aria-label={name}>
+                <h2>{name}</h2>
+                <ReadingOptions page pdf={pdf} settings={s} update={update} />
+              </section>
+            );
+          })}
+        </>,
+      );
     case 'caret':
       return page(
         <>
@@ -386,7 +446,7 @@ function AssetsPage({
   run,
   notify,
   close,
-}: Omit<Props, 'health'> & {
+}: Omit<Props, 'health' | 'rescan'> & {
   kind: 'fonts' | 'backgrounds';
   close: () => void;
 }) {
@@ -512,6 +572,95 @@ function AssetsPage({
           )}
         </>
       )}
+    </ManagementPage>
+  );
+}
+
+function Folders({
+  health,
+  close,
+  rescan,
+  notify,
+  run,
+}: Feedback & {
+  health: Health;
+  close: () => void;
+  rescan: () => Promise<void>;
+}) {
+  const ui = useStrings();
+  const [info, reloadInfo] = useData<Health>('health', notify);
+  const [shelf, reload] = useData<Shelf>('books', notify);
+  const next = info?.preferredNotesDir;
+  function scan(path?: string) {
+    run(async () => {
+      const folder = path ?? (await choose(ui, '', true))[0];
+      if (!folder) return;
+      await post('books/folder', {path: folder});
+      reload();
+      notify(ui.folderScanned);
+    });
+  }
+  return (
+    <ManagementPage
+      className="prefs"
+      mode="folders"
+      title={ui.manageFolders}
+      close={close}
+    >
+      <Group title={ui.notesFolder}>
+        <PageLink
+          id="changeNotes"
+          title={ui.changeNotesFolder}
+          value={health.notesDir}
+          icon={<Folder20Regular />}
+          open={() =>
+            run(async () => {
+              const [path] = await choose(ui, '', true);
+              if (!path) return;
+              await post('notes/folder', {path});
+              reloadInfo();
+            })
+          }
+        />
+        {next && next !== health.notesDir && (
+          <AssetRow title={ui.nextLaunch} value={next} />
+        )}
+        <PageLink
+          id="scanNotes"
+          title={ui.scan}
+          icon={<ArrowSync20Regular />}
+          open={() => run(rescan)}
+        />
+      </Group>
+      <Group title={ui.booksFolder}>
+        {shelf?.folders.map(folder => (
+          <AssetRow
+            key={folder.id}
+            action={
+              <Button className="flat" onClick={() => scan(folder.path)}>
+                <ArrowSync20Regular />
+                {ui.scanFolder}
+              </Button>
+            }
+            title={folder.name}
+            value={folder.path}
+            icon={<Folder20Regular />}
+            remove={() =>
+              run(async () => {
+                await api('books/folder' + byId(folder.id), 'DELETE');
+                reload();
+              })
+            }
+          />
+        ))}
+        <PageLink
+          id="addBooks"
+          title={ui.addFolder}
+          icon={<Add20Regular />}
+          open={() => scan()}
+        />
+      </Group>
+      <p>{ui.unlinkHint}</p>
     </ManagementPage>
   );
 }

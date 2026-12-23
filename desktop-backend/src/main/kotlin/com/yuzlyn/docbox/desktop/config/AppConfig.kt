@@ -3,7 +3,9 @@ package com.yuzlyn.docbox.desktop.config
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
 import java.util.Properties
+import java.util.UUID
 
 data class DatabaseConfig(val url: String, val user: String, val password: String) {
     val embedded
@@ -35,6 +37,43 @@ data class AppConfig(
     val notesDir: Path,
     val database: DatabaseConfig,
 ) {
+    private val selection
+        get() = dataDir.resolve("notes-folder.txt")
+
+    fun preferredNotesDir(): Path =
+        runCatching { Path.of(Files.readString(selection)) }.getOrDefault(notesDir)
+
+    // Resolve once per launch so that outstanding writes finish against their original folder.
+    val activeNotesDir =
+        preferredNotesDir().takeIf {
+            Files.isDirectory(it) && Files.isReadable(it) && Files.isWritable(it)
+        } ?: notesDir
+
+    fun selectNotesDir(path: Path): Path {
+        val target = path.toAbsolutePath().normalize()
+        require(Files.isDirectory(target) && Files.isReadable(target) && Files.isWritable(target))
+        val temp = Files.createTempFile(dataDir, "notes-folder-", ".tmp")
+        try {
+            Files.writeString(temp, target.toString())
+            Files.move(
+                temp,
+                selection,
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } finally {
+            Files.deleteIfExists(temp)
+        }
+        return target
+    }
+
+    // Note IDs are relative paths. Never replay another folder's drafts over matching filenames.
+    fun notesDatabase(): DatabaseConfig {
+        if (activeNotesDir == notesDir) return database
+        val id = UUID.nameUUIDFromBytes(activeNotesDir.toString().toByteArray())
+        return DatabaseConfig.embedded(dataDir.resolve("note-indexes").resolve(id.toString()))
+    }
+
     val booksDir: Path
         get() = dataDir.resolve("books")
 

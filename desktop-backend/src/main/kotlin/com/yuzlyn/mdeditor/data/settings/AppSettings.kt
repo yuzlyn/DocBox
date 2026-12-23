@@ -330,6 +330,10 @@ data class AppSettings(
     val readerLineHeightTenths: Int = 17,
     /** 页边留白，单位 dp。 */
     val readerMargin: Int = 20,
+    val pdfMode: String = "paged",
+    val pdfMargin: Int = 20,
+    val pdfRightToLeft: Boolean = false,
+    val coverStyle: String = "fit",
     /**
      * 中文引号改排直角引号（“” → “”）。
      *

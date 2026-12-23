@@ -1,6 +1,6 @@
 import {labels} from './sources/labels';
 import {Manager} from './sources/Manager';
-import {Online} from './sources/Online';
+import {Online, type OnlineRequest} from './sources/Online';
 import {Button} from './ui';
 import {HaloCard} from '@/components/ui/halo-card';
 import {HaloInput} from '@/components/ui/halo-input';
@@ -73,7 +73,7 @@ import {Icon, Modal, Empty} from './ui';
 import {Editor} from './Editor';
 import type {Book} from './Pages';
 import {Preferences} from './Preferences';
-import {Library, Dictionary, Stats, ProfilePage} from './Pages';
+import {OnlineReader, Library, Dictionary, Stats, ProfilePage} from './Pages';
 import './cult/theme.css';
 import './style.css';
 import './halo.css';
@@ -172,6 +172,7 @@ function App() {
   >('');
   const [target, setTarget] = useState<Note>();
   const [files, setFiles] = useState<string[]>([]);
+  const [remoteReading, readRemote] = useState<OnlineRequest>();
   const [incoming, setIncoming] = useState<Book>();
   const toast = useRef<HTMLDivElement>(null);
   const [message, notify] = useState(''),
@@ -227,6 +228,11 @@ function App() {
       working.current = false;
       setBusy(false);
     }
+  }
+  async function rescanNotes() {
+    await post('notes/scan');
+    setNotes(await api<Note[]>('notes'));
+    notify(ui.scanned);
   }
   async function connect() {
     let h: Health;
@@ -343,6 +349,7 @@ function App() {
     return () => window.removeEventListener('keydown', key);
   });
   function navigate(p: Page, t = '') {
+    readRemote(undefined);
     if (p === 'settings' && page === p) setSettingsVisit(n => n + 1);
     setOpenSources(false);
     setTag(t);
@@ -443,7 +450,7 @@ function App() {
     const [path, ...remaining] = files;
     setFiles(remaining);
     run(async () => {
-      if (/\.(epub|mobi|prc|azw3?|fb2)$/i.test(path)) {
+      if (/\.(pdf|epub|mobi|prc|azw3?|fb2)$/i.test(path)) {
         const book = await post<Book>('books/import', {path});
         setIncoming(book);
         navigate('library');
@@ -645,7 +652,15 @@ function App() {
               </Button>
             </SidePanel>
             <motion.main data-page={page} layoutScroll key={page + tag}>
-              {openSources ? (
+              {remoteReading ? (
+                <OnlineReader
+                  request={remoteReading}
+                  close={() => readRemote(undefined)}
+                  settings={settings}
+                  patch={patch}
+                  {...tools}
+                />
+              ) : openSources ? (
                 <Manager close={() => setOpenSources(false)} />
               ) : isNotes ? (
                 <>
@@ -704,6 +719,7 @@ function App() {
                   </div>
                   {filter && online && (
                     <Online
+                      onRead={readRemote}
                       query={search}
                       manage={() => setOpenSources(true)}
                     />
@@ -839,6 +855,7 @@ function App() {
                     void patch(changes).catch(e => notify(e.message))
                   }
                   health={health}
+                  rescan={rescanNotes}
                   {...tools}
                 />
               )}
@@ -994,10 +1011,8 @@ function App() {
                     setDialog('connection');
                     return;
                   }
-                  await post('notes/scan');
-                  setNotes(await api<Note[]>('notes'));
+                  await rescanNotes();
                   setDialog('');
-                  notify(ui.scanned);
                 })
               }
             >

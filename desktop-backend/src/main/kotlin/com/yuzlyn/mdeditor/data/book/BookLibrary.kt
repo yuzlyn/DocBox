@@ -2,14 +2,18 @@ package com.yuzlyn.mdeditor.data.book
 
 import com.yuzlyn.docbox.desktop.config.AppConfig
 import com.yuzlyn.docbox.desktop.db.LibraryStore
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Locale
+import javax.imageio.ImageIO
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.rendering.PDFRenderer
 
 /**
  * 书库里的一本书。
@@ -71,6 +75,20 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
             // 文件被用户在系统里删掉了就别再列出来，否则点下去只会报错。
             .filter { Files.isRegularFile(fileOf(it)) }
             .sortedByDescending { maxOf(it.lastOpenedAt, it.addedAt) }
+
+    // PDF 保留原始版面，由桌面端的 PDF 檢視器開啟，不交給章節解析器。
+    private fun isPdf(name: String) = name.endsWith(".pdf", ignoreCase = true)
+
+    fun pdfCover(book: ShelfBook): ByteArray =
+        PDDocument.load(fileOf(book).toFile()).use { document ->
+            val box = document.getPage(0).cropBox
+            val renderer = PDFRenderer(document).apply { isSubsamplingAllowed = true }
+            val image = renderer.renderImage(0, 360f / maxOf(box.width, box.height))
+            ByteArrayOutputStream().use { out ->
+                ImageIO.write(image, "jpeg", out)
+                out.toByteArray()
+            }
+        }
 
     // ── 文件夹 ────────────────────────────────────────────────────────────
 
@@ -134,11 +152,12 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
                 if (!path.isRegularFile()) continue
                 seenFiles++
                 val name = path.name
-                if (BookFormat.fromFileName(name) == null) continue
+                if (!isPdf(name) && BookFormat.fromFileName(name) == null) continue
                 if (name in known) continue
-                if (store.isIgnored(name)) continue
+                if (store.isIgnored(ignoreKey(folder.id, name))) continue
                 runCatching {
                     import(path, displayName = name, folderId = folder.id, fallbackName = name)
+                    known.add(name)
                     added++
                 }
             }
@@ -179,8 +198,16 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
         require(Files.isRegularFile(path)) { "檔案不存在：$path" }
         val originalName =
             displayName ?: path.fileName?.toString()?.takeIf { it.isNotBlank() } ?: fallbackName
-        val format = BookFormat.fromFileName(originalName) ?: BookFormat.sniff(path.toFile())
-        if (format == null) throw BookException(BookError.UNKNOWN_FORMAT)
+        if (isPdf(originalName)) {
+            val header = Files.newInputStream(path).use { it.readNBytes(1024) }
+            if (header.isEmpty()) throw BookException(BookError.FILE_EMPTY)
+            if (!header.toString(Charsets.ISO_8859_1).contains("%PDF-"))
+                throw BookException(BookError.UNKNOWN_FORMAT)
+        } else if (
+            BookFormat.fromFileName(originalName) == null && BookFormat.sniff(path.toFile()) == null
+        ) {
+            throw BookException(BookError.UNKNOWN_FORMAT)
+        }
 
         Files.createDirectories(config.booksDir)
         val fileName = uniqueFile(sanitize(originalName))
@@ -202,7 +229,7 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
             )
         store.upsertBook(book)
         // 用户主动导入同名文件时，代表他要这本书回来。
-        store.removeIgnored(originalName)
+        store.removeIgnored(ignoreKey(folderId, originalName))
         return book
     }
 
@@ -225,17 +252,20 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
         runCatching { Files.deleteIfExists(fileOf(book)) }
         store.deleteBook(book.id)
         if (ignore && book.folderId != null) {
-            store.addIgnored(book.displayName)
+            store.addIgnored(ignoreKey(book.folderId, book.displayName))
         }
     }
 
     // ── 工具 ──────────────────────────────────────────────────────────────
 
+    private fun ignoreKey(folderId: String?, name: String) =
+        if (folderId != null && isPdf(name)) "pdf:" + digest("$folderId\u0000$name") else name
+
     private fun sanitize(name: String): String {
         val cleaned =
             name.map { ch -> if (ch.code < 0x20 || ch in FORBIDDEN) '_' else ch }.joinToString("")
-        val trimmed = cleaned.take(96).ifBlank { "untitled" }
-        return trimmed
+        if (cleaned.length > 96 && isPdf(cleaned)) return cleaned.take(92) + ".pdf"
+        return cleaned.take(96).ifBlank { "untitled" }
     }
 
     private fun uniqueFile(name: String): String {

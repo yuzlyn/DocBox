@@ -251,7 +251,8 @@ export function ReadingOptions({
   settings,
   update,
   page = false,
-}: Preferences & {page?: boolean}) {
+  pdf = false,
+}: Preferences & {page?: boolean; pdf?: boolean}) {
   const Select = page ? PageOptions : Options;
   const NumberOption = page ? RangeOption : Options;
   const ui = useStrings();
@@ -270,65 +271,91 @@ export function ReadingOptions({
   return (
     <>
       <Rows page={page}>
-        <Setting name={ui.vertical}>
-          <HaloSwitch
-            aria-label={ui.vertical}
-            checked={settings.readerVertical}
-            onCheckedChange={readerVertical => update({readerVertical})}
-          />
-        </Setting>
+        {pdf ? (
+          <Setting name={ui.pdfRightToLeft}>
+            <HaloSwitch
+              aria-label={ui.pdfRightToLeft}
+              checked={settings.pdfRightToLeft}
+              onCheckedChange={pdfRightToLeft => update({pdfRightToLeft})}
+            />
+          </Setting>
+        ) : (
+          <Setting name={ui.vertical}>
+            <HaloSwitch
+              aria-label={ui.vertical}
+              checked={settings.readerVertical}
+              onCheckedChange={readerVertical => update({readerVertical})}
+            />
+          </Setting>
+        )}
       </Rows>
       <Select
         name={ui.readingMode}
-        value={readerMode(settings)}
-        change={readerMode => update({readerMode})}
+        value={pdf ? settings.pdfMode : readerMode(settings)}
+        change={readerMode =>
+          update(pdf ? {pdfMode: readerMode} : {readerMode})
+        }
         items={{
           paged: ui.paged,
           'scroll-h': ui.scrollH,
-          ...(!settings.readerVertical && {'scroll-v': ui.scrollV}),
+          ...((pdf || !settings.readerVertical) && {'scroll-v': ui.scrollV}),
         }}
       />
       <Rows page={page}>
-        <NumberOption
-          name={ui.readerSize}
-          value={settings.readerTextScale}
-          change={next => update({readerTextScale: Number(next)})}
-          items={numbers(70, 200, 5, value => `${value}%`)}
-        />
-        <NumberOption
-          name={ui.spacing}
-          value={settings.readerLineHeightTenths}
-          change={next => update({readerLineHeightTenths: Number(next)})}
-          items={numbers(13, 21, 1, value => (value / 10).toFixed(1))}
-        />
+        {!pdf && (
+          <>
+            <NumberOption
+              name={ui.readerSize}
+              value={settings.readerTextScale}
+              change={next => update({readerTextScale: Number(next)})}
+              items={numbers(70, 200, 5, value => `${value}%`)}
+            />
+            <NumberOption
+              name={ui.spacing}
+              value={settings.readerLineHeightTenths}
+              change={next => update({readerLineHeightTenths: Number(next)})}
+              items={numbers(13, 21, 1, value => (value / 10).toFixed(1))}
+            />
+          </>
+        )}
         <NumberOption
           name={ui.margins}
-          value={settings.readerMargin}
-          change={next => update({readerMargin: Number(next)})}
-          items={numbers(12, 40, 1, value => `${value} px`)}
+          value={pdf ? settings.pdfMargin : settings.readerMargin}
+          change={next =>
+            update(
+              pdf ? {pdfMargin: Number(next)} : {readerMargin: Number(next)},
+            )
+          }
+          items={numbers(pdf ? 0 : 12, 40, 1, value => `${value} px`)}
         />
       </Rows>
-      <Select
-        name={ui.paperTone}
-        value={settings.readerTheme}
-        change={readerTheme => update({readerTheme})}
-        items={{
-          default: ui.followTheme,
-          paper: ui.plain,
-          cream: ui.cream,
-          night: ui.night,
-          ink: ui.ink,
-        }}
-      />
-      <Rows page={page}>
-        <Setting name={ui.corners}>
-          <HaloSwitch
-            aria-label={ui.corners}
-            checked={settings.readerCornerQuotes}
-            onCheckedChange={readerCornerQuotes => update({readerCornerQuotes})}
+      {!pdf && (
+        <>
+          <Select
+            name={ui.paperTone}
+            value={settings.readerTheme}
+            change={readerTheme => update({readerTheme})}
+            items={{
+              default: ui.followTheme,
+              paper: ui.plain,
+              cream: ui.cream,
+              night: ui.night,
+              ink: ui.ink,
+            }}
           />
-        </Setting>
-      </Rows>
+          <Rows page={page}>
+            <Setting name={ui.corners}>
+              <HaloSwitch
+                aria-label={ui.corners}
+                checked={settings.readerCornerQuotes}
+                onCheckedChange={readerCornerQuotes =>
+                  update({readerCornerQuotes})
+                }
+              />
+            </Setting>
+          </Rows>
+        </>
+      )}
     </>
   );
 }

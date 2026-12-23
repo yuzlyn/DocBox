@@ -16,12 +16,26 @@
 .library .toolbar button {
   flex: none;
 }
-.bookFolder {
-  padding: 5px 8px 5px 12px;
-  background: var(--grouped-row);
-  border-radius: 8px;
-  margin-bottom: 8px;
-  color: var(--muted);
+.seriesIcon {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 6px;
+}
+.seriesIcon svg {
+  width: 64%;
+  height: auto;
+}
+.bookGrid .seriesIcon { margin-bottom: 8px; }
+.library .pageHeading h1.ellipsis { flex: 0 1 auto; min-width: 0; }
+.pdfReader iframe {
+  flex: 1;
+  border: 0;
+  margin-top: 8px;
+  width: 100%;
 }
 .books {
   --book-inset: 12px;
@@ -261,3 +275,16 @@
     animation: fade 140ms ease-out;
   }
 }
+.pdfReader[data-fullscreen="true"] .readerTop { position: relative; }
+.bookList[data-cover="hidden"] .book:not(:has(.seriesIcon)) { grid-template-columns: var(--columns); }
+.books[data-cover="trim"] img.jacket { object-fit: cover; }
+.bookGrid[data-cover="large"] .book:has(img.jacket) :is(.bookName, .bookFormat) { display: none; }
+.bookGrid[data-cover="caption"] .book:has(img.jacket) .bookName {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 1;
+  background: var(--main);
+  padding: 6px;
+  opacity: .92;
+}
+.bookGrid[data-cover="caption"] img.jacket { grid-area: 1 / 1; }

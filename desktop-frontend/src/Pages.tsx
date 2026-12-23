@@ -1,5 +1,9 @@
+import {PdfPages} from './pdf/PdfPages';
+import {useBookSettings} from './pdf/useBookSettings';
 import {Manager} from './sources/Manager';
-import {Online, BookPanel} from './sources/Online';
+import {onlineChapters} from './sources/reader';
+import {explain} from './sources/labels';
+import {Online, BookPanel, type OnlineRequest} from './sources/Online';
 import {bookKey, shelf as savedShelf, sources} from './sources/store';
 import {fold} from './sources/parser';
 import type {Listing} from './sources/engine';
@@ -152,18 +156,56 @@ export type Book = {
   displayName: string;
   title: string;
   extension?: string;
+  folderId?: string | null;
   addedAt?: number;
 };
-type Shelf = {
+export type Shelf = {
   books: Book[];
-  folders: {name: string; id: string; path: string}[];
+  folders: {name: string; id: string; path: string; addedAt?: number}[];
 };
 type Meta = {
   metadata: {title: string; author: string; language?: string};
   chapterCount: number;
   toc: ContentsEntry[];
 };
-type OpenBook = Meta & Position & {book: Book; pendingKey: string};
+type OpenBook = Meta &
+  Position & {book: Book; pendingKey: string; online?: OnlineRequest};
+export function OnlineReader({
+  request,
+  ...props
+}: Feedback & Config & {request: OnlineRequest; close: () => void}) {
+  const {book, index} = request;
+  const key = bookKey(book);
+  const id = 'online:' + key;
+  const pendingKey = 'docbox:pending-reading:' + id;
+  const saved = index === undefined ? pendingPosition(pendingKey) : undefined;
+  const chapter = Math.max(
+    0,
+    Math.min(
+      book.chapters.length - 1,
+      index ??
+        saved?.chapter ??
+        (parseInt(localStorage.getItem('reading:' + key) ?? '0', 10) || 0),
+    ),
+  );
+  const {title, author} = book.hit;
+  return (
+    <Reader
+      {...props}
+      data={{
+        book: {id, title, displayName: title},
+        metadata: {title, author},
+        chapterCount: book.chapters.length,
+        toc: book.chapters.map(({title}, chapter) => ({title, chapter})),
+        pendingKey,
+        online: request,
+        chapter,
+        fraction: saved?.fraction ?? 0,
+        anchor: saved?.anchor,
+      }}
+    />
+  );
+}
 export function Library(
   props: Feedback &
     Config & {
@@ -190,7 +232,16 @@ export function Library(
     window.addEventListener('docbox:books-changed', reload);
     return () => window.removeEventListener('docbox:books-changed', reload);
   }, [reload]);
+  const reduced = useReducedMotion();
+  const [folderId, setFolderId] = useState<string>();
+  const folder = shelf?.folders.find(f => f.id === folderId);
+  const [pdf, setPdf] = useState<Book>();
+  const [folderSort, setFolderSort] = useState<ShelfSort>({
+    key: 'title',
+    ascending: true,
+  });
   const [reading, set] = useState<OpenBook>();
+  const [remoteReading, readRemote] = useState<OnlineRequest>();
   const [sort, setSort] = useState<ShelfSort>();
   const returnBook = useRef('');
   const previousManager = useRef(manager);
@@ -205,14 +256,14 @@ export function Library(
     previousManager.current = manager;
   }, [manager]);
   useLayoutEffect(() => {
-    if (reading || !returnBook.current) return;
+    if (reading || pdf || !returnBook.current) return;
     const button = document.getElementById(returnBook.current);
     if (button) {
       button.focus({preventScroll: true});
       button.scrollIntoView({block: 'nearest'});
     }
     returnBook.current = '';
-  }, [reading]);
+  }, [reading, pdf, folderId]);
   const [selection, setSelection] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
@@ -231,17 +282,30 @@ export function Library(
     return () => {
       live = false;
     };
-  }, [manager, onlineBook]);
+  }, [manager, onlineBook, remoteReading]);
   const filter = fold(props.query.trim());
+  const folderNames = new Map(
+    shelf?.folders.map(f => [f.id, f.name || f.path]),
+  );
+  const counts = new Map<string, number>();
+  for (const book of shelf?.books ?? [])
+    if (book.folderId)
+      counts.set(book.folderId, (counts.get(book.folderId) ?? 0) + 1);
   const local =
-    shelf?.books.filter(b =>
-      fold(`${b.title} ${b.displayName}`).includes(filter),
-    ) ?? [];
-  const remote = selection
-    ? []
-    : saved.filter(b =>
-        fold(`${b.hit.title} ${b.hit.author}`).includes(filter),
-      );
+    shelf?.books.filter(b => {
+      if (folder && b.folderId !== folder.id) return false;
+      const series = b.folderId && folderNames.get(b.folderId);
+      if (!filter) return !!folder || !series;
+      return fold(
+        `${b.title} ${b.displayName} ${folder ? '' : series || ''}`,
+      ).includes(filter);
+    }) ?? [];
+  const remote =
+    selection || folder
+      ? []
+      : saved.filter(b =>
+          fold(`${b.hit.title} ${b.hit.author}`).includes(filter),
+        );
   const visibleIds = new Set(local.map(b => b.id));
   const selected = selection?.filter(id => visibleIds.has(id)) ?? [];
   useEffect(() => {
@@ -272,6 +336,10 @@ export function Library(
     }
   }
   function open(book: Book) {
+    if (/\.pdf$/i.test(book.displayName)) {
+      setPdf(book);
+      return;
+    }
     run(async () => {
       const [meta, resp] = await Promise.all([
         api<Meta>('books/meta' + byId(book.id)),
@@ -295,7 +363,7 @@ export function Library(
     run(async () => {
       const paths = await choose(
         ui,
-        folder ? '' : 'epub mobi prc azw3 azw fb2',
+        folder ? '' : 'epub mobi prc azw3 azw fb2 pdf',
         folder,
         !folder,
       );
@@ -303,13 +371,37 @@ export function Library(
         for (const path of paths)
           await post('books/' + (folder ? 'folder' : 'import'), {path});
       } finally {
-        if (paths.length) reload();
+        if (paths.length) {
+          props.clearSearch();
+          reload();
+        }
       }
     });
   }
   if (manager)
     return (
       <Manager add={manager === 'add'} close={() => setManager(undefined)} />
+    );
+  if (remoteReading)
+    return (
+      <OnlineReader
+        {...props}
+        request={remoteReading}
+        close={() => {
+          setOnlineBook(undefined);
+          readRemote(undefined);
+        }}
+      />
+    );
+  if (pdf)
+    return (
+      <PdfReader
+        key={pdf.id}
+        book={pdf}
+        defaults={props.settings}
+        notify={notify}
+        close={() => setPdf(undefined)}
+      />
     );
   if (reading)
     return (
@@ -320,17 +412,50 @@ export function Library(
         close={() => set(undefined)}
       />
     );
+  function changeFolder(id?: string) {
+    if (!id && folder) returnBook.current = 'book-folder-' + folder.id;
+    props.clearSearch();
+    setSelection(null);
+    setFolderId(id);
+    setFolderSort({key: 'title', ascending: true});
+    document.querySelector('main')?.scrollTo(0, 0);
+  }
   const entries: ShelfItem[] = [
+    ...(!folder && !selection
+      ? (shelf?.folders ?? [])
+          .filter(f => fold(f.name || f.path).includes(filter))
+          .map(f => ({
+            id: 'folder-' + f.id,
+            folder: true,
+            title: f.name || f.path,
+            format: ui.seriesFolder,
+            subtitle: ui.count(counts.get(f.id) ?? 0, ui.volume, ui.volumes),
+            added: f.addedAt,
+            open: () => changeFolder(f.id),
+            action: (
+              <Remove
+                name={f.name}
+                remove={() =>
+                  run(async () => {
+                    await api('books/folder' + byId(f.id), 'DELETE');
+                    reload();
+                  })
+                }
+              />
+            ),
+          }))
+      : []),
     ...local.map(b => ({
       id: b.id,
       title:
         b.title?.trim() ||
-        b.displayName.replace(/\.(epub|fb2|mobi|azw3?|prc)$/i, '') ||
+        b.displayName.replace(/\.(pdf|epub|fb2|mobi|azw3?|prc)$/i, '') ||
         b.displayName,
       format:
         b.extension?.toUpperCase() ||
         b.displayName.match(/\.([^.]+)$/)?.[1].toUpperCase() ||
         '—',
+      subtitle: !folder && b.folderId ? folderNames.get(b.folderId) : undefined,
       cover: base + 'books/cover' + byId(b.id),
       added: b.addedAt,
       selected: selection?.includes(b.id),
@@ -364,12 +489,39 @@ export function Library(
     })),
   ];
   return (
-    <div className="library">
+    <motion.div
+      key={folderId ?? 'all'}
+      className="library"
+      data-shelf={folderId ?? 'all'}
+      initial={reduced ? false : {opacity: 0, y: 6}}
+      animate={{opacity: 1, y: 0}}
+      transition={{duration: reduced ? 0 : 0.18, ease: 'easeOut'}}
+    >
       <div className="row pageHeading">
-        <h1>{ui.library}</h1>
+        {folder && (
+          <Icon label={ui.backLibrary} onClick={() => changeFolder()}>
+            <ArrowLeft20Regular />
+          </Icon>
+        )}
+        <h1 className="ellipsis" title={folder?.path}>
+          {folder?.name || folder?.path || ui.library}
+        </h1>
         {shelf && <span className="count">{entries.length}</span>}
         <div className="grow" />
-        {!selection && (
+        {folder && !selection && (
+          <Button
+            onClick={() =>
+              run(async () => {
+                await post('books/folder', {path: folder.path});
+                reload();
+                notify(ui.folderScanned);
+              })
+            }
+          >
+            {ui.scanFolder}
+          </Button>
+        )}
+        {!selection && !folder && (
           <>
             <Button
               className="flat secondaryImport"
@@ -396,82 +548,89 @@ export function Library(
           </>
         )}
       </div>
-      {shelf && (!!shelf.books.length || !!saved.length || !!rules.length) && (
-        <div className="row toolbar">
-          {!!shelf.books.length && (
-            <Button
-              className="flat"
-              disabled={!selection && !local.length}
-              onClick={() => setSelection(selection ? null : [])}
-            >
-              <CheckmarkCircle20Regular />
-              {selection
-                ? ui.cancel
-                : saved.length
-                  ? sourceText.selectFiles
-                  : ui.selectBooks}
-            </Button>
-          )}
-          {!selection && (
-            <Button
-              className="flat manageSources"
-              onClick={() => setManager('list')}
-            >
-              <Options20Regular />
-              {sourceText.manage}
-            </Button>
-          )}
-          {selection && (
-            <>
+      {shelf &&
+        (!!shelf.books.length ||
+          !!shelf.folders.length ||
+          !!saved.length ||
+          !!rules.length) && (
+          <div className="row toolbar">
+            {(!!local.length || selection) && (
               <Button
                 className="flat"
-                disabled={!local.length}
-                onClick={() => setSelection(local.map(book => book.id))}
+                disabled={!selection && !local.length}
+                onClick={() => setSelection(selection ? null : [])}
               >
-                {ui.selectAll}
+                <CheckmarkCircle20Regular />
+                {selection
+                  ? ui.cancel
+                  : saved.length
+                    ? sourceText.selectFiles
+                    : ui.selectBooks}
               </Button>
+            )}
+            {!selection && !folder && (
               <Button
-                disabled={!selected.length}
-                onClick={() =>
-                  run(async () => {
-                    const result = await post<{path: string}>('books/export', {
-                      ids: selected,
-                    });
-                    notify(format(ui.exported, result.path));
-                    setSelection(null);
-                  })
-                }
+                className="flat manageSources"
+                onClick={() => setManager('list')}
               >
-                {ui.exportFile}
+                <Options20Regular />
+                {sourceText.manage}
               </Button>
-              <Button
-                className="danger"
-                disabled={!selected.length}
-                onClick={() => setConfirm(true)}
+            )}
+            {selection && (
+              <>
+                <Button
+                  className="flat"
+                  disabled={!local.length}
+                  onClick={() => setSelection(local.map(book => book.id))}
+                >
+                  {ui.selectAll}
+                </Button>
+                <Button
+                  disabled={!selected.length}
+                  onClick={() =>
+                    run(async () => {
+                      const result = await post<{path: string}>(
+                        'books/export',
+                        {
+                          ids: selected,
+                        },
+                      );
+                      notify(format(ui.exported, result.path));
+                      setSelection(null);
+                    })
+                  }
+                >
+                  {ui.exportFile}
+                </Button>
+                <Button
+                  className="danger"
+                  disabled={!selected.length}
+                  onClick={() => setConfirm(true)}
+                >
+                  {ui.deleteAction} ({selected.length})
+                </Button>
+              </>
+            )}
+            <div className="grow" />
+            <div className="viewSwitch">
+              <Icon
+                label={ui.grid}
+                active={!list}
+                onClick={() => run(() => props.patch({noteLayout: 'MASONRY'}))}
               >
-                {ui.deleteAction} ({selected.length})
-              </Button>
-            </>
-          )}
-          <div className="grow" />
-          <div className="viewSwitch">
-            <Icon
-              label={ui.grid}
-              active={!list}
-              onClick={() => run(() => props.patch({noteLayout: 'MASONRY'}))}
-            >
-              <Grid20Regular />
-            </Icon>
-            <Icon
-              label={ui.list}
-              active={list}
-              onClick={() => run(() => props.patch({noteLayout: 'LIST'}))}
-            >
-              <TextBulletListLtr20Regular />
-            </Icon>
+                <Grid20Regular />
+              </Icon>
+              <Icon
+                label={ui.list}
+                active={list}
+                onClick={() => run(() => props.patch({noteLayout: 'LIST'}))}
+              >
+                <TextBulletListLtr20Regular />
+              </Icon>
+            </div>
           </div>
-        </div>
-      )}
+        )}
       {confirm && selection && (
         <Confirmation
           title={ui.deleteAction}
@@ -480,14 +639,20 @@ export function Library(
           accept={() => run(removeSelected)}
         />
       )}
-      {!selection && (
+      {!selection && !folder && (
         <Online
+          onRead={readRemote}
           query={props.query}
           submit={props.submit}
           manage={() => setManager('list')}
           savedBooks={saved}
           hasManageButton={
-            !!(shelf?.books.length || rules.length || saved.length)
+            !!(
+              shelf?.books.length ||
+              shelf?.folders.length ||
+              rules.length ||
+              saved.length
+            )
           }
           refresh={() =>
             savedShelf()
@@ -498,31 +663,13 @@ export function Library(
       )}
       {onlineBook && (
         <BookPanel
+          onRead={readRemote}
           hits={[onlineBook.hit]}
           sources={rules}
           savedBooks={[onlineBook]}
           close={() => setOnlineBook(undefined)}
         />
       )}
-      {!filter &&
-        !selection &&
-        shelf?.folders.map(f => (
-          <div className="bookFolder row" key={f.id}>
-            <Folder20Regular />
-            <span className="grow ellipsis" title={f.path}>
-              {f.path}
-            </span>
-            <Remove
-              name={f.name}
-              remove={() =>
-                run(async () => {
-                  await api('books/folder' + byId(f.id), 'DELETE');
-                  reload();
-                })
-              }
-            />
-          </div>
-        ))}
       {!shelf && shelfError ? (
         <Empty>
           {shelfError}
@@ -534,7 +681,11 @@ export function Library(
         <div className="libraryEmpty">
           <Empty>
             {filter ? <Search20Regular /> : <BookOpen20Regular />}
-            {filter ? sourceText.noBooks : ui.bookHint}
+            {filter
+              ? sourceText.noBooks
+              : folder
+                ? ui.emptyFolder
+                : ui.bookHint}
             {filter && (
               <Button className="clearSearch" onClick={props.clearSearch}>
                 {ui.clearSearch}
@@ -543,20 +694,143 @@ export function Library(
           </Empty>
         </div>
       ) : (
-        <BookShelf items={entries} list={list} sort={sort} setSort={setSort} />
+        <BookShelf
+          coverStyle={props.settings.coverStyle}
+          items={entries}
+          list={list}
+          sort={folder ? folderSort : sort}
+          setSort={folder ? setFolderSort : setSort}
+        />
       )}
-    </div>
+    </motion.div>
+  );
+}
+function ReaderActions({
+  fullScreen,
+  toggle,
+  layoutOpen,
+  open,
+}: {
+  fullScreen: boolean;
+  toggle: () => void;
+  layoutOpen: boolean;
+  open: () => void;
+}) {
+  const ui = useStrings();
+  return (
+    <>
+      <Icon
+        label={ui.reader}
+        controls="reader-layout"
+        active={layoutOpen}
+        onClick={open}
+      >
+        <Options20Regular />
+      </Icon>
+      <Icon
+        label={fullScreen ? ui.exitReading : ui.fullReading}
+        onClick={toggle}
+      >
+        {fullScreen ? (
+          <FullScreenMinimize20Regular />
+        ) : (
+          <FullScreenMaximize20Regular />
+        )}
+      </Icon>
+    </>
+  );
+}
+function PdfReader({
+  book,
+  defaults,
+  notify,
+  close,
+}: {
+  book: Book;
+  defaults: Settings;
+  notify: Feedback['notify'];
+  close: () => void;
+}) {
+  const ui = useStrings();
+  const reduced = useReducedMotion();
+  const {settings, update, custom} = useBookSettings(book.id, defaults);
+  const [layoutOpen, open] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
+  const windowMode = useWindowFullScreen(setFullScreen, reduced, notify);
+  useExitFullScreen(windowMode);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && layoutOpen) {
+        open(false);
+        return;
+      }
+      if (e.key === 'F11' || (e.key === 'Escape' && windowMode.active())) {
+        e.preventDefault();
+        if (!e.repeat) void windowMode.toggle();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const file = base + 'books/pdf' + byId(book.id);
+  return (
+    <motion.div
+      className="reader pdfReader"
+      data-fullscreen={fullScreen}
+      initial={reduced ? false : {opacity: 0}}
+      animate={{opacity: 1}}
+      transition={{duration: reduced ? 0 : 0.18}}
+    >
+      <div className="readerTop">
+        <div className="row">
+          <Icon label={ui.backLibrary} onClick={close}>
+            <ArrowLeft20Regular />
+          </Icon>
+          <h2 className="ellipsis" title={book.displayName}>
+            {book.displayName}
+          </h2>
+          <span className="grow" />
+          <ReaderActions
+            fullScreen={fullScreen}
+            toggle={windowMode.toggle}
+            layoutOpen={layoutOpen}
+            open={() => open(!layoutOpen)}
+          />
+        </div>
+        <LayoutPanel
+          id="reader-layout"
+          open={layoutOpen}
+          close={() => open(false)}
+        >
+          <ReadingOptions pdf settings={settings} update={update} />
+          {custom && (
+            <Button onClick={() => update()}>{ui.readerInherit}</Button>
+          )}
+        </LayoutPanel>
+      </div>
+      <PdfPages
+        file={file}
+        id={book.id}
+        settings={settings}
+        title={book.displayName}
+        blocked={layoutOpen}
+        loading={<span>{ui.loading}</span>}
+        fallback={<iframe title={book.displayName} src={file} />}
+      />
+    </motion.div>
   );
 }
 function Reader({
   data,
-  settings,
+  settings: defaults,
   patch,
   notify,
   close,
   run,
 }: Feedback & Config & {data: OpenBook; close: () => void}) {
   const ui = useStrings();
+  const {settings, update, custom} = useBookSettings(data.book.id, defaults);
   const [index, setIndex] = useState(data.chapter);
   const [chapter, set] = useState<{index: number; html: string}>();
   const [positioned, setPositioned] = useState<typeof chapter>();
@@ -590,20 +864,14 @@ function Reader({
   const [manage, setManage] = useState(false);
   const reduced = useReducedMotion();
   const windowMode = useWindowFullScreen(setFullScreen, reduced, notify);
+  useExitFullScreen(windowMode);
+
   useLayoutEffect(() => {
     setChrome(!fullScreen);
     setLayoutOpen(false);
     setSelection(undefined);
     viewport.current?.focus({preventScroll: true});
   }, [fullScreen]);
-  useEffect(
-    () => () => {
-      if (window.desktop && windowMode.active())
-        window.desktop.setFullScreen(false);
-      else if (document.fullscreenElement) void document.exitFullscreen();
-    },
-    [],
-  );
   const lookupRequest = useRef(0);
   function define(word: string, kind: string) {
     const request = ++lookupRequest.current;
@@ -680,6 +948,10 @@ function Reader({
       : '';
   useHorizontalWheel(viewport, !paged && horizontal ? sign : 0);
   const {id} = data.book;
+  const remote = data.online;
+  const sourceText = useText();
+  const [failed, setFailed] = useState('');
+  const [retry, tryAgain] = useState(0);
   const progress = useRef<Position>({
     chapter: index,
     fraction: data.fraction,
@@ -692,6 +964,17 @@ function Reader({
     timer.current = 0;
     const pos = progress.current;
     const committed = cachePosition(data.pendingKey, pos);
+    if (remote) {
+      try {
+        localStorage.setItem(
+          'reading:' + bookKey(remote.book),
+          String(pos.chapter),
+        );
+      } catch {
+        notify(sourceText.storage);
+      }
+      return queue.current;
+    }
     queue.current = queue.current
       .then(async () => {
         await api('books/progress' + byId(id), 'PUT', pos);
@@ -702,6 +985,25 @@ function Reader({
   }
   useEffect(() => {
     let live = true;
+    setFailed('');
+    if (remote) {
+      const chapters = onlineChapters(remote.book, remote.source);
+      chapters
+        .readChapter(index, settings.readerCornerQuotes)
+        .then(({html}) => {
+          if (live) {
+            set({index, html});
+            void save();
+          }
+        })
+        .catch(error => {
+          if (live) setFailed(explain(error, sourceText));
+        });
+      return () => {
+        live = false;
+        chapters.dispose();
+      };
+    }
     api<{html: string}>(
       'books/chapter' +
         query({
@@ -731,7 +1033,7 @@ function Reader({
     return () => {
       live = false;
     };
-  }, [index, id, settings.readerCornerQuotes]);
+  }, [index, id, settings.readerCornerQuotes, remote, retry]);
   function readingPosition(view: HTMLElement) {
     const {fraction, anchor} = progress.current;
     return measurePosition(view, mode, vertical, fraction, anchor);
@@ -1062,37 +1364,25 @@ function Reader({
               <TextBulletListLtr20Regular />
               {ui.contents}
             </Button>
-            <Icon
-              label={ui.reader}
-              controls="reader-layout"
-              active={layoutOpen}
-              onClick={() => {
+            <ReaderActions
+              fullScreen={fullScreen}
+              toggle={windowMode.toggle}
+              layoutOpen={layoutOpen}
+              open={() => {
                 setLayoutOpen(!layoutOpen);
                 setSelection(undefined);
               }}
-            >
-              <Options20Regular />
-            </Icon>
-            <Icon
-              label={fullScreen ? ui.exitReading : ui.fullReading}
-              onClick={windowMode.toggle}
-            >
-              {fullScreen ? (
-                <FullScreenMinimize20Regular />
-              ) : (
-                <FullScreenMaximize20Regular />
-              )}
-            </Icon>
+            />
           </div>
           <LayoutPanel
             id="reader-layout"
             open={layoutOpen}
             close={() => setLayoutOpen(false)}
           >
-            <ReadingOptions
-              settings={settings}
-              update={change => run(() => patch(change))}
-            />
+            <ReadingOptions settings={settings} update={update} />
+            {custom && (
+              <Button onClick={() => update()}>{ui.readerInherit}</Button>
+            )}
             <ReaderFont
               value={settings.readerFont}
               change={readerFont => patch({readerFont})}
@@ -1119,7 +1409,16 @@ function Reader({
             backgroundImage: image ? `url("${image}")` : undefined,
           }}
         >
-          {!ready && <span className="readerLoading">{ui.loading}</span>}
+          {failed ? (
+            <div className="readerLoading">
+              {failed}{' '}
+              <Button onClick={() => tryAgain(v => v + 1)}>
+                {sourceText.retry}
+              </Button>
+            </div>
+          ) : (
+            !ready && <span className="readerLoading">{ui.loading}</span>
+          )}
           <div
             ref={viewport}
             key={`${index}:${mode}:${vertical}`}
@@ -1800,5 +2099,16 @@ export function ProfilePage({
         </form>
       </HaloCard>
     </div>
+  );
+}
+
+function useExitFullScreen(windowMode: ReturnType<typeof useWindowFullScreen>) {
+  useEffect(
+    () => () => {
+      if (window.desktop && windowMode.active())
+        window.desktop.setFullScreen(false);
+      else if (document.fullscreenElement) void document.exitFullscreen();
+    },
+    [],
   );
 }

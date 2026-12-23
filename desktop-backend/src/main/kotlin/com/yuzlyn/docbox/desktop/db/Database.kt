@@ -89,6 +89,10 @@ class Database(config: DatabaseConfig) : Closeable {
                         }
                     val columns =
                         mapOf(
+                            "pdf_mode" to "VARCHAR(16) NOT NULL DEFAULT 'paged'",
+                            "pdf_margin" to "INT NOT NULL DEFAULT 20",
+                            "pdf_right_to_left" to "TINYINT(1) NOT NULL DEFAULT 0",
+                            "cover_style" to "VARCHAR(16) NOT NULL DEFAULT 'fit'",
                             "caret_shape" to "VARCHAR(16) NOT NULL DEFAULT 'BAR'",
                             "caret_blink" to "TINYINT(1) NOT NULL DEFAULT 1",
                             "caret_duration" to "INT NOT NULL DEFAULT 90",
@@ -114,7 +118,7 @@ class Database(config: DatabaseConfig) : Closeable {
     override fun close() = dataSource.close()
 
     companion object {
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
     }
 }
 

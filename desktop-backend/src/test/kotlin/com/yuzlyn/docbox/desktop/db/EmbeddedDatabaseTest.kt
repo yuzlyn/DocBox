@@ -24,8 +24,17 @@ class EmbeddedDatabaseTest {
             SettingsStore(database).update { it.copy(themeMode = ThemeMode.MOCHA) }
             database.withConnection { connection ->
                 connection.createStatement().use { statement ->
-                    statement.execute("DELETE FROM schema_version WHERE version = 3")
-                    for (column in listOf("caret_shape", "caret_blink", "caret_duration")) {
+                    statement.execute("DELETE FROM schema_version WHERE version = 4")
+                    for (column in
+                        listOf(
+                            "caret_shape",
+                            "caret_blink",
+                            "caret_duration",
+                            "pdf_mode",
+                            "pdf_margin",
+                            "pdf_right_to_left",
+                            "cover_style",
+                        )) {
                         statement.execute("ALTER TABLE app_settings DROP COLUMN $column")
                     }
                 }
@@ -37,8 +46,18 @@ class EmbeddedDatabaseTest {
             assertEquals(CaretShape.BAR, defaults.caretShape)
             assertEquals(true, defaults.caretBlink)
             assertEquals(90, defaults.caretDuration)
+            assertEquals(20, defaults.pdfMargin)
+            assertEquals(false, defaults.pdfRightToLeft)
             store.update {
-                it.copy(caretShape = CaretShape.FILLED, caretBlink = false, caretDuration = 0)
+                it.copy(
+                    caretShape = CaretShape.FILLED,
+                    caretBlink = false,
+                    caretDuration = 0,
+                    pdfMargin = 0,
+                    pdfMode = "scroll-h",
+                    pdfRightToLeft = true,
+                    coverStyle = "hidden",
+                )
             }
         }
         Database(config).use { database ->
@@ -47,6 +66,10 @@ class EmbeddedDatabaseTest {
             assertEquals(CaretShape.FILLED, loaded.caretShape)
             assertEquals(false, loaded.caretBlink)
             assertEquals(0, loaded.caretDuration)
+            assertEquals(0, loaded.pdfMargin)
+            assertEquals("scroll-h", loaded.pdfMode)
+            assertEquals(true, loaded.pdfRightToLeft)
+            assertEquals("hidden", loaded.coverStyle)
         }
     }
 

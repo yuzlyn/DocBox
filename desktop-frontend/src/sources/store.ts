@@ -102,6 +102,7 @@ export async function removeBook(book: Listing) {
     tx.onabort = () => reject(tx.error);
   });
   localStorage.removeItem('reading:' + id);
+  localStorage.removeItem('docbox:pending-reading:online:' + id);
 }
 type Content = {text: string; images: string[]};
 export async function content(

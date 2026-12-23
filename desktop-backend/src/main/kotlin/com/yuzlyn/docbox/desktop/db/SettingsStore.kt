@@ -78,6 +78,10 @@ class SettingsStore(private val database: Database) {
                         readerLineHeightTenths =
                             rs.getInt("reader_line_height")
                                 .coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS),
+                        pdfMode = rs.getString("pdf_mode"),
+                        pdfMargin = rs.getInt("pdf_margin").coerceIn(0, MAX_MARGIN),
+                        pdfRightToLeft = rs.getBoolean("pdf_right_to_left"),
+                        coverStyle = rs.getString("cover_style"),
                         readerMargin = rs.getInt("reader_margin").coerceIn(MIN_MARGIN, MAX_MARGIN),
                         readerCornerQuotes = rs.getBoolean("reader_corner_quotes"),
                         homeTarget = HomeTarget.fromId(rs.getString("home_target")),
@@ -145,6 +149,10 @@ class SettingsStore(private val database: Database) {
                 ps.setString(36, next.caretShape.name)
                 ps.setBoolean(37, next.caretBlink)
                 ps.setInt(38, next.caretDuration)
+                ps.setString(39, next.pdfMode)
+                ps.setInt(40, next.pdfMargin.coerceIn(0, MAX_MARGIN))
+                ps.setBoolean(41, next.pdfRightToLeft)
+                ps.setString(42, next.coverStyle)
                 ps.executeUpdate()
             }
             next
@@ -178,7 +186,8 @@ class SettingsStore(private val database: Database) {
                     stats_track_reading = ?, stats_track_documents = ?, stats_show_heatmap = ?,
                     stats_show_ranking = ?, card_enabled = ?, card_position = ?, card_show_avatar = ?,
                     card_show_nickname = ?, card_show_email = ?, card_show_github = ?,
-                    caret_shape = ?, caret_blink = ?, caret_duration = ?
+                    caret_shape = ?, caret_blink = ?, caret_duration = ?,
+                    pdf_mode = ?, pdf_margin = ?, pdf_right_to_left = ?, cover_style = ?
                 WHERE id = 1
             """
                 .trimIndent()

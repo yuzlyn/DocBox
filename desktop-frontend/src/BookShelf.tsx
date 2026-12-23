@@ -1,5 +1,6 @@
 import {useState, type ReactNode} from 'react';
 import {
+  Folder48Filled,
   Checkmark16Regular,
   ChevronDown16Regular,
   ChevronUp16Regular,
@@ -14,6 +15,7 @@ export type ShelfItem = {
   title: string;
   format: string;
   cover?: string;
+  folder?: boolean;
   subtitle?: string;
   added?: number;
   action?: ReactNode;
@@ -73,11 +75,13 @@ function Jacket({id, cover}: Pick<ShelfItem, 'id' | 'cover'>) {
 type Key = 'title' | 'format' | 'added';
 export type ShelfSort = {key: Key; ascending: boolean};
 export function BookShelf({
+  coverStyle,
   items,
   list,
   sort,
   setSort,
 }: {
+  coverStyle?: string;
   items: ShelfItem[];
   list: boolean;
   sort?: ShelfSort;
@@ -98,7 +102,10 @@ export function BookShelf({
       })
     : items;
   return (
-    <div className={list ? 'books bookList' : 'books bookGrid'}>
+    <div
+      data-cover={coverStyle}
+      className={list ? 'books bookList' : 'books bookGrid'}
+    >
       {list && (
         <div className="bookColumns">
           {(Object.keys(columns) as Key[]).map(key => (
@@ -142,7 +149,15 @@ export function BookShelf({
             aria-pressed={item.selected}
             onClick={item.open}
           >
-            <Jacket id={item.id} cover={item.cover} />
+            {item.folder ? (
+              <span className="seriesIcon" aria-hidden>
+                <Folder48Filled />
+              </span>
+            ) : (
+              coverStyle !== 'hidden' && (
+                <Jacket id={item.id} cover={item.cover} />
+              )
+            )}
             <span className="bookName">
               <strong>{item.title}</strong>
               {item.subtitle && (
