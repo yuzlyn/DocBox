@@ -14,19 +14,19 @@ DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | 打开 APK，按提示选择「更新」。从 2.4.9 或 2.4.10 测试版升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.13 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.11 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-2.4.11.apk) | 打开 APK，按提示选择「更新」。从 2.4.10 或 2.4.11 测试版升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.14 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.11 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt)
 
-Android 版本代码为 263，沿用 2.4.9 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 269，沿用 2.4.10 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
 
-## 2.4.10 更新内容
+## 2.4.11 更新内容
 
-- **词典导入。** Android、Windows 和 ChromeOS／Linux 都能读取 CSV 引号内的逗号、换行和双引号，避免把一条多行释义拆成多个词条。
-- **电子书与笔记。** Android 和 Windows 改进了 EPUB 图片路径解析，导入 HTML 时会保留包含段落的列表项编号。ChromeOS／Linux 可读取使用中文文件名的 EPUB 章节，并能识别不完整的压缩包。
-- **阅读统计。** Android 和 Windows 批量整理历史记录，减少加载大量记录时的重复计算。Android 压缩统计记录时会先写入临时文件，成功后再替换旧文件。
+- **PDF 漫画书库。** 添加文件夹后，点开书库首页的系列卡片即可浏览各卷。文件夹内外使用同一套封面设置。
+- **阅读默认设置。** 可选翻页、上下或左右滚动，并调整页边留白。看日漫时可开启从右向左翻页。书内调整只应用于当前这一册。
+- **手机导入。** Android 先建立文件索引，再加载封面。请保留原始文件夹及读取权限，加入新卷后可重新扫描。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
@@ -38,8 +38,8 @@ Android 版本代码为 263，沿用 2.4.9 的项目调试证书。Windows 使�
 在 ChromeOS 上先启用 Linux 开发环境，并将压缩包复制到「Linux 文件」。安装 Node.js LTS 后，在压缩包所在目录运行以下命令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -61,7 +61,7 @@ tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
 
 ## Android 功能
 
-笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。本机数据库会保存笔记内容、草稿、标题、标签和排版设置，无需账号，不做同步。检查更新和在线书源均可按需使用。导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
+笔记是放在你自己文件夹里的 `.md` 文件，文件夹通过系统的文件夹授权选一次就行。本机数据库会保存笔记内容、草稿、标题、标签和排版设置，无需账号，不做同步。检查更新和在线书源均可按需使用。单本导入的书留在 App 自己的目录里，用内置阅读器打开，排版与编辑器共用一套，包含直排。它同时注册了「打开方式」，别的 App 里的文件可以直接送过来。
 
 ### 写作
 
@@ -86,6 +86,7 @@ tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
 
 - DocBox 不内置书源。在「书库 → ＋ → 新增书源」粘贴 HTTPS 订阅地址、OPDS 目录地址或 JSON，也可以从文件导入。提交后自动导入所有可识别的书源，可在「设置 → 书库 → 管理书源」中管理。开启「优先搜索」后，默认选择的最多 32 个已启用书源会优先包含该来源。支持多源搜索、在线阅读、整本或分册下载，以及章节和漫画离线阅读。参见[书源说明与示例](docs/sources/README.md)。在「管理书源 → 选择书源 → 登录」核对站点，再点「浏览器验证」。搜索结果中的「在浏览器搜索」会带入关键词，「打开首页」只会打开网站首页。浏览器与 DocBox 分别登录。
 - TXT、EPUB、MOBI、AZW3、FB2 放在首页书架上，阅读进度按书记住。
+- **PDF 漫画。** 在「书库 → ＋ → 新增文件夹」选择一个系列。书库获得长期授权后会直接读取文件夹中的 PDF，请保留原文件和授权。点开卡片即可按卷号浏览，点击上方的重新扫描按钮可补入新卷。阅读时点击屏幕中央，在「排版」中切换翻页、上下滚动或左右滚动，也能设置从右向左翻页。每卷会分别记住页码和设置。在「设置 → 书库 → 阅读默认设置」可分别设置 PDF 和电子书的翻页方式与页边留白。看日漫可选「翻页」、开启「从右向左翻页」，再将留白调到 0。单卷调整过的项目会保留。
 - **返回书库。** 从阅读器回到列表或封面视图时，书库会保留原来的滚动位置。
 - 内置阅读器支持横排／竖排、翻页或滚动，字号、行距、留白都可调，纸色跟着 Monet 走。
 - 导入的字体和笔记背景在阅读器里同样可用。
@@ -191,7 +192,7 @@ tools/                           # 辅助脚本（生成测试书籍）
 ## 数据与隐私
 
 - 笔记正文是你选的那个文件夹里的 `.md` 文件，卸载 App 不会删掉它们。
-- 标题、标签、排版、草稿、统计和导入的书存在 App 私有目录。
+- 标题、标签、排版、草稿、统计和单本导入的书存在 App 私有目录。
 - 手动检查更新时向 GitHub 请求最新版本号。选用在线书源后，网址导入、更新订阅、搜索、封面、阅读与下载会联网。使用书源登录前请核对显示的 HTTPS 站点，登录状态仅保留在内存中。输入时只查本机，提交在线搜索或检查书源时可能向选定站点发送关键词。
 
 ## 许可

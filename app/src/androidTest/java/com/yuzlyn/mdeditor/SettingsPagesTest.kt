@@ -10,12 +10,15 @@ import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import com.yuzlyn.mdeditor.data.book.ReaderMode
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.settings.AppSettings
 import com.yuzlyn.mdeditor.data.settings.CaretShape
@@ -24,6 +27,7 @@ import com.yuzlyn.mdeditor.ui.i18n.ZhTwStrings
 import com.yuzlyn.mdeditor.ui.screen.BookCoverSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.CursorSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.LayoutSettingsScreen
+import com.yuzlyn.mdeditor.ui.screen.ReaderDefaultsScreen
 import com.yuzlyn.mdeditor.ui.theme.MDEditorTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -148,5 +152,22 @@ class SettingsPagesTest {
         compose.mainClock.autoAdvance = true
         assertTrue("$before -> $pressed", pressed.width < before.width)
         assertEquals(before.width, touched.fetchSemanticsNode().boundsInRoot.width, 1f)
+    }
+
+    @Test
+    fun pdfDefaultsKeepDirectionWhenSwitchingModesAndLeaveEbooksAlone() {
+        compose.setContent {
+            MDEditorTheme(settings.value) { ReaderDefaultsScreen(settings.value, ::update) {} }
+        }
+        compose.onNodeWithText(strings.pdfRightToLeft).performTouchInput { click() }
+        compose.onAllNodesWithText(strings.readerModeScrollVertical).onFirst().performClick()
+        compose.onNodeWithText(strings.pdfRightToLeft).assertDoesNotExist()
+        compose.onAllNodesWithText(strings.readerModeScrollHorizontal).onFirst().performClick()
+        compose.onNodeWithText(strings.pdfRightToLeft).assertExists()
+        compose.runOnIdle {
+            assertTrue(settings.value.pdfRightToLeft)
+            assertEquals(ReaderMode.SCROLL_HORIZONTAL, settings.value.pdfMode)
+            assertEquals(ReaderMode.PAGED, settings.value.readingMode)
+        }
     }
 }

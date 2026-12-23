@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -56,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -79,6 +77,7 @@ import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuItems
+import com.yuzlyn.mdeditor.ui.component.FabMenuScrim
 import com.yuzlyn.mdeditor.ui.component.HomeGrid
 import com.yuzlyn.mdeditor.ui.component.HomeTopBar
 import com.yuzlyn.mdeditor.ui.component.ScrollingHomeBar
@@ -195,13 +194,6 @@ fun MainScreen(
     // 型別參數照語義挑：位移 `IntOffset`、尺寸 `IntSize`、顏色 `Color`、
     // 透明度／縮放 `Float`。Mochi 的 token 本體固定是 `FiniteAnimationSpec<Float>`，
     // 這裡由 AppMotion 用同一組阻尼比／勁度重建目標型別，曲線不變。
-    val fabScrimAlpha by
-        animateFloatAsState(
-            targetValue = if (fabMenuOpen) 1f else 0f,
-            animationSpec = AppMotion.defaultEffects<Float>(),
-            label = "fab-scrim",
-        )
-
     val motionDefaultEffects = AppMotion.defaultEffects<Float>()
     val motionFastEffects = AppMotion.fastEffects<Float>()
     val contentTopInset = homeContentTopInset()
@@ -411,9 +403,12 @@ fun MainScreen(
                                                     fadeOutSpec = motionFastEffects,
                                                 ),
                                     ) {
-                                        NotebookCard(
+                                        FolderCard(
                                             name = tag,
-                                            count = notes.count { it.notebookTag == tag },
+                                            countLabel =
+                                                strings.notesCount(
+                                                    notes.count { it.notebookTag == tag }
+                                                ),
                                             cardShape = settings.cardShape,
                                             lastModified =
                                                 notes
@@ -619,20 +614,7 @@ fun MainScreen(
             }
 
             // 遮罩比頂欄晚繪製，所以連頂欄一起壓暗；加號與選單再往上疊一層。
-            if (fabScrimAlpha > 0.001f) {
-                Box(
-                    modifier =
-                        Modifier.fillMaxSize()
-                            .graphicsLayer { alpha = fabScrimAlpha }
-                            .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                fabMenuOpen = false
-                            }
-                )
-            }
+            FabMenuScrim(fabMenuOpen) { fabMenuOpen = false }
 
             FabOverlay(
                 visible = fabVisible,
@@ -988,15 +970,15 @@ private val ImportFormat.icon: String
         }
 
 @Composable
-private fun NotebookCard(
+internal fun FolderCard(
     name: String,
-    count: Int,
+    countLabel: String,
     lastModified: Long,
     cardShape: CardShape,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val strings = LocalAppStrings.current
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -1019,6 +1001,7 @@ private fun NotebookCard(
                     pressedScale = CARD_PRESSED_SCALE,
                 )
                 .clickable(
+                    enabled = enabled,
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
@@ -1042,7 +1025,7 @@ private fun NotebookCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = strings.notesCount(count),
+                text = countLabel,
                 style = MochiTheme.textStyles.bodySmall,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )

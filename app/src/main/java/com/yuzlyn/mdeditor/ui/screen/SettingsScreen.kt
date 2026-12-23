@@ -57,19 +57,12 @@ fun SettingsScreen(
     onOpenFont: () -> Unit,
     onOpenDictionaries: () -> Unit,
     onOpenNoteBackground: () -> Unit,
-    /** 「更換資料夾」：筆記的存放位置。原本在側欄／抽屜，搬到設定裡。 */
-    onChangeFolder: () -> Unit,
-    /**
-     * 「書庫資料夾」：管理書庫的資料夾（新增／改名／移除）。
-     *
-     * 原本是側欄導覽組裡的一列，但它其實是**動作**不是目的地 （點下去＝跳到書庫並彈出資料夾面板），而且永遠不帶選中狀態。 搬到設定裡跟筆記的存放位置並排，「筆記放哪裡 /
-     * 書庫怎麼分類」放在一起才講得通。
-     */
-    onManageLibraryFolders: () -> Unit,
+    onOpenFolders: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenLayout: () -> Unit,
     onOpenCursor: () -> Unit,
     onOpenBookCovers: () -> Unit,
+    onOpenReaderDefaults: () -> Unit,
     onOpenSources: () -> Unit,
     onOpenStats: () -> Unit,
     onBack: () -> Unit,
@@ -278,36 +271,20 @@ fun SettingsScreen(
                     )
                 }
 
-                // 存放位置：筆記與書庫放在同一組、上下兩張卡片。
-                //
-                // 這兩件事是同一類（「我的東西放在哪、怎麼分類」），分開放會讓人
-                // 在設定裡找兩次。順序固定「上筆記、下書庫」：筆記是本體，
-                // 書庫是後來加的，閱讀順序也該照這個優先級。
-                //
-                // 「書庫資料夾」原本是側欄導覽組的一列，但它那個位置不對——
-                // 點下去是「跳到書庫 + 彈出面板」的動作，跟上面幾個真正的目的地混在一起，
-                // 而且它永遠不帶選中狀態，在一排有膠囊高光的列之間看起來像壞掉了。
                 sections.item(key = "folders") {
                     SegmentedListGroup(
                         title = strings.folderSection,
                         rows =
                             listOf(
                                 SettingsRow(
-                                    icon = AppIcons.SdCard,
-                                    title = strings.changeFolder,
-                                    onClick = onChangeFolder,
-                                ),
-                                // 同一組的第二張卡片：書庫的資料夾管理。
-                                // 用 `FolderOpen` 跟筆記那張的 `SdCard` 區分「存放位置」與「分類」。
-                                SettingsRow(
                                     icon = AppIcons.FolderOpen,
-                                    title = strings.libraryManageFolders,
-                                    onClick = onManageLibraryFolders,
-                                ),
+                                    title = strings.manageFolders,
+                                    subtitle = "${strings.notesFolder} · ${strings.booksFolder}",
+                                    onClick = onOpenFolders,
+                                )
                             ),
                     )
                 }
-
                 sections.item(key = "dictionaries") {
                     SegmentedListGroup(
                         title = strings.dictionaries,
@@ -366,6 +343,11 @@ fun SettingsScreen(
                                             settings.coverStyle.label(strings)
                                         else strings.coversHidden,
                                     onClick = onOpenBookCovers,
+                                ),
+                                SettingsRow(
+                                    icon = AppIcons.MenuBook,
+                                    title = strings.readerDefaults,
+                                    onClick = onOpenReaderDefaults,
                                 ),
                                 SettingsRow(
                                     icon = AppIcons.AddLink,

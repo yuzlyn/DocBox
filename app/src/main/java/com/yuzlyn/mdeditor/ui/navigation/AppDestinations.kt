@@ -20,6 +20,8 @@ data object Search : NavKey
 
 data object LibrarySearch : NavKey
 
+data class LibraryFolder(val id: String) : NavKey
+
 data object GlobalSearch : NavKey
 
 data object Profile : NavKey
@@ -45,6 +47,10 @@ data object CursorSettings : NavKey
 
 data object BookCoverSettings : NavKey
 
+data object ReaderDefaults : NavKey
+
+data object FolderSettings : NavKey
+
 data object BookSourceSettings : NavKey
 
 data object Help : NavKey
@@ -59,7 +65,7 @@ data object Author : NavKey
 data object Support : NavKey
 
 /** PDF 唯讀檢視；帶的是 content:// 或 file:// 的 Uri 字串。 */
-data class PdfViewer(val uri: String) : NavKey
+data class PdfViewer(val uri: String, val displayName: String? = null) : NavKey
 
 /**
  * 原生閱讀器；帶的是 content:// 或 file:// 的 Uri 字串。
@@ -68,3 +74,11 @@ data class PdfViewer(val uri: String) : NavKey
  * 複製進書庫再開，所以下次還在。
  */
 data class Reader(val uri: String, val displayName: String? = null) : NavKey
+
+internal fun bookDestination(uri: String, displayName: String): NavKey =
+    if (
+        (uri.startsWith("file:") || uri.startsWith("content:")) &&
+            displayName.endsWith(".pdf", ignoreCase = true)
+    )
+        PdfViewer(uri, displayName)
+    else Reader(uri, displayName)

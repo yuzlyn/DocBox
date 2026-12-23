@@ -352,6 +352,10 @@ data class AppSettings(
     val readerLineHeightTenths: Int = 17,
     /** 頁邊留白，單位 dp。 */
     val readerMargin: Int = 20,
+    /** PDF 保留固定版面，翻頁方向與留白可獨立設定。 */
+    val pdfMode: ReaderMode = ReaderMode.PAGED,
+    val pdfMargin: Int = 20,
+    val pdfRightToLeft: Boolean = false,
     /**
      * 中文引號改排直角引號（“” → 「」）。
      *

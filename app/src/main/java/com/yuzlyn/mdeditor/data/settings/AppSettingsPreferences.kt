@@ -50,6 +50,9 @@ private object Keys {
     val READER_MODE = stringPreferencesKey("reader_mode")
     val READER_LINE_HEIGHT = intPreferencesKey("reader_line_height")
     val READER_MARGIN = intPreferencesKey("reader_margin")
+    val PDF_MODE = stringPreferencesKey("pdf_mode")
+    val PDF_MARGIN = intPreferencesKey("pdf_margin")
+    val PDF_RIGHT_TO_LEFT = booleanPreferencesKey("pdf_right_to_left")
     val READER_CORNER_QUOTES = booleanPreferencesKey("reader_corner_quotes")
     val HOME_TARGET = stringPreferencesKey("home_target")
     val STATS_ENABLED = booleanPreferencesKey("stats_enabled")
@@ -85,6 +88,8 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
         const val MIN_MARGIN = 12
         const val MAX_MARGIN = 40
         const val MARGIN_STEP = 4
+
+        fun marginRange(pdf: Boolean) = (if (pdf) 0 else MIN_MARGIN)..MAX_MARGIN
     }
 
     private val data =
@@ -94,16 +99,17 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
 
     val settings: Flow<AppSettings> = data.map(::readSettings).distinctUntilChanged()
 
-    internal fun readerSettings(uri: String): Flow<ReaderSettings> {
-        val book = BookReaderPreferences(uri)
+    internal fun readerSettings(uri: String, pdf: Boolean = false): Flow<ReaderSettings> {
+        val book = BookReaderPreferences(uri, pdf)
         return data.map { book.read(it, readSettings(it)) }.distinctUntilChanged()
     }
 
     internal suspend fun updateReaderSettings(
         uri: String,
+        pdf: Boolean = false,
         transform: (ReaderSettings) -> ReaderSettings,
     ) {
-        val book = BookReaderPreferences(uri)
+        val book = BookReaderPreferences(uri, pdf)
         store.edit { values ->
             val current = book.read(values, readSettings(values))
             book.write(values, current, transform(current))
@@ -123,6 +129,11 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
         val noteLayout =
             NoteLayout.entries.find { it.name == preferences[Keys.NOTE_LAYOUT] }
                 ?: NoteLayout.MASONRY
+        val vertical = preferences[Keys.READER_VERTICAL] ?: false
+        val mode = preferences[Keys.READER_MODE]?.takeIf(ReaderMode::isKnown) ?: ReaderMode.PAGED.id
+        val margin = (preferences[Keys.READER_MARGIN] ?: 20).coerceIn(marginRange(false))
+        // 舊版 PDF 沿用橫排的翻頁方式與留白。首次寫入後兩者獨立保存。
+        val pdfMode = preferences[Keys.PDF_MODE] ?: if (vertical) ReaderMode.PAGED.id else mode
         return AppSettings(
             language = AppLanguage.fromTag(preferences[Keys.LANGUAGE]),
             themeMode =
@@ -186,20 +197,24 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
                     ?: CoverStyle.FIT,
             writingGuide = WritingGuide.fromId(preferences[Keys.WRITING_GUIDE]).id,
             readerTheme = ReadingTheme.fromId(preferences[Keys.READER_THEME]).id,
-            readerVertical = preferences[Keys.READER_VERTICAL] ?: false,
+            readerVertical = vertical,
             readerTextScale =
                 (preferences[Keys.READER_TEXT_SCALE] ?: 100).coerceIn(
                     MIN_TEXT_SCALE,
                     MAX_TEXT_SCALE,
                 ),
-            readerMode =
-                preferences[Keys.READER_MODE]?.takeIf(ReaderMode::isKnown) ?: ReaderMode.PAGED.id,
+            readerMode = mode,
             readerLineHeightTenths =
                 (preferences[Keys.READER_LINE_HEIGHT] ?: 17).coerceIn(
                     MIN_LINE_HEIGHT_TENTHS,
                     MAX_LINE_HEIGHT_TENTHS,
                 ),
-            readerMargin = (preferences[Keys.READER_MARGIN] ?: 20).coerceIn(MIN_MARGIN, MAX_MARGIN),
+            readerMargin = margin,
+            pdfMode =
+                if (pdfMode == "scroll") ReaderMode.defaultFor(false)
+                else ReaderMode.fromId(pdfMode),
+            pdfMargin = (preferences[Keys.PDF_MARGIN] ?: margin).coerceIn(marginRange(true)),
+            pdfRightToLeft = preferences[Keys.PDF_RIGHT_TO_LEFT] ?: false,
             // 沒存過就當開：這是閱讀器預設的引號排法，只有明確關掉的人才讀原文。
             readerCornerQuotes = preferences[Keys.READER_CORNER_QUOTES] ?: true,
             homeTarget = HomeTarget.fromId(preferences[Keys.HOME_TARGET]),
@@ -250,7 +265,10 @@ class AppSettingsPreferences private constructor(private val store: DataStore<Pr
             preferences[Keys.READER_MODE] = next.readerMode
             preferences[Keys.READER_LINE_HEIGHT] =
                 next.readerLineHeightTenths.coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS)
-            preferences[Keys.READER_MARGIN] = next.readerMargin.coerceIn(MIN_MARGIN, MAX_MARGIN)
+            preferences[Keys.READER_MARGIN] = next.readerMargin.coerceIn(marginRange(false))
+            preferences[Keys.PDF_MODE] = next.pdfMode.id
+            preferences[Keys.PDF_MARGIN] = next.pdfMargin.coerceIn(marginRange(true))
+            preferences[Keys.PDF_RIGHT_TO_LEFT] = next.pdfRightToLeft
             preferences[Keys.READER_CORNER_QUOTES] = next.readerCornerQuotes
             preferences[Keys.HOME_TARGET] = next.homeTarget.id
             preferences[Keys.STATS_ENABLED] = next.statsEnabled

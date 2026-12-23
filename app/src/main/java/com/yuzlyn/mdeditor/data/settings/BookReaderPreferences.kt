@@ -8,11 +8,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.yuzlyn.mdeditor.data.book.ReaderMode
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences.Companion.MAX_LINE_HEIGHT_TENTHS
-import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences.Companion.MAX_MARGIN
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences.Companion.MAX_TEXT_SCALE
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences.Companion.MIN_LINE_HEIGHT_TENTHS
-import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences.Companion.MIN_MARGIN
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences.Companion.MIN_TEXT_SCALE
+import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences.Companion.marginRange
 
 /** 閱讀器只拿到目前這本書、這個方向的設定。 */
 data class ReaderSettings(
@@ -24,13 +23,27 @@ data class ReaderSettings(
     val lineHeightTenths: Int,
     val margin: Int,
     val cornerQuotes: Boolean,
+    val pdfRightToLeft: Boolean = false,
 ) {
     val lineHeight
         get() = lineHeightTenths / 10f
 }
 
+internal fun AppSettings.readerDefaults(pdf: Boolean) =
+    ReaderSettings(
+        vertical = !pdf && readerVertical,
+        font = readerFont,
+        theme = readingTheme,
+        mode = if (pdf) pdfMode else readingMode,
+        textScale = readerTextScale,
+        lineHeightTenths = readerLineHeightTenths,
+        margin = if (pdf) pdfMargin else readerMargin,
+        cornerQuotes = readerCornerQuotes,
+        pdfRightToLeft = pdf && pdfRightToLeft,
+    )
+
 /** 書庫、搜尋、統計都使用同一個書籍 URI。同名書或相同中繼資料仍可分開設定。 */
-internal class BookReaderPreferences(uri: String) {
+internal class BookReaderPreferences(uri: String, private val pdf: Boolean = false) {
     companion object {
         fun forgetFont(values: MutablePreferences, fileName: String) {
             for ((key, value) in values.asMap().toList()) {
@@ -43,6 +56,7 @@ internal class BookReaderPreferences(uri: String) {
         }
     }
 
+    private val pdfRightToLeft = booleanPreferencesKey("book/$uri/pdfRightToLeft")
     private val direction = booleanPreferencesKey("book/$uri/direction")
     private val horizontal = Layout("book/$uri/horizontal")
     private val vertical = Layout("book/$uri/vertical")
@@ -60,31 +74,35 @@ internal class BookReaderPreferences(uri: String) {
     private fun layout(isVertical: Boolean) = if (isVertical) vertical else horizontal
 
     fun read(values: Preferences, defaults: AppSettings): ReaderSettings {
-        val isVertical = values[direction] ?: defaults.readerVertical
+        val initial = defaults.readerDefaults(pdf)
+        val isVertical = !pdf && (values[direction] ?: initial.vertical)
         val keys = layout(isVertical)
         // 舊版只存一組翻頁方式。保留當時的方向，另一個方向首次使用自己的預設。
         val mode =
             values[keys.mode]?.let(ReaderMode::fromId)
                 ?: when {
-                    isVertical == defaults.readerVertical -> defaults.readingMode
+                    isVertical == initial.vertical -> initial.mode
                     isVertical -> ReaderMode.defaultFor(true)
                     else -> ReaderMode.PAGED
                 }
         return ReaderSettings(
             vertical = isVertical,
-            font = values[keys.font] ?: defaults.readerFont,
-            theme = values[keys.theme]?.let(ReadingTheme::fromId) ?: defaults.readingTheme,
+            font = values[keys.font] ?: initial.font,
+            theme = values[keys.theme]?.let(ReadingTheme::fromId) ?: initial.theme,
             mode =
                 if (isVertical && mode == ReaderMode.SCROLL_VERTICAL) ReaderMode.SCROLL_HORIZONTAL
                 else mode,
-            textScale = values[keys.scale] ?: defaults.readerTextScale,
-            lineHeightTenths = values[keys.height] ?: defaults.readerLineHeightTenths,
-            margin = values[keys.margin] ?: defaults.readerMargin,
-            cornerQuotes = values[keys.quotes] ?: defaults.readerCornerQuotes,
+            textScale = values[keys.scale] ?: initial.textScale,
+            lineHeightTenths = values[keys.height] ?: initial.lineHeightTenths,
+            margin = values[keys.margin] ?: initial.margin,
+            cornerQuotes = values[keys.quotes] ?: initial.cornerQuotes,
+            pdfRightToLeft = pdf && (values[pdfRightToLeft] ?: initial.pdfRightToLeft),
         )
     }
 
     fun write(values: MutablePreferences, current: ReaderSettings, next: ReaderSettings) {
+        if (pdf && next.pdfRightToLeft != current.pdfRightToLeft)
+            values[pdfRightToLeft] = next.pdfRightToLeft
         if (next.vertical != current.vertical) {
             values[direction] = next.vertical
             return
@@ -101,7 +119,7 @@ internal class BookReaderPreferences(uri: String) {
                 next.lineHeightTenths.coerceIn(MIN_LINE_HEIGHT_TENTHS, MAX_LINE_HEIGHT_TENTHS)
         }
         if (next.margin != current.margin)
-            values[keys.margin] = next.margin.coerceIn(MIN_MARGIN, MAX_MARGIN)
+            values[keys.margin] = next.margin.coerceIn(marginRange(pdf))
         if (next.cornerQuotes != current.cornerQuotes) values[keys.quotes] = next.cornerQuotes
     }
 }

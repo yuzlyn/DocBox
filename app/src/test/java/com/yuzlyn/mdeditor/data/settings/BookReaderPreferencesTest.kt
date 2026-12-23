@@ -167,4 +167,69 @@ class BookReaderPreferencesTest {
             assertEquals(100, readerSettings(b).first().textScale)
         }
     }
+
+    @Test
+    fun pdfModeAndReadingDirectionArePerVolume() = runBlocking {
+        val first = "content://books/tree/a/document/1.pdf"
+        val second = "content://books/tree/a/document/2.pdf"
+        withStore {
+            update { it.copy(readerVertical = true) }
+            updateReaderSettings(first, pdf = true) {
+                it.copy(
+                    mode = ReaderMode.SCROLL_VERTICAL,
+                    pdfRightToLeft = true,
+                    margin = 16,
+                    theme = ReadingTheme.NIGHT,
+                )
+            }
+        }
+        withStore {
+            val saved = readerSettings(first, pdf = true).first()
+            assertEquals(ReaderMode.SCROLL_VERTICAL, saved.mode)
+            assertEquals(ReadingTheme.NIGHT, saved.theme)
+            assertEquals(16, saved.margin)
+            assertTrue(saved.pdfRightToLeft)
+            assertFalse(readerSettings(second, pdf = true).first().pdfRightToLeft)
+            assertTrue(readerSettings(a).first().vertical)
+        }
+    }
+
+    @Test
+    fun pdfDefaultsFollowUntouchedFieldsAcrossReopens() = runBlocking {
+        val one = "content://series/vol1.pdf"
+        val two = "content://series/vol2.pdf"
+        withStore {
+            updateReaderSettings(one, pdf = true) { it.copy(theme = ReadingTheme.NIGHT) }
+            update {
+                it.copy(
+                    pdfRightToLeft = true,
+                    pdfMargin = 0,
+                    pdfMode = ReaderMode.SCROLL_HORIZONTAL,
+                )
+            }
+            val inherited = readerSettings(one, pdf = true).first()
+            assertTrue(inherited.pdfRightToLeft)
+            assertEquals(0, inherited.margin)
+            assertEquals(ReadingTheme.NIGHT, inherited.theme)
+            updateReaderSettings(one, pdf = true) { it.copy(pdfRightToLeft = false, margin = 4) }
+            update { it.copy(readerMargin = 32, readerMode = ReaderMode.SCROLL_VERTICAL.id) }
+        }
+        withStore {
+            val fresh = readerSettings(two, pdf = true).first()
+            assertTrue(fresh.pdfRightToLeft)
+            assertEquals(0, fresh.margin)
+            assertEquals(ReaderMode.SCROLL_HORIZONTAL, fresh.mode)
+            update { it.copy(pdfMode = ReaderMode.PAGED) }
+            val custom = readerSettings(one, pdf = true).first()
+            assertEquals(4, custom.margin)
+            assertFalse(custom.pdfRightToLeft)
+            assertEquals(ReaderMode.PAGED, custom.mode)
+            updateReaderSettings(one, pdf = true) { it.copy(margin = -4) }
+            assertEquals(0, readerSettings(one, pdf = true).first().margin)
+            val ebook = readerSettings(a).first()
+            assertFalse(ebook.pdfRightToLeft)
+            assertEquals(32, ebook.margin)
+            assertEquals(ReaderMode.SCROLL_VERTICAL, ebook.mode)
+        }
+    }
 }

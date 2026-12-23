@@ -14,19 +14,19 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | Open the APK and choose **Update** to upgrade from 2.4.9 or any 2.4.10 test build. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.13 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.11 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-2.4.11.apk) | Open the APK and choose **Update** to upgrade from 2.4.10 or any 2.4.11 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.14 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.11 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt)
 
-Android build 263 uses the same project debug certificate as 2.4.9. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 269 uses the same project debug certificate as 2.4.10. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.10
+## What’s new in 2.4.11
 
-- **Dictionary imports.** All three editions keep commas, line breaks and escaped quotes inside quoted CSV fields. A definition that spans several lines stays in one entry.
-- **Books and notes.** Android and Windows handle encoded image paths in EPUB books and keep list numbering when importing HTML list items that contain paragraphs. ChromeOS and Linux can read EPUB chapters with Chinese filenames and detect truncated archives.
-- **Reading statistics.** Android and Windows process history in batches to reduce repeated work on large logs. When compacting the log, Android writes statistics to a temporary file and replaces the previous file only after the write succeeds.
+- **PDF comic series.** Add a folder to the library and open its card to browse volumes. The same cover setting applies inside and outside folders.
+- **Reading defaults.** Choose page turns, vertical or horizontal scrolling and margins. Enable right-to-left turning for manga. Adjust the layout of a single volume without changing the defaults.
+- **Android imports.** DocBox indexes files before loading covers. Keep the folder and its read permission available. Rescan after adding volumes.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -38,8 +38,8 @@ Android build 263 uses the same project debug certificate as 2.4.9. Windows uses
 On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -61,7 +61,7 @@ The [Windows source and build instructions](https://github.com/yuzlyn/DocBox/tre
 
 ## Android features
 
-Choose a notes folder with the system picker. Room stores note content, metadata and recovery drafts locally. No account or sync is required. Update checks and online book sources are optional. Imported books stay in the app's own directory.
+Choose a notes folder with the system picker. Room stores note content, metadata and recovery drafts locally. No account or sync is required. Update checks and online book sources are optional. Books imported individually stay in the app's own directory.
 
 ### Writing
 
@@ -86,6 +86,7 @@ Choose a notes folder with the system picker. Room stores note content, metadata
 
 - **Online sources.** No sources are bundled. In **Library → + → Add source**, paste an HTTPS subscription URL, an OPDS catalog URL or JSON, or import a JSON file. Submit once to import all supported entries. Manage them in **Settings → Library → Manage sources**. Turn on **Search first** to reserve a place in the default selection of up to 32 enabled sources. Search selected sources, read online and download ebooks, individual volumes, chapters or comics. See the [source guide and examples](docs/sources/README.md). Under **Manage sources**, select a source, tap **Sign in**, check the site address and tap **Verify in browser**. **Search in browser** carries over your search term. **Open homepage** opens the site without it. The browser and DocBox have separate sign-ins.
 - TXT, EPUB, MOBI, AZW3 and FB2 books on a home shelf, with reading progress kept per book.
+- **PDF comics.** In Library, tap **＋ → Add folder** to select a series. With persistent folder access, DocBox reads PDFs in place. Keep the originals and the folder permission. Open the folder card to browse by volume number and tap refresh to add new volumes. Tap the center of a page and choose **Layout** for single pages, vertical or horizontal scrolling, or right-to-left reading. Each volume remembers its page and preferences. Set separate page modes and margins for PDFs and e-books in **Settings → Library → Reading defaults**. For manga, select **Pages**, enable **Right to left**, and set the margin to 0. Each volume keeps any options you changed while reading.
 - **Back to the library.** Both list and cover views keep your scroll position when you return from the reader.
 - Native reader with horizontal or vertical layout, paged or scrolled, adjustable font size, line height and margins, and a Monet-derived paper tint.
 - Imported fonts and note backgrounds apply to the reader as well.
@@ -191,7 +192,7 @@ tools/                           # Helper scripts (test book generation)
 ## Data and privacy
 
 - Note bodies are `.md` files in the folder you picked. Removing the app does not remove them.
-- Titles, tags, layout, drafts, statistics and imported books live in the app's private directory.
+- Titles, tags, layout, drafts, statistics and books imported individually live in the app's private directory.
 - Manual update checks request the latest release tag from GitHub. Optional book sources use the network for URL imports, refreshes, searches, covers, reading and downloads. Source sign-in is optional. Check the displayed HTTPS origin before entering credentials. Each source keeps its session in memory only. Typing stays local. Submitting an online search or testing a source may send the query to the selected sites.
 
 ## License

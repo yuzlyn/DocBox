@@ -106,10 +106,15 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun readerSettings(uri: String) = appSettingsPreferences.readerSettings(uri)
+    fun readerSettings(uri: String, pdf: Boolean = false) =
+        appSettingsPreferences.readerSettings(uri, pdf)
 
-    fun updateReaderSettings(uri: String, transform: (ReaderSettings) -> ReaderSettings) {
-        viewModelScope.launch { appSettingsPreferences.updateReaderSettings(uri, transform) }
+    fun updateReaderSettings(
+        uri: String,
+        transform: (ReaderSettings) -> ReaderSettings,
+        pdf: Boolean = false,
+    ) {
+        viewModelScope.launch { appSettingsPreferences.updateReaderSettings(uri, pdf, transform) }
     }
 
     fun forgetFont(fileName: String) {
@@ -199,6 +204,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             .map { list -> list.map { it.notebookTag }.distinct().sorted() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val notesFolder = settings.treeUri
+
     val hasSelectedFolder: StateFlow<Boolean> =
         settings.treeUri
             .map { it != null }
@@ -267,9 +274,9 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { previewPreferences.update(transform) }
     }
 
-    fun onFolderSelected(treeUri: Uri) {
+    fun onFolderSelected(treeUri: Uri, onDenied: () -> Unit = {}) {
         viewModelScope.launch {
-            if (!safDataSource.takePersistablePermission(treeUri)) return@launch
+            if (!safDataSource.takePersistablePermission(treeUri)) return@launch onDenied()
             settings.setTreeUri(treeUri.toString())
             importFilesFromSelectedFolder(treeUri)
         }

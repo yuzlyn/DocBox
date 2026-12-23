@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -186,12 +187,12 @@ private fun LayoutTools(
 }
 
 @Composable
-internal fun homeContentTopInset(): Dp {
+internal fun homeContentTopInset(showOnWide: Boolean = false): Dp {
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     return resolveContentTopInset(
         resolveTopBarInset(status, Space.s700, Space.s100),
         status,
-        LocalSideBarPresent.current,
+        LocalSideBarPresent.current && !showOnWide,
     )
 }
 
@@ -200,6 +201,7 @@ internal fun homeContentTopInset(): Dp {
 internal fun ScrollingHomeBar(
     grid: LazyStaggeredGridState?,
     selecting: Boolean,
+    showOnWide: Boolean = false,
     content: @Composable (Boolean) -> Unit,
 ) {
     val enterSlide = AppMotion.slowSpatial<IntOffset>()
@@ -207,7 +209,7 @@ internal fun ScrollingHomeBar(
     val exitSlide = AppMotion.fastSpatial<IntOffset>()
     val exitFade = AppMotion.fastEffects<Float>()
     AnimatedVisibility(
-        visible = !LocalSideBarPresent.current || selecting,
+        visible = !LocalSideBarPresent.current || selecting || showOnWide,
         enter =
             fadeIn(AppMotion.defaultEffects()) +
                 slideInVertically(AppMotion.defaultSpatial()) { -it / 3 },
@@ -230,6 +232,45 @@ internal fun ScrollingHomeBar(
             label = "home-top-bar",
         ) {
             content(it)
+        }
+    }
+}
+
+@Composable
+internal fun FolderTopBar(
+    title: String,
+    layout: NoteLayout,
+    onBack: () -> Unit,
+    onToggleLayout: () -> Unit,
+    onOpenSort: () -> Unit,
+    onScan: () -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    AppSurface(modifier = Modifier.mochiNavOccluder(), color = MochiTheme.colorScheme.surface) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(start = Space.s100, end = Space.s200, bottom = Space.s100)
+                    .height(Space.s700),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.s200),
+        ) {
+            BackNavigationIcon(onBack, strings.back)
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MochiTheme.textStyles.titleLarge,
+                color = MochiTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            CircleIconButton(
+                icon = AppIcons.Refresh,
+                description = strings.libraryScan,
+                onClick = onScan,
+            )
+            if (!LocalSideBarPresent.current) LayoutTools(layout, onToggleLayout, onOpenSort)
         }
     }
 }
@@ -646,6 +687,26 @@ private fun SideBarRow(icon: String, label: String, selected: Boolean, onClick: 
         onClick = onClick,
         leading = { MochiIonicon(name = icon, contentDescription = null) },
     )
+}
+
+/** 遮罩的點擊回饋是整層淡出，避免在整個視窗上再繪製波紋。 */
+@Composable
+internal fun FabMenuScrim(expanded: Boolean, onDismiss: () -> Unit) {
+    AnimatedVisibility(
+        visible = expanded,
+        enter = fadeIn(AppMotion.defaultEffects()),
+        exit = fadeOut(AppMotion.fastEffects()),
+    ) {
+        Box(
+            Modifier.fillMaxSize()
+                .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                )
+        )
+    }
 }
 
 @Composable

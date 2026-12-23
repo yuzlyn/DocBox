@@ -65,12 +65,13 @@ internal fun resolveDocument(
     context: Context,
     uri: Uri,
     intentType: String? = null,
+    displayName: String? = BookOpener.queryDisplayName(context, uri),
 ): DocumentTarget {
     val resolver = context.contentResolver
     val mime =
         intentType?.takeUnless { it == "*/*" || it == "application/octet-stream" }
             ?: runCatching { resolver.getType(uri) }.getOrNull()
-    return documentTarget(BookOpener.queryDisplayName(context, uri), uri.lastPathSegment, mime) {
+    return documentTarget(displayName, uri.lastPathSegment, mime) {
         requireNotNull(resolver.openInputStream(uri)).use { input ->
             val head = ByteArray(1024)
             var size = 0
@@ -81,5 +82,21 @@ internal fun resolveDocument(
             }
             head.copyOf(size)
         }
+    }
+}
+
+/** 保留 PDF 原檔名。僅有 MIME 或檔頭可辨識時，補上供書庫及分享使用的副檔名。 */
+internal fun resolveShelfName(context: Context, uri: Uri): String {
+    val displayName = BookOpener.queryDisplayName(context, uri)
+    return when (val target = resolveDocument(context, uri, displayName = displayName)) {
+        is DocumentTarget.Book -> target.name
+        DocumentTarget.Pdf -> {
+            val name =
+                displayName?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: uri.lastPathSegment?.substringAfterLast('/')
+                    ?: "PDF"
+            if (name.endsWith(".pdf", true)) name else "$name.pdf"
+        }
+        else -> throw IllegalArgumentException()
     }
 }

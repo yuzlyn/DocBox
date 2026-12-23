@@ -9,10 +9,8 @@ import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -85,12 +83,14 @@ import com.yuzlyn.mdeditor.ui.navigation.BookSourceSettings
 import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
 import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
+import com.yuzlyn.mdeditor.ui.navigation.FolderSettings
 import com.yuzlyn.mdeditor.ui.navigation.FontSettings
 import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.Home
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
 import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
+import com.yuzlyn.mdeditor.ui.navigation.LibraryFolder
 import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
 import com.yuzlyn.mdeditor.ui.navigation.NavKey
 import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
@@ -98,12 +98,14 @@ import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.ReaderDefaults
 import com.yuzlyn.mdeditor.ui.navigation.Search
 import com.yuzlyn.mdeditor.ui.navigation.Settings
 import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
 import com.yuzlyn.mdeditor.ui.navigation.Support
 import com.yuzlyn.mdeditor.ui.navigation.ThemeSettings
 import com.yuzlyn.mdeditor.ui.navigation.WordEditor
+import com.yuzlyn.mdeditor.ui.navigation.bookDestination
 import com.yuzlyn.mdeditor.ui.reader.ReaderScreen
 import com.yuzlyn.mdeditor.ui.screen.AuthorScreen
 import com.yuzlyn.mdeditor.ui.screen.BookCoverSettingsScreen
@@ -111,6 +113,7 @@ import com.yuzlyn.mdeditor.ui.screen.CursorSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.DarkModeSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.DictionarySettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.EditorScreen
+import com.yuzlyn.mdeditor.ui.screen.FolderSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.FontSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.GlobalSearchScreen
 import com.yuzlyn.mdeditor.ui.screen.HelpScreen
@@ -122,6 +125,7 @@ import com.yuzlyn.mdeditor.ui.screen.MainScreen
 import com.yuzlyn.mdeditor.ui.screen.NoteBackgroundSettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.PdfViewerScreen
 import com.yuzlyn.mdeditor.ui.screen.ProfileScreen
+import com.yuzlyn.mdeditor.ui.screen.ReaderDefaultsScreen
 import com.yuzlyn.mdeditor.ui.screen.SearchScreen
 import com.yuzlyn.mdeditor.ui.screen.SettingsScreen
 import com.yuzlyn.mdeditor.ui.screen.SupportScreen
@@ -347,8 +351,6 @@ class MainActivity : ComponentActivity() {
                     // 筆記頁目前在看的筆記本；null = 全部筆記。同樣提到上面：
                     // 從抽屜點「全部筆記」就該真的回到全部，而不是還停在上一本的過濾。
                     var notesTag by rememberSaveable { mutableStateOf<String?>(null) }
-                    // 書庫的「資料夾」面板同理：在筆記頁按下它，要先切到書庫再掀開面板。
-                    var libraryFolderPanel by remember { mutableStateOf(false) }
                     // 根頁一開始就在返回棧裡。畫面的渲染不能等 DataStore 那一次讀取：
                     // 它只要拋一次例外（檔案損壞、被別的實例佔用、磁碟忙），
                     // 就再也沒有人把根頁推進返回棧，介面就永遠停在空白——看起來就是卡死。
@@ -374,20 +376,13 @@ class MainActivity : ComponentActivity() {
                     // 抽屜現在只畫一份、站在兩個主頁之上，關它只是把同一個節點滑出去；
                     // 和換頁發生在同一幀也不會斷，所以不必再「等新頁面組出來才敢關」。
                     // 舊版每一步都要錯開時機（先換頁、再收抽屜），正是抽屜被畫了兩份的代價。
-                    fun goHome(
-                        target: HomeTarget,
-                        section: HomeSection = HomeSection.NOTES,
-                        openFolderPanel: Boolean = false,
-                    ) {
+                    fun goHome(target: HomeTarget, section: HomeSection = HomeSection.NOTES) {
                         homeTarget = target
-                        // 統計頁用不到這兩個，關掉總開關時它們也不該半開著。
-                        if (target.isStats) libraryFolderPanel = false
                         if (target == HomeTarget.NOTES) {
                             homeSection = section
                             // 「全部筆記」＝真的全部：連上一本的過濾一起清掉。
                             if (section == HomeSection.NOTES) notesTag = null
                         }
-                        libraryFolderPanel = openFolderPanel
                         if (drawer.isOpen) drawer.close()
                     }
 
@@ -400,7 +395,6 @@ class MainActivity : ComponentActivity() {
                     fun goHomeFromAnywhere(
                         target: HomeTarget,
                         section: HomeSection = HomeSection.NOTES,
-                        openFolderPanel: Boolean = false,
                     ) {
                         // 一次清掉而不是逐個 pop：連續變更會在同一帧裡推給 Nav3 好幾次，
                         // 它的場景表跟不上，回到首頁時會留下一個「有 key、沒內容」的空場景。
@@ -408,7 +402,7 @@ class MainActivity : ComponentActivity() {
                         // 不要逐個 pop：連續 pop 會在同一帧裡推給 Mochi 好幾次轉場，
                         // 表面上就是「側欄按了，畫面抖一下才回來」。
                         noteNavigator.popTo(0)
-                        goHome(target, section, openFolderPanel)
+                        goHome(target, section)
                     }
 
                     /** 疊一頁上去（設定／說明／作者／名片）：同樣先回到首頁，避免頁面疊在同一頁上。 */
@@ -476,13 +470,6 @@ class MainActivity : ComponentActivity() {
                         externalOpen.value = null
                         openFile(request.uri, request.mime)
                     }
-                    // 書庫抽屜裡的「更換資料夾」是筆記的儲存位置，選擇器留在這裡共用。
-                    val notesFolderLauncher =
-                        rememberLauncherForActivityResult(
-                            contract = ActivityResultContracts.OpenDocumentTree()
-                        ) { uri ->
-                            if (uri != null) fileViewModel.onFolderSelected(uri)
-                        }
                     val toggleNoteLayout = {
                         fileViewModel.updateAppSettings {
                             it.copy(noteLayout = it.noteLayout.toggled())
@@ -533,6 +520,8 @@ class MainActivity : ComponentActivity() {
                             currentKey is LayoutSettings ||
                             currentKey is CursorSettings ||
                             currentKey is BookCoverSettings ||
+                            currentKey is ReaderDefaults ||
+                            currentKey is FolderSettings ||
                             currentKey is BookSourceSettings
                     val onHelpPage = currentKey is Help
                     val onAuthorPage = currentKey is Author || currentKey is Support
@@ -557,7 +546,9 @@ class MainActivity : ComponentActivity() {
                                     rootTarget == HomeTarget.NOTES &&
                                     homeSection == HomeSection.NOTEBOOKS,
                             librarySelected =
-                                (onHome && rootTarget.isLibrary) || currentKey is LibrarySearch,
+                                (onHome && rootTarget.isLibrary) ||
+                                    currentKey is LibrarySearch ||
+                                    currentKey is LibraryFolder,
                             // 統計設定是從統計頁進去的，亮著的仍是「統計」。
                             statsSelected =
                                 (onHome && rootTarget.isStats) || currentKey is StatsSettings,
@@ -653,9 +644,72 @@ class MainActivity : ComponentActivity() {
                                     AppNavHost(
                                         navigator = noteNavigator,
                                         content = { route ->
+                                            // 筆記與書庫共用 Mochi 來源。寬窗用側推，避免形變掃過鄰卡。
+                                            val morphFromCard =
+                                                with(LocalDensity.current) {
+                                                    LocalWindowInfo.current.containerSize.width
+                                                        .toDp() < 600.dp
+                                                }
+                                            val openBook: (String, String, String?) -> Unit =
+                                                { uri, name, sourceKey ->
+                                                    noteNavigator.push(
+                                                        MochiRoutes.encode(
+                                                            bookDestination(uri, name)
+                                                        ),
+                                                        from = sourceKey.takeIf { morphFromCard },
+                                                    )
+                                                }
+                                            val libraryPage: @Composable (String?) -> Unit =
+                                                { folderId ->
+                                                    val appSettings = liveSettings.value
+                                                    LibraryScreen(
+                                                        avatarPath = liveProfile.value.avatarPath,
+                                                        showBookCovers = appSettings.showBookCovers,
+                                                        coverStyle = appSettings.coverStyle,
+                                                        layout = appSettings.libraryLayout,
+                                                        shelf = libraryShelf,
+                                                        folderId = folderId,
+                                                        onOpenFolder = { id, source ->
+                                                            noteNavigator.push(
+                                                                MochiRoutes.encode(
+                                                                    LibraryFolder(id)
+                                                                ),
+                                                                from =
+                                                                    source.takeIf { morphFromCard },
+                                                            )
+                                                        },
+                                                        onOpenSearch = {
+                                                            noteNavigator.push(
+                                                                MochiRoutes.encode(
+                                                                    if (tabletSearch) GlobalSearch
+                                                                    else LibrarySearch
+                                                                ),
+                                                                from = null,
+                                                            )
+                                                        },
+                                                        // 側欄的「排序」只是發一個請求，
+                                                        // 面板本身仍留在這一頁（它有自己的排序狀態）。
+                                                        sortRequest =
+                                                            sortSheetRequest && currentKey is Home,
+                                                        onSortRequestHandled = {
+                                                            sortSheetRequest = false
+                                                        },
+                                                        cardShape = appSettings.cardShape,
+                                                        onOpenDrawer = { drawer.open() },
+                                                        onToggleLayout = toggleLibraryLayout,
+                                                        onOpenProfile = {
+                                                            noteNavigator.push(
+                                                                MochiRoutes.encode(Profile),
+                                                                from = null,
+                                                            )
+                                                        },
+                                                        onOpenBook = openBook,
+                                                    )
+                                                }
                                             // `when (val key = …)` 把解出來的 `NavKey` 綁成 `key`，
                                             // 下游分支才能照舊寫 `key = key`（`ImmersiveDestination` 要吃它）。
                                             when (val key = MochiRoutes.decode(route)) {
+                                                is LibraryFolder -> libraryPage(key.id)
                                                 is Home -> {
                                                     val appSettings = liveSettings.value
                                                     val notes = liveNotes.value
@@ -663,26 +717,6 @@ class MainActivity : ComponentActivity() {
                                                     val notebookTags = liveNotebookTags.value
                                                     val profile = liveProfile.value
                                                     val hasFolderSelected = liveFolder.value
-                                                    // 筆記與書庫共用 Mochi 來源。寬窗用側推，避免形變掃過鄰卡。
-                                                    val morphFromCard =
-                                                        with(LocalDensity.current) {
-                                                            LocalWindowInfo.current.containerSize
-                                                                .width
-                                                                .toDp() < 600.dp
-                                                        }
-                                                    val openBook:
-                                                        (String, String, String?) -> Unit =
-                                                        { uri, name, sourceKey ->
-                                                            noteNavigator.push(
-                                                                MochiRoutes.encode(
-                                                                    Reader(uri, name)
-                                                                ),
-                                                                from =
-                                                                    sourceKey.takeIf {
-                                                                        morphFromCard
-                                                                    },
-                                                            )
-                                                        }
                                                     val isImporting = liveImporting.value
                                                     val importError = liveImportError.value
                                                     // 讀到之前先按預設渲染：DataStore 正常是幾十毫秒，
@@ -756,55 +790,7 @@ class MainActivity : ComponentActivity() {
                                                                     },
                                                                 )
                                                             } else if (target.isLibrary) {
-                                                                LibraryScreen(
-                                                                    avatarPath = profile.avatarPath,
-                                                                    showBookCovers =
-                                                                        appSettings.showBookCovers,
-                                                                    coverStyle =
-                                                                        appSettings.coverStyle,
-                                                                    layout =
-                                                                        appSettings.libraryLayout,
-                                                                    shelf = libraryShelf,
-                                                                    onOpenSearch = {
-                                                                        noteNavigator.push(
-                                                                            MochiRoutes.encode(
-                                                                                if (tabletSearch)
-                                                                                    GlobalSearch
-                                                                                else LibrarySearch
-                                                                            ),
-                                                                            from = null,
-                                                                        )
-                                                                    },
-                                                                    // 側欄的「排序」只是發一個請求，
-                                                                    // 面板本身仍留在這一頁（它有自己的排序狀態）。
-                                                                    sortRequest = sortSheetRequest,
-                                                                    onSortRequestHandled = {
-                                                                        sortSheetRequest = false
-                                                                    },
-                                                                    cardShape =
-                                                                        appSettings.cardShape,
-                                                                    // 面板由抽屜那一列控制：在筆記頁按「資料夾」
-                                                                    // 也是先切到書庫、再掀開它。
-                                                                    showFolderPanel =
-                                                                        libraryFolderPanel,
-                                                                    onDismissFolderPanel = {
-                                                                        libraryFolderPanel = false
-                                                                    },
-                                                                    onOpenDrawer = {
-                                                                        drawer.open()
-                                                                    },
-                                                                    onToggleLayout =
-                                                                        toggleLibraryLayout,
-                                                                    onOpenProfile = {
-                                                                        noteNavigator.push(
-                                                                            MochiRoutes.encode(
-                                                                                Profile
-                                                                            ),
-                                                                            from = null,
-                                                                        )
-                                                                    },
-                                                                    onOpenBook = openBook,
-                                                                )
+                                                                libraryPage(null)
                                                             } else {
                                                                 MainScreen(
                                                                     notes = notes,
@@ -824,7 +810,9 @@ class MainActivity : ComponentActivity() {
                                                                             )
                                                                     },
                                                                     avatarPath = profile.avatarPath,
-                                                                    sortRequest = sortSheetRequest,
+                                                                    sortRequest =
+                                                                        sortSheetRequest &&
+                                                                            currentKey is Home,
                                                                     onSortRequestHandled = {
                                                                         sortSheetRequest = false
                                                                     },
@@ -965,17 +953,10 @@ class MainActivity : ComponentActivity() {
                                                                 from = null,
                                                             )
                                                         },
-                                                        // 「更換資料夾」從側欄／抽屜搬進設定。
-                                                        onChangeFolder = {
-                                                            notesFolderLauncher.launch(null)
-                                                        },
-                                                        // 「書庫資料夾」也從側欄導覽組搬進設定，跟上面那張並排。
-                                                        // 它本質上是動作（跳書庫 + 彈面板），所以走同一個
-                                                        // `goHomeFromAnywhere`，行為跟原本側欄那一列完全一致。
-                                                        onManageLibraryFolders = {
-                                                            goHomeFromAnywhere(
-                                                                HomeTarget.LIBRARY,
-                                                                openFolderPanel = true,
+                                                        onOpenFolders = {
+                                                            noteNavigator.push(
+                                                                MochiRoutes.encode(FolderSettings),
+                                                                from = null,
                                                             )
                                                         },
                                                         onOpenLanguage = {
@@ -1003,6 +984,12 @@ class MainActivity : ComponentActivity() {
                                                                 MochiRoutes.encode(
                                                                     BookCoverSettings
                                                                 ),
+                                                                from = null,
+                                                            )
+                                                        },
+                                                        onOpenReaderDefaults = {
+                                                            noteNavigator.push(
+                                                                MochiRoutes.encode(ReaderDefaults),
                                                                 from = null,
                                                             )
                                                         },
@@ -1039,6 +1026,18 @@ class MainActivity : ComponentActivity() {
                                                     )
                                                 }
 
+                                                is FolderSettings -> {
+                                                    val notesUri by
+                                                        fileViewModel.notesFolder.collectAsState(
+                                                            initial = null
+                                                        )
+                                                    FolderSettingsScreen(
+                                                        libraryShelf,
+                                                        notesUri,
+                                                        fileViewModel::onFolderSelected,
+                                                        onBack = { noteNavigator.pop() },
+                                                    )
+                                                }
                                                 is Dictionaries -> {
                                                     DictionarySettingsScreen(
                                                         onBack = { noteNavigator.pop() }
@@ -1111,6 +1110,13 @@ class MainActivity : ComponentActivity() {
                                                         onBack = { noteNavigator.pop() },
                                                     )
                                                 }
+                                                is ReaderDefaults -> {
+                                                    ReaderDefaultsScreen(
+                                                        settings = liveSettings.value,
+                                                        onChange = fileViewModel::updateAppSettings,
+                                                        onBack = { noteNavigator.pop() },
+                                                    )
+                                                }
 
                                                 is Help -> {
                                                     HelpScreen(
@@ -1159,7 +1165,10 @@ class MainActivity : ComponentActivity() {
                                                         val uri = bookLibrary.uriOf(book).toString()
                                                         noteNavigator.push(
                                                             MochiRoutes.encode(
-                                                                Reader(uri, book.displayName)
+                                                                bookDestination(
+                                                                    uri,
+                                                                    book.displayName,
+                                                                )
                                                             ),
                                                             from = null,
                                                         )
@@ -1174,6 +1183,7 @@ class MainActivity : ComponentActivity() {
                                                                 openBook,
                                                                 back,
                                                                 libraryShelf::onlineChanged,
+                                                                libraryShelf.folderNames,
                                                             )
                                                         is LibrarySearch ->
                                                             LibrarySearchScreen(
@@ -1181,6 +1191,7 @@ class MainActivity : ComponentActivity() {
                                                                 openBook,
                                                                 back,
                                                                 libraryShelf::onlineChanged,
+                                                                libraryShelf.folderNames,
                                                             )
                                                         else ->
                                                             SearchScreen(
@@ -1382,7 +1393,29 @@ private fun ImmersiveDestination(
             }
 
         is WordEditor -> key(key.uri) { WordEditorScreen(key.uri, onPop) }
-        is PdfViewer -> key(key.uri) { PdfViewerScreen(uriString = key.uri, onBack = onPop) }
+        is PdfViewer ->
+            key(key.uri) {
+                val preferences =
+                    remember(viewModel, key.uri) { viewModel.readerSettings(key.uri, pdf = true) }
+                val reader = preferences.collectAsStateWithLifecycle(initialValue = null).value
+                if (reader == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        MochiProgressRing(progress = null)
+                    }
+                } else {
+                    PdfViewerScreen(
+                        uriString = key.uri,
+                        onBack = onPop,
+                        displayName = key.displayName,
+                        settings = reader,
+                        language = settings.language,
+                        onChange = { viewModel.updateReaderSettings(key.uri, it, pdf = true) },
+                        onReading = { seconds ->
+                            viewModel.recordReading(key.uri, key.displayName, seconds)
+                        },
+                    )
+                }
+            }
 
         else -> Unit
     }

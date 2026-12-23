@@ -14,19 +14,19 @@ DocBox（文書匣子）是適用於 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平臺 | 下載 | 安裝方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.9 或 2.4.10 測試版升級無需解除安裝。 |
-| Windows x64 | [DocBox 桌面版 0.1.13 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.11 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-2.4.11.apk) | 開啟 APK，按提示選擇「更新」。從 2.4.10 或 2.4.11 測試版升級無需解除安裝。 |
+| Windows x64 | [DocBox 桌面版 0.1.14 安裝程式](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) | 執行一次安裝程式，即可在開始選單搜尋 **DocBox** 或 **文書匣子**。安裝檔已包含本機後端、Java 執行時和 H2 資料庫。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.11 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安裝命令見下方。 |
 
-[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
+[更新說明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [SHA-256 檢查碼](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt)
 
-Android 建置編號為 263，沿用 2.4.9 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
+Android 建置編號為 269，沿用 2.4.10 的專案偵錯憑證。Windows 使用自簽測試憑證，系統仍可能提示發行者未知。安裝前可用 PowerShell 執行 `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe`，與發行頁的 `SHA256SUMS.txt` 核對。
 
-## 2.4.10 更新內容
+## 2.4.11 更新內容
 
-- **詞典匯入。** Android、Windows 和 ChromeOS／Linux 都能讀取 CSV 引號內的逗號、換行和雙引號，避免把一條多行釋義拆成多個詞條。
-- **電子書與筆記。** Android 和 Windows 改善了 EPUB 圖片路徑解析，匯入 HTML 時會保留包住段落的清單項目編號。ChromeOS／Linux 可讀取使用中文檔名的 EPUB 章節，並能辨識不完整的壓縮檔。
-- **閱讀統計。** Android 和 Windows 批次整理歷史紀錄，減少載入大量紀錄時的重複計算。Android 壓縮統計紀錄時會先寫入暫存檔，成功後再替換舊檔。
+- **PDF 漫畫書庫。** 新增資料夾後，點開書庫首頁的系列卡片即可瀏覽各卷。資料夾內外使用同一套封面設定。
+- **閱讀預設。** 可選翻頁、上下或左右捲動，並調整頁邊留白。看日漫時可開啟由右向左翻頁。書內調整只套用到當前這一冊。
+- **手機匯入。** Android 先建立檔案索引，再載入封面。請保留原始資料夾及讀取權限，加入新卷後可重新掃描。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 線上搜尋與下一頁按鈕">
@@ -38,8 +38,8 @@ Android 建置編號為 263，沿用 2.4.9 的專案偵錯憑證。Windows 使�
 在 ChromeOS 上先啟用 Linux 開發環境，並將壓縮包複製到「Linux 檔案」。安裝 Node.js LTS 後，在壓縮包所在目錄執行以下命令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -61,7 +61,7 @@ tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
 
 ## Android 功能
 
-筆記是放在你自己資料夾裡的 `.md` 檔案，資料夾透過系統的資料夾授權選一次就行。本機資料庫會儲存筆記內容、草稿、標題、標籤和排版設定，無需帳號，不做同步。檢查更新和線上書源均可自行選用。匯入的書留在 App 自己的目錄裡，用內建閱讀器開啟，排版與編輯器共用一套，包含直排。它同時註冊了「開啟方式」，別的 App 裡的檔案可以直接送過來。
+筆記是放在你自己資料夾裡的 `.md` 檔案，資料夾透過系統的資料夾授權選一次就行。本機資料庫會儲存筆記內容、草稿、標題、標籤和排版設定，無需帳號，不做同步。檢查更新和線上書源均可自行選用。單本匯入的書留在 App 自己的目錄裡，用內建閱讀器開啟，排版與編輯器共用一套，包含直排。它同時註冊了「開啟方式」，別的 App 裡的檔案可以直接送過來。
 
 ### 寫作
 
@@ -86,6 +86,7 @@ tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
 
 - DocBox 不內建書源。在「書庫 → ＋ → 新增書源」貼上 HTTPS 訂閱網址、OPDS 目錄網址或 JSON，也可以從檔案匯入。提交後自動匯入所有可識別的書源，可在「設定 → 書庫 → 管理書源」中管理。開啟「優先搜尋」後，預設選擇的最多 32 個已啟用書源會優先包含該來源。支援多源搜尋、線上閱讀、整本或分冊下載，以及章節和漫畫離線閱讀。參見[書源說明與範例](docs/sources/README.md)。在「管理書源 → 選擇書源 → 登入」核對站點，再點「瀏覽器驗證」。搜尋結果中的「在瀏覽器搜尋」會帶入關鍵字，「開啟首頁」只會開啟網站首頁。瀏覽器與 DocBox 各自登入。
 - 首頁書架可存放 TXT、EPUB、MOBI、AZW3 和 FB2 書籍，每本書都會分別記錄閱讀進度。
+- **PDF 漫畫。** 在「書庫 → ＋ → 新增資料夾」選取一個系列。書庫取得長期授權後會直接讀取資料夾裡的 PDF，請保留原檔和授權。點開卡片即可按卷號瀏覽，點上方的重新掃描按鈕可補入新卷。閱讀時點畫面中央，從「排版」切換翻頁、上下捲動或左右捲動，也能設定由右往左翻頁。每卷會分別記住頁碼與設定。在「設定 → 書庫 → 閱讀預設」可分別設定 PDF 和電子書的翻頁方式與頁邊留白。看日漫可選「翻頁」、開啟「由右往左翻頁」，再將留白調到 0。單卷調過的項目會保留。
 - **返回書庫。** 從閱讀器回到清單或封面檢視時，書庫會保留原本的捲動位置。
 - 內建閱讀器支援橫排／直排、翻頁或捲動，字號、行距、留白都可調，紙色跟著 Monet 走。
 - 匯入的字型和筆記背景在閱讀器裡同樣可用。
@@ -191,7 +192,7 @@ tools/                           # 輔助指令碼（生成測試書籍）
 ## 資料與隱私
 
 - 筆記正文是你選的那個資料夾裡的 `.md` 檔案，解除安裝 App 不會刪掉它們。
-- 標題、標籤、排版、草稿、統計和匯入的書存在 App 私有目錄。
+- 標題、標籤、排版、草稿、統計和單本匯入的書存在 App 私有目錄。
 - 手動檢查更新時向 GitHub 請求最新版本號。選用線上書源後，網址匯入、更新訂閱、搜尋、封面、閱讀與下載會聯網。使用書源登入前請核對顯示的 HTTPS 站點，登入狀態僅保留在記憶體中。輸入時只查本機，提交線上搜尋或檢查書源時可能向選定站點傳送關鍵詞。
 
 ## 授權

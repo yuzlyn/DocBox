@@ -141,6 +141,8 @@ enum class BookFormat(
 
         /** 檔案選擇器的 MIME 清單；最後補上「所有檔案」，避免某些 provider 把少見格式濾掉。 */
         val pickerMimeTypes: Array<String> =
-            (entries.flatMap { it.mimeTypes } + "*/*").distinct().toTypedArray()
+            (entries.flatMap { it.mimeTypes } + listOf("application/pdf", "*/*"))
+                .distinct()
+                .toTypedArray()
     }
 }

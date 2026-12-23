@@ -83,7 +83,15 @@ internal fun LibrarySearchScreen(
     onOpenBook: (ShelfBook) -> Unit,
     onBack: () -> Unit,
     onSaved: () -> Unit = {},
-) = SearchPage(books = books, onOpenBook = onOpenBook, onBack = onBack, onSaved = onSaved)
+    folderNames: Map<String, String> = emptyMap(),
+) =
+    SearchPage(
+        books = books,
+        onOpenBook = onOpenBook,
+        onBack = onBack,
+        onSaved = onSaved,
+        folderNames = folderNames,
+    )
 
 @Composable
 internal fun GlobalSearchScreen(
@@ -93,7 +101,8 @@ internal fun GlobalSearchScreen(
     onOpenBook: (ShelfBook) -> Unit,
     onBack: () -> Unit,
     onSaved: () -> Unit = {},
-) = SearchPage(notes, books, onOpenNote, onOpenBook, onBack, onSaved)
+    folderNames: Map<String, String> = emptyMap(),
+) = SearchPage(notes, books, onOpenNote, onOpenBook, onBack, onSaved, folderNames = folderNames)
 
 @Composable
 internal fun SearchPage(
@@ -105,6 +114,7 @@ internal fun SearchPage(
     onSaved: () -> Unit = {},
     store: SourceStore = SourceStore.get(LocalContext.current),
     engine: SourceAdapter = store.engine,
+    folderNames: Map<String, String> = emptyMap(),
 ) {
     val strings = LocalAppStrings.current
     val global = onOpenNote != null && onOpenBook != null
@@ -131,8 +141,13 @@ internal fun SearchPage(
                 }
         }
     val bookResults =
-        remember(books, keyword) {
-            if (keyword.isEmpty()) emptyList() else books.filter { it.matchesSearch(keyword) }
+        remember(books, keyword, folderNames) {
+            if (keyword.isEmpty()) emptyList()
+            else
+                books.filter {
+                    it.matchesSearch(keyword) ||
+                        folderNames[it.folderId]?.contains(keyword, ignoreCase = true) == true
+                }
         }
 
     // Never run an online query on typing, restoration or global IME submission.
@@ -311,7 +326,9 @@ internal fun SearchPage(
                     // Keep the original local matches visible above online actions, even with the
                     // IME open.
                     items(bookResults, key = { "book/${it.id}" }) { book ->
-                        SearchResultCard(book.title.ifBlank { book.displayName }, book.extension) {
+                        val series = folderNames[book.folderId]?.takeIf { it.isNotBlank() }
+                        val detail = listOfNotNull(book.extension, series).joinToString(" · ")
+                        SearchResultCard(book.title.ifBlank { book.displayName }, detail) {
                             onOpenBook?.invoke(book)
                         }
                     }

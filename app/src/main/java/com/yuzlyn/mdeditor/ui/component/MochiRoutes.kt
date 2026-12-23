@@ -7,12 +7,14 @@ import com.yuzlyn.mdeditor.ui.navigation.BookSourceSettings
 import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
 import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
+import com.yuzlyn.mdeditor.ui.navigation.FolderSettings
 import com.yuzlyn.mdeditor.ui.navigation.FontSettings
 import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.Home
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
 import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
+import com.yuzlyn.mdeditor.ui.navigation.LibraryFolder
 import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
 import com.yuzlyn.mdeditor.ui.navigation.NavKey
 import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
@@ -20,6 +22,7 @@ import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.ReaderDefaults
 import com.yuzlyn.mdeditor.ui.navigation.Search
 import com.yuzlyn.mdeditor.ui.navigation.Settings
 import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
@@ -54,12 +57,15 @@ object MochiRoutes {
     const val LAYOUT = "layout"
     const val CURSOR = "cursor"
     const val BOOK_COVERS = "book-covers"
+    const val READER_DEFAULTS = "reader-defaults"
+    const val FOLDERS = "folders"
     const val BOOK_SOURCES = "book-sources"
     const val HELP = "help"
     const val STATS_SETTINGS = "stats-settings"
     const val AUTHOR = "author"
     const val SUPPORT = "support"
 
+    private const val LIBRARY_FOLDER_PREFIX = "library-folder/"
     private const val NOTE_PREFIX = "note/"
     private const val READER_PREFIX = "reader/"
     private const val WORD_PREFIX = "word/"
@@ -73,6 +79,7 @@ object MochiRoutes {
             is Search -> SEARCH
             is GlobalSearch -> GLOBAL_SEARCH
             is LibrarySearch -> LIBRARY_SEARCH
+            is LibraryFolder -> LIBRARY_FOLDER_PREFIX + enc(key.id)
             is Profile -> PROFILE
             is ThemeSettings -> THEME
             is FontSettings -> FONT
@@ -83,16 +90,17 @@ object MochiRoutes {
             is LayoutSettings -> LAYOUT
             is CursorSettings -> CURSOR
             is BookCoverSettings -> BOOK_COVERS
+            is ReaderDefaults -> READER_DEFAULTS
+            is FolderSettings -> FOLDERS
             is BookSourceSettings -> BOOK_SOURCES
             is Help -> HELP
             is StatsSettings -> STATS_SETTINGS
             is Author -> AUTHOR
             is Support -> SUPPORT
             is NoteEditor -> NOTE_PREFIX + enc(key.noteId)
-            is Reader ->
-                READER_PREFIX + enc(key.uri) + (key.displayName?.let { "?name=" + enc(it) } ?: "")
+            is Reader -> READER_PREFIX + encodeBook(key.uri, key.displayName)
             is WordEditor -> WORD_PREFIX + enc(key.uri)
-            is PdfViewer -> PDF_PREFIX + enc(key.uri)
+            is PdfViewer -> PDF_PREFIX + encodeBook(key.uri, key.displayName)
         }
 
     /** route 字符串 → `NavKey`；认不出来就 `null`（不猜）。 */
@@ -113,37 +121,37 @@ object MochiRoutes {
             route == LAYOUT -> LayoutSettings
             route == CURSOR -> CursorSettings
             route == BOOK_COVERS -> BookCoverSettings
+            route == READER_DEFAULTS -> ReaderDefaults
+            route == FOLDERS -> FolderSettings
             route == BOOK_SOURCES -> BookSourceSettings
             route == HELP -> Help
             route == STATS_SETTINGS -> StatsSettings
             route == AUTHOR -> Author
             route == SUPPORT -> Support
 
+            route.startsWith(LIBRARY_FOLDER_PREFIX) ->
+                route
+                    .removePrefix(LIBRARY_FOLDER_PREFIX)
+                    .takeIf { it.isNotBlank() }
+                    ?.let { LibraryFolder(dec(it)) }
             route.startsWith(NOTE_PREFIX) ->
                 route.removePrefix(NOTE_PREFIX).let { NoteEditor(dec(it)) }
 
             route.startsWith(READER_PREFIX) ->
-                route.removePrefix(READER_PREFIX).let { rest ->
-                    // `?name=` 是可选的那一段；`substringBefore` 限一次，
-                    // 书名里若出现 `?` 也不会把后半段吃掉。
-                    val uriPart = rest.substringBefore('?')
-                    val namePart =
-                        rest
-                            .substringAfter('?', "")
-                            .takeIf { it.isNotEmpty() }
-                            ?.substringAfter("name=", "")
-                            ?.takeIf { it.isNotEmpty() }
-                            ?.let { dec(it) }
-                    Reader(dec(uriPart), namePart)
-                }
-
+                decodeBook(route.removePrefix(READER_PREFIX), ::Reader)
             route.startsWith(WORD_PREFIX) -> WordEditor(dec(route.removePrefix(WORD_PREFIX)))
-
-            route.startsWith(PDF_PREFIX) ->
-                route.removePrefix(PDF_PREFIX).let { PdfViewer(dec(it)) }
+            route.startsWith(PDF_PREFIX) -> decodeBook(route.removePrefix(PDF_PREFIX), ::PdfViewer)
 
             else -> null
         }
+
+    private fun encodeBook(uri: String, name: String?) =
+        enc(uri) + (name?.let { "?name=" + enc(it) } ?: "")
+
+    private fun decodeBook(rest: String, destination: (String, String?) -> NavKey): NavKey {
+        val name = rest.substringAfter("?name=", "").takeIf { it.isNotEmpty() }?.let(::dec)
+        return destination(dec(rest.substringBefore('?')), name)
+    }
 
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 

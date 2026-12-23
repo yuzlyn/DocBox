@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.yuzlyn.mdeditor.data.book.BookLibrary
 import com.yuzlyn.mdeditor.data.book.ShelfBook
+import com.yuzlyn.mdeditor.ui.screen.openPdf
+import com.yuzlyn.mdeditor.ui.screen.renderPdfPage
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -59,15 +61,19 @@ internal class BookCoverCache(private val library: BookLibrary) {
             }
             val image =
                 try {
-                    library.coverOf(book)?.let(::thumbnail)?.let { bitmap ->
-                        (if (trim) trimCoverMargins(bitmap) else bitmap).asImageBitmap()
-                    }
+                    val bitmap =
+                        if (book.isPdf) {
+                            openPdf(library.openDescriptor(book), library.directory()).use {
+                                renderPdfPage(it, 0, 480, 720)
+                            }
+                        } else library.coverOf(book)?.let(::thumbnail)
+                    bitmap?.let { (if (trim) trimCoverMargins(it) else it).asImageBitmap() }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     null
                 }
-            cache.put(key, Entry(image))
+            if (image != null || book.documentUri == null) cache.put(key, Entry(image))
             image
         }
 

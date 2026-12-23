@@ -109,10 +109,21 @@ class LibraryReturnTest {
                 }
             }
             val books = library.books().filter { it.fileName.startsWith(prefix) }
+            // 資料夾卡片排在單本書之前，保留測試書相對於可視區的位置。
+            val folderCount = library.folders().size
             val target = books[35]
             fun bookCard(title: String) =
                 if (covers) hasContentDescription(title) else hasText(title)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                if (folderCount > 0) {
+                    compose.waitUntil(15_000) {
+                        compose
+                            .onAllNodes(hasScrollToIndexAction())
+                            .fetchSemanticsNodes()
+                            .isNotEmpty()
+                    }
+                    compose.onNode(hasScrollToIndexAction()).performScrollToIndex(folderCount)
+                }
                 compose.waitUntil(15_000) {
                     compose
                         .onAllNodes(bookCard(books.first().title))
@@ -120,6 +131,7 @@ class LibraryReturnTest {
                         .isNotEmpty()
                 }
                 val grid = compose.onNode(hasScrollToIndexAction())
+                if (folderCount > 0) grid.performScrollToIndex(0)
                 val menu =
                     compose.onNodeWithContentDescription(ZhTwStrings.menu, useUnmergedTree = true)
                 val buttons =
@@ -142,7 +154,7 @@ class LibraryReturnTest {
                         )
                         all
                     } else emptyList()
-                grid.performScrollToIndex(33)
+                grid.performScrollToIndex(folderCount + 33)
                 compose.waitUntil(10_000) {
                     compose.onAllNodes(bookCard(target.title)).fetchSemanticsNodes().isNotEmpty()
                 }
@@ -152,13 +164,13 @@ class LibraryReturnTest {
                     card.performTouchInput { longClick() }
                     val cancel = compose.onNodeWithContentDescription(ZhTwStrings.cancel)
                     val pinned = cancel.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-                    grid.performScrollToIndex(30)
+                    grid.performScrollToIndex(folderCount + 30)
                     assertEquals(
                         pinned,
                         cancel.assertIsDisplayed().fetchSemanticsNode().boundsInRoot,
                     )
                     cancel.performTouchInput { click() }
-                    grid.performScrollToIndex(33)
+                    grid.performScrollToIndex(folderCount + 33)
                     menu.assertIsNotDisplayed()
                 }
                 val before = card.assertIsDisplayed().fetchSemanticsNode().boundsInRoot

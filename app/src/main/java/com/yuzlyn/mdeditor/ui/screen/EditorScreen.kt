@@ -28,7 +28,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,7 +79,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -147,6 +145,7 @@ import com.yuzlyn.mdeditor.ui.component.drawEditorCaret
 import com.yuzlyn.mdeditor.ui.component.editorRightClick
 import com.yuzlyn.mdeditor.ui.component.measuredLineAdvance
 import com.yuzlyn.mdeditor.ui.component.moveCaret
+import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.component.rememberGridInk
 import com.yuzlyn.mdeditor.ui.component.rememberSmoothCaret
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
@@ -1877,6 +1876,8 @@ fun EditorScreen(
                             ) {
                                 // 留白手勢掛在編輯器父層，讓文字欄位與作文格先處理點擊。
                                 // 同層滿版 clickable 會攔走正文觸控，只聚焦而無法移動游標。
+                                // 紙面留白只負責移交輸入焦點，回饋由游標與鍵盤呈現。
+                                @Suppress("MissingInteractionMotion")
                                 val paperTap =
                                     Modifier.clickable(
                                         indication = null,
@@ -2445,10 +2446,6 @@ private fun EditorToolButton(
     contentColor: Color = MochiTheme.colorScheme.onSurfaceVariant,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val background =
-        if (enabled && pressed) contentColor.copy(alpha = 0.12f).compositeOver(containerColor)
-        else containerColor
     Box(
         modifier
             .size(Space.s600)
@@ -2458,13 +2455,15 @@ private fun EditorToolButton(
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
-            ),
+            )
+            .padding(Space.s50)
+            .pressRipple(interaction, CircleShape, color = contentColor, pressedAlpha = 0.12f),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier.size(Space.s500)
                 .alpha(if (enabled) 1f else 0.38f)
-                .background(background, CircleShape),
+                .background(containerColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             MochiIonicon(

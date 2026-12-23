@@ -42,12 +42,14 @@ import com.yuzlyn.mdeditor.data.settings.DarkModeOption
 import com.yuzlyn.mdeditor.data.settings.LauncherGlyph
 import com.yuzlyn.mdeditor.data.settings.SeedColor
 import com.yuzlyn.mdeditor.data.settings.ThemeMode
+import com.yuzlyn.mdeditor.data.settings.readerDefaults
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
 import com.yuzlyn.mdeditor.ui.component.ConstrainedContent
 import com.yuzlyn.mdeditor.ui.component.drawEditorCaret
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.caretSpeed
 import com.yuzlyn.mdeditor.ui.i18n.label
+import com.yuzlyn.mdeditor.ui.reader.ReaderLayoutControls
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppScaffold
 import com.yuzlyn.mdeditor.ui.theme.Space
@@ -155,6 +157,48 @@ internal fun CursorSettingsScreen(
                 )
             },
         )
+    }
+}
+
+@Composable
+internal fun ReaderDefaultsScreen(
+    settings: AppSettings,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+    onBack: () -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    SettingsDetailScaffold(strings.readerDefaults, onBack) {
+        Text(
+            text = strings.readerDefaultsHint,
+            style = MochiTheme.textStyles.bodyMedium,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.s200),
+        )
+        DetailSection(strings.pdfComics) {
+            ReaderLayoutControls(strings, settings.readerDefaults(true), pdf = true) { change ->
+                onChange { current ->
+                    val next = change(current.readerDefaults(true))
+                    current.copy(
+                        pdfMode = next.mode,
+                        pdfMargin = next.margin,
+                        pdfRightToLeft = next.pdfRightToLeft,
+                    )
+                }
+            }
+        }
+        DetailSection(strings.readerEbooks) {
+            ReaderLayoutControls(strings, settings.readerDefaults(false), pdf = false) { change ->
+                onChange { current ->
+                    val next = change(current.readerDefaults(false))
+                    current.copy(
+                        readerMode = next.mode.id,
+                        readerMargin = next.margin,
+                        readerLineHeightTenths = next.lineHeightTenths,
+                        readerCornerQuotes = next.cornerQuotes,
+                    )
+                }
+            }
+        }
     }
 }
 

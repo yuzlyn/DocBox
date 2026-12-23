@@ -74,6 +74,11 @@ internal fun <T> List<T>.ForEachSetting(content: @Composable (SettingPosition, T
     forEachIndexed { index, item -> content(SettingPosition(index == 0, index == lastIndex), item) }
 }
 
+/** 互動由列內的按鈕或步進器處理，外層沿用設定分組的底色和圓角。 */
+@Composable
+internal fun Modifier.settingSurface(position: SettingPosition): Modifier =
+    settingSurface(remember { MutableInteractionSource() }, position, enabled = false)
+
 /** 點擊區保持固定。每列的底色、狀態層與內容在同一個 Mochi 圓角圖層內變形。 */
 @Composable
 private fun Modifier.settingSurface(
@@ -136,30 +141,30 @@ internal fun SegmentedSettingRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val tap =
-        when {
-            !row.enabled -> Modifier
-            switchState != null ->
-                Modifier.toggleable(
-                    switchState,
-                    interaction,
-                    indication = null,
-                    role = Role.Switch,
-                ) {
-                    row.onClick()
-                }
-            else ->
-                Modifier.clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = row.onClick,
-                )
-        }
+        (when {
+                !row.enabled -> Modifier
+                switchState != null ->
+                    Modifier.toggleable(
+                        switchState,
+                        interaction,
+                        indication = null,
+                        role = Role.Switch,
+                    ) {
+                        row.onClick()
+                    }
+                else ->
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = row.onClick,
+                    )
+            })
+            .semantics { if (row.checked) selected = true }
+            .settingSurface(interaction, position, row.enabled)
     MochiListRow(
         title = row.title,
-        modifier =
-            tap.semantics { if (row.checked) selected = true }
-                .settingSurface(interaction, position, row.enabled),
+        modifier = tap,
         subtitle = row.subtitle.takeIf { it.isNotBlank() },
         leadingStyle = MochiListLeadingStyle.Symbol,
         leading =
@@ -177,7 +182,7 @@ internal fun SegmentedSettingRow(
 }
 
 internal fun toggleRow(
-    icon: String,
+    icon: String?,
     title: String,
     checked: Boolean,
     enabled: Boolean = true,

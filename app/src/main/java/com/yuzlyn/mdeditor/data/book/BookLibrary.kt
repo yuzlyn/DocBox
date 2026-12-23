@@ -7,24 +7,22 @@ import android.provider.OpenableColumns
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import com.yuzlyn.mdeditor.data.importer.ImportFormat
 import com.yuzlyn.mdeditor.data.source.OnlineBooks
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * 書庫裡的一本書。
- *
- * 檔案本體存在 App 自己的目錄（`filesDir/books`），而不是記著使用者當初選的 SAF Uri：SAF 授權會過期、雲端硬碟的檔案會被搬走、聊天軟體的快取會被清掉， 只記 Uri
- * 的話「回到主頁再點就開不起來」——那正是之前書會「不見」的原因。
- */
+/** 單本匯入與舊書保留本機副本。已取得長期授權的資料夾 PDF 直接讀取原檔。 */
 data class ShelfBook(
     val id: String,
-    /** 書庫目錄裡的檔名（已去重）。 */
+    /** 本機副本的檔名，連結的文件沿用顯示名稱。 */
     val fileName: String,
     /** 匯入當下的原始檔名，用來顯示書名、判斷格式。 */
     val displayName: String,
@@ -33,7 +31,14 @@ data class ShelfBook(
     /** 這本書是從哪個資料夾收進來的；直接匯入的單本書為 null。 */
     val folderId: String? = null,
     val sourceName: String? = null,
+    /** 資料夾及來源文件的識別碼，避免不同系列的同名卷互相覆蓋。 */
+    val sourceId: String? = null,
+    val documentUri: String? = null,
+    val documentSize: Long = -1L,
 ) {
+    val isPdf
+        get() = !online && ImportFormat.fromFileName(displayName) == ImportFormat.PDF
+
     val online
         get() = sourceName != null
 
@@ -49,8 +54,8 @@ data class ShelfBook(
 /**
  * 書庫追蹤的一個資料夾（SAF 樹）。
  *
- * 記的是 **樹 Uri** 而不是裡面的書：使用者往資料夾裡丟新書，下次進書庫重新掃一次 就自動收進來，不必再一本本匯入。授權用 `takePersistableUriPermission`
- * 長期保存， 重開 App 也還讀得到。
+ * 記的是 **樹 Uri** 而不是裡面的書：使用者往資料夾裡丟新書，重新掃描時 就自動收進來，不必再一本本匯入。授權用 `takePersistableUriPermission` 長期保存，
+ * 重開 App 也還讀得到。
  */
 data class ShelfFolder(
     val id: String,
@@ -73,7 +78,7 @@ data class ShelfFolder(
 /**
  * 書庫：把匯入的電子書留在裝置上，重開 App 也還在。
  *
- * 除了「匯入一本書」，還管一批**外部資料夾**：資料夾只登記樹 Uri， 每次進書庫時統一掃一遍，把裡面新出現的書收進來——這才是「一次設定、 之後自動讀取」的用法。
+ * 除了「匯入一本書」，還管一批**外部資料夾**：資料夾只登記樹 Uri， 手動掃描時，把裡面新出現的書收進來——這才是「一次設定、 之後自動讀取」的用法。
  *
  * 進度由 [ReadingProgressStore] 另外管，兩者用「書名＋作者＋章數」的雜湊對上， 所以書被重新匯入也不會掉進度。
  */
@@ -82,21 +87,29 @@ class BookLibrary(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private val dir: File
-        get() = File(appContext.filesDir, DIR_NAME).apply { mkdirs() }
+    private val dir by lazy { File(appContext.filesDir, DIR_NAME).apply { mkdirs() } }
 
     /** 書庫目錄，給「檔案在哪」這類提示用。 */
     fun directory(): File = dir
 
-    fun fileOf(book: ShelfBook): File =
-        if (book.online) OnlineBooks.dir(appContext, book.fileName) else File(dir, book.fileName)
+    fun fileOf(book: ShelfBook): File {
+        require(book.documentUri == null) { "Use uriOf for a linked document" }
+        return if (book.online) OnlineBooks.dir(appContext, book.fileName)
+        else File(dir, book.fileName)
+    }
 
-    /** 交給閱讀器用的 `file://` Uri。 */
     fun uriOf(book: ShelfBook): Uri =
-        if (book.online) OnlineBooks.uri(book.fileName) else Uri.fromFile(fileOf(book))
+        when {
+            book.online -> OnlineBooks.uri(book.fileName)
+            book.documentUri != null -> book.documentUri.toUri()
+            else -> Uri.fromFile(fileOf(book))
+        }
+
+    internal fun openDescriptor(book: ShelfBook) =
+        requireNotNull(appContext.contentResolver.openFileDescriptor(uriOf(book), "r"))
 
     internal suspend fun coverOf(book: ShelfBook): ByteArray? =
-        if (BookFormat.fromFileName(book.displayName) == BookFormat.TXT) null
+        if (book.isPdf || BookFormat.fromFileName(book.displayName) == BookFormat.TXT) null
         else BookOpener.open(appContext, uriOf(book), book.displayName).use { it.cover() }
 
     fun books(): List<ShelfBook> {
@@ -110,13 +123,14 @@ class BookLibrary(context: Context) {
                         if (fileName.isBlank()) continue
                         // 檔案被使用者在系統裡刪掉了就別再列出來，否則點下去只會報錯。
                         val source = item.optString("sourceName").takeIf { it.isNotBlank() }
+                        val document = item.optString("documentUri").takeIf { it.isNotBlank() }
                         if (source != null) {
                             if (
                                 !OnlineBooks.isValidId(fileName) ||
                                     !OnlineBooks.dir(appContext, fileName).resolve("index").isFile
                             )
                                 continue
-                        } else if (!File(dir, fileName).isFile) continue
+                        } else if (document == null && !File(dir, fileName).isFile) continue
                         add(
                             ShelfBook(
                                 id = item.optString("id", fileName),
@@ -125,6 +139,9 @@ class BookLibrary(context: Context) {
                                 addedAt = item.optLong("addedAt", 0L),
                                 lastOpenedAt = item.optLong("lastOpenedAt", 0L),
                                 sourceName = source,
+                                documentUri = document,
+                                documentSize = item.optLong("documentSize", -1L),
+                                sourceId = item.optString("sourceId").takeIf { it.isNotBlank() },
                                 folderId = item.optString("folderId").takeIf { it.isNotBlank() },
                             )
                         )
@@ -186,58 +203,133 @@ class BookLibrary(context: Context) {
         treeUri: Uri,
         /** 拿不到資料夾名稱時用的名字；由介面按語言傳進來。 */
         fallbackName: String = "",
-    ): ShelfFolder =
-        withContext(Dispatchers.IO) {
-            persistPermission(treeUri)
-            val document = DocumentFile.fromTreeUri(appContext, treeUri)
-            val name =
-                document?.name?.takeIf { it.isNotBlank() }
-                    ?: treeUri.lastPathSegment?.substringAfterLast(':')?.takeIf { it.isNotBlank() }
-                    ?: fallbackName
-            val folder =
-                ShelfFolder(
-                    id = digest(treeUri.toString()),
-                    treeUri = treeUri.toString(),
-                    name = name,
-                    addedAt = System.currentTimeMillis(),
-                )
-            writeFolders(folders().filterNot { it.id == folder.id } + folder)
-            scanFolder(folder)
-            folder
-        }
+        onRegistered: suspend () -> Unit = {},
+        onPdfsReady: suspend () -> Unit = {},
+    ): ShelfFolder {
+        val folder =
+            withContext(Dispatchers.IO) {
+                persistPermission(treeUri)
+                val document = DocumentFile.fromTreeUri(appContext, treeUri)
+                val name =
+                    document?.name?.takeIf { it.isNotBlank() }
+                        ?: treeUri.lastPathSegment?.substringAfterLast(':')?.takeIf {
+                            it.isNotBlank()
+                        }
+                        ?: fallbackName
+                val folder =
+                    ShelfFolder(
+                        id = digest(treeUri.toString()),
+                        treeUri = treeUri.toString(),
+                        name = name,
+                        addedAt = System.currentTimeMillis(),
+                    )
+                writeFolders(folders().filterNot { it.id == folder.id } + folder)
+                folder
+            }
+        onRegistered()
+        scanFolder(folder, linkPdfs = canRead(folder), onPdfsReady = onPdfsReady)
+        return folder
+    }
 
-    fun removeFolder(folder: ShelfFolder, removeBooks: Boolean = false) {
+    fun removeFolder(
+        folder: ShelfFolder,
+        removeBooks: Boolean = false,
+        keepPermission: Boolean = false,
+    ) {
         if (removeBooks) {
             books().filter { it.folderId == folder.id }.forEach { remove(it) }
         } else {
-            // 書留著，只是不再是「這個資料夾來的」。
-            write(books().map { if (it.folderId == folder.id) it.copy(folderId = null) else it })
-        }
-        runCatching {
-            appContext.contentResolver.releasePersistableUriPermission(
-                folder.uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            // 解除授權後連結就不能再讀。保留已有的本機副本，不動來源資料夾。
+            write(
+                books().mapNotNull {
+                    when {
+                        it.folderId != folder.id -> it
+                        it.documentUri != null -> null
+                        else -> it.copy(folderId = null)
+                    }
+                }
             )
         }
+        if (!keepPermission)
+            runCatching {
+                appContext.contentResolver.releasePersistableUriPermission(
+                    folder.uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
         writeFolders(folders().filterNot { it.id == folder.id })
     }
 
     /** 掃一個資料夾（遞迴、限深度與數量），回傳新收進來的本數。 */
-    suspend fun scanFolder(folder: ShelfFolder): Int =
+    suspend fun scanFolder(
+        folder: ShelfFolder,
+        linkPdfs: Boolean = true,
+        onPdfsReady: suspend () -> Unit = {},
+    ): Int =
         withContext(Dispatchers.IO) {
-            val root =
-                runCatching { DocumentFile.fromTreeUri(appContext, folder.uri) }.getOrNull()
-                    ?: return@withContext 0
-            if (!root.isDirectory) return@withContext 0
-            val found = mutableListOf<DocumentFile>()
-            collect(root, found)
-            val ignored = ignoredNames()
+            val documents = appContext.contentResolver.shelfDocuments(folder.uri)
+            val found = documents.associateBy { sourceId(folder.id, it.uri) }
+            val copies = mutableListOf<ShelfDocument>()
             var added = 0
-            found.forEach { file ->
-                val name = file.name ?: return@forEach
-                if (sanitize(name) in ignored) return@forEach
-                runCatching { import(file.uri, name, folder.id) }.onSuccess { added++ }
+            // 目錄讀完再合併，避免用查詢前的舊資料覆蓋剛開啟或刪除的書。
+            synchronized(prefs) {
+                if (folderOf(folder.id) == null) return@withContext 0
+                val ignored = ignoredNames()
+                val current = books()
+                val bySource = current.filter { it.sourceId != null }.associateBy { it.sourceId }
+                val legacy =
+                    current
+                        .filter { it.folderId == folder.id && it.sourceId == null }
+                        .associateBy { it.displayName }
+                        .toMutableMap()
+                val next = current.associateByTo(linkedMapOf()) { it.id }
+                val now = System.currentTimeMillis()
+                for ((sourceId, file) in found) {
+                    ensureActive()
+                    val name = sanitize(file.name)
+                    if (sourceId in ignored || name in ignored) continue
+                    val previous = bySource[sourceId] ?: legacy.remove(name)
+                    if (previous != null && previous.documentUri == null) {
+                        next[previous.id] = previous.copy(folderId = folder.id, sourceId = sourceId)
+                    } else if (linkPdfs && ImportFormat.fromFileName(name) == ImportFormat.PDF) {
+                        val id = "pdf-$sourceId"
+                        next[id] =
+                            ShelfBook(
+                                id,
+                                name,
+                                name,
+                                previous?.addedAt ?: now,
+                                lastOpenedAt = previous?.lastOpenedAt ?: 0L,
+                                folderId = folder.id,
+                                sourceId = sourceId,
+                                documentUri = file.uri.toString(),
+                                documentSize = file.size,
+                            )
+                        if (previous == null) added++
+                    } else if (previous == null) copies += file
+                }
+                // 只有完整掃描才移除已搬走的連結。舊版已複製的書永遠保留。
+                if (documents.size < MAX_FILES)
+                    next.values.removeAll {
+                        it.folderId == folder.id && it.documentUri != null && it.sourceId !in found
+                    }
+                val updated = next.values.toList()
+                if (updated != current) write(updated)
             }
+            if (added > 0 && copies.isNotEmpty()) onPdfsReady()
+            var failure: Exception? = null
+            for (file in copies) {
+                ensureActive()
+                try {
+                    import(file.uri, file.name, folder.id)
+                    added++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                }
+            }
+            failure?.let { throw it }
             writeFolders(
                 folders().map {
                     if (it.id == folder.id) it.copy(lastScanAt = System.currentTimeMillis()) else it
@@ -255,9 +347,17 @@ class BookLibrary(context: Context) {
     suspend fun rescan(): Int =
         withContext(Dispatchers.IO) {
             var added = rescanLocal()
+            var failure: Exception? = null
             folders().forEach { folder ->
-                added += runCatching { scanFolder(folder) }.getOrDefault(0)
+                try {
+                    added += scanFolder(folder)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                }
             }
+            failure?.let { throw it }
             added
         }
 
@@ -271,12 +371,12 @@ class BookLibrary(context: Context) {
 
     /** 目錄裡有、但還沒登記的檔案（使用者自己用檔案管理器丟進來的）。 */
     private fun rescanLocal(): Int {
-        val known = books().map { it.fileName }.toSet()
+        val known = books().filter { it.documentUri == null }.map { it.fileName }.toSet()
         var added = 0
         dir.listFiles()?.forEach { file ->
             if (!file.isFile) return@forEach
             if (file.name in known) return@forEach
-            if (BookFormat.fromFileName(file.name) == null) return@forEach
+            if (!isShelfFile(file.name)) return@forEach
             runCatching { register(file, file.name, null) }.onSuccess { added++ }
         }
         return added
@@ -287,7 +387,7 @@ class BookLibrary(context: Context) {
     /**
      * 把一本書複製進書庫。
      *
-     * 同名檔案已經在書庫裡就直接沿用，不重複佔空間——使用者常常會對同一本書 按好幾次「匯入」。若這本書原本沒有來源資訊，這次會補上 [folderId]。
+     * 單本匯入按檔名去重，掃描則用資料夾與文件 Uri 辨識同一卷。
      */
     suspend fun import(
         uri: Uri,
@@ -306,24 +406,33 @@ class BookLibrary(context: Context) {
                 if (name in ignored) writeIgnored(ignored - name)
             }
 
-            books()
-                .firstOrNull { it.displayName == name }
-                ?.let { existing ->
-                    return@withContext if (folderId != null && existing.folderId != folderId) {
-                        // 同一本書從資料夾再收到一次：補上來源，不動檔案。
-                        val merged = existing.copy(folderId = folderId)
-                        write(books().map { if (it.id == existing.id) merged else it })
-                        merged
-                    } else {
-                        existing
-                    }
+            val sourceId = folderId?.let { sourceId(it, uri) }
+            val current = books()
+            val existing =
+                current.firstOrNull {
+                    if (sourceId != null && it.sourceId != null) it.sourceId == sourceId
+                    else !it.online && it.folderId == folderId && it.displayName == name
                 }
-
-            File(dir, name)
-                .takeIf { it.isFile && it.length() > 0 }
-                ?.let { existing ->
-                    return@withContext register(existing, name, folderId)
-                }
+            if (existing != null) {
+                // 舊版登記沒有來源 ID。重新加入曾移除的資料夾時也沿用原有副本。
+                if (
+                    sourceId == null ||
+                        (existing.sourceId == sourceId && existing.folderId == folderId)
+                )
+                    return@withContext existing
+                val merged = existing.copy(folderId = folderId, sourceId = sourceId)
+                write(current.map { if (it.id == existing.id) merged else it })
+                return@withContext merged
+            }
+            val local = File(dir, name)
+            if (
+                folderId == null &&
+                    local.isFile &&
+                    local.length() > 0 &&
+                    current.none { it.documentUri == null && it.fileName == name }
+            ) {
+                return@withContext register(local, name, null)
+            }
 
             val target = uniqueFile(name)
             val temp = File.createTempFile("import-", ".part", dir)
@@ -339,7 +448,7 @@ class BookLibrary(context: Context) {
             } finally {
                 temp.delete()
             }
-            register(target, name, folderId)
+            register(target, name, folderId, sourceId)
         }
 
     /** 相容舊呼叫：從一個資料夾（SAF 樹）把書全部收進來並登記資料夾。 */
@@ -352,7 +461,7 @@ class BookLibrary(context: Context) {
     // ── 書目維護 ──────────────────────────────────────────────────────────
 
     /**
-     * 被使用者刪掉的書名（只記資料夾來的書）。
+     * 被刪掉的來源文件 ID，舊版只記書名。
      *
      * 沒有這份名單，刪掉的書下次掃描資料夾又會被收進來——看起來就像「刪不掉」。 使用者主動重新匯入同名檔案時會把這條記錄清掉。
      */
@@ -377,50 +486,66 @@ class BookLibrary(context: Context) {
     }
 
     /** 記一次「剛剛打開過」。 */
-    fun touch(book: ShelfBook) {
-        if (book.online && books().none { it.id == book.id }) return
-        val next = book.copy(lastOpenedAt = System.currentTimeMillis())
-        val list = books().filterNot { it.id == next.id } + next
-        write(list)
-    }
+    fun touch(book: ShelfBook) =
+        synchronized(prefs) {
+            val current = books()
+            val existing = current.firstOrNull { it.id == book.id } ?: return@synchronized
+            write(
+                current.filterNot { it.id == book.id } +
+                    existing.copy(lastOpenedAt = System.currentTimeMillis())
+            )
+        }
 
-    internal fun addOnline(book: ShelfBook): ShelfBook {
-        require(book.online)
-        val current = books()
-        current
-            .firstOrNull { it.id == book.id }
-            ?.let {
-                return it
-            }
-        write(current + book)
-        return book
-    }
+    internal fun addOnline(book: ShelfBook): ShelfBook =
+        synchronized(prefs) {
+            require(book.online)
+            val current = books()
+            current
+                .firstOrNull { it.id == book.id }
+                ?.let {
+                    return it
+                }
+            write(current + book)
+            return book
+        }
 
-    fun remove(book: ShelfBook) {
-        if (book.online) OnlineBooks.remove(appContext, book.fileName)
-        else runCatching { fileOf(book).delete() }
-        // 資料夾來的書要留個「已刪除」記號，否則下次同步又會收進來。
-        if (book.folderId != null) writeIgnored(ignoredNames() + book.displayName)
-        write(books().filterNot { it.id == book.id })
-    }
+    fun remove(book: ShelfBook) =
+        synchronized(prefs) {
+            if (book.online) OnlineBooks.remove(appContext, book.fileName)
+            else if (book.documentUri == null) runCatching { fileOf(book).delete() }
+            // 資料夾來的書要留個「已刪除」記號，否則下次同步又會收進來。
+            if (book.folderId != null)
+                writeIgnored(ignoredNames() + (book.sourceId ?: book.displayName))
+            write(books().filterNot { it.id == book.id })
+        }
 
     // ── 內部 ──────────────────────────────────────────────────────────────
 
-    private fun register(file: File, displayName: String, folderId: String?): ShelfBook {
-        val id = digest(file.name)
-        val entry =
-            ShelfBook(
-                id = id,
-                fileName = file.name,
-                displayName = displayName,
-                addedAt = System.currentTimeMillis(),
-                lastOpenedAt = System.currentTimeMillis(),
-                folderId = folderId,
-            )
-        val list = books().filterNot { it.id == id || it.fileName == file.name }
-        write(list + entry)
-        return entry
-    }
+    private fun register(
+        file: File,
+        displayName: String,
+        folderId: String?,
+        sourceId: String? = null,
+    ): ShelfBook =
+        synchronized(prefs) {
+            val id = digest(file.name)
+            val entry =
+                ShelfBook(
+                    id = id,
+                    fileName = file.name,
+                    displayName = displayName,
+                    addedAt = System.currentTimeMillis(),
+                    lastOpenedAt = System.currentTimeMillis(),
+                    folderId = folderId,
+                    sourceId = sourceId,
+                )
+            val list =
+                books().filterNot {
+                    it.id == id || (it.documentUri == null && it.fileName == file.name)
+                }
+            write(list + entry)
+            return entry
+        }
 
     private fun write(list: List<ShelfBook>) {
         val array = JSONArray()
@@ -433,7 +558,10 @@ class BookLibrary(context: Context) {
                     .put("addedAt", book.addedAt)
                     .put("lastOpenedAt", book.lastOpenedAt)
                     .put("sourceName", book.sourceName.orEmpty())
+                    .put("sourceId", book.sourceId.orEmpty())
                     .put("folderId", book.folderId ?: "")
+                    .putOpt("documentUri", book.documentUri)
+                    .putOpt("documentSize", book.documentSize.takeIf { it >= 0 })
             )
         }
         prefs.edit { putString(KEY_BOOKS, array.toString()) }
@@ -463,21 +591,10 @@ class BookLibrary(context: Context) {
         }
     }
 
-    /** 遞迴收集電子書；深度與數量都封頂，雲端硬碟的根目錄也不會把整支 App 拖住。 */
-    private fun collect(node: DocumentFile, out: MutableList<DocumentFile>, depth: Int = 0) {
-        if (depth > MAX_DEPTH || out.size >= MAX_FILES) return
-        val children = runCatching { node.listFiles() }.getOrNull() ?: return
-        for (child in children) {
-            if (out.size >= MAX_FILES) return
-            if (child.isDirectory) {
-                collect(child, out, depth + 1)
-            } else {
-                val name = child.name ?: continue
-                if (BookFormat.fromFileName(name) == null) continue
-                out += child
-            }
-        }
-    }
+    private fun isShelfFile(name: String) =
+        BookFormat.fromFileName(name) != null || ImportFormat.fromFileName(name) == ImportFormat.PDF
+
+    private fun sourceId(folderId: String, uri: Uri) = digest("$folderId:$uri")
 
     private fun uniqueFile(name: String): File {
         val base = name.substringBeforeLast('.', name)
@@ -519,7 +636,7 @@ class BookLibrary(context: Context) {
 
     private fun digest(value: String): String {
         val bytes = MessageDigest.getInstance("SHA-1").digest(value.toByteArray(Charsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }.take(20)
+        return bytes.toHexString(0, 10)
     }
 
     private companion object {
@@ -528,11 +645,5 @@ class BookLibrary(context: Context) {
         const val KEY_FOLDERS = "folders"
         const val KEY_IGNORED = "ignored"
         const val DIR_NAME = "books"
-
-        /** 資料夾遞迴深度上限：書通常就一兩層，再深多半是誤選了整個儲存空間。 */
-        const val MAX_DEPTH = 4
-
-        /** 單次掃描的檔案數上限，避免選到雲端硬碟根目錄時卡住整個書庫。 */
-        const val MAX_FILES = 3000
     }
 }

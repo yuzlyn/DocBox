@@ -68,6 +68,15 @@ public final class ReaderDetector extends Detector implements SourceCodeScanner 
           Severity.ERROR,
           SOURCE);
 
+  static final Issue CONTROLS =
+      Issue.create(
+          "ReuseReaderLayoutControls",
+          "重複建立閱讀排版控制項",
+          "設定頁、PDF 和電子書共用 ReaderLayoutControls，讓翻頁、方向及留白範圍保持一致。",
+          Category.CORRECTNESS,
+          7,
+          Severity.ERROR,
+          SOURCE);
   static final Issue LAYOUT =
       Issue.create(
           "SharedLibraryLayout",
@@ -81,6 +90,9 @@ public final class ReaderDetector extends Detector implements SourceCodeScanner 
   @Override
   public List<String> getApplicableMethodNames() {
     return List.of(
+        "MochiListRow",
+        "toggleRow",
+        "AppChip",
         "AppSurface",
         "LibraryScreen",
         "rememberLazyStaggeredGridState",
@@ -92,9 +104,31 @@ public final class ReaderDetector extends Detector implements SourceCodeScanner 
   @Override
   public void visitMethodCall(JavaContext context, UCallExpression call, PsiMethod method) {
     String name = method.getName();
-    if (name.equals("AppSurface")) {
+    if (name.equals("AppChip") || name.equals("MochiListRow") || name.equals("toggleRow")) {
+      if (inside(call, "ReaderLayoutControls")) return;
+      var label = argument(call, method, name.equals("AppChip") ? "label" : "title");
+      if (label instanceof UQualifiedReferenceExpression ref
+          && ref.getReceiver().getExpressionType() != null
+          && ref.getReceiver()
+              .getExpressionType()
+              .equalsToText("com.yuzlyn.mdeditor.ui.i18n.AppStrings")
+          && ref.getSelector() instanceof USimpleNameReferenceExpression prop) {
+        switch (prop.getIdentifier()) {
+          case "readerModePaged",
+              "readerModeScrollVertical",
+              "readerModeScrollHorizontal",
+              "readerMargin",
+              "readerLineHeight",
+              "readerCornerQuotes",
+              "pdfRightToLeft" ->
+              report(context, call, CONTROLS, "請重用 ReaderLayoutControls 或 ReaderLayoutSheet。");
+        }
+      }
+    } else if (name.equals("AppSurface")) {
       // The search capsule is another AppSurface inside the bar. Only the outer surface counts.
-      if ((inside(call, "HomeTopBar") || inside(call, "SelectionTopBar"))
+      if ((inside(call, "HomeTopBar")
+              || inside(call, "FolderTopBar")
+              || inside(call, "SelectionTopBar"))
           && !inside(call, "AppSurface")
           && !hasNavOccluder(argument(call, method, "modifier"))) {
         report(context, call, OCCLUDER, "在頂欄最外層的 modifier 加上 .mochiNavOccluder()");
@@ -115,9 +149,9 @@ public final class ReaderDetector extends Detector implements SourceCodeScanner 
                     .isMemberInClass(method, "com.yuzlyn.mdeditor.ui.library.LibraryShelf"))
             || (inside(call, "BookCard") && inside(call, "LibraryScreen")))) {
       report(context, call, REORDER, "保留來源卡片，開書時只呼叫 library.touch(book)");
-    } else if (name.equals("updateAppSettings") && inside(call, "ReaderScreen")) {
+    } else if (name.equals("updateAppSettings") && inReader(call)) {
       report(context, call, GLOBAL, "請改用本書的閱讀偏好");
-    } else if (name.equals("copy") && inside(call, "ReaderScreen")) {
+    } else if (name.equals("copy") && inReader(call)) {
       boolean global =
           context
               .getEvaluator()
@@ -132,6 +166,19 @@ public final class ReaderDetector extends Detector implements SourceCodeScanner 
         report(context, call, DIRECTION, "切換方向時請只更新方向，讓目標排版還原自己的設定");
       }
     }
+  }
+
+  private static boolean inReader(UCallExpression call) {
+    // 共用控制項的回呼可由設定頁傳入，依回呼的宣告位置判斷作用域。
+    for (UElement p = call.getUastParent(); p != null; p = p.getUastParent()) {
+      if (p instanceof UMethod method) {
+        return switch (method.getName()) {
+          case "ReaderScreen", "PdfViewerScreen", "PdfReader", "ReaderLayoutControls" -> true;
+          default -> false;
+        };
+      }
+    }
+    return false;
   }
 
   private static boolean hasNavOccluder(UExpression modifier) {

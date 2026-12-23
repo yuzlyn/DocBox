@@ -2,8 +2,10 @@ package com.yuzlyn.mdeditor.ui.reader
 
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -11,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -34,6 +37,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -96,6 +100,10 @@ import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.bookMessage
 import com.yuzlyn.mdeditor.ui.i18n.label
+import com.yuzlyn.mdeditor.ui.screen.SegmentedSettingRow
+import com.yuzlyn.mdeditor.ui.screen.SettingPosition
+import com.yuzlyn.mdeditor.ui.screen.settingSurface
+import com.yuzlyn.mdeditor.ui.screen.toggleRow
 import com.yuzlyn.mdeditor.ui.theme.AppChip
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
@@ -122,7 +130,6 @@ import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.MochiStepper
-import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiToastState
@@ -159,16 +166,9 @@ fun ReaderScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
-    // 書頁本身不參與動效，只有上下兩條控制列會進出；兩條都吃同一組
-    // effects/spatial 規格，否則同一手勢叫出來的控制列會一快一慢。
-    val motion = MochiTheme.motionScheme
     // 跟隨系統時 language 是 SYSTEM，得先換算，否則中文書會走西文斷行。
     val chinese = language.resolved().let { it == AppLanguage.ZH_CN || it == AppLanguage.ZH_TW }
     val progressStore = remember { ReadingProgressStore(context) }
-    // 統計計時用：只在畫面真的在前景時累加。若只開一個 while + delay，
-    // 切到背景、鎖屏的時間也會被算成閱讀——睡一覺起來就「讀了八小時」。
-    val screenLifecycle = LocalLifecycleOwner.current.lifecycle
-
     var book by remember { mutableStateOf<Book?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var opening by remember { mutableStateOf(true) }
@@ -183,15 +183,7 @@ fun ReaderScreen(
         opening = false
     }
 
-    LaunchedEffect(book == null) {
-        if (book == null) return@LaunchedEffect
-        screenLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                delay(READ_TICK_MS)
-                onReading(READ_TICK_MS / 1000)
-            }
-        }
-    }
+    if (book != null) ReadingTimer(onReading)
 
     var chapter by remember { mutableIntStateOf(0) }
     var anchor by remember { mutableStateOf<String?>(null) }
@@ -451,57 +443,16 @@ fun ReaderScreen(
             }
         }
 
-        AnimatedVisibility(
+        ReaderBars(
             visible = chromeVisible && current != null,
-            // 進場走 default（full-screen 元素）、退場走 fast：先清場再回到書頁，
-            // 和抽屜／多選頂欄同一套節奏；預設的 AnimatedVisibility 規格不在 motionScheme 上。
-            enter =
-                fadeIn(AppMotion.defaultSpatial<Float>()) +
-                    slideInVertically(
-                        animationSpec =
-                            AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()
-                    ) {
-                        -it
-                    },
-            exit =
-                fadeOut(AppMotion.fastSpatial<Float>()) +
-                    slideOutVertically(
-                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()
-                    ) {
-                        -it
-                    },
-            modifier = Modifier.align(Alignment.TopCenter),
-        ) {
-            ReaderTopBar(
-                title =
-                    displayName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
-                        ?: current?.metadata?.title.orEmpty(),
-                subtitle = chapterTitle(contents, chapter, strings.readerChapter(chapter + 1)),
-                onBack = {
-                    persistNow()
-                    onBack()
-                },
-            )
-        }
-
-        AnimatedVisibility(
-            visible = chromeVisible && current != null,
-            enter =
-                fadeIn(AppMotion.defaultSpatial<Float>()) +
-                    slideInVertically(
-                        animationSpec =
-                            AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()
-                    ) {
-                        it
-                    },
-            exit =
-                fadeOut(AppMotion.fastSpatial<Float>()) +
-                    slideOutVertically(
-                        animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()
-                    ) {
-                        it
-                    },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            title =
+                displayName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                    ?: current?.metadata?.title.orEmpty(),
+            subtitle = chapterTitle(contents, chapter, strings.readerChapter(chapter + 1)),
+            onBack = {
+                persistNow()
+                onBack()
+            },
         ) {
             ReaderBottomBar(
                 strings = strings,
@@ -638,16 +589,7 @@ fun ReaderScreen(
     if (showLayout) {
         AppSheet(onDismiss = { showLayout = false }) {
             // 標題與 `AppSheetBody` 都由 ReaderLayoutSheet 自己包（見該函式）。
-            ReaderLayoutSheet(
-                strings = strings,
-                settings = settings,
-                onMode = { picked -> onChange { it.copy(mode = picked) } },
-                onLineHeight = { delta ->
-                    onChange { it.copy(lineHeightTenths = it.lineHeightTenths + delta) }
-                },
-                onMargin = { delta -> onChange { it.copy(margin = it.margin + delta) } },
-                onCornerQuotes = { on -> onChange { it.copy(cornerQuotes = on) } },
-            )
+            ReaderLayoutSheet(strings, settings, pdf = false, onChange = onChange)
         }
     }
 }
@@ -659,7 +601,80 @@ private fun chapterTitle(contents: List<TocEntry>, chapter: Int, fallback: Strin
 }
 
 @Composable
-private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
+internal fun ReadingTimer(onReading: (Long) -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val record by rememberUpdatedState(onReading)
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(READ_TICK_MS)
+                record(READ_TICK_MS / 1000)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BoxScope.ReaderBars(
+    visible: Boolean,
+    title: String,
+    subtitle: String?,
+    onBack: () -> Unit,
+    actions: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        // 進場走 default（full-screen 元素）、退場走 fast：先清場再回到書頁，
+        // 和抽屜／多選頂欄同一套節奏；預設的 AnimatedVisibility 規格不在 motionScheme 上。
+        enter =
+            fadeIn(AppMotion.defaultSpatial<Float>()) +
+                slideInVertically(
+                    animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()
+                ) {
+                    -it
+                },
+        exit =
+            fadeOut(AppMotion.fastSpatial<Float>()) +
+                slideOutVertically(
+                    animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()
+                ) {
+                    -it
+                },
+        modifier = Modifier.align(Alignment.TopCenter),
+    ) {
+        ReaderTopBar(title, subtitle, onBack, actions)
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            fadeIn(AppMotion.defaultSpatial<Float>()) +
+                slideInVertically(
+                    animationSpec = AppMotion.defaultSpatial<androidx.compose.ui.unit.IntOffset>()
+                ) {
+                    it
+                },
+        exit =
+            fadeOut(AppMotion.fastSpatial<Float>()) +
+                slideOutVertically(
+                    animationSpec = AppMotion.fastSpatial<androidx.compose.ui.unit.IntOffset>()
+                ) {
+                    it
+                },
+        modifier = Modifier.align(Alignment.BottomCenter),
+    ) {
+        bottomBar()
+    }
+}
+
+@Composable
+private fun ReaderTopBar(
+    title: String,
+    subtitle: String?,
+    onBack: () -> Unit,
+    actions: @Composable () -> Unit,
+) {
     AppSurface(color = MochiTheme.colorScheme.surface.copy(alpha = 0.97f)) {
         Row(
             modifier =
@@ -690,6 +705,7 @@ private fun ReaderTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
                     )
                 }
             }
+            actions()
             Spacer(Modifier.width(Space.s200))
         }
     }
@@ -772,7 +788,7 @@ private fun fitBarSlots(
 }
 
 @Composable
-private fun ReaderBottomBar(
+internal fun ReaderBottomBar(
     strings: AppStrings,
     settings: ReaderSettings,
     mode: ReaderMode,
@@ -784,13 +800,12 @@ private fun ReaderBottomBar(
     onOpenToc: () -> Unit,
     onOpenThemes: () -> Unit,
     onOpenLayout: () -> Unit,
-    onOpenFonts: () -> Unit,
-    onToggleVertical: () -> Unit,
-    onTextScale: (Int) -> Unit,
+    onOpenFonts: (() -> Unit)? = null,
+    onToggleVertical: (() -> Unit)? = null,
+    onTextScale: ((Int) -> Unit)? = null,
 ) {
-    // 整本書的進度：第幾章加上章內比例，比只看單章更有意義。
+    val fixedPages = onOpenFonts == null
     val total = chapterCount.coerceAtLeast(1)
-    val overall = ((chapter + fraction.coerceIn(0f, 1f)) / total).coerceIn(0f, 1f)
     // 底欄放不下的動作；null 表示沒開「更多」。存的是當下那一組動作，
     // 這樣面板開著時切換語言或轉向也不會拿到另一組。
     var moreSheet by remember { mutableStateOf<List<ReaderBarSlot>?>(null) }
@@ -805,14 +820,16 @@ private fun ReaderBottomBar(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = strings.readerChapter(chapter + 1) + " / " + total,
+                    text =
+                        if (fixedPages) strings.readerProgress(page, pages)
+                        else strings.readerChapter(chapter + 1) + " / " + total,
                     style = MochiTheme.textStyles.labelMedium,
                     color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text =
-                        if (mode.isScroll) {
+                        if (fixedPages || mode.isScroll) {
                             "${(fraction.coerceIn(0f, 1f) * 100).roundToInt()}%"
                         } else {
                             strings.readerProgress(page, pages)
@@ -836,15 +853,20 @@ private fun ReaderBottomBar(
                     ReaderBarSlot.Action(AppIcons.List, strings.readerContents, onOpenToc),
                     ReaderBarSlot.Action(AppIcons.Palette, strings.theme, onOpenThemes),
                     ReaderBarSlot.Action(AppIcons.Tune, strings.readerLayout, onOpenLayout),
-                    ReaderBarSlot.Action(AppIcons.TextFields, strings.font, onOpenFonts),
-                    ReaderBarSlot.Action(
-                        AppIcons.SwapHoriz,
-                        if (settings.vertical) strings.horizontalLayout
-                        else strings.verticalLayoutLabel,
-                        onToggleVertical,
-                    ),
-                    ReaderBarSlot.TextScale(strings.readerFontSize),
-                )
+                ) +
+                    if (onOpenFonts == null || onToggleVertical == null || onTextScale == null)
+                        emptyList()
+                    else
+                        listOf(
+                            ReaderBarSlot.Action(AppIcons.TextFields, strings.font, onOpenFonts),
+                            ReaderBarSlot.Action(
+                                AppIcons.SwapHoriz,
+                                if (settings.vertical) strings.horizontalLayout
+                                else strings.verticalLayoutLabel,
+                                onToggleVertical,
+                            ),
+                            ReaderBarSlot.TextScale(strings.readerFontSize),
+                        )
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val widthOf: (ReaderBarSlot) -> Float = {
                     it.widthPx(measurer, labelStyle, valueStyle, density)
@@ -884,7 +906,9 @@ private fun ReaderBottomBar(
                                             settings.textScale >
                                                 AppSettingsPreferences.MIN_TEXT_SCALE,
                                         onClick = {
-                                            onTextScale(-AppSettingsPreferences.TEXT_SCALE_STEP)
+                                            onTextScale?.invoke(
+                                                -AppSettingsPreferences.TEXT_SCALE_STEP
+                                            )
                                         },
                                     )
                                     ReaderTextAction(
@@ -894,7 +918,9 @@ private fun ReaderBottomBar(
                                             settings.textScale <
                                                 AppSettingsPreferences.MAX_TEXT_SCALE,
                                         onClick = {
-                                            onTextScale(AppSettingsPreferences.TEXT_SCALE_STEP)
+                                            onTextScale?.invoke(
+                                                AppSettingsPreferences.TEXT_SCALE_STEP
+                                            )
                                         },
                                     )
                                 }
@@ -930,7 +956,7 @@ private fun ReaderBottomBar(
                         moreSheetState.hide()
                     }
                 },
-                onTextScale = onTextScale,
+                onTextScale = { onTextScale?.invoke(it) },
             )
         }
     }
@@ -1137,12 +1163,13 @@ private fun ReaderMoreSheet(
 
 /** 目錄面板。 */
 @Composable
-private fun ReaderToc(
+internal fun ReaderToc(
     toc: List<TocEntry>,
     chapter: Int,
     emptyHint: String,
     fallback: (Int) -> String,
     onPick: (TocEntry) -> Unit,
+    initialIndex: Int = 0,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -1158,7 +1185,10 @@ private fun ReaderToc(
                 modifier = Modifier.padding(horizontal = Space.s200, vertical = Space.s100),
             )
         } else {
-            LazyColumn(contentPadding = appScrollPadding(bottom = Space.s300)) {
+            LazyColumn(
+                state = rememberLazyListState(initialIndex),
+                contentPadding = appScrollPadding(bottom = Space.s300),
+            ) {
                 itemsIndexed(toc) { _, entry ->
                     val selected = entry.chapter == chapter && entry.anchor == null
                     // 目錄的每一列都是按鈕：走 MochiListRow，不要自繪 Row + 裸 clickable
@@ -1184,7 +1214,7 @@ private fun ReaderToc(
 }
 
 @Composable
-private fun ReaderThemePicker(
+internal fun ReaderThemePicker(
     current: ReadingTheme,
     palettes: Map<ReadingTheme, ReadingColors>,
     chinese: Boolean,
@@ -1302,15 +1332,12 @@ private fun ThemeSwatch(
  *
  * **本函式自己包 `AppSheetBody`，呼叫點不要再包一層。**（同 [ReaderFontSheet]）
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReaderLayoutSheet(
+internal fun ReaderLayoutSheet(
     strings: AppStrings,
     settings: ReaderSettings,
-    onMode: (ReaderMode) -> Unit,
-    onLineHeight: (Int) -> Unit,
-    onMargin: (Int) -> Unit,
-    onCornerQuotes: (Boolean) -> Unit,
+    pdf: Boolean,
+    onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
 ) {
     AppSheetBody(
         title = strings.readerLayout,
@@ -1318,9 +1345,28 @@ private fun ReaderLayoutSheet(
         titleStyle = MochiTheme.textStyles.titleMedium,
         spacing = Space.s200,
     ) {
+        ReaderLayoutControls(strings, settings, pdf, onChange)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReaderLayoutControls(
+    strings: AppStrings,
+    settings: ReaderSettings,
+    pdf: Boolean,
+    onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
+) {
+    fun onMode(mode: ReaderMode) = onChange { it.copy(mode = mode) }
+    val middle = SettingPosition(first = false, last = false)
+    val last = SettingPosition(first = false)
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s25)) {
         // 模式名稱會隨語言與字級變長，放不下時換行，避免選項被裁掉。
         FlowRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .settingSurface(SettingPosition(last = false))
+                    .padding(horizontal = Space.s200, vertical = Space.s150),
             horizontalArrangement = Arrangement.spacedBy(Space.s100),
             verticalArrangement = Arrangement.spacedBy(Space.s100),
         ) {
@@ -1343,44 +1389,70 @@ private fun ReaderLayoutSheet(
                 label = strings.readerModeScrollHorizontal,
             )
         }
-        MochiListRow(
-            title = strings.readerLineHeight,
-            trailing = {
-                MochiStepper(
-                    modifier = Modifier.semantics { contentDescription = strings.readerLineHeight },
-                    value = settings.lineHeightTenths,
-                    range =
-                        AppSettingsPreferences.MIN_LINE_HEIGHT_TENTHS..AppSettingsPreferences
-                                .MAX_LINE_HEIGHT_TENTHS,
-                    step = AppSettingsPreferences.LINE_HEIGHT_STEP,
-                    format = { (it / 10f).toString() },
-                    onValueChange = { onLineHeight(it - settings.lineHeightTenths) },
+        if (pdf)
+            AnimatedVisibility(
+                visible = settings.mode != ReaderMode.SCROLL_VERTICAL,
+                enter =
+                    fadeIn(AppMotion.defaultEffects()) +
+                        expandVertically(AppMotion.defaultSpatial()),
+                exit = fadeOut(AppMotion.fastEffects()) + shrinkVertically(AppMotion.fastSpatial()),
+            ) {
+                SegmentedSettingRow(
+                    middle,
+                    toggleRow(null, strings.pdfRightToLeft, settings.pdfRightToLeft) { rtl ->
+                        onChange { it.copy(pdfRightToLeft = rtl) }
+                    },
                 )
-            },
-        )
+            }
+        if (!pdf)
+            MochiListRow(
+                title = strings.readerLineHeight,
+                modifier = Modifier.settingSurface(middle),
+                trailing = {
+                    MochiStepper(
+                        modifier =
+                            Modifier.semantics { contentDescription = strings.readerLineHeight },
+                        value = settings.lineHeightTenths,
+                        range =
+                            AppSettingsPreferences.MIN_LINE_HEIGHT_TENTHS..AppSettingsPreferences
+                                    .MAX_LINE_HEIGHT_TENTHS,
+                        step = AppSettingsPreferences.LINE_HEIGHT_STEP,
+                        format = { (it / 10f).toString() },
+                        onValueChange = { value ->
+                            val delta = value - settings.lineHeightTenths
+                            onChange { it.copy(lineHeightTenths = it.lineHeightTenths + delta) }
+                        },
+                    )
+                },
+            )
         MochiListRow(
             title = strings.readerMargin,
+            modifier = Modifier.settingSurface(if (pdf) last else middle),
             trailing = {
                 MochiStepper(
                     modifier = Modifier.semantics { contentDescription = strings.readerMargin },
                     value = settings.margin,
-                    range = AppSettingsPreferences.MIN_MARGIN..AppSettingsPreferences.MAX_MARGIN,
+                    range = AppSettingsPreferences.marginRange(pdf),
                     step = AppSettingsPreferences.MARGIN_STEP,
-                    onValueChange = { onMargin(it - settings.margin) },
+                    onValueChange = { value ->
+                        val delta = value - settings.margin
+                        onChange { it.copy(margin = it.margin + delta) }
+                    },
                 )
             },
         )
-        MochiListRow(
-            title = strings.readerCornerQuotes,
-            trailing = {
-                MochiSwitch(checked = settings.cornerQuotes, onCheckedChange = onCornerQuotes)
-            },
-        )
+        if (!pdf)
+            SegmentedSettingRow(
+                last,
+                toggleRow(null, strings.readerCornerQuotes, settings.cornerQuotes) { enabled ->
+                    onChange { it.copy(cornerQuotes = enabled) }
+                },
+            )
     }
 }
 
 @Composable
-private fun ReaderMessage(title: String, body: String, onBack: () -> Unit) {
+internal fun ReaderMessage(title: String, body: String, onBack: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxSize().padding(Space.s300),
         contentAlignment = Alignment.Center,

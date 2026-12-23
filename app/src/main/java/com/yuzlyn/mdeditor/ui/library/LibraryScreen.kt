@@ -10,14 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +24,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,10 +34,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,7 +48,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -61,9 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.yuzlyn.mdeditor.data.book.BookFormat
 import com.yuzlyn.mdeditor.data.book.BookShare
 import com.yuzlyn.mdeditor.data.book.ShelfBook
-import com.yuzlyn.mdeditor.data.book.ShelfFolder
-import com.yuzlyn.mdeditor.data.importer.DocumentTarget
-import com.yuzlyn.mdeditor.data.importer.resolveDocument
+import com.yuzlyn.mdeditor.data.importer.resolveShelfName
 import com.yuzlyn.mdeditor.data.settings.CardShape
 import com.yuzlyn.mdeditor.data.settings.CoverStyle
 import com.yuzlyn.mdeditor.data.settings.NoteLayout
@@ -77,8 +71,11 @@ import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
 import com.yuzlyn.mdeditor.ui.component.FabMenuItems
+import com.yuzlyn.mdeditor.ui.component.FabMenuScrim
+import com.yuzlyn.mdeditor.ui.component.FolderTopBar
 import com.yuzlyn.mdeditor.ui.component.HomeGrid
 import com.yuzlyn.mdeditor.ui.component.HomeTopBar
+import com.yuzlyn.mdeditor.ui.component.MochiRoutes
 import com.yuzlyn.mdeditor.ui.component.ScrollingHomeBar
 import com.yuzlyn.mdeditor.ui.component.SelectionTopBar
 import com.yuzlyn.mdeditor.ui.component.TopBarButtonIconSize
@@ -90,10 +87,10 @@ import com.yuzlyn.mdeditor.ui.component.noteSource
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.i18n.bookMessage
-import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
+import com.yuzlyn.mdeditor.ui.navigation.LibraryFolder
+import com.yuzlyn.mdeditor.ui.screen.FolderCard
 import com.yuzlyn.mdeditor.ui.theme.AppIcons
 import com.yuzlyn.mdeditor.ui.theme.AppMotion
-import com.yuzlyn.mdeditor.ui.theme.AppShapes
 import com.yuzlyn.mdeditor.ui.theme.AppSheet
 import com.yuzlyn.mdeditor.ui.theme.AppSheetBody
 import com.yuzlyn.mdeditor.ui.theme.AppSurface
@@ -105,8 +102,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.Text
@@ -122,9 +117,7 @@ import ui.feice.mochi.theme.MochiTheme
  *
  * 版面與「全部筆記」是同一套：左邊菜單、中間搜尋膠囊（右端是排版與排序）、 右邊頭像、內容是瀑布流、右下角加號展開「匯入書籍 / 新增資料夾」。 兩頁平級，抽屜裡互相切換。
  *
- * 資料夾是**長期登記**的：只記 SAF 樹 Uri 並取持久授權，每次進頁面統一重新掃描， 使用者往資料夾裡丟新書就會自動出現——不必再一本本匯入。
- *
- * 因為書都是這樣自動收進來的，這一頁**只有一種視圖**：全部圖書排在一起。 資料夾不是瀏覽層級（那會讓同一批書出現兩次入口），只是「收書的來源」； 要登記或移除資料夾，走抽屜裡的「資料夾」。
+ * 首頁顯示單本書和已登記的資料夾，點進資料夾後才列出該系列的書。
  */
 @Composable
 internal fun LibraryScreen(
@@ -134,13 +127,12 @@ internal fun LibraryScreen(
     coverStyle: CoverStyle,
     layout: NoteLayout,
     cardShape: CardShape,
+    folderId: String? = null,
+    onOpenFolder: (id: String, source: String) -> Unit,
     onOpenSearch: () -> Unit,
     /** 側欄的「排序」只送請求：面板本身留在這一頁（它的排序狀態是這一頁自己的）。 */
     sortRequest: Boolean = false,
     onSortRequestHandled: () -> Unit = {},
-    /** 「資料夾」面板開著沒有。由抽屜那一列控制，所以狀態放在主頁之上。 */
-    showFolderPanel: Boolean,
-    onDismissFolderPanel: () -> Unit,
     onOpenDrawer: () -> Unit,
     onToggleLayout: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -156,14 +148,15 @@ internal fun LibraryScreen(
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     val library = shelf.library
-    val motion = MochiTheme.motionScheme
-
-    val books = shelf.books
-    var folders by remember { mutableStateOf<List<ShelfFolder>>(emptyList()) }
+    val page by remember(shelf, folderId) { derivedStateOf { shelf.pageFor(folderId) } }
+    val folder = page.folder
+    val books = page.books
+    val folders = page.folders
+    val empty = books.isEmpty() && folders.isEmpty()
+    val counts = remember(shelf.books) { shelf.books.groupingBy { it.folderId }.eachCount() }
     var busy by remember { mutableStateOf(false) }
     // 每次選擇排序都重播進場。
     var sortGeneration by remember { mutableIntStateOf(0) }
-    var pendingFolderRemoval by remember { mutableStateOf<ShelfFolder?>(null) }
     var fabMenuOpen by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
     // 側欄送來的「開排序」請求：轉成這一頁自己的面板狀態再回報已處理。
@@ -176,13 +169,12 @@ internal fun LibraryScreen(
     var message by remember { mutableStateOf<String?>(null) }
     // 多選狀態與筆記頁同一套：長按進入、點卡片切換、返回取消。
     // 書目本身以 id 為 key，跨排序／搜尋都認得同一本。
-    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedIds by remember(folder?.id) { mutableStateOf<Set<String>>(emptySet()) }
     val toast = rememberMochiToastState()
     MochiToastHost(state = toast)
 
     fun reload() {
         shelf.reload()
-        folders = library.folders()
     }
 
     /**
@@ -216,15 +208,9 @@ internal fun LibraryScreen(
             selectedIds = emptySet()
             return
         }
-        // 檔案被外部清掉時 FileProvider 仍會給 Uri，但接收端一定打不開；先濾掉再送。
-        val files = targets.map { library.fileOf(it) }.filter { it.isFile }
-        if (files.isEmpty()) {
-            message = strings.msgShareFailed("missing file")
-            return
-        }
         runCatching {
                 val intent =
-                    BookShare.intent(context, files).apply {
+                    BookShare.intent(context, library, targets).apply {
                         // 主旨用書名：少數只顯示標題的收件端（郵件、待辦）才看得出寄了什麼。
                         putExtra(Intent.EXTRA_SUBJECT, targets.joinToString(", ") { it.title })
                     }
@@ -241,16 +227,25 @@ internal fun LibraryScreen(
     }
 
     val navigator = MochiNavigator.current
-    LaunchedEffect(shelf) {
+    LaunchedEffect(shelf, folderId) {
+        if (folderId != null) {
+            // 恢復已開啟的資料夾時，宿主可能尚未讀取書目。一般進入不重掃。
+            if (shelf.folders.isEmpty()) shelf.reloadAfterScan()
+            if (
+                shelf.folders.none { it.id == folderId } &&
+                    navigator?.current == MochiRoutes.encode(LibraryFolder(folderId))
+            )
+                navigator.pop()
+            return@LaunchedEffect
+        }
         // 再開字型或詞典會重建底頁。保留被覆蓋的書架，不在返回途中重新排序。
         fun covered() = navigator != null && (navigator.canPop || navigator.isTransitioning)
-        folders = library.folders()
         if (covered() && shelf.books.isNotEmpty()) return@LaunchedEffect
         busy = true
         // 只補本機目錄的新書。外部資料夾由設定頁手動掃描。
         val added = runCatching { library.refreshLocal() }.getOrDefault(0)
         // 掃描期間可能已開書。
-        if (!covered() || shelf.books.isEmpty()) shelf.reload()
+        if (!covered() || shelf.books.isEmpty()) shelf.reloadAfterScan()
         busy = false
         if (added > 0) message = strings.librarySyncAdded(added)
     }
@@ -320,10 +315,9 @@ internal fun LibraryScreen(
                 busy = true
                 val entry =
                     runCatching {
-                            val target =
-                                withContext(Dispatchers.IO) { resolveDocument(context, uri) }
-                            require(target is DocumentTarget.Book)
-                            library.import(uri, target.name)
+                            val name =
+                                withContext(Dispatchers.IO) { resolveShelfName(context, uri) }
+                            library.import(uri, name)
                         }
                         .getOrElse {
                             message = it.bookMessage(strings, strings.libraryImportFailed)
@@ -341,40 +335,49 @@ internal fun LibraryScreen(
         rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocumentTree()) {
             uri: Uri? ->
             if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch {
-                busy = true
-                runCatching { library.addFolder(uri, strings.libraryFolderFallback) }
-                    .onSuccess { folder ->
-                        reload()
-                        message = strings.libraryFolderBooks(library.booksIn(folder.id).size)
-                    }
-                    .onFailure { message = it.bookMessage(strings, strings.libraryImportFailed) }
-                busy = false
+            shelf.scan {
+                val result = runCatching { shelf.addFolder(uri, strings.libraryFolderFallback) }
+                shelf.reloadAfterScan()
+                message =
+                    result.fold(
+                        onSuccess = { added ->
+                            if (library.canRead(added))
+                                strings.libraryFolderBooks(
+                                    shelf.books.count { it.folderId == added.id }
+                                )
+                            else strings.libraryFolderDenied
+                        },
+                        onFailure = { it.bookMessage(strings, strings.libraryImportFailed) },
+                    )
             }
         }
+
+    fun scanFolder() {
+        if (folder == null || busy || shelf.scanning) return
+        if (!library.canRead(folder)) {
+            message = strings.libraryFolderDenied
+            return
+        }
+        shelf.scan {
+            val result = runCatching { shelf.scanFolder(folder) }
+            shelf.reloadAfterScan()
+            message =
+                result.fold(
+                    onSuccess = { added ->
+                        if (added == 0) strings.libraryScanNothing
+                        else strings.librarySyncAdded(added)
+                    },
+                    onFailure = { strings.libraryScanFailed },
+                )
+        }
+    }
 
     BackHandler(enabled = fabMenuOpen) { fabMenuOpen = false }
     BackHandler(enabled = selectedIds.isNotEmpty()) { selectedIds = emptySet() }
 
-    val topInset = homeContentTopInset()
-    fun gridFor(mode: NoteLayout) =
-        if (mode == NoteLayout.MASONRY) shelf.masonryState else shelf.listState
+    val topInset = homeContentTopInset(showOnWide = folderId != null)
     val navigationBarBottom =
         WindowInsets.appNavigationBars.asPaddingValues().calculateBottomPadding()
-
-    val fabScrim by
-        animateFloatAsState(
-            targetValue = if (fabMenuOpen) 1f else 0f,
-            // 透明度走 effects spring（不是 spatial），與改版前同一條 token。
-            animationSpec = AppMotion.defaultEffects<Float>(),
-            label = "lib-fab-scrim",
-        )
-
-    // 資料夾的本數／授權狀態先算一次：`books()` 每次都要解析一遍 JSON，
-    // `canRead` 更是跨進程查詢，都不該在重組裡反覆呼叫。
-    val folderCounts = remember(books) { books.groupingBy { it.folderId }.eachCount() }
-    val folderNames = remember(folders) { folders.associate { it.id to it.name } }
-    val folderDenied = remember(folders) { folders.associate { it.id to !library.canRead(it) } }
 
     if (showSortSheet) {
         AppSheet(onDismiss = { showSortSheet = false }) { sortSheetState ->
@@ -388,9 +391,9 @@ internal fun LibraryScreen(
                     .forEach { (option, label) ->
                         MochiListRow(
                             title = label,
-                            checked = shelf.sort == option,
+                            checked = shelf.sortFor(folderId) == option,
                             onClick = {
-                                shelf.sortBy(option)
+                                shelf.sortBy(page, option)
                                 sortGeneration++
                                 sortSheetState.hide()
                             },
@@ -400,82 +403,19 @@ internal fun LibraryScreen(
         }
     }
 
-    // 資料夾管理：頂欄下面不再有篩選列，登記過哪些資料夾只有這裡看得到。
-    if (showFolderPanel) {
-        AppSheet(onDismiss = onDismissFolderPanel) { folderSheetState ->
-            // 資料夾可能很多；AppSheetBody 內建 verticalScroll，短橫屏或大字級也捲得到
-            // 新增與移除操作。
-            AppSheetBody(title = strings.libraryManageFolders) {
-                folders.forEach { folder ->
-                    FolderRow(
-                        name = folder.name.ifBlank { strings.libraryFolderFallback },
-                        count = folderCounts[folder.id] ?: 0,
-                        denied = folderDenied[folder.id] == true,
-                        onRemove = { pendingFolderRemoval = folder },
-                    )
-                }
-
-                if (folders.isEmpty()) {
-                    Text(
-                        text = strings.libraryNoFolderYet,
-                        style = MochiTheme.textStyles.bodyMedium,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Space.s200),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(Space.s100))
-                val interaction = remember { MutableInteractionSource() }
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .pressRipple(interactionSource = interaction, shape = AppShapes.large)
-                            .clickable(interactionSource = interaction, indication = null) {
-                                folderSheetState.hide()
-                                pickFolder.launch(null)
-                            }
-                            .padding(vertical = Space.s150),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.s150),
-                ) {
-                    MochiIonicon(
-                        name = AppIcons.CreateNewFolder,
-                        contentDescription = null,
-                        modifier = Modifier.size(Space.s250),
-                        tint = MochiTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = strings.libraryNewFolder,
-                        style = MochiTheme.textStyles.bodyLarge,
-                        color = MochiTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-    }
-
-    AppAlertDialog(
-        visible = pendingFolderRemoval != null,
-        onDismissRequest = { pendingFolderRemoval = null },
-        title = pendingFolderRemoval?.name.orEmpty().ifBlank { strings.libraryFolderFallback },
-        message = strings.libraryRemoveFolderHint,
-        confirmLabel = strings.delete,
-        cancelLabel = strings.cancel,
-        destructive = true,
-        onConfirm = {
-            val folder = pendingFolderRemoval ?: return@AppAlertDialog
-            library.removeFolder(folder)
-            reload()
-        },
-    )
-
     Box(modifier = Modifier.fillMaxSize()) {
         // 側欄已經提到導覽之上（MainActivity）：這一頁只負責右邊的內容區，
         // 因為它是被 NavDisplay 畫進去的，換頁時只有這一塊在動。
         AppSurfaceFill {
             Box(modifier = Modifier.fillMaxSize()) {
-                if (books.isEmpty()) {
-                    LibraryEmpty(title = strings.libraryEmpty, topPadding = topInset + Space.s200)
+                if (empty) {
+                    LibraryEmpty(
+                        title =
+                            if (shelf.scanning) "${strings.libraryScan}…"
+                            else if (folderId == null) strings.libraryEmpty
+                            else strings.libraryFolderEmpty,
+                        topPadding = topInset + Space.s200,
+                    )
                 } else {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         // 側欄已經被 Row 減掉了，這裡量到的就是內容區實寬；
@@ -484,7 +424,9 @@ internal fun LibraryScreen(
                         // 換排序時首屏同步淡入，頂欄保持不變。
                         key(sortGeneration) {
                             // 進場動效只播第一屏；之後捲進來的書不再浮一次（與筆記頁同一段節奏）。
-                            var booksEntrance by remember { mutableStateOf(true) }
+                            var booksEntrance by remember {
+                                mutableStateOf(folderId == null || sortGeneration > 0)
+                            }
                             LaunchedEffect(Unit) {
                                 delay(APPEAR_WINDOW_MS)
                                 booksEntrance = false
@@ -506,7 +448,7 @@ internal fun LibraryScreen(
                                         StaggeredGridCells.Fixed(
                                             noteGridColumns(bookLayout, contentWidth)
                                         ),
-                                    state = gridFor(bookLayout),
+                                    state = page.gridFor(bookLayout),
                                     contentPadding =
                                         PaddingValues(
                                             start = Space.s150,
@@ -516,13 +458,55 @@ internal fun LibraryScreen(
                                                 navigationBarBottom + Space.s800 + Space.s200 * 2,
                                         ),
                                 ) {
+                                    itemsIndexed(
+                                        folders,
+                                        key = { _, item -> "folder-${item.id}" },
+                                    ) { index, item ->
+                                        Appear(
+                                            enabled = booksEntrance && index < APPEAR_ITEM_LIMIT,
+                                            modifier =
+                                                Modifier.homeScrollTransition()
+                                                    .animateItem(
+                                                        fadeInSpec = layoutFadeIn,
+                                                        placementSpec = null,
+                                                        fadeOutSpec = layoutFadeOut,
+                                                    ),
+                                        ) {
+                                            val source = "folder-${item.id}"
+                                            FolderCard(
+                                                modifier =
+                                                    Modifier.noteSource(
+                                                        source,
+                                                        cardShape.radiusDp.dp,
+                                                        MochiTheme.colorScheme.surfaceContainerLow,
+                                                    ),
+                                                name =
+                                                    item.name.ifBlank {
+                                                        strings.libraryFolderFallback
+                                                    },
+                                                countLabel =
+                                                    strings.libraryFolderBooks(
+                                                        counts[item.id] ?: 0
+                                                    ),
+                                                lastModified = item.lastScanAt,
+                                                cardShape = cardShape,
+                                                enabled = selectedIds.isEmpty(),
+                                                onClick = {
+                                                    shelf.resetFolderScroll()
+                                                    onOpenFolder(item.id, source)
+                                                },
+                                            )
+                                        }
+                                    }
                                     // 與筆記頁同一條規則：刪除時消失的那張卡還會多活幾幀，
                                     // 用 itemsIndexed 直接把書傳進來，不要回頭索引已經縮短的清單。
                                     itemsIndexed(items = books, key = { _, book -> book.id }) {
                                         index,
                                         book ->
                                         Appear(
-                                            enabled = booksEntrance && index < APPEAR_ITEM_LIMIT,
+                                            enabled =
+                                                booksEntrance &&
+                                                    index + folders.size < APPEAR_ITEM_LIMIT,
                                             // **`placementSpec = null` 必須顯式寫出來，不能只省略。**
                                             //
                                             // 這裡踩過一個關鍵誤解：`animateItem()` 的
@@ -550,10 +534,11 @@ internal fun LibraryScreen(
                                                 book = book,
                                                 covers = if (showBookCovers) shelf.covers else null,
                                                 coverStyle = coverStyle,
-                                                folderName = book.folderId?.let { folderNames[it] },
                                                 sizeBytes =
-                                                    remember(book.id) {
-                                                        library.fileOf(book).length()
+                                                    remember(book.id, book.documentSize) {
+                                                        if (book.documentUri != null)
+                                                            book.documentSize
+                                                        else library.fileOf(book).length()
                                                     },
                                                 cardShape = cardShape,
                                                 compact = bookLayout == NoteLayout.LIST,
@@ -590,18 +575,18 @@ internal fun LibraryScreen(
                 }
 
                 // 覆蓋在頂欄下緣，不佔版面：掃描時版面不會跟著跳一下。
-                if (busy) {
-                    MochiProgressRing(
-                        progress = null,
-                        modifier =
-                            Modifier.align(Alignment.TopCenter)
-                                .padding(top = topInset)
-                                .size(Space.s300),
-                    )
+                AnimatedVisibility(
+                    visible = busy || shelf.scanning,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = topInset),
+                    enter = fadeIn(AppMotion.defaultEffects()),
+                    exit = fadeOut(AppMotion.fastEffects()),
+                ) {
+                    MochiProgressRing(progress = null, modifier = Modifier.size(Space.s300))
                 }
 
                 ScrollingHomeBar(
-                    grid = gridFor(layout).takeIf { books.isNotEmpty() },
+                    grid = page.gridFor(layout).takeUnless { empty },
+                    showOnWide = folderId != null,
                     selecting = selectedIds.isNotEmpty(),
                 ) { selecting ->
                     if (selecting) {
@@ -647,6 +632,15 @@ internal fun LibraryScreen(
                                     )
                                 }
                         }
+                    } else if (folder != null) {
+                        FolderTopBar(
+                            title = folder.name.ifBlank { strings.libraryFolderFallback },
+                            layout = layout,
+                            onBack = { navigator?.pop() },
+                            onToggleLayout = onToggleLayout,
+                            onOpenSort = { showSortSheet = true },
+                            onScan = ::scanFolder,
+                        )
                     } else {
                         HomeTopBar(
                             searchLabel = strings.bookSearch,
@@ -664,20 +658,7 @@ internal fun LibraryScreen(
                 // 遮罩放在內容區裡、FAB 之前：這樣加號與展開的選單
                 // 仍畫在遮罩上層。放到外面會連選單一起蓋住，
                 // 點「匯入書籍」只會打到遮罩、把選單關掉——看起來就是「點了沒反應」。
-                if (fabScrim > 0.001f) {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxSize()
-                                .graphicsLayer { alpha = fabScrim }
-                                .background(MochiTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    fabMenuOpen = false
-                                }
-                    )
-                }
+                FabMenuScrim(fabMenuOpen) { fabMenuOpen = false }
 
                 // 新增／匯入書的 FAB。
                 //
@@ -685,7 +666,7 @@ internal fun LibraryScreen(
                 // 之前是多選時直接 `if` 條件不畫，等於硬切；現在用 AnimatedVisibility 讓它
                 // 沿著 Mochi 的 spatial spring 推出去，回來的方向也交代得清楚。
                 AnimatedVisibility(
-                    visible = selectedIds.isEmpty(),
+                    visible = folderId == null && selectedIds.isEmpty() && !shelf.scanning,
                     // 位移只需要往外推一整条自己的宽度；给 Box 对齐与 padding 留着，
                     // 不外推时版面完全不动（缩下去的是绘制，不是版面）。
                     enter =
@@ -742,66 +723,11 @@ internal fun LibraryScreen(
     }
 }
 
-/** 資料夾管理面板裡的一列：名稱、本數、移除。 */
-@Composable
-private fun FolderRow(name: String, count: Int, denied: Boolean, onRemove: () -> Unit) {
-    val strings = LocalAppStrings.current
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Space.s75),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s150),
-    ) {
-        MochiIonicon(
-            name = AppIcons.FolderOpen,
-            contentDescription = null,
-            modifier = Modifier.size(Space.s250),
-            tint = MochiTheme.colorScheme.onSurfaceVariant,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MochiTheme.textStyles.bodyLarge,
-                color = MochiTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text =
-                    if (denied) {
-                        strings.libraryFolderDenied
-                    } else {
-                        strings.libraryFolderBooks(count)
-                    },
-                style = MochiTheme.textStyles.bodySmall,
-                color =
-                    if (denied) {
-                        MochiTheme.colorScheme.error
-                    } else {
-                        MochiTheme.colorScheme.onSurfaceVariant
-                    },
-                maxLines = 2,
-            )
-        }
-        MochiIconButton(
-            style = MochiButtonStyle.Text,
-            onClick = onRemove,
-            modifier = Modifier.size(48.dp),
-        ) {
-            MochiIonicon(
-                name = AppIcons.DeleteOutline,
-                contentDescription = strings.delete,
-                tint = MochiTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
 @Composable
 private fun BookCard(
     book: ShelfBook,
     covers: BookCoverCache?,
     coverStyle: CoverStyle,
-    folderName: String?,
     sizeBytes: Long,
     cardShape: CardShape,
     compact: Boolean,
@@ -875,12 +801,12 @@ private fun BookCard(
                     buildString {
                         if (book.extension.isNotBlank()) {
                             append(book.extension)
-                            append(" · ")
                         }
-                        append(book.sourceName ?: Formatter.formatShortFileSize(context, sizeBytes))
-                        if (!folderName.isNullOrBlank()) {
-                            append(" · ")
-                            append(folderName)
+                        if (book.sourceName != null || sizeBytes >= 0) {
+                            if (isNotEmpty()) append(" · ")
+                            append(
+                                book.sourceName ?: Formatter.formatShortFileSize(context, sizeBytes)
+                            )
                         }
                     },
                 style = MochiTheme.textStyles.bodySmall,
@@ -927,7 +853,7 @@ private fun BookCard(
                     BookCover(image, Modifier.fillMaxWidth().aspectRatio(aspect))
                 } else {
                     MochiIonicon(
-                        name = AppIcons.MenuBook,
+                        name = if (book.isPdf) AppIcons.PictureAsPdf else AppIcons.MenuBook,
                         contentDescription = null,
                         modifier = Modifier.size(Space.s250),
                         tint = MochiTheme.colorScheme.primary,

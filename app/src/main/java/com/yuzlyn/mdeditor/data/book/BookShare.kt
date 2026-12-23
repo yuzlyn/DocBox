@@ -50,16 +50,29 @@ object BookShare {
      */
     fun intent(context: Context, files: List<File>): Intent {
         require(files.isNotEmpty()) { "BookShare: no files" }
-        val uris = files.map { uriOf(context, it) }
+        return intent(files.first(), files.map { uriOf(context, it) })
+    }
+
+    /** SAF 文件沿用單一文件的讀取授權，不能把整棵樹分享出去。 */
+    fun intent(context: Context, library: BookLibrary, books: List<ShelfBook>): Intent {
+        val uris =
+            books.map { book ->
+                if (book.documentUri != null) library.uriOf(book)
+                else uriOf(context, library.fileOf(book).also { require(it.isFile) })
+            }
+        return intent(File(books.first().displayName), uris)
+    }
+
+    private fun intent(first: File, uris: List<Uri>): Intent {
         val clip =
-            ClipData.newRawUri(files.first().name, uris.first()).apply {
+            ClipData.newRawUri(first.name, uris.first()).apply {
                 uris.drop(1).forEach { addItem(ClipData.Item(it)) }
             }
         val grant = Intent.FLAG_GRANT_READ_URI_PERMISSION
 
         return if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).apply {
-                type = mimeTypeOf(files.first())
+                type = mimeTypeOf(first)
                 putExtra(Intent.EXTRA_STREAM, uris.first())
                 clipData = clip
                 addFlags(grant)

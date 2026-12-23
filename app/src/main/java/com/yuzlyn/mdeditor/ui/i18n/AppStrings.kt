@@ -193,6 +193,7 @@ class AppStrings {
     lateinit var readerChapter: (Int) -> String
     /** 排版面板標題（翻頁方式／行距／留白）。 */
     lateinit var readerLayout: String
+    lateinit var pdfRightToLeft: String
     lateinit var readerModePaged: String
     /** 連續滾動，往下滑。 */
     lateinit var readerModeScrollVertical: String
@@ -263,6 +264,7 @@ class AppStrings {
     /** 書庫（匯入的電子書存放處）。 */
     lateinit var library: String
     lateinit var libraryEmpty: String
+    lateinit var libraryFolderEmpty: String
     /** 從檔案匯入一本書。 */
     lateinit var sourceAdd: String
     lateinit var sourceFile: String
@@ -349,6 +351,10 @@ class AppStrings {
     /** 一次同步新收進來的本數。 */
     lateinit var librarySyncAdded: (Int) -> String
     lateinit var bookCovers: String
+    lateinit var readerDefaults: String
+    lateinit var readerDefaultsHint: String
+    lateinit var pdfComics: String
+    lateinit var readerEbooks: String
     lateinit var coversHidden: String
     lateinit var showBookCovers: String
     lateinit var coverStyle: String
@@ -378,7 +384,9 @@ class AppStrings {
     lateinit var startPageNotes: String
     lateinit var startPageLibrary: String
     /** 抽屜裡的「資料夾」：管理登記過的書庫資料夾。 */
-    lateinit var libraryManageFolders: String
+    lateinit var manageFolders: String
+    lateinit var notesFolder: String
+    lateinit var booksFolder: String
     /** 書庫排序：最近閱讀。 */
     lateinit var sortRecent: String
     /** 書庫排序：書名。 */
@@ -771,6 +779,7 @@ val ZhTwStrings =
         readerProgress = { page, pages -> "$page / $pages 頁" }
         readerChapter = { "第 $it 章" }
         readerLayout = "排版"
+        pdfRightToLeft = "由右往左翻頁"
         readerModePaged = "翻頁"
         readerModeScrollVertical = "上下滑動"
         readerModeScrollHorizontal = "左右滑動"
@@ -848,6 +857,7 @@ val ZhTwStrings =
         dictErrStore = "寫入裝置失敗，請確認儲存空間。"
         library = "書庫"
         libraryEmpty = "書庫是空的"
+        libraryFolderEmpty = "資料夾裡還沒有書，請輕觸上方的掃描按鈕"
         sourceAdd = "新增書源"
         sourceFile = "從檔案匯入"
         sourceAddress = "HTTPS 網址或書源 JSON"
@@ -920,6 +930,10 @@ val ZhTwStrings =
         libraryFolderBooks = { "$it 本" }
         librarySyncAdded = { "新收進 $it 本" }
         bookCovers = "書籍封面"
+        readerDefaults = "閱讀預設"
+        readerDefaultsHint = "單本書調整過的項目會保留，其餘項目跟隨這裡的設定。"
+        pdfComics = "PDF 漫畫與文件"
+        readerEbooks = "電子書"
         coversHidden = "已隱藏"
         showBookCovers = "顯示書籍封面"
         coverStyle = "封面顯示樣式"
@@ -944,11 +958,13 @@ val ZhTwStrings =
         startPage = "啟動頁"
         startPageNotes = "全部筆記"
         startPageLibrary = "書庫 · 全部圖書"
-        libraryManageFolders = "變更書籍資料夾"
+        manageFolders = "管理資料夾"
+        notesFolder = "筆記資料夾"
+        booksFolder = "書籍資料夾"
         sortRecent = "最近閱讀"
         sortByTitle = "書名"
         sortByAdded = "加入時間"
-        libraryRemoveFolderHint = "只移除資料夾登記，書仍留在書庫裡。"
+        libraryRemoveFolderHint = "將移除資料夾及其 PDF 連結。原始檔和已匯入的本機副本都會保留。"
         stats = "統計"
         statsTitle = "閱讀統計"
         statsRange7 = "7 天"
@@ -1296,6 +1312,7 @@ val ZhCnStrings =
         readerProgress = { page, pages -> "$page / $pages 页" }
         readerChapter = { "第 $it 章" }
         readerLayout = "排版"
+        pdfRightToLeft = "从右向左翻页"
         readerModePaged = "翻页"
         readerModeScrollVertical = "上下滑动"
         readerModeScrollHorizontal = "左右滑动"
@@ -1373,6 +1390,7 @@ val ZhCnStrings =
         dictErrStore = "写入设备失败，请确认存储空间。"
         library = "书库"
         libraryEmpty = "书库是空的"
+        libraryFolderEmpty = "文件夹里还没有书，请点击上方的扫描按钮"
         sourceAdd = "新增书源"
         sourceFile = "从文件导入"
         sourceAddress = "HTTPS 网址或书源 JSON"
@@ -1445,6 +1463,10 @@ val ZhCnStrings =
         libraryFolderBooks = { "$it 本" }
         librarySyncAdded = { "新收进 $it 本" }
         bookCovers = "书籍封面"
+        readerDefaults = "阅读默认设置"
+        readerDefaultsHint = "单本书调整过的项目会保留，其余项目跟随这里的设置。"
+        pdfComics = "PDF 漫画与文档"
+        readerEbooks = "电子书"
         coversHidden = "已隐藏"
         showBookCovers = "显示书籍封面"
         coverStyle = "封面显示样式"
@@ -1469,11 +1491,13 @@ val ZhCnStrings =
         startPage = "启动页"
         startPageNotes = "全部笔记"
         startPageLibrary = "书库 · 全部图书"
-        libraryManageFolders = "更改书籍文件夹"
+        manageFolders = "管理文件夹"
+        notesFolder = "笔记文件夹"
+        booksFolder = "书籍文件夹"
         sortRecent = "最近阅读"
         sortByTitle = "书名"
         sortByAdded = "添加时间"
-        libraryRemoveFolderHint = "仅移除文件夹登记，书仍留在书库中。"
+        libraryRemoveFolderHint = "将移除文件夹及其中的 PDF 链接。原文件和已导入的本地副本都会保留。"
         stats = "统计"
         statsTitle = "阅读统计"
         statsRange7 = "7 天"
@@ -1825,6 +1849,7 @@ val EnUsStrings =
         readerProgress = { page, pages -> "$page / $pages" }
         readerChapter = { "Chapter $it" }
         readerLayout = "Layout"
+        pdfRightToLeft = "Right to left"
         readerModePaged = "Pages"
         readerModeScrollVertical = "Scroll ↓"
         readerModeScrollHorizontal = "Scroll ↔"
@@ -1901,6 +1926,7 @@ val EnUsStrings =
         dictErrStore = "Could not save the dictionary. Check the free space on this device."
         library = "Library"
         libraryEmpty = "Your library is empty"
+        libraryFolderEmpty = "No books here yet. Tap refresh to scan this folder."
         sourceAdd = "Add source"
         sourceFile = "Import from file"
         sourceAddress = "HTTPS URL or source JSON"
@@ -1970,9 +1996,14 @@ val EnUsStrings =
         libraryNewFolder = "Add folder"
         libraryNoMatch = "No matching books"
         libraryLocalShelf = "On this device"
-        libraryFolderBooks = { "$it books" }
-        librarySyncAdded = { "$it books added" }
+        libraryFolderBooks = { if (it == 1) "1 book" else "$it books" }
+        librarySyncAdded = { if (it == 1) "1 book added" else "$it books added" }
         bookCovers = "Book covers"
+        readerDefaults = "Reading defaults"
+        readerDefaultsHint =
+            "Each book keeps the options you changed while reading. All other options follow these defaults."
+        pdfComics = "PDF comics and documents"
+        readerEbooks = "E-books"
         coversHidden = "Hidden"
         showBookCovers = "Show book covers"
         coverStyle = "Cover style"
@@ -1997,11 +2028,14 @@ val EnUsStrings =
         startPage = "Start page"
         startPageNotes = "All notes"
         startPageLibrary = "Library · All books"
-        libraryManageFolders = "Change books folder"
+        manageFolders = "Manage folders"
+        notesFolder = "Notes folder"
+        booksFolder = "Book folders"
         sortRecent = "Recently read"
         sortByTitle = "Title"
         sortByAdded = "Date added"
-        libraryRemoveFolderHint = "Only the folder is removed; the books stay in your library."
+        libraryRemoveFolderHint =
+            "Remove the folder and its PDF links? Original files and local copies will be kept."
         stats = "Stats"
         statsTitle = "Reading stats"
         statsRange7 = "7 days"
@@ -2358,6 +2392,7 @@ val FrFrStrings =
         readerProgress = { page, pages -> "$page / $pages" }
         readerChapter = { "Chapitre $it" }
         readerLayout = "Mise en page"
+        pdfRightToLeft = "De droite à gauche"
         readerModePaged = "Pages"
         readerModeScrollVertical = "Défiler ↓"
         readerModeScrollHorizontal = "Défiler ↔"
@@ -2438,6 +2473,7 @@ val FrFrStrings =
         dictErrStore = "Impossible d’enregistrer le dictionnaire. Vérifiez l’espace libre."
         library = "Bibliothèque"
         libraryEmpty = "Votre bibliothèque est vide"
+        libraryFolderEmpty = "Aucun livre. Actualisez pour analyser ce dossier."
         sourceAdd = "Ajouter une source"
         sourceFile = "Importer un fichier"
         sourceAddress = "URL HTTPS ou JSON"
@@ -2508,9 +2544,14 @@ val FrFrStrings =
         libraryNewFolder = "Ajouter un dossier"
         libraryNoMatch = "Aucun livre correspondant"
         libraryLocalShelf = "Sur cet appareil"
-        libraryFolderBooks = { "$it livres" }
-        librarySyncAdded = { "$it livres ajoutés" }
+        libraryFolderBooks = { if (it == 1) "1 livre" else "$it livres" }
+        librarySyncAdded = { if (it == 1) "1 livre ajouté" else "$it livres ajoutés" }
         bookCovers = "Couvertures des livres"
+        readerDefaults = "Réglages de lecture par défaut"
+        readerDefaultsHint =
+            "Les réglages modifiés dans un livre sont conservés. Les autres suivent ces valeurs par défaut."
+        pdfComics = "BD et documents PDF"
+        readerEbooks = "Livres numériques"
         coversHidden = "Masquées"
         showBookCovers = "Afficher les couvertures des livres"
         coverStyle = "Style des couvertures"
@@ -2535,11 +2576,14 @@ val FrFrStrings =
         startPage = "Page d'accueil"
         startPageNotes = "Toutes les notes"
         startPageLibrary = "Bibliothèque · Tous les livres"
-        libraryManageFolders = "Changer le dossier des livres"
+        manageFolders = "Gérer les dossiers"
+        notesFolder = "Dossier des notes"
+        booksFolder = "Dossiers des livres"
         sortRecent = "Lus récemment"
         sortByTitle = "Titre"
         sortByAdded = "Date d'ajout"
-        libraryRemoveFolderHint = "Seul le dossier est retiré ; les livres restent."
+        libraryRemoveFolderHint =
+            "Le dossier et ses liens PDF seront retirés. Les originaux et les copies locales seront conservés."
         stats = "Stats"
         statsTitle = "Statistiques de lecture"
         statsRange7 = "7 jours"

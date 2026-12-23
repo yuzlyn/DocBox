@@ -6,12 +6,14 @@ import com.yuzlyn.mdeditor.ui.navigation.BookSourceSettings
 import com.yuzlyn.mdeditor.ui.navigation.CursorSettings
 import com.yuzlyn.mdeditor.ui.navigation.DarkModeSettings
 import com.yuzlyn.mdeditor.ui.navigation.Dictionaries
+import com.yuzlyn.mdeditor.ui.navigation.FolderSettings
 import com.yuzlyn.mdeditor.ui.navigation.FontSettings
 import com.yuzlyn.mdeditor.ui.navigation.GlobalSearch
 import com.yuzlyn.mdeditor.ui.navigation.Help
 import com.yuzlyn.mdeditor.ui.navigation.Home
 import com.yuzlyn.mdeditor.ui.navigation.LanguageSettings
 import com.yuzlyn.mdeditor.ui.navigation.LayoutSettings
+import com.yuzlyn.mdeditor.ui.navigation.LibraryFolder
 import com.yuzlyn.mdeditor.ui.navigation.LibrarySearch
 import com.yuzlyn.mdeditor.ui.navigation.NavKey
 import com.yuzlyn.mdeditor.ui.navigation.NoteBackgroundSettings
@@ -19,11 +21,13 @@ import com.yuzlyn.mdeditor.ui.navigation.NoteEditor
 import com.yuzlyn.mdeditor.ui.navigation.PdfViewer
 import com.yuzlyn.mdeditor.ui.navigation.Profile
 import com.yuzlyn.mdeditor.ui.navigation.Reader
+import com.yuzlyn.mdeditor.ui.navigation.ReaderDefaults
 import com.yuzlyn.mdeditor.ui.navigation.Search
 import com.yuzlyn.mdeditor.ui.navigation.Settings
 import com.yuzlyn.mdeditor.ui.navigation.StatsSettings
 import com.yuzlyn.mdeditor.ui.navigation.Support
 import com.yuzlyn.mdeditor.ui.navigation.ThemeSettings
+import com.yuzlyn.mdeditor.ui.navigation.bookDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -59,6 +63,8 @@ class MochiRoutesTest {
             LayoutSettings,
             CursorSettings,
             BookCoverSettings,
+            ReaderDefaults,
+            FolderSettings,
             BookSourceSettings,
             Help,
             StatsSettings,
@@ -78,6 +84,13 @@ class MochiRoutesTest {
     fun `無參數目的地的 route 互不重複`() {
         val routes = noArgKeys.map { MochiRoutes.encode(it) }
         assertEquals("有兩個目的地用了同一條 route", routes.size, routes.toSet().size)
+    }
+
+    @Test
+    fun `書庫資料夾與管理設定有獨立路由`() {
+        val folder = LibraryFolder("漫畫/1 + 2%")
+        assertEquals(folder, MochiRoutes.decode(MochiRoutes.encode(folder)))
+        assertNull(MochiRoutes.decode("library-folder/"))
     }
 
     @Test
@@ -109,6 +122,21 @@ class MochiRoutesTest {
     fun `PDF 路徑往返一致`() {
         val key = PdfViewer("file:///storage/emulated/0/Books/中文 書名.pdf")
         assertEquals(key, MochiRoutes.decode(MochiRoutes.encode(key)))
+    }
+
+    @Test
+    fun `同名漫畫使用原始卷名開啟 PDF`() {
+        val uri = "file:///books/01%20(2).PDF"
+        val name = "第 01 卷 + 100% #.PDF"
+        val linked = "content://books/tree/series/document/series%2F01.PDF"
+        assertEquals(PdfViewer(linked, name), bookDestination(linked, name))
+        val pdf = bookDestination(uri, name)
+        assertEquals(PdfViewer(uri, name), pdf)
+        assertEquals(pdf, MochiRoutes.decode(MochiRoutes.encode(pdf)))
+        assertEquals(
+            Reader("file:///books/a.epub", "a.epub"),
+            bookDestination("file:///books/a.epub", "a.epub"),
+        )
     }
 
     /** 認不出來必須回 `null`，不能猜成首頁——猜了就成了「點了沒反應」。 */
