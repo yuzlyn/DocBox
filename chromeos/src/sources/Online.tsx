@@ -1,7 +1,7 @@
+import {readOnline} from './reader';
 import {useEffect, useState, useRef} from 'react';
 import {useText, Action, Group, Panel, addFile} from './platform';
 import {
-  bookKey,
   content,
   saveBook,
   removeBook,
@@ -48,7 +48,11 @@ export function Online({
     sources()
       .then(setList)
       .catch(() => report([t.storage]));
-    if (showShelf) void refresh();
+    if (showShelf) {
+      // Keep the shared reader available even before a service worker takes control.
+      void import('../screens/ReaderScreen').catch(() => {});
+      void refresh();
+    }
   }, []);
   useEffect(() => {
     generation.current++;
@@ -255,20 +259,9 @@ function BookPanel({
     [msg, message] = useState(''),
     [busy, setBusy] = useState(false),
     [added, mark] = useState(!!saved),
-    [confirm, ask] = useState(false),
-    [reading, read] = useState<{
-      index: number;
-      text: string;
-      pictures: Blob[];
-    }>();
+    [confirm, ask] = useState(false);
   const source = sources.find(s => s.id === hit.sourceId);
   const op = useRef<AbortController | null>(null);
-  const id = book && bookKey(book);
-  const position = 'reading:' + id;
-  const start = Math.min(
-    Number(localStorage.getItem(position)) || 0,
-    (book?.chapters.length || 1) - 1,
-  );
   async function run(fn: (signal: AbortSignal) => Promise<void>) {
     op.current?.abort();
     const controller = new AbortController();
@@ -318,20 +311,9 @@ function BookPanel({
       message(t.done);
     });
   }
-  function open(index: number) {
-    void run(async signal => {
-      if (!book) return;
-      const body = await content(
-        book,
-        book.chapters[index],
-        source,
-        false,
-        signal,
-      );
-      signal.throwIfAborted();
-      localStorage.setItem(position, String(index));
-      read({...body, index});
-    });
+  function open(index?: number) {
+    if (!book) return;
+    readOnline(book, index);
   }
   function files(items: Hit[]) {
     void run(async signal => {
@@ -347,160 +329,105 @@ function BookPanel({
       message(t.saved);
     });
   }
-  useEffect(() => {
-    if (reading)
-      document
-        .querySelector('.src-reader')
-        ?.closest('.sheet-body,dialog')
-        ?.scrollTo(0, 0);
-  }, [reading]);
-  const buttons =
-    reading && book ? (
-      <div className="src-line">
-        <Action onClick={() => read(undefined)}>{t.back}</Action>
-        <Action
-          disabled={!reading.index || busy}
-          onClick={() => open(reading.index - 1)}
-        >
-          {t.prev}
-        </Action>
-        <Action
-          disabled={reading.index + 1 >= book.chapters.length || busy}
-          onClick={() => open(reading.index + 1)}
-        >
-          {t.next}
-        </Action>
-      </div>
-    ) : null;
   return (
-    <Panel
-      title={reading && book ? book.chapters[reading.index].title : hit.title}
-      close={close}
-    >
+    <Panel title={hit.title} close={close}>
       <div className="src-stack">
-        {buttons}
         {(busy || msg) && <output>{msg || t.busy}</output>}
-        {reading ? (
-          <article className="src-reader" key={reading.index}>
-            {reading.text}
-            {reading.pictures.map((blob, i) => (
-              <Picture key={i} blob={blob} index={i} />
+        {hits.length > 1 && (
+          <div className="src-line">
+            {hits.map(h => (
+              <Action
+                key={h.sourceId + h.url}
+                primary={hit === h}
+                onClick={() => {
+                  mark(false);
+                  select(h);
+                }}
+              >
+                {sources.find(s => s.id === h.sourceId)?.name}
+              </Action>
             ))}
-          </article>
-        ) : (
+          </div>
+        )}
+        {book?.hit.intro && <p>{book.hit.intro}</p>}
+        {book && !!book.files.length && (
           <>
-            {hits.length > 1 && (
-              <div className="src-line">
-                {hits.map(h => (
-                  <Action
-                    key={h.sourceId + h.url}
-                    primary={hit === h}
-                    onClick={() => {
-                      mark(false);
-                      select(h);
-                    }}
-                  >
-                    {sources.find(s => s.id === h.sourceId)?.name}
+            <div className="src-line">
+              <Action primary disabled={busy} onClick={() => files(book.files)}>
+                {book.files.length > 1
+                  ? t.all
+                  : `${t.download} ${book.files[0].format?.toUpperCase()}`}
+              </Action>
+            </div>
+            {book.files.length > 1 && (
+              <Group
+                items={book.files.map(v => ({
+                  title: v.title,
+                  subtitle: v.format,
+                  onClick: () => {
+                    if (!busy) files([v]);
+                  },
+                }))}
+              />
+            )}
+          </>
+        )}
+        {book && !!book.chapters.length && (
+          <>
+            <div className="src-line">
+              <Action primary disabled={busy} onClick={() => open()}>
+                {t.read}
+              </Action>
+              <Action
+                disabled={busy}
+                onClick={() => fetchChapters(book.chapters.map((_, i) => i))}
+              >
+                {t.all}
+              </Action>
+              {added ? (
+                <>
+                  <Action disabled={busy} onClick={update}>
+                    {t.refresh}
                   </Action>
-                ))}
+                  <Action disabled={busy} onClick={() => ask(true)}>
+                    {t.remove}
+                  </Action>
+                </>
+              ) : (
+                <Action disabled={busy} onClick={() => run(save)}>
+                  {t.save}
+                </Action>
+              )}
+            </div>
+            {confirm && (
+              <div className="src-line">
+                <Action onClick={() => ask(false)}>{t.cancel}</Action>
+                <Action
+                  primary
+                  onClick={() =>
+                    run(async () => {
+                      await removeBook(book);
+                      close();
+                    })
+                  }
+                >
+                  {t.remove} · {hit.title}
+                </Action>
               </div>
             )}
-            {book?.hit.intro && <p>{book.hit.intro}</p>}
-            {book && !!book.files.length && (
-              <>
-                <div className="src-line">
-                  <Action
-                    primary
-                    disabled={busy}
-                    onClick={() => files(book.files)}
-                  >
-                    {book.files.length > 1
-                      ? t.all
-                      : `${t.download} ${book.files[0].format?.toUpperCase()}`}
-                  </Action>
-                </div>
-                {book.files.length > 1 && (
-                  <Group
-                    items={book.files.map(v => ({
-                      title: v.title,
-                      subtitle: v.format,
-                      onClick: () => {
-                        if (!busy) files([v]);
-                      },
-                    }))}
-                  />
-                )}
-              </>
-            )}
-            {book && !!book.chapters.length && (
-              <>
-                <div className="src-line">
-                  <Action primary disabled={busy} onClick={() => open(start)}>
-                    {t.read}
-                  </Action>
-                  <Action
-                    disabled={busy}
-                    onClick={() =>
-                      fetchChapters(book.chapters.map((_, i) => i))
-                    }
-                  >
-                    {t.all}
-                  </Action>
-                  {added ? (
-                    <>
-                      <Action disabled={busy} onClick={update}>
-                        {t.refresh}
-                      </Action>
-                      <Action disabled={busy} onClick={() => ask(true)}>
-                        {t.remove}
-                      </Action>
-                    </>
-                  ) : (
-                    <Action disabled={busy} onClick={() => run(save)}>
-                      {t.save}
-                    </Action>
-                  )}
-                </div>
-                {confirm && (
-                  <div className="src-line">
-                    <Action onClick={() => ask(false)}>{t.cancel}</Action>
-                    <Action
-                      primary
-                      onClick={() =>
-                        run(async () => {
-                          await removeBook(book);
-                          close();
-                        })
-                      }
-                    >
-                      {t.remove} · {hit.title}
-                    </Action>
-                  </div>
-                )}
-                {book.chapters.map((c, i) => (
-                  <div className="src-line" key={c.url}>
-                    <Action disabled={busy} onClick={() => open(i)}>
-                      {c.title}
-                    </Action>
-                    <Action disabled={busy} onClick={() => fetchChapters([i])}>
-                      {t.download}
-                    </Action>
-                  </div>
-                ))}
-              </>
-            )}
+            {book.chapters.map((c, i) => (
+              <div className="src-line" key={c.url}>
+                <Action disabled={busy} onClick={() => open(i)}>
+                  {c.title}
+                </Action>
+                <Action disabled={busy} onClick={() => fetchChapters([i])}>
+                  {t.download}
+                </Action>
+              </div>
+            ))}
           </>
         )}
       </div>
     </Panel>
   );
-}
-function Picture({blob, index}: {blob: Blob; index: number}) {
-  const [url, set] = useState('');
-  useEffect(() => {
-    const src = URL.createObjectURL(blob);
-    set(src);
-    return () => URL.revokeObjectURL(src);
-  }, [blob]);
-  return url ? <img loading="lazy" src={url} alt={`${index + 1}`} /> : null;
 }

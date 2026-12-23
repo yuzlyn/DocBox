@@ -55,7 +55,7 @@ async function send(url, body, headers, limit, signal) {
         signal,
         method: body == null ? 'GET' : 'POST',
         headers: {
-          'User-Agent': 'DocBox/2.4.10 (https://github.com/yuzlyn/DocBox)',
+          'User-Agent': 'DocBox/2.4.11 (https://github.com/yuzlyn/DocBox)',
           ...(body == null
             ? {}
             : {'Content-Type': 'application/x-www-form-urlencoded'}),

@@ -2,9 +2,15 @@
 
 在 Chromebook 的 Linux 終端執行 `docbox`，透過 Garcon 開啟 [文書匣子](http://127.0.0.1:4477/)。一般 Linux 桌面會開啟預設瀏覽器，建議使用 Chrome 或 Chromium。如果 Chrome 已開啟舊版，請重新整理。可由 Chrome 網址列安裝為應用程式。
 
-## 2.4.10 更新內容
+## 2.4.11 更新內容
 
-匯入 CSV 詞典時，含有逗號、換行和雙引號的釋義可保留在同一個詞條中。EPUB 閱讀器使用 JSZip 讀取章節和圖片，支援中文檔名。
+- **PDF 漫畫書庫。** 新增資料夾後，點開書庫首頁的系列卡片即可瀏覽各卷。資料夾內外使用同一套封面設定。
+- **閱讀預設。** 可選翻頁、上下或左右捲動，並調整頁邊留白。看日漫時可開啟由右向左翻頁。書內調整只套用到當前這一冊。
+- **操作。** 用左右方向鍵或點頁面兩側翻頁，拖動進度條可直接跳頁。請保留瀏覽器的網站資料。若使用資料夾授權，重新開啟時可能需要再次允許存取。
+
+在「設定 → 書庫 → 閱讀預設」分別設定 PDF 和電子書。要看日漫，請在「PDF 漫畫」開啟「由右向左翻頁」，並按需要將留白設為 0。閱讀時在排版面板按「跟隨閱讀預設」可清除單本調整。
+
+PDF 閱讀使用 [Mozilla PDF.js](https://github.com/mozilla/pdf.js) 6.5.438（Apache-2.0）。兩個網頁前端的 `src/pdf` 共用同一份翻頁、載入、進度和單本偏好程式碼。修改後請比對兩個分支的目錄，並執行 `npm test`。
 
 ## 書源與離線閱讀
 
@@ -18,11 +24,11 @@ ChromeOS 和 Linux 需透過 `docbox` 本機服務開啟，使用啟動時顯示
 
 ## 安裝發布版
 
-下載 [DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz)。執行 `sha256sum DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz`，與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt) 核對。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
+下載 [DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz)。執行 `sha256sum DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz`，與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt) 核對。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -43,7 +49,7 @@ docbox
 
 - 筆記和書籍存在 Chrome 目前使用者的 IndexedDB，偏好設定存在 localStorage。沿用舊 PWA 的網址和資料結構。換 Chrome 使用者、換埠或改用 localhost 都會看到另一份資料。清除網站資料前請先匯出。
 - 編輯器右下角的「⋮」可下載 Markdown、TXT、DOCX、PNG。PDF 使用 Chrome 列印對話框的「另存為 PDF」。DOCX 輸出以段落和標題為主。設定中的資料夾選項可批次匯出 Markdown。資料夾需要 Chrome 授權，編輯時自動存入瀏覽器。
-- 用首頁「＋」匯入 Markdown、文字、HTML、DOCX 或 PDF。PDF 讀取文字層並保留原檔，不做 OCR。用書庫「＋」匯入 EPUB、FB2、MOBI、AZW3 和文字書籍。只支援無加密書籍。
+- 用首頁「＋」匯入 Markdown、文字、HTML、DOCX 或 PDF。PDF 讀取文字層並保留原檔，不做 OCR。用書庫「＋」匯入 PDF 漫畫、EPUB、FB2、MOBI、AZW3 和文字書籍。只支援無加密書籍。
 - 首次載入後服務工作者會快取網頁。詞典按查詢語言從 Linux 服務取得並快取。輸入法組字期間及正文超過十萬個 UTF-16 單位時會使用原生游標。
 - Chrome 版使用瀏覽器動畫與檔案選擇器。系統桌布取色、Android「開啟方式」及原生選字放大鏡不適用。
 

@@ -25,6 +25,7 @@ const entries = Array.from({length: 40}, (_, i) => ({
   bookSourceType: i === 39 ? 2 : 0,
 }));
 const calls = [];
+let retryRequests = 0;
 try {
   if (desktop)
     await p.route('http://127.0.0.1:8765/api/**', async r => {
@@ -57,8 +58,14 @@ try {
     } else if (u.pathname === '/search') {
       calls.push(idx);
       if (idx === 1) meta.error = 'VERIFY 503';
-      if (idx === 39) body = '<a href="/comic">Fixture comic</a>';
+      if (idx === 39)
+        body =
+          u.searchParams.get('q') === 'retry'
+            ? '<a href="/retry">Retry comic</a>'
+            : '<a href="/comic">Fixture comic</a>';
       if (idx === 38) body = '<a href="/text">Fixture novel</a>';
+    } else if (u.pathname === '/retry' && ++retryRequests === 2) {
+      meta.error = 'SERVICE';
     } else
       body =
         idx === 39
@@ -121,17 +128,27 @@ try {
   await p.context().setOffline(true);
   await click('Fixture comic');
   await click('閱讀');
-  await p.locator('.src-reader img').waitFor();
+  await p.locator('.reader-stage img').waitFor();
   assert.equal(
     await p
-      .locator('.src-reader img')
+      .locator('.reader-stage img')
       .evaluate(img => img.decode().then(() => img.naturalWidth)),
     1,
   );
-  await p.keyboard.press('Escape');
+  await p.goBack();
   await click('Fixture novel');
   await click('閱讀');
   await text('Offline text').waitFor();
+  await p.context().setOffline(false);
+  await p.goBack();
+  await search.fill('retry');
+  await click('搜尋線上書源');
+  await click('Retry comic');
+  await click('閱讀');
+  await p.getByRole('button', {name: '再試一次'}).click();
+  await p.locator('.reader-stage img').waitFor();
+  assert.equal(retryRequests, 3);
+  console.log('OK first chapter retries in the shared reader');
   console.log(
     'OK priority, disabled, subscription update, reload, 32-source cap, verification message, manual selection, offline comic and text',
   );

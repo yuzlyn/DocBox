@@ -1,0 +1,14 @@
+.pdf-pages { display: flex; flex: 1; height: 100%; min-height: 0; flex-direction: column; }
+.pdf-viewport { display: flex; flex: 1; min-height: 0; overflow: auto hidden; overscroll-behavior: contain; overflow-anchor: none; scrollbar-width: none; }
+.pdf-viewport[data-mode="paged"] { scroll-snap-type: x mandatory; }
+.pdf-viewport[data-mode="scroll-v"] { flex-direction: column; overflow: hidden auto; }
+.pdf-page { flex: 0 0 100%; min-width: 0; min-height: 0; box-sizing: border-box; scroll-snap-align: start; }
+.pdf-image { height: 100%; display: grid; place-items: center; overflow: hidden; }
+.pdf-progress { display: flex; align-items: center; gap: 16px; padding: 8px 16px; font-variant-numeric: tabular-nums; }
+.pdf-progress input { flex: 1; min-width: 0; accent-color: var(--md-primary, var(--accent)); }
+@media (prefers-reduced-motion: no-preference) {
+  .pdf-viewport { scroll-behavior: smooth; }
+  .pdf-image canvas { animation: pdf-appear 160ms ease-out; }
+  .pdf-page { transition: padding 160ms ease; }
+}
+@keyframes pdf-appear { from { opacity: 0; } }

@@ -58,6 +58,9 @@ const KEYS: Record<keyof AppSettings, string> = {
   readerTheme: 'reader_theme',
   readerVertical: 'reader_vertical',
   readerTextScale: 'reader_text_scale',
+  pdfMode: 'pdf_mode',
+  pdfMargin: 'pdf_margin',
+  pdfRightToLeft: 'pdf_right_to_left',
   readerMode: 'reader_mode',
   readerLineHeightTenths: 'reader_line_height',
   readerMargin: 'reader_margin',
@@ -194,6 +197,13 @@ export function normalizeSettings(raw: unknown): AppSettings {
       READER_TEXT_SCALE_MAX,
       d.readerTextScale,
     ),
+    pdfMode: oneOf(
+      o.pdfMode,
+      ['paged', 'scroll-v', 'scroll-h'] as const,
+      d.pdfMode,
+    ),
+    pdfMargin: clamp(o.pdfMargin, 0, READER_MARGIN_MAX, d.pdfMargin),
+    pdfRightToLeft: bool(o.pdfRightToLeft, d.pdfRightToLeft),
     readerMode: oneOf(o.readerMode, ['paged', 'scroll'] as const, d.readerMode),
     readerLineHeightTenths: clamp(
       o.readerLineHeightTenths,

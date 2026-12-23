@@ -12,6 +12,7 @@
 /* ------------------------------------------------------------ 頁面骨架 */
 
 .settings-page {
+  --list-row-gap: var(--settings-row-gap, 2px);
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -41,20 +42,7 @@
   gap: var(--rhythm-section);
 }
 
-/* 一組「分段列表 + 額外的單選區」；統計頁也用它包兩段列表。 */
-.settings-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rhythm-section);
-}
-
-/*
- * 群組內的子區塊（例如「資料夾」那組底下的「啟動頁」）。
- *
- * `gap` 必須是 `--rhythm-section` 而不是 `--rhythm-inline`：子區塊
- * 自己是「標題 + 一組列」，它與上面的群組是**並列**關係，不是
- * 「標題的補充說明」。用 8px 會讓兩個群組擠在一起，看起來像一坨。
- */
+/* 標題、清單和補充說明之間使用同一種間距。 */
 .settings-subgroup {
   display: flex;
   flex-direction: column;
@@ -71,10 +59,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--list-row-gap);
-}
-
-.settings-list-padded {
-  padding-block: var(--sp-50);
 }
 
 /* ------------------------------------------------------------ 子頁面段落 */
@@ -111,26 +95,6 @@
   gap: var(--rhythm-inline);
 }
 
-/*
- * 防呆：列若直接放在 body 裡，接縫仍要是 2px。
- *
- * 正常寫法是包進 `.settings-list`（那裡 gap 就是 `--list-row-gap`）。
- * 但只要有人漏包，列就會吃到 body 的 8px——實測 theme 頁的
- * 「卡片圓角」四個選項就是這樣，間距硬是比其他頁大一倍。
- * 與其只修那一處、等下次再漏，這裡用相鄰選擇器把「直接相鄰的兩列」
- * 拉回 2px：負 margin 剛好抵掉 body 的 8px 差值。
- *
- * 用 `>` 限定直接子元素，所以清單內部的列（gap 已經是 2px）不受影響；
- * 中間夾了說明文字也不會命中，那本來就該是 8px。
- */
-.settings-section-body > .m3-radio-row + .m3-radio-row,
-.settings-section-body > .settings-toggle-row + .settings-toggle-row,
-.settings-section-body > .settings-toggle-row + .m3-radio-row,
-.settings-section-body > .m3-radio-row + .settings-toggle-row {
-  margin-block-start: calc(var(--list-row-gap) - var(--rhythm-inline));
-}
-
-
 /* 說明文字：每一段設定的「為什麼」，用次要色才不會跟標題搶注意力。 */
 .settings-note {
   color: var(--md-on-surface-variant);
@@ -155,7 +119,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-200);
-  padding: var(--sp-100) var(--sp-200);
+  padding-inline: var(--sp-200);
 }
 
 /* 48px 是單指好按、七個又剛好兩排在 360px 寬的手機上塞得下的尺寸。 */
@@ -261,7 +225,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-200);
-  padding: var(--sp-100) var(--sp-200);
+  padding-inline: var(--sp-200);
 }
 
 .settings-image-cell {
@@ -433,7 +397,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--sp-150);
-  padding: var(--sp-100) var(--sp-200);
+  padding-inline: var(--sp-200);
 }
 
 .settings-font-actions .settings-note {

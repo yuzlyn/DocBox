@@ -76,19 +76,6 @@
 .src-row + .src-row {
   border-top: 1px solid var(--line);
 }
-.src-reader {
-  white-space: pre-wrap;
-  line-height: 1.85;
-  user-select: text;
-  font-size: 1.1rem;
-  max-width: 65ch;
-  margin: auto;
-}
-.src-reader img {
-  display: block;
-  max-width: 100%;
-  margin: auto;
-}
 .src-panel .src-line:has(+ .src-line) > button:first-child,
 .src-panel .src-line + .src-line > button:first-child {
   flex: 1;
@@ -134,7 +121,7 @@ dialog:has(.src-panel) {
   padding: 8px 12px;
   height: auto;
 }
-#root .with-sidebar .library-topbar > .m3-icon-button {
+#root .with-sidebar .library-topbar:not(.in-folder) > .m3-icon-button {
   display: none;
 }
 

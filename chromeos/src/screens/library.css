@@ -102,6 +102,9 @@
   to { transform: translateX(350%); }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .library-scroll { animation: fade-in var(--dur-fast) var(--ease-effects); }
+}
 .library-scroll {
   flex: 1;
   min-height: 0;
@@ -1181,3 +1184,5 @@
 .book-card.list .book-cover { width:88px; }
 .book-card.list:has(.book-cover) { flex-direction:row; align-items:center; }
 .book-card.list.cover-large .book-cover { margin:auto; }
+
+.book-card.list .book-card-title { flex: 1; min-width: 0; }

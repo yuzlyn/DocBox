@@ -15,7 +15,7 @@ import {useText} from '../sources/platform';
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useApp} from '../state/app';
-import {navigate} from '../shell';
+import {navigate, useRoute} from '../shell';
 import {cardRadius, type NoteSort} from '../settings/model';
 import {
   noteGridColumns,
@@ -128,6 +128,16 @@ function errorText(error: unknown, s: AppStringsAlias): string {
   return s.libraryImportFailed;
 }
 
+function setShelf(id: string) {
+  navigate(
+    id === SHELF_ALL
+      ? '/library'
+      : id === SHELF_LOCAL
+        ? '/library/local'
+        : `/library/folder/${id}`,
+  );
+}
+
 function LibraryBody() {
   const sourceText = useText();
   const [submit, setSubmit] = useState(0);
@@ -148,7 +158,12 @@ function LibraryBody() {
     Record<string, FolderPermission>
   >({});
   /** `SHELF_ALL`／`SHELF_LOCAL`／資料夾 id。 */
-  const [shelf, setShelf] = useState<string>(SHELF_ALL);
+  const shelf = useRoute().shelf ?? SHELF_ALL;
+  const activeFolder = folders.find(f => f.id === shelf);
+  const folderNames = useMemo(
+    () => new Map(folders.map(f => [f.id, f.name])),
+    [folders],
+  );
   const [query, setQuery] = useState('');
   const [width, setWidth] = useState(() => window.innerWidth);
   const [height, setHeight] = useState(() => window.innerHeight);
@@ -164,7 +179,7 @@ function LibraryBody() {
   }, []);
   /** 等待確認移除的資料夾（照 Android 的 AlertDialog 流程）。 */
   const [pendingRemove, setPendingRemove] = useState<ShelfFolder | null>(null);
-  const [sort, setSort] = useState<SortKey>('recent');
+  const [sort, setSort] = useState<SortKey>(activeFolder ? 'title' : 'recent');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [fabOpen, setFabOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -223,9 +238,10 @@ function LibraryBody() {
   const sortBooks = useCallback(
     (list: ShelfBook[]): ShelfBook[] => {
       const copy = [...list];
-      if (sort === 'title')
-        copy.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'));
-      else if (sort === 'added') copy.sort((a, b) => b.addedAt - a.addedAt);
+      if (sort === 'title') {
+        const byTitle = new Intl.Collator(undefined, {numeric: true});
+        copy.sort((a, b) => byTitle.compare(a.title, b.title));
+      } else if (sort === 'added') copy.sort((a, b) => b.addedAt - a.addedAt);
       else
         copy.sort(
           (a, b) =>
@@ -238,10 +254,13 @@ function LibraryBody() {
 
   /** 目前書架上的書。本機書庫＝沒有來源資料夾的那些（含直接匯入的單本書）。 */
   const shelfBooks = useMemo(() => {
-    if (shelf === SHELF_ALL) return books;
+    if (shelf === SHELF_ALL)
+      return query.trim()
+        ? books
+        : books.filter(b => !folderNames.has(b.folderId));
     if (shelf === SHELF_LOCAL) return books.filter(b => !b.folderId);
     return books.filter(b => b.folderId === shelf);
-  }, [books, shelf]);
+  }, [books, shelf, query, folderNames]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -249,11 +268,14 @@ function LibraryBody() {
       ? shelfBooks.filter(
           b =>
             b.title.toLowerCase().includes(needle) ||
-            b.author.toLowerCase().includes(needle),
+            b.author.toLowerCase().includes(needle) ||
+            b.fileName.toLowerCase().includes(needle) ||
+            (shelf === SHELF_ALL &&
+              folderNames.get(b.folderId)?.toLowerCase().includes(needle)),
         )
       : shelfBooks;
     return sortBooks(filtered);
-  }, [shelfBooks, query, sortBooks]);
+  }, [shelfBooks, query, sortBooks, shelf, folderNames]);
 
   /** 書架列：全部 → 本機 → 每個登記過的資料夾。標籤順序跟 Android 的抽屜一致。 */
   const shelves = useMemo(
@@ -355,13 +377,14 @@ function LibraryBody() {
       setFolders(listFolders());
       setBooks(loadShelf());
       setCounts(folderBookCounts());
-      // 只有真的掃到東西才切過去；空資料夾切過去只會看到「還沒有登記」的矛盾畫面。
-      if (result.tally.added > 0) setShelf(result.folder.id);
+      setQuery('');
+      setManageOpen(false);
+      setShelf(SHELF_ALL);
       if (result.tally.added > 0)
         snackbar(s.librarySyncAdded(result.tally.added));
       else if (result.tally.firstError)
         snackbar(errorText(result.tally.firstError, s));
-      else snackbar(s.libraryNoFolderYet);
+      else snackbar(s.libraryScanNothing);
     } catch (error) {
       snackbar(
         error instanceof Error && error.name === 'FolderError'
@@ -452,18 +475,46 @@ function LibraryBody() {
     added: s.sortByAdded,
   };
 
-  const cards = visible.map(book => (
-    <BookCard
-      key={book.id}
-      book={book}
-      layout={settings.noteLayout}
-      radius={radius}
-      selected={selected.has(book.id)}
-      selectionMode={selectionMode}
-      onOpen={openBookAt}
-      onToggle={toggleSelect}
-    />
-  ));
+  const cards = [
+    ...(shelf === SHELF_ALL && !selectionMode
+      ? folders
+          .filter(f =>
+            f.name.toLowerCase().includes(query.trim().toLowerCase()),
+          )
+          .map(folder => (
+            <Pressable
+              key={folder.id}
+              type="button"
+              className={`book-card series-card ${settings.noteLayout === 'list' ? 'list' : ''}`}
+              style={{borderRadius: radius}}
+              onClick={() => setShelf(folder.id)}
+            >
+              <Icon name="folder" size={32} />
+              <span className="t-title-large book-card-title">
+                {folder.name || s.libraryFolderFallback}
+              </span>
+              <span className="t-body-small book-card-meta">
+                {s.libraryFolderBooks(counts[folder.id] ?? 0)}
+              </span>
+            </Pressable>
+          ))
+      : []),
+    ...visible.map(book => (
+      <BookCard
+        key={book.id}
+        book={book}
+        folderName={
+          shelf === SHELF_ALL ? folderNames.get(book.folderId) : undefined
+        }
+        layout={settings.noteLayout}
+        radius={radius}
+        selected={selected.has(book.id)}
+        selectionMode={selectionMode}
+        onOpen={openBookAt}
+        onToggle={toggleSelect}
+      />
+    )),
+  ];
 
   return (
     <div className="library-root">
@@ -504,12 +555,24 @@ function LibraryBody() {
             />
           </div>
         ) : (
-          <header className="library-topbar">
-            <IconButton
-              icon="menu"
-              label={s.menu}
-              onClick={() => setDrawerOpen(true)}
-            />
+          <header
+            className={
+              activeFolder ? 'library-topbar in-folder' : 'library-topbar'
+            }
+          >
+            {activeFolder ? (
+              <IconButton
+                icon="arrow_back"
+                label={s.back}
+                onClick={() => setShelf(SHELF_ALL)}
+              />
+            ) : (
+              <IconButton
+                icon="menu"
+                label={s.menu}
+                onClick={() => setDrawerOpen(true)}
+              />
+            )}
             <div className="library-search">
               <input
                 type="text"
@@ -560,6 +623,14 @@ function LibraryBody() {
                 )}
               </div>
             </div>
+            {activeFolder?.persistent && (
+              <IconButton
+                icon="refresh"
+                label={s.libraryScan}
+                disabled={busy}
+                onClick={() => void handleScanFolder(activeFolder)}
+              />
+            )}
             {busy ? <div className="library-progress" /> : null}
           </header>
         )}
@@ -609,8 +680,8 @@ function LibraryBody() {
           </button>
         </div>
 
-        <div className="library-scroll">
-          {!selectionMode && (
+        <div key={shelf} className="library-scroll" data-shelf={shelf}>
+          {!selectionMode && shelf === SHELF_ALL && (
             <Online
               query={query}
               submit={submit}
@@ -618,18 +689,18 @@ function LibraryBody() {
               manage={() => navigate('/settings/sources')}
             />
           )}
-          {books.length === 0 ? (
+          {books.length === 0 && folders.length === 0 ? (
             <div className="library-empty">
               <Icon name="menu_book" size={64} />
               <div className="t-title-medium">{s.libraryEmpty}</div>
               <div className="t-body-medium">{s.libraryImport}</div>
             </div>
-          ) : visible.length === 0 ? (
+          ) : cards.length === 0 ? (
             <div style={{paddingTop: 48}}>
               {/* 只有真的在搜尋時才是「搜不到」；單純切到一個空書架是「這個資料夾
                   還沒收進書」，兩句話不能混用——後者會讓使用者以為搜尋還開著。 */}
               <EmptyState
-                text={query.trim() ? s.libraryNoMatch : s.libraryNoFolderYet}
+                text={query.trim() ? s.libraryNoMatch : s.libraryFolderBooks(0)}
               />
             </div>
           ) : settings.noteLayout === 'masonry' ? (
@@ -701,7 +772,7 @@ function LibraryBody() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".epub,.mobi,.azw3,.fb2,.txt,.md,.markdown,.zip"
+        accept=".pdf,.epub,.mobi,.azw3,.fb2,.txt,.md,.markdown,.zip"
         multiple
         hidden
         onChange={event => {
@@ -900,8 +971,11 @@ function Masonry({
   );
 }
 
+// 限制同時解碼的 PDF 數量，並在離開資料夾後跳過排隊中的封面。
+let pdfQueue = Promise.resolve();
 function BookCard({
   book,
+  folderName,
   layout,
   radius,
   selected,
@@ -910,6 +984,7 @@ function BookCard({
   onToggle,
 }: {
   book: ShelfBook;
+  folderName?: string;
   layout: 'masonry' | 'list';
   radius: number;
   selected: boolean;
@@ -922,23 +997,42 @@ function BookCard({
   } = useApp();
   const [cover, setCover] = useState('');
   const enabled = coverStyle !== 'hidden';
+  const titleRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!enabled || !['epub', 'fb2', 'mobi', 'azw3'].includes(book.format))
+    if (
+      !enabled ||
+      !['epub', 'fb2', 'mobi', 'azw3', 'pdf'].includes(book.format)
+    )
       return;
     let cancelled = false;
     let url = '';
-    readCover(book)
-      .then(blob => {
-        if (cancelled || !blob) return;
-        url = URL.createObjectURL(blob);
-        setCover(url);
-      })
-      .catch(() => setCover(''));
+    const load = async () => {
+      if (cancelled) return;
+      const blob = await readCover(book).catch(() => undefined);
+      if (cancelled || !blob) return;
+      url = URL.createObjectURL(blob);
+      setCover(url);
+    };
+    const observer =
+      book.format === 'pdf'
+        ? new IntersectionObserver(
+            entries => {
+              if (!entries.some(entry => entry.isIntersecting)) return;
+              observer?.disconnect();
+              pdfQueue = pdfQueue.then(load, load);
+            },
+            {rootMargin: '240px'},
+          )
+        : undefined;
+    if (observer && titleRef.current?.parentElement)
+      observer.observe(titleRef.current.parentElement);
+    else void load();
     return () => {
       cancelled = true;
+      observer?.disconnect();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [book.id, book.format, enabled]);
+  }, [book.id, book.format, book.size, enabled]);
   const timer = useRef(0);
   const longPressed = useRef(false);
 
@@ -960,7 +1054,7 @@ function BookCard({
       type="button"
       data-source={'book:' + book.id}
       aria-label={book.title}
-      className={`book-card cover-${enabled && cover ? coverStyle : 'none'} ${layout === 'list' ? 'list' : ''} ${selected ? 'selected' : ''}`.trim()}
+      className={`book-card ${book.format === 'pdf' ? 'pdf-card' : ''} cover-${enabled && cover ? coverStyle : 'none'} ${layout === 'list' ? 'list' : ''} ${selected ? 'selected' : ''}`.trim()}
       style={{borderRadius: radius, animationDelay: '0ms'}}
       aria-pressed={selectionMode ? selected : undefined}
       /* Pressable 內部會用 {...handlers} 蓋掉 onPointerDown/Up，只有 capture 階段留得住，
@@ -985,9 +1079,15 @@ function BookCard({
           onError={() => setCover('')}
         />
       ) : (
-        <Icon name="menu_book" size={20} />
+        <Icon
+          name={book.format === 'pdf' ? 'picture_as_pdf' : 'menu_book'}
+          size={20}
+        />
       )}
-      <span className="t-title-large book-card-title">{book.title}</span>
+      <span ref={titleRef} className="t-title-large book-card-title">
+        {book.title}
+      </span>
+      {folderName && <span className="t-body-small">{folderName}</span>}
       <span className="t-body-small book-card-meta">{`${book.format.toUpperCase()} · ${formatSize(book.size)}`}</span>
     </Pressable>
   );

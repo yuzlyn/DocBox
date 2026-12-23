@@ -1,4 +1,5 @@
 const words = {
+  retry: ['再試一次', '重试', 'Try again', 'Réessayer'],
   priority: ['優先搜尋', '优先搜索', 'Search first', 'Rechercher en priorité'],
   PRIORITY_LIMIT: [
     '最多可設定 32 個優先書源',

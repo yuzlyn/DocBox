@@ -1,3 +1,4 @@
+import {ReadingOptions} from './ReadingOptions';
 import {labels} from '../sources/labels';
 /**
  * 設定總覽。
@@ -20,7 +21,9 @@ import {ContentMaxWidthSettings} from '../theme/tokens';
 import {
   Appear,
   Constrained,
+  ListHint,
   RadioRow,
+  Switch,
   SegmentedListGroup,
   Spinner,
   TopAppBar,
@@ -169,7 +172,12 @@ function useReadingControls() {
   }[lang];
   const shapes = ['bar', 'underline', 'filled', 'outline'] as const;
   const covers = ['fit', 'large', 'trim', 'caption', 'hidden'] as const;
-  const title = panel === 'caret' ? caret : cover;
+  const title =
+    panel === 'caret'
+      ? caret
+      : panel === 'reading'
+        ? strings.readerDefaults
+        : cover;
   return {
     caretRow: {
       icon: 'edit',
@@ -194,9 +202,31 @@ function useReadingControls() {
             maxWidth={ContentMaxWidthSettings}
             className="settings-column"
           >
-            <div className="settings-list">
-              {panel === 'caret' ? (
-                <>
+            {panel === 'reading' ? (
+              <>
+                {[true, false].map(pdf => (
+                  <div
+                    role="group"
+                    aria-label={pdf ? strings.pdfComics : strings.readerEbooks}
+                    key={String(pdf)}
+                    className="settings-subgroup"
+                  >
+                    <div className="t-label-large settings-group-title">
+                      {pdf ? strings.pdfComics : strings.readerEbooks}
+                    </div>
+                    <div className="settings-list">
+                      <ReadingOptions
+                        pdf={pdf}
+                        settings={settings}
+                        updateSettings={updateSettings}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </>
+            ) : panel === 'caret' ? (
+              <>
+                <div className="settings-list">
                   {shapes.map((shape, i) => (
                     <RadioRow
                       key={shape}
@@ -205,38 +235,49 @@ function useReadingControls() {
                       onClick={() => updateSettings({caretShape: shape})}
                     />
                   ))}
-                  <SegmentedListGroup
-                    rows={[
-                      {
-                        title: blink,
-                        showChevron: false,
-                        checked: settings.caretBlink,
-                        onClick: () =>
-                          updateSettings({caretBlink: !settings.caretBlink}),
-                      },
-                    ]}
-                  />
-                  <div className="segmented-title">{speed}</div>
-                  {[0, 60, 90, 150].map(ms => (
-                    <RadioRow
-                      key={ms}
-                      label={ms ? ms + ' ms' : instant}
-                      selected={settings.caretDuration === ms}
-                      onClick={() => updateSettings({caretDuration: ms})}
-                    />
-                  ))}
-                </>
-              ) : (
-                covers.map((style, i) => (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.caretBlink}
+                    className="settings-toggle-row"
+                    onClick={() =>
+                      updateSettings({caretBlink: !settings.caretBlink})
+                    }
+                  >
+                    <span className="segmented-text segmented-item-title">
+                      {blink}
+                    </span>
+                    <Switch checked={settings.caretBlink} />
+                  </button>
+                </div>
+                <div className="settings-subgroup">
+                  <div className="t-label-large settings-group-title">
+                    {speed}
+                  </div>
+                  <div className="settings-list">
+                    {[0, 60, 90, 150].map(ms => (
+                      <RadioRow
+                        key={ms}
+                        label={ms ? ms + ' ms' : instant}
+                        selected={settings.caretDuration === ms}
+                        onClick={() => updateSettings({caretDuration: ms})}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="settings-list">
+                {covers.map((style, i) => (
                   <RadioRow
                     key={style}
                     label={labels[i + 4]}
                     selected={style === settings.coverStyle}
                     onClick={() => updateSettings({coverStyle: style})}
                   />
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </Constrained>
         </div>
       </div>
@@ -247,7 +288,7 @@ function useReadingControls() {
 export function SettingsScreen() {
   // 提示條由外殼的 `AppShell` 統一提供，這裡直接渲染內容即可。
   const controls = useReadingControls();
-  return /settings\/(caret|cover)$/.test(location.hash) ? (
+  return /settings\/(caret|cover|reading)$/.test(location.hash) ? (
     controls.detail
   ) : (
     <SettingsScreenBody {...controls} />
@@ -397,32 +438,23 @@ function SettingsScreenBody({
 
           {/* 3 ── 資料夾 / 詞庫 / 啟動頁 */}
           <Appear>
-            <div className="settings-group">
-              <SegmentedListGroup
-                title={s.folderSection}
-                rows={[
-                  {
-                    icon: 'sd_card',
-                    title: s.changeFolder,
-                    subtitle: s.folderSectionHint,
-                    // 直接進子頁面，不再開一個只會說「不支援」的對話框。
-                    // 舊的對話框內容已經被 /settings/folders 取代。
-                    onClick: () => navigate('/settings/folders'),
-                  },
-                  {
-                    icon: 'folder_open',
-                    title: s.libraryManageFolders,
-                    subtitle: s.libraryFolderHint,
-                    onClick: () => navigate('/library/folders'),
-                  },
-                  {
-                    icon: 'menu_book',
-                    title: labels(lang).manage,
-                    onClick: () => navigate('/settings/sources'),
-                  },
-                ]}
-              />
-            </div>
+            <SegmentedListGroup
+              title={s.folderSection}
+              rows={[
+                {
+                  icon: 'folder_open',
+                  title: s.manageFolders,
+                  subtitle: `${s.notesFolder} · ${s.booksFolder}`,
+                  onClick: () => navigate('/settings/folders'),
+                },
+                {
+                  icon: 'menu_book',
+                  title: labels(lang).manage,
+                  subtitle: `${labels(lang).import} · ${labels(lang).update}`,
+                  onClick: () => navigate('/settings/sources'),
+                },
+              ]}
+            />
           </Appear>
 
           {/* 3c ── 詞典（APK 裡是獨立分組，不在資料夾底下） */}
@@ -460,9 +492,7 @@ function SettingsScreenBody({
                   label={s.startPageLibrary}
                   icon="menu_book"
                 />
-              </div>
-              <div className="t-body-small settings-note">
-                {s.startPageHint}
+                <ListHint>{s.startPageHint}</ListHint>
               </div>
             </div>
           </Appear>
@@ -473,6 +503,12 @@ function SettingsScreenBody({
               title={s.library}
               rows={[
                 coverRow,
+                {
+                  icon: 'tune',
+                  title: s.readerDefaults,
+                  subtitle: s.pdfComics + ' · ' + s.readerEbooks,
+                  onClick: () => navigate('/settings/reading'),
+                },
                 {
                   icon: 'refresh',
                   title: s.libraryScan,
@@ -490,13 +526,6 @@ function SettingsScreenBody({
 
           {/* 5 ── 書寫輔助線 */}
           <Appear>
-            {/*
-              `.settings-subgroup` 而不是 `.settings-group`：
-              群組的 gap 是 32（給「兩個群組之間」用），子群組的 gap 是
-              `--rhythm-label`（8，標題到它底下那組列）。
-              用群組時「寫作輔助線」的標題會離它的列 32px，和同頁其他
-              標題的 8px 不一致——實測就是這一個。
-            */}
             <div className="settings-subgroup">
               <div className="t-label-large settings-group-title">
                 {s.writingGuide}
@@ -527,8 +556,8 @@ function SettingsScreenBody({
                     icon={row.icon}
                   />
                 ))}
+                <ListHint>{s.guideHint}</ListHint>
               </div>
-              <div className="t-body-small settings-note">{s.guideHint}</div>
             </div>
           </Appear>
 

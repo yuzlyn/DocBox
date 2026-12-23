@@ -55,12 +55,7 @@ const DB_NAME = 'docbox-fs';
 const DB_VERSION = 1;
 const STORE = 'handles';
 
-/**
- * 掃描哪些檔案。
- *
- * 跟 Android 的 `BookFormat` 一樣只收書，不碰圖片與文件；`.pdf` 也列進來是因為
- * 使用者的書庫資料夾裡通常就混著 PDF——收不進來會逐檔回報，而不是靜靜跳過。
- */
+/** 電子書與 PDF 均由書庫匯入，筆記匯入流程另行處理。 */
 const SCAN_EXT = /\.(epub|fb2|mobi|azw3|azw|prc|txt|md|markdown|pdf)$/i;
 
 /** 深度與數量上限，與 Android `BookLibrary` 同一組：再深多半是誤選了整個磁碟。 */
@@ -290,10 +285,21 @@ async function importScanned(
   fallbackTitle: string,
 ): Promise<ImportTally> {
   const tally: ImportTally = {added: 0, failed: 0, firstError: null};
+  const shelf = loadShelf();
+  const known = new Set(shelf.map(book => book.id));
+  // 漫畫單卷可能有數百 MB，重掃只收新卷，避免重寫整套書。
+  const volumes = new Set(
+    shelf
+      .filter(book => book.folderId === folderIdValue && book.format === 'pdf')
+      .map(book => book.fileName),
+  );
   for (const item of files) {
+    if (volumes.has(item.name)) continue;
     try {
-      await importBook(item.file, folderIdValue, fallbackTitle);
-      tally.added += 1;
+      const book = await importBook(item.file, folderIdValue, fallbackTitle);
+      if (!known.has(book.id)) tally.added += 1;
+      known.add(book.id);
+      if (book.format === 'pdf') volumes.add(item.name);
     } catch (error) {
       tally.failed += 1;
       if (!tally.firstError) tally.firstError = error;
@@ -379,13 +385,22 @@ async function importFolderNative(
       mode: 'read',
       id: 'docbox-books',
     });
-  } catch {
-    // AbortError＝使用者取消；其他錯誤（被政策的 iframe 擋掉）也當成取消。
-    return null;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError')
+      return null;
+    throw new FolderError('denied');
   }
   // 使用者按下選擇的那一瞬間就是手勢，這裡順勢把權限要下來（Chrome 會在
   // showDirectoryPicker 之後直接給 granted）。
-  await ensureReadPermission(handle);
+  if (!(await ensureReadPermission(handle))) throw new FolderError('denied');
+  for (const folder of listFolders()) {
+    if (!folder.persistent || folder.name !== handle.name) continue;
+    const previous = await getHandle(HANDLE_PREFIX + folder.id);
+    if (previous && (await handle.isSameEntry(previous))) {
+      await putHandle(HANDLE_PREFIX + folder.id, handle);
+      return {folder, tally: await scanFolder(folder.id, fallbackTitle)};
+    }
+  }
 
   const now = Date.now();
   const folder: ShelfFolder = {

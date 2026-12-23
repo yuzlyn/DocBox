@@ -18,6 +18,25 @@ import './styles/mochi.css';
 const container = document.getElementById('root');
 if (!container) throw new Error('找不到 #root');
 
+// 分數縮放時，逐列取整會讓同樣的 2px 接縫一寬一窄。換螢幕或縮放後重新對齊。
+function alignSettingsGap() {
+  const ratio = window.devicePixelRatio || 1;
+  const root = document.documentElement;
+  const gap = parseFloat(
+    getComputedStyle(root).getPropertyValue('--list-row-gap'),
+  );
+  root.style.setProperty(
+    '--settings-row-gap',
+    `${Math.max(1, Math.round(gap * ratio)) / ratio}px`,
+  );
+  matchMedia(`(resolution: ${ratio}dppx)`).addEventListener(
+    'change',
+    alignSettingsGap,
+    {once: true},
+  );
+}
+alignSettingsGap();
+
 createRoot(container).render(
   <StrictMode>
     <AppShell>

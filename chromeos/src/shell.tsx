@@ -16,6 +16,7 @@ export interface Route {
   path: string;
   noteId?: string;
   bookId?: string;
+  shelf?: string;
 }
 
 function parsePath(): Route {
@@ -23,6 +24,9 @@ function parsePath(): Route {
   const noteMatch = path.match(/^\/note\/([^/]+)$/);
   if (noteMatch)
     return {path: '/note', noteId: decodeURIComponent(noteMatch[1])};
+  const folder = path.match(/^\/library\/folder\/([^/]+)$/);
+  if (folder) return {path: '/library', shelf: folder[1]};
+  if (path === '/library/local') return {path: '/library', shelf: ''};
   const bookMatch = path.match(/^\/reader\/([^/]+)$/);
   if (bookMatch)
     return {path: '/reader', bookId: decodeURIComponent(bookMatch[1])};

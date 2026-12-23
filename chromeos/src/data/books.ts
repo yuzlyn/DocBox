@@ -13,10 +13,11 @@
 import type JSZip from 'jszip';
 import {deleteBlob, getBlob, putBlob} from './db';
 
-export type BookFormat = 'mobi' | 'azw3' | 'epub' | 'fb2' | 'txt' | 'md';
+export type BookFormat =
+  'mobi' | 'azw3' | 'epub' | 'fb2' | 'txt' | 'md' | 'pdf';
 
 export interface ShelfBook {
-  /** 檔名 + 大小的雜湊；同一本書重複匯入會落在同一個 id，不會長出兩份。 */
+  /** PDF 另含來源資料夾，避免不同系列的同名卷互相覆蓋。同一本書重複匯入會落在同一個 id，不會長出兩份。 */
   id: string;
   fileName: string;
   title: string;
@@ -194,8 +195,7 @@ export async function rescanLibrary(): Promise<{added: number}> {
  * 不用 async 的 SubtleCrypto —— id 會在匯入的同步路徑上用到，而且這裡只要
  * 「同一份檔案得到同一個字串」，不是密碼學雜湊。
  */
-function bookId(fileName: string, size: number): string {
-  const seed = `${fileName}\u0000${size}`;
+function bookId(seed: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
   for (let i = 0; i < seed.length; i += 1) {
@@ -264,6 +264,11 @@ async function inspectBook(
   const ext = extensionOf(fileName);
   const isZip = startsWithBytes(bytes, [0x50, 0x4b, 0x03, 0x04]);
   const head = asciiAt(bytes, 0, Math.min(bytes.length, 512));
+  if (ext === 'pdf') {
+    if (!asciiAt(bytes, 0, Math.min(bytes.length, 1024)).includes('%PDF-'))
+      throw new BookError('corrupt', fileName);
+    return {format: 'pdf'};
+  }
   const looksXml = /^\s*(<\?xml|<FictionBook)/.test(head);
   const looksFb2 = /<FictionBook/i.test(
     asciiAt(bytes, 0, Math.min(bytes.length, 4096)),
@@ -1055,7 +1060,10 @@ async function loadPlainText(
 async function readFileBytes(file: File): Promise<Uint8Array> {
   let buffer: ArrayBuffer;
   try {
-    buffer = await file.arrayBuffer();
+    // 整套漫畫可能有數 GB，辨識 PDF 只需要檔頭。
+    buffer = await (
+      extensionOf(file.name) === 'pdf' ? file.slice(0, 1024) : file
+    ).arrayBuffer();
   } catch {
     // 檔案被別的程式搬走／刪掉，或沙箱授權在讀的途中失效。
     throw new BookError('fileUnreadable', file.name);
@@ -1084,7 +1092,7 @@ function titleFromFileName(fileName: string, fallback = UNTITLED): string {
  * （`showOpenFilePicker` 的 handle），重整頁面就得重新要授權，那就不是書櫃了。
  *
  * `folderId` 是「這本書從哪個資料夾收進來的」；空字串代表直接匯入。
- * 同一本書（同檔名、同大小）從資料夾再收到一次時，只補上來源，不動位元組。
+ * 資料夾內的 PDF 以資料夾和檔名識別，單獨匯入則沿用檔名和大小。
  */
 export async function importBook(
   file: File,
@@ -1127,7 +1135,7 @@ export async function importBook(
         ]
           .filter(Boolean)
           .join(' ') || '';
-    } else {
+    } else if (format !== 'pdf') {
       title = plainTitle(decodeText(bytes), title) || title;
     }
   } catch (error) {
@@ -1138,16 +1146,22 @@ export async function importBook(
     if (error instanceof BookError) throw error;
   }
 
-  const id = bookId(file.name, file.size);
+  const id =
+    format === 'pdf' && folderId
+      ? bookId(`pdf\u0000${folderId}\u0000${file.name}`)
+      : bookId(`${file.name}\u0000${file.size}`);
   const now = Date.now();
+  // 直接儲存 File.slice() 可能保留外部檔案的參照。串流複製 PDF，確保來源搬走後仍可閱讀。
+  const copy =
+    format === 'pdf'
+      ? await new Response(file.stream(), {
+          headers: {'Content-Type': 'application/pdf'},
+        }).blob()
+      : file.slice(0, file.size, mimeOf(file.name));
+  await putBlob(`${BLOB_PREFIX}${id}`, copy);
+
   const shelf = readRawShelf();
   const existing = shelf.find(b => b.id === id);
-
-  await putBlob(
-    `${BLOB_PREFIX}${id}`,
-    file.slice(0, file.size, mimeOf(file.name)),
-  );
-
   const record: ShelfBook = {
     id,
     fileName: file.name,
@@ -1196,10 +1210,20 @@ export function detachBooksFromFolder(folderId: string): number {
   return affected.length;
 }
 
+export async function openShelfPdf(book: ShelfBook) {
+  const blob = await getBlob(BLOB_PREFIX + book.id);
+  if (!blob || book.format !== 'pdf')
+    throw new BookError('fileNotFound', book.fileName);
+  touchBook(book.id);
+  return blob;
+}
+
 export async function openBook(id: string): Promise<LoadedBook> {
   const shelf = readRawShelf();
   const record = shelf.find(b => b.id === id);
   if (!record) throw new BookError('fileNotFound', id);
+  if (record.format === 'pdf')
+    throw new BookError('unknownFormat', record.fileName);
 
   const blob = await getBlob(`${BLOB_PREFIX}${id}`);
   if (!blob) throw new BookError('fileNotFound', record.fileName);
@@ -1213,6 +1237,8 @@ export async function openBook(id: string): Promise<LoadedBook> {
     else if (format === 'fb2') loaded = await loadFb2(bytes);
     else if (format === 'mobi' || format === 'azw3')
       loaded = await loadPalm(new File([blob], record.fileName), format);
+    else if (format === 'pdf')
+      throw new BookError('unknownFormat', record.fileName);
     else loaded = await loadPlainText(bytes, format, record.title);
   } catch (error) {
     // 解析器偶爾會丟出不是我們自己發的例外（DOMParser、TextDecoder、記憶體）。
@@ -1247,6 +1273,7 @@ export function touchBook(id: string): void {
 export async function readCover(book: ShelfBook): Promise<Blob | undefined> {
   const source = await getBlob(BLOB_PREFIX + book.id);
   if (!source) return;
+  if (book.format === 'pdf') return (await import('./pdf')).pdfCover(source);
   if (book.format === 'mobi' || book.format === 'azw3') {
     const parsed = await palm(new File([source], book.fileName), book.format);
     try {

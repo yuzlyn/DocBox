@@ -1,3 +1,5 @@
+import {ReadingOptions, Stepper} from './ReadingOptions';
+import {useBookSettings} from '../pdf/useBookSettings';
 /**
  * 閱讀器畫面（`#/reader/<bookId>`）。
  *
@@ -15,14 +17,12 @@
  *    `width=device-width` 的 viewport 下會被瀏覽器忽略，改了也沒用。
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {PdfScreen} from './PdfScreen';
+import {openOnline} from '../sources/reader';
+import {explain, labels} from '../sources/labels';
 import {useApp} from '../state/app';
 import {goBack, navigate, useRoute} from '../shell';
 import {
-  READER_LINE_HEIGHT_MAX,
-  READER_LINE_HEIGHT_MIN,
-  READER_MARGIN_MAX,
-  READER_MARGIN_MIN,
-  READER_MARGIN_STEP,
   READER_TEXT_SCALE_MAX,
   READER_TEXT_SCALE_MIN,
   READER_TEXT_SCALE_STEP,
@@ -42,7 +42,6 @@ import {
   IconButton,
   RadioRow,
   Spinner,
-  Switch,
 } from '../ui/components';
 import {Icon} from '../ui/Icon';
 import {
@@ -125,7 +124,24 @@ function progressKey(
 export function ReaderScreen() {
   const route = useRoute();
   const bookId = route.bookId ?? '';
-  const {settings, strings: s, updateSettings} = useApp();
+  const book = useMemo(
+    () => loadShelf().find(entry => entry.id === bookId),
+    [bookId],
+  );
+  if (book?.format === 'pdf') return <PdfScreen key={bookId} book={book} />;
+  return <ChapterReader key={bookId} bookId={bookId} />;
+}
+
+function ChapterReader({bookId}: {bookId: string}) {
+  const {settings: defaults, strings: s, lang} = useApp();
+  const {
+    settings,
+    update: updateSettings,
+    custom,
+  } = useBookSettings(bookId, defaults);
+  const onlineId = bookId.startsWith('online:') ? bookId.slice(7) : '';
+  const [failedChapter, setFailedChapter] = useState<number>();
+  const opened = useRef(false);
 
   const [book, setBook] = useState<LoadedBook | null>(null);
   const [format, setFormat] = useState<BookFormat>('txt');
@@ -195,25 +211,51 @@ export function ReaderScreen() {
     if (record) setFormat(record.format);
 
     let dispose: (() => void) | undefined;
-    openBook(bookId)
+    (onlineId ? openOnline(onlineId) : openBook(bookId))
       .then(loaded => {
         if (!alive) return loaded.dispose?.();
         dispose = loaded.dispose;
         setBook(loaded);
-        const saved =
-          readProgressMap()[
-            progressKey(
-              loaded.metadata.title,
-              loaded.metadata.author,
-              loaded.chapterCount,
-            )
-          ];
+        const saved = onlineId
+          ? {
+              chapter: Math.min(
+                loaded.chapterCount - 1,
+                Math.max(
+                  0,
+                  parseInt(
+                    localStorage.getItem('reading:' + onlineId) ?? '0',
+                    10,
+                  ) || 0,
+                ),
+              ),
+              fraction:
+                Number(localStorage.getItem('fraction:' + onlineId)) || 0,
+              updatedAt: Date.now(),
+            }
+          : readProgressMap()[
+              progressKey(
+                loaded.metadata.title,
+                loaded.metadata.author,
+                loaded.chapterCount,
+              )
+            ];
         pendingRestore.current = saved ?? null;
+        latest.current = {
+          chapter: saved?.chapter ?? 0,
+          fraction: saved?.fraction ?? 0,
+        };
         setChapterIndex(saved?.chapter ?? 0);
       })
       .catch((err: unknown) => {
         if (!alive) return;
-        setError(err instanceof Error ? err.message : s.readerOpenFailed);
+        setChromeVisible(true);
+        setError(
+          onlineId
+            ? explain(err, labels(lang))
+            : err instanceof Error
+              ? err.message
+              : s.readerOpenFailed,
+        );
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -270,13 +312,25 @@ export function ReaderScreen() {
         scheduleSave();
       },
       onChapterChange: (index, title) => {
+        opened.current = true;
         setChapterIndex(index);
         setChapterTitle(title);
         latest.current = {chapter: index, fraction: 0};
         scheduleSave();
       },
       onToggleChrome: () => setChromeVisible(visible => !visible),
-      onLoadingChange: setLoading,
+      onLoadingChange: loading => {
+        setLoading(loading);
+        if (loading) {
+          setError('');
+          setFailedChapter(undefined);
+        }
+      },
+      onChapterError: (reason, index) => {
+        setFailedChapter(index);
+        setChromeVisible(true);
+        setError(onlineId ? explain(reason, labels(lang)) : s.readerOpenFailed);
+      },
     });
 
     return () => {
@@ -392,7 +446,18 @@ export function ReaderScreen() {
 
   // ── 進度存檔（防抖 700ms）
   const flushProgress = useCallback(() => {
-    if (!book) return;
+    if (!book || !opened.current) return;
+    if (onlineId) {
+      localStorage.setItem(
+        'reading:' + onlineId,
+        String(latest.current.chapter),
+      );
+      localStorage.setItem(
+        'fraction:' + onlineId,
+        String(latest.current.fraction),
+      );
+      return;
+    }
     const key = progressKey(
       book.metadata.title,
       book.metadata.author,
@@ -405,7 +470,7 @@ export function ReaderScreen() {
       updatedAt: Date.now(),
     };
     writeProgressMap(map);
-  }, [book]);
+  }, [book, onlineId]);
 
   const scheduleSave = useCallback(() => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -533,6 +598,16 @@ export function ReaderScreen() {
             <div className="t-body-small" style={{marginTop: 8}}>
               {error}
             </div>
+            {failedChapter !== undefined && (
+              <IconButton
+                style={{pointerEvents: 'auto'}}
+                icon="refresh"
+                label={labels(lang).retry}
+                onClick={() =>
+                  void engineRef.current?.openChapter(failedChapter, 'start')
+                }
+              />
+            )}
           </div>
         </div>
       ) : null}
@@ -688,98 +763,10 @@ export function ReaderScreen() {
         onClose={() => setSheet('')}
         title={s.readerLayout}
       >
-        <div className="sheet-rows">
-          <RadioRow
-            selected={settings.readerMode === 'paged'}
-            label={s.readerModePaged}
-            onClick={() => updateSettings({readerMode: 'paged'})}
-          />
-          <RadioRow
-            selected={
-              settings.readerMode === 'scroll' && !settings.readerVertical
-            }
-            label={s.readerModeScrollVertical}
-            onClick={() =>
-              updateSettings({readerMode: 'scroll', readerVertical: false})
-            }
-          />
-          <RadioRow
-            selected={
-              settings.readerMode === 'scroll' && settings.readerVertical
-            }
-            label={s.readerModeScrollHorizontal}
-            onClick={() =>
-              updateSettings({readerMode: 'scroll', readerVertical: true})
-            }
-          />
-        </div>
-
-        <Stepper
-          label={s.readerLineHeight}
-          value={`${(settings.readerLineHeightTenths / 10).toFixed(1)}`}
-          onMinus={() =>
-            updateSettings({
-              readerLineHeightTenths: Math.max(
-                READER_LINE_HEIGHT_MIN,
-                settings.readerLineHeightTenths - 1,
-              ),
-            })
-          }
-          onPlus={() =>
-            updateSettings({
-              readerLineHeightTenths: Math.min(
-                READER_LINE_HEIGHT_MAX,
-                settings.readerLineHeightTenths + 1,
-              ),
-            })
-          }
-          minusDisabled={
-            settings.readerLineHeightTenths <= READER_LINE_HEIGHT_MIN
-          }
-          plusDisabled={
-            settings.readerLineHeightTenths >= READER_LINE_HEIGHT_MAX
-          }
-        />
-
-        <Stepper
-          label={s.readerMargin}
-          value={`${settings.readerMargin}`}
-          onMinus={() =>
-            updateSettings({
-              readerMargin: Math.max(
-                READER_MARGIN_MIN,
-                settings.readerMargin - READER_MARGIN_STEP,
-              ),
-            })
-          }
-          onPlus={() =>
-            updateSettings({
-              readerMargin: Math.min(
-                READER_MARGIN_MAX,
-                settings.readerMargin + READER_MARGIN_STEP,
-              ),
-            })
-          }
-          minusDisabled={settings.readerMargin <= READER_MARGIN_MIN}
-          plusDisabled={settings.readerMargin >= READER_MARGIN_MAX}
-        />
-
-        <div className="stepper">
-          <span className="stepper-label t-body-large">
-            {s.readerCornerQuotes}
-            <span
-              className="t-body-small"
-              style={{display: 'block', color: 'var(--md-on-surface-variant)'}}
-            >
-              {s.readerCornerQuotesHint}
-            </span>
-          </span>
-          <Switch
-            checked={settings.readerCornerQuotes}
-            onChange={next => updateSettings({readerCornerQuotes: next})}
-            label={s.readerCornerQuotes}
-          />
-        </div>
+        <ReadingOptions settings={settings} updateSettings={updateSettings} />
+        {custom && (
+          <Button onClick={() => updateSettings()}>{s.readerInherit}</Button>
+        )}
       </BottomSheet>
 
       {/* ── 字型 */}
@@ -874,43 +861,6 @@ function ThemeSwatch({
       {/* 標籤要包一層 span：CSS 用絕對定位把它壓在圓點下方，直接放文字會被當成圓內內容而換行。 */}
       <span>{label}</span>
     </button>
-  );
-}
-
-function Stepper({
-  label,
-  value,
-  onMinus,
-  onPlus,
-  minusDisabled,
-  plusDisabled,
-}: {
-  label: string;
-  value: string;
-  onMinus: () => void;
-  onPlus: () => void;
-  minusDisabled?: boolean;
-  plusDisabled?: boolean;
-}) {
-  const {strings: s} = useApp();
-  return (
-    <div className="stepper">
-      <span className="stepper-label t-body-large">{label}</span>
-      <IconButton
-        icon="close"
-        label={`${label} −`}
-        onClick={onMinus}
-        disabled={minusDisabled}
-      />
-      <span className="stepper-value t-body-large">{value}</span>
-      <IconButton
-        icon="add"
-        label={`${label} ＋`}
-        onClick={onPlus}
-        disabled={plusDisabled}
-      />
-      <span hidden>{s.done}</span>
-    </div>
   );
 }
 

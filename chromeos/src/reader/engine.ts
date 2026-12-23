@@ -68,6 +68,7 @@ export interface ReaderEngineOptions {
   onChapterChange?(index: number, title: string): void;
   onToggleChrome?(): void;
   onLoadingChange?(loading: boolean): void;
+  onChapterError?(error: unknown, index: number): void;
 }
 
 const TURN_MS = 220;
@@ -353,8 +354,11 @@ export class ReaderEngine {
     let chapter: ChapterContent;
     try {
       chapter = await opts.loadChapter(index);
-    } catch {
-      if (token === this.loadingToken) opts.onLoadingChange?.(false);
+    } catch (error) {
+      if (!this.destroyed && token === this.loadingToken) {
+        opts.onLoadingChange?.(false);
+        opts.onChapterError?.(error, index);
+      }
       return;
     }
     // 使用者可能已經又翻了兩章；舊的結果直接丟掉，否則會把畫面搶回去。
@@ -369,7 +373,10 @@ export class ReaderEngine {
     else this.stage.innerHTML = chapter.html;
 
     if (this.style.mode === 'paged') this.repaginate();
-    else this.pages = 1;
+    else {
+      this.pages = 1;
+      this.scroller.scrollTo(0, 0);
+    }
 
     let target =
       at === 'start'
@@ -394,7 +401,7 @@ export class ReaderEngine {
       }
     }
 
-    this.scrollToPage(target, false);
+    if (this.style.mode === 'paged') this.scrollToPage(target, false);
     opts.onLoadingChange?.(false);
     opts.onChapterChange?.(index, chapter.title);
     this.publish();

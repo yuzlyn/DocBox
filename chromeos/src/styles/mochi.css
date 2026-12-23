@@ -3,8 +3,6 @@
   --font-body: 'Roboto Variable', 'Noto Sans TC', 'Noto Sans SC', system-ui, sans-serif;
   --list-outer-radius: 16px;
   --list-inner-radius: 4px;
-  --list-row-gap: 2px;
-  --list-row-height: 56px;
   --shape-xl: 32px;
   --mochi-quick: 160ms cubic-bezier(0.16, 0.85, 0.24, 1);
   --mochi-settle: 200ms cubic-bezier(0.2, 0.84, 0.22, 1);
@@ -126,31 +124,34 @@ dialog {
   }
   .settings-column {
     padding: 16px;
-    gap: 24px;
-  }
-  [data-path='/settings'] .settings-column {
-    gap: 32px;
-  }
-  .segmented-group {
-    gap: 12px;
   }
   .segmented-title,
+  .settings-section-title,
   .settings-group-title {
     color: var(--md-on-surface-variant);
     font: 500 1.0625rem/1.375rem var(--font-body);
     padding: 0 16px;
     letter-spacing: 0;
   }
-  .settings-section-title {
-    padding-left: 16px;
-    color: var(--md-primary);
+  .list-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 10px 16px;
+    color: var(--md-on-surface-variant);
+    background: var(--row);
+    border-radius: var(--list-inner-radius) var(--list-inner-radius) var(--list-outer-radius) var(--list-outer-radius);
+    overflow-wrap: anywhere;
+    .ion {
+      margin: 1px 3px;
+    }
   }
-  .settings-section {
-    gap: 8px;
+  .settings-list > button.settings-toggle-row {
+    text-align: start;
+    padding-block: 8px;
   }
   .segmented-items,
   .settings-list {
-    gap: 2px;
     background: none;
   }
   :is(.segmented-item, .settings-toggle-row, .m3-radio-row) {
@@ -223,8 +224,8 @@ dialog {
   .m3-radio-row .segmented-icon-slot:empty {
     display: none;
   }
-  .m3-radio-row .radio-label {
-    font: 400 1rem/1.5rem var(--font-body);
+  .settings-page .m3-radio-row .segmented-icon-slot {
+    width: 24px;
   }
   .m3-radio-row.selected .radio-label {
     font-weight: 600;
@@ -925,9 +926,6 @@ dialog {
   }
   .stats-header-text {
     text-align: center;
-  }
-  .settings-column .settings-list:has(.segmented-title) > .segmented-title {
-    margin-block: 22px 6px;
   }
   .app-shell-page[data-path='/settings'] .segmented-item-subtitle {
     max-height: 2.5rem;

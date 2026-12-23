@@ -1,15 +1,9 @@
+import {loadPdf} from '../pdf/loadPdf';
 import {createNote} from './note';
 import {putBlob} from './db';
 
 async function pdfText(file: File) {
-  const pdf = await import('pdfjs-dist');
-  pdf.GlobalWorkerOptions.workerSrc = (
-    await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
-  ).default;
-  const task = pdf.getDocument({
-    data: await file.arrayBuffer(),
-    useSystemFonts: true,
-  });
+  const task = await loadPdf(file);
   try {
     const doc = await task.promise;
     const pages: string[] = [];

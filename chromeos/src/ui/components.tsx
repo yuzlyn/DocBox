@@ -295,6 +295,16 @@ export function RadioRow({
 
 // ---------------------------------------------------------------- 分段列表
 
+/** 清單說明屬於整組，獨立於可點擊的選項。 */
+export function ListHint({children}: {children: ReactNode}) {
+  return (
+    <div role="note" className="list-hint t-body-medium">
+      <Icon name="info" size={18} />
+      <span>{children}</span>
+    </div>
+  );
+}
+
 export interface SegmentedRow {
   icon?: IconName | string;
   title: ReactNode;
@@ -315,9 +325,11 @@ export interface SegmentedRow {
 export function SegmentedListGroup({
   title,
   rows,
+  hint,
   className = '',
 }: {
   title?: ReactNode;
+  hint?: string;
   rows: SegmentedRow[];
   className?: string;
 }) {
@@ -329,11 +341,11 @@ export function SegmentedListGroup({
       <div className="segmented-items">
         {rows.map((row, index) => {
           const pos =
-            rows.length === 1
+            rows.length === 1 && !hint
               ? 'only'
               : index === 0
                 ? 'first'
-                : index === rows.length - 1
+                : index === rows.length - 1 && !hint
                   ? 'last'
                   : 'middle';
           const enabled = row.enabled !== false;
@@ -400,6 +412,7 @@ export function SegmentedListGroup({
             </div>
           );
         })}
+        {hint && <ListHint>{hint}</ListHint>}
       </div>
     </section>
   );

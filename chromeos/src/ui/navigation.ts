@@ -22,7 +22,11 @@ function saveList() {
   const list = document.querySelector<HTMLElement>(
     '.home-content,.library-scroll',
   );
-  if (list) offsets.set(list.className + layout(list), list.scrollTop);
+  if (list)
+    offsets.set(
+      list.className + layout(list) + (list.dataset.shelf ?? ''),
+      list.scrollTop,
+    );
 }
 function layout(el: HTMLElement) {
   return el.querySelector('.masonry.list,.book-card.list') ? 'list' : 'masonry';
@@ -31,7 +35,10 @@ function restoreList() {
   const list = document.querySelector<HTMLElement>(
     '.home-content,.library-scroll',
   );
-  if (list) list.scrollTop = offsets.get(list.className + layout(list)) ?? 0;
+  if (list)
+    list.scrollTop =
+      offsets.get(list.className + layout(list) + (list.dataset.shelf ?? '')) ??
+      0;
 }
 
 export function changeScreen(from: Route, to: Route, commit: () => void) {

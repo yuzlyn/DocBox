@@ -39,6 +39,7 @@ The prebuilt PWA includes [JSZip](https://github.com/Stuk/jszip) 3.10.2 for EPUB
 | Kotlin | 2.2.10 | Apache-2.0 |
 | kotlinx.coroutines | 1.10.2 | Apache-2.0 |
 | MaterialKolor | 4.0.5 | MIT |
+| Mozilla PDF.js (pdfjs-dist) | 6.5.438 | Apache-2.0 |
 | PDFBox-Android | 2.0.27.0 | Apache-2.0 |
 | Apache Commons Compress | 1.27.1 | Apache-2.0 |
 | XZ for Java | 1.10 | 0BSD |

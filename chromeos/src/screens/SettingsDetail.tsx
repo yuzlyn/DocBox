@@ -22,6 +22,7 @@ import {
 } from '../settings/model';
 import {
   chooseFolder,
+  forgetFolder,
   currentFolder,
   hasDirectoryPicker,
   readFolderNotes,
@@ -35,6 +36,15 @@ import {
   type DictionaryKind,
   type UserDictionaryMeta,
 } from '../data/dictionary';
+import {
+  folderBookCounts,
+  listFolders,
+  importFolder,
+  removeFolder,
+  scanFolder,
+  FolderError,
+  type ShelfFolder,
+} from '../data/library-folders';
 import {goBack} from '../shell';
 import {useApp} from '../state/app';
 import {ContentMaxWidthSettings} from '../theme/tokens';
@@ -45,6 +55,7 @@ import {
   Dialog,
   EmptyState,
   IconButton,
+  ListHint,
   RadioRow,
   SegmentedListGroup,
   Spinner,
@@ -127,7 +138,7 @@ function systemDefault() {
 
 // ---------------------------------------------------------------- 共用骨架
 
-/** 每一個設定子頁的外框：頂欄 + 720 寬 + 直向 24 的間距。 */
+/** 每一個設定子頁的外框：頂欄和共用設定欄。 */
 function SettingsDetailScaffold({
   title,
   onBack,
@@ -219,10 +230,10 @@ export function ThemeSettingsScreen() {
                 onClick={() => updateSettings({themeMode: flavor})}
               />
             ))}
+            {settings.themeMode === 'monet' && (
+              <ListHint>{monetNotice}</ListHint>
+            )}
           </div>
-          {settings.themeMode === 'monet' && (
-            <div className="t-body-small settings-note">{monetNotice}</div>
-          )}
         </DetailSection>
       </Appear>
 
@@ -359,8 +370,8 @@ export function LayoutSettingsScreen() {
               onClick={() => updateSettings({verticalLayout: false})}
               label={s.horizontalLayout}
             />
+            <ListHint>{s.layoutHint}</ListHint>
           </div>
-          <div className="t-body-small settings-note">{s.layoutHint}</div>
         </DetailSection>
       </Appear>
     </SettingsDetailScaffold>
@@ -376,7 +387,7 @@ export function LanguageSettingsScreen() {
   return (
     <SettingsDetailScaffold title={s.language} onBack={goBack}>
       <Appear>
-        <div className="settings-list settings-list-padded">
+        <div className="settings-list">
           {APP_LANGUAGES.map(option => {
             const selected = settings.language === option.tag;
             const isSystem = option.tag === 'system';
@@ -761,9 +772,7 @@ export function NoteBackgroundSettingsScreen() {
                 label={s[row.labelKey]}
               />
             ))}
-          </div>
-          <div className="t-body-small settings-note">
-            {s.noteBackgroundInkHint}
+            <ListHint>{s.noteBackgroundInkHint}</ListHint>
           </div>
         </DetailSection>
       </Appear>
@@ -967,18 +976,8 @@ export function CardSettingsScreen() {
                 label={s.cardPositionAfter}
                 disabled={!master}
               />
+              <ListHint>{s.cardVerticalNote}</ListHint>
             </div>
-            {/*
-              直排的說明。
-              Android 的名片段在「某篇筆記的匯出面板」裡，所以它知道這篇是不是直排，
-              直排時直接把位置選項整段換成這句話。這裡是全域設定頁，沒有「這一篇」，
-              所以兩個單選列照留、這句話改成常駐說明——它講的正是「直排時這個選擇
-              不生效」，留著比藏起來誠實。
-            */}
-            <div className="t-body-small settings-note">
-              {s.cardVerticalNote}
-            </div>
-
             <div className="settings-list">
               {CARD_TOGGLES.map(toggle => {
                 const checked = settings[toggle.settingsKey];
@@ -1207,10 +1206,8 @@ export function DictionarySettingsScreen() {
           <SegmentedListGroup
             className="settings-dict-list"
             rows={builtinRows}
+            hint={s.dictionaryNotBundledHint}
           />
-          <div className="t-body-small settings-note">
-            {s.dictionaryNotBundledHint}
-          </div>
         </DetailSection>
       </Appear>
 
@@ -1527,7 +1524,7 @@ export function StatsSettingsScreen() {
  * 做不到就要當場講，而不是等他之後發現每次都要按一下。
  */
 export function FolderSettingsScreen() {
-  const {strings: s, notes} = useApp();
+  const {strings: s, notes, upsertNote} = useApp();
   const showSnackbar = useSnackbar();
   const [info, setInfo] = useState<FolderInfo | null>(null);
   const [files, setFiles] = useState<FolderFile[]>([]);
@@ -1536,7 +1533,7 @@ export function FolderSettingsScreen() {
   const refresh = useCallback(async () => {
     const current = await currentFolder();
     setInfo(current);
-    if (current) {
+    if (current?.writable) {
       try {
         setFiles(await readFolderNotes());
       } catch {
@@ -1548,7 +1545,7 @@ export function FolderSettingsScreen() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void refresh().catch(() => showSnackbar(s.msgNoPersistablePermission));
   }, [refresh]);
 
   const pick = async () => {
@@ -1622,56 +1619,196 @@ export function FolderSettingsScreen() {
     }
   };
 
+  const [folders, setFolders] = useState(listFolders);
+  const [pending, setPending] = useState<ShelfFolder>();
+  const counts = folderBookCounts();
+  async function manageBooks(
+    action: 'add' | 'scan' | 'remove',
+    folder?: ShelfFolder,
+  ) {
+    setBusy(true);
+    try {
+      if (action === 'remove' && folder) {
+        setPending(undefined);
+        await removeFolder(folder.id);
+        return;
+      }
+      const tally = folder
+        ? await scanFolder(folder.id, s.libraryUntitledBook)
+        : (await importFolder(s.libraryUntitledBook))?.tally;
+      if (tally)
+        showSnackbar(
+          [
+            tally.added
+              ? s.librarySyncAdded(tally.added)
+              : s.libraryScanNothing,
+            tally.failed ? `${s.libraryImportFailed} (${tally.failed})` : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        );
+    } catch (error) {
+      showSnackbar(
+        error instanceof FolderError
+          ? s.libraryFolderDenied
+          : s.libraryScanFailed,
+      );
+    } finally {
+      setFolders(listFolders());
+      setBusy(false);
+    }
+  }
+  async function importNotes() {
+    setBusy(true);
+    try {
+      const {importDocument} = await import('../data/import');
+      let added = 0;
+      for (const file of files) {
+        const note = await importDocument(new File([file.text], file.name), '');
+        if (
+          notes.some(n => n.title === note.title && n.content === note.content)
+        )
+          continue;
+        if (!(await upsertNote(note))) throw Error();
+        added++;
+      }
+      showSnackbar(`${s.importDocument} · ${added}`);
+    } catch {
+      showSnackbar(s.editorSaveFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
   const supported = hasDirectoryPicker();
-
   return (
-    <SettingsDetailScaffold title={s.folderSection} onBack={goBack}>
-      <DetailSection title={s.folderSection}>
+    <SettingsDetailScaffold title={s.manageFolders} onBack={goBack}>
+      <DetailSection title={s.notesFolder}>
         <SegmentedListGroup
           rows={[
             {
-              icon: 'folder_open',
-              title: supported ? s.chooseFolder : s.changeFolder,
-              subtitle: info ? info.label : s.folderSectionHint,
+              icon: 'sd_card',
+              title:
+                info?.mode === 'native'
+                  ? s.changeFolder
+                  : supported
+                    ? s.chooseFolder
+                    : s.appStorage,
+              subtitle: info?.mode === 'native' ? info.label : s.appStorage,
+              enabled: supported && !busy,
               onClick: () => void pick(),
             },
-            ...(notes.length > 0
+            ...(info?.mode === 'native'
               ? [
-                  // 有資料夾時寫進資料夾（每篇一個 .md）；沒有時只能下載成單一檔。
-                  ...(info
-                    ? [
-                        {
-                          icon: 'save_alt',
-                          title: s.export,
-                          subtitle: `${notes.length}`,
-                          onClick: () => void exportToFolder(),
-                        },
-                      ]
-                    : []),
+                  {
+                    icon: 'remove',
+                    title: s.unlinkFolder,
+                    enabled: !busy,
+                    onClick: () =>
+                      void forgetFolder()
+                        .then(refresh)
+                        .catch(() =>
+                          showSnackbar(s.msgNoPersistablePermission),
+                        ),
+                  },
+                ]
+              : []),
+            ...(files.length
+              ? [
+                  {
+                    icon: 'description',
+                    title: s.importDocument,
+                    subtitle: `${files.length}`,
+                    enabled: !busy,
+                    onClick: () => void importNotes(),
+                  },
+                ]
+              : []),
+            ...(notes.length && info?.mode === 'native'
+              ? [
+                  {
+                    icon: 'save_alt',
+                    title: s.export,
+                    subtitle: `${info.label} · ${notes.length}`,
+                    enabled: !busy,
+                    onClick: () => void exportToFolder(),
+                  },
+                ]
+              : []),
+            ...(notes.length
+              ? [
                   {
                     icon: 'download',
                     title: s.export,
-                    subtitle: `.md`,
+                    subtitle: 'docbox-notes.md',
+                    enabled: !busy,
                     onClick: exportBundle,
                   },
                 ]
               : []),
           ]}
+          hint={supported ? s.folderExplainNative : s.folderExplainFallback}
         />
       </DetailSection>
-
-      {/*
-        說明區。
-        之前這裡放的是 `msgNoPersistablePermission`（「這個位置不支援長期授權，
-        請換一個資料夾再試一次」）——那是 Android 在 SAF **拒絕授權當下**的錯誤訊息，
-        不是常駐說明。放在這裡等於告訴使用者「這個功能壞了」，但其實它正常。
-        改成描述「這個功能怎麼運作、限制在哪」。
-      */}
-      <DetailSection title={s.folderSectionHint}>
-        <div className="t-body-small settings-note">
-          {supported ? s.folderExplainNative : s.folderExplainFallback}
-        </div>
-        {files.length > 0 ? (
+      <DetailSection title={s.booksFolder}>
+        <SegmentedListGroup
+          rows={[
+            ...folders.map(folder => ({
+              icon: 'folder_open',
+              title: folder.name || s.libraryFolderFallback,
+              subtitle: s.libraryFolderBooks(counts[folder.id] ?? 0),
+              showChevron: false,
+              trailing: (
+                <>
+                  {folder.persistent && (
+                    <IconButton
+                      icon="refresh"
+                      label={`${s.libraryScan} · ${folder.name}`}
+                      disabled={busy}
+                      onClick={() => void manageBooks('scan', folder)}
+                    />
+                  )}
+                  <IconButton
+                    icon="delete"
+                    label={`${s.unlinkFolder} · ${folder.name}`}
+                    disabled={busy}
+                    onClick={() => setPending(folder)}
+                  />
+                </>
+              ),
+            })),
+            {
+              icon: 'folder_open',
+              title: s.libraryNewFolder,
+              enabled: !busy,
+              onClick: () => void manageBooks('add'),
+            },
+          ]}
+          hint={s.libraryScanHint}
+        />
+        {busy && <Spinner size={20} />}
+      </DetailSection>
+      <Dialog
+        open={!!pending}
+        title={pending?.name || s.libraryFolderFallback}
+        onClose={() => setPending(undefined)}
+        actions={
+          <>
+            <Button variant="text" onClick={() => setPending(undefined)}>
+              {s.cancel}
+            </Button>
+            <Button
+              variant="text"
+              onClick={() => void manageBooks('remove', pending)}
+            >
+              {s.unlinkFolder}
+            </Button>
+          </>
+        }
+      >
+        {s.libraryRemoveFolderHint}
+      </Dialog>
+      {files.length > 0 && (
+        <DetailSection title={info?.label ?? s.notesFolder}>
           <div className="settings-file-list">
             {files.map(file => (
               <div key={file.name} className="settings-file-row">
@@ -1681,9 +1818,8 @@ export function FolderSettingsScreen() {
               </div>
             ))}
           </div>
-        ) : null}
-        {busy ? <Spinner size={20} /> : null}
-      </DetailSection>
+        </DetailSection>
+      )}
     </SettingsDetailScaffold>
   );
 }

@@ -1,19 +1,9 @@
-/**
- * PDF 檢視器（`#/pdf/<noteId>`）。
- *
- * Android 版用 `PdfRenderer` 逐頁點陣化，那是因為 Android 沒有內建檢視器可用。
- * 瀏覽器**本來就有** PDF 檢視器（pdf.js／預覽外掛），做得比我們自己重寫一份好得多，
- * 所以這裡的正確做法是把它嵌進 iframe，而不是在 JS 裡重造 PDFBox。
- *
- * 幾個刻意的決定：
- * 1. PDF 的位元組存在 IndexedDB 的 `blobs`／`pdf:<noteId>`（與筆記分開，
- *    不然幾 MB 的二進位會跟著每次 `loadAllNotes()` 一起被讀出來）。
- * 2. 用 object URL 而不是 data URL：data URL 要把整份檔案 base64 編碼一次，
- *    10MB 的 PDF 會在編碼時卡住主執行緒，而且 Safari 對它的長度有意見。
- * 3. object URL 一定要 revoke。它把整個 Blob 釘在記憶體裡，
- *    不釋放的話每開一份 PDF 就多留一份，開十本就爆。
- */
+import {PdfPages} from '../pdf/PdfPages';
+import {useBookSettings} from '../pdf/useBookSettings';
+import {ReadingOptions} from './ReadingOptions';
+import {BottomSheet, Button} from '../ui/components';
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {openShelfPdf, type ShelfBook} from '../data/books';
 import {getBlob, getNote} from '../data/db';
 import {goBack} from '../shell';
 import {useApp} from '../state/app';
@@ -47,10 +37,16 @@ function readNoteIdFromHash(): string {
   }
 }
 
-export function PdfScreen() {
-  const {strings: s} = useApp();
+export function PdfScreen({book}: {book?: ShelfBook} = {}) {
+  const {strings: s, settings: defaults} = useApp();
   /** 路由物件本身不帶 PDF 的 id（理由見 `readNoteIdFromHash`），所以直接讀網址。 */
-  const noteId = useRef(readNoteIdFromHash()).current;
+  const noteId = book?.id ?? readNoteIdFromHash();
+  const {settings, update, custom} = useBookSettings(
+    book?.id ?? 'note:' + noteId,
+    defaults,
+  );
+  const [layout, open] = useState(false);
+  const [file, setFile] = useState<Blob>();
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [loading, setLoading] = useState(true);
@@ -79,7 +75,9 @@ export function PdfScreen() {
 
     void (async () => {
       try {
-        const blob = await getBlob(`${PDF_BLOB_PREFIX}${noteId}`);
+        const blob = book
+          ? await openShelfPdf(book)
+          : await getBlob(`${PDF_BLOB_PREFIX}${noteId}`);
         if (!alive) return;
         if (!blob) {
           setFailed(true);
@@ -94,6 +92,11 @@ export function PdfScreen() {
         const next = URL.createObjectURL(typed);
         urlRef.current = next;
         setUrl(next);
+        setFile(typed);
+        if (book) {
+          setTitle(book.title);
+          return;
+        }
 
         // 標題只是錦上添花：筆記讀不到時仍然要能看 PDF，所以不進同一個 try。
         try {
@@ -113,7 +116,7 @@ export function PdfScreen() {
       alive = false;
       release();
     };
-  }, [noteId]);
+  }, [noteId, book]);
 
   /**
    * 下載。
@@ -141,14 +144,21 @@ export function PdfScreen() {
         onBack={goBack}
         backLabel={s.back}
         actions={
-          <IconButton
-            /* 字串表沒有獨立的「下載」鍵，取 `downloadUpdate` 的值（就是「下載」／
+          <>
+            <IconButton
+              icon="tune"
+              label={s.readerLayout}
+              onClick={() => open(true)}
+            />
+            <IconButton
+              /* 字串表沒有獨立的「下載」鍵，取 `downloadUpdate` 的值（就是「下載」／
                「Download」／「Télécharger」）；比借 `export`（匯出）貼近這個動作。 */
-            icon="download"
-            label={s.downloadUpdate}
-            onClick={download}
-            disabled={!url}
-          />
+              icon="download"
+              label={s.downloadUpdate}
+              onClick={download}
+              disabled={!url}
+            />
+          </>
         }
       />
 
@@ -160,7 +170,7 @@ export function PdfScreen() {
               {s.readerOpening}
             </div>
           </div>
-        ) : failed || !url ? (
+        ) : failed || !url || !file ? (
           <div className="pdf-status">
             <Icon name="picture_as_pdf" size={48} />
             <div className="t-title-medium pdf-status-text">
@@ -168,17 +178,35 @@ export function PdfScreen() {
             </div>
           </div>
         ) : (
-          /*
-            原生檢視器。`title` 是給螢幕閱讀器的：iframe 裡的內容屬於另一個文件，
-            我們拿不到它的可及性樹，只能在外層描述這裡是什麼。
-          */
-          <iframe
-            className="pdf-frame"
-            src={url}
+          <PdfPages
+            id={book?.id ?? 'note:' + noteId}
             title={title || s.formatPdf}
+            file={file}
+            settings={settings}
+            blocked={layout}
+            loading={
+              <div className="pdf-status">
+                <Spinner />
+              </div>
+            }
+            fallback={
+              <iframe
+                className="pdf-frame"
+                src={url}
+                title={title || s.formatPdf}
+              />
+            }
           />
         )}
       </div>
+      <BottomSheet
+        open={layout}
+        onClose={() => open(false)}
+        title={s.readerLayout}
+      >
+        <ReadingOptions pdf settings={settings} updateSettings={update} />
+        {custom && <Button onClick={() => update()}>{s.readerInherit}</Button>}
+      </BottomSheet>
     </div>
   );
 }

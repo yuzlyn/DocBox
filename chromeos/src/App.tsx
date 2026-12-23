@@ -165,6 +165,7 @@ function screenFor(route: Route) {
     case '/note':
       return <EditorScreen />;
     case '/settings/caret':
+    case '/settings/reading':
     case '/settings/cover':
     case '/settings':
       return <SettingsScreen />;
@@ -265,7 +266,7 @@ export function App() {
       <div className="app-shell-content">
         <Suspense fallback={<RouteFallback />}>
           <div
-            key={route.noteId ?? route.bookId ?? route.path}
+            key={route.noteId ?? route.bookId ?? route.shelf ?? route.path}
             className="page-enter app-shell-page"
             data-path={route.path}
           >

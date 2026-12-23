@@ -260,6 +260,9 @@ export interface AppSettings {
   readerTextScale: number;
   readerMode: ReaderMode;
   readerLineHeightTenths: number;
+  pdfMode: 'paged' | 'scroll-v' | 'scroll-h';
+  pdfMargin: number;
+  pdfRightToLeft: boolean;
   readerMargin: number;
   readerCornerQuotes: boolean;
   homeTarget: HomeTarget;
@@ -304,6 +307,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   readerTextScale: 100,
   readerMode: 'paged',
   readerLineHeightTenths: 17,
+  pdfMode: 'paged',
+  pdfMargin: 20,
+  pdfRightToLeft: false,
   readerMargin: 20,
   readerCornerQuotes: true,
   homeTarget: 'notes',

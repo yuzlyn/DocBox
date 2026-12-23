@@ -14,19 +14,19 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.10 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-2.4.10.apk) | Open the APK and choose **Update** to upgrade from 2.4.9 or any 2.4.10 test build. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.13 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-Setup-0.1.13-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.10 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.11 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-2.4.11.apk) | Open the APK and choose **Update** to upgrade from 2.4.10 or any 2.4.11 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.14 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.11 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.10) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.10/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt)
 
-Android build 263 uses the same project debug certificate as 2.4.9. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.13-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 269 uses the same project debug certificate as 2.4.10. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.10
+## What’s new in 2.4.11
 
-- **Dictionary imports.** All three editions keep commas, line breaks and escaped quotes inside quoted CSV fields. A definition that spans several lines stays in one entry.
-- **Books and notes.** Android and Windows handle encoded image paths in EPUB books and keep list numbering when importing HTML list items that contain paragraphs. ChromeOS and Linux can read EPUB chapters with Chinese filenames and detect truncated archives.
-- **Reading statistics.** Android and Windows process history in batches to reduce repeated work on large logs. When compacting the log, Android writes statistics to a temporary file and replaces the previous file only after the write succeeds.
+- **PDF comic series.** Add a folder to the library and open its card to browse volumes. The same cover setting applies inside and outside folders.
+- **Reading defaults.** Choose page turns, vertical or horizontal scrolling and margins. Enable right-to-left turning for manga. Adjust the layout of a single volume without changing the defaults.
+- **Android imports.** DocBox indexes files before loading covers. Keep the folder and its read permission available. Rescan after adding volumes.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -38,8 +38,8 @@ Android build 263 uses the same project debug certificate as 2.4.9. Windows uses
 On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.10-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.10-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
@@ -61,7 +61,7 @@ The [Windows source and build instructions](https://github.com/yuzlyn/DocBox/tre
 
 ## Android features
 
-Choose a notes folder with the system picker. Room stores metadata and recovery drafts locally. No account or sync is required. Update checks and online book sources are optional. Imported books stay in the app's own directory.
+Choose a notes folder with the system picker. Room stores note content, metadata and recovery drafts locally. No account or sync is required. Update checks and online book sources are optional. Books imported individually stay in the app's own directory.
 
 ### Writing
 
@@ -75,19 +75,24 @@ Choose a notes folder with the system picker. Room stores metadata and recovery 
 - **Undo and redo** across edits, with the caret scrolled back into view.
 - **Fullscreen writing.** Tap the button on the right of the bottom toolbar to hide the top bar. Tap again or press Back to restore it.
 
-### Import
+### Opening and importing files
 
-- `.docx`, `.pdf`, `.epub`, `.mobi` / `.azw3`, `.fb2`, `.html`, `.markdown` and plain text. The format is detected from the extension first and the file header second, so a file without an extension still opens.
-- Each format has its own reader: Word's OOXML, PDFBox for the PDF text layer, OPF/spine for EPUB, and an HTML to Markdown converter that keeps headings, lists, links and code fences.
-- Imported notes carry a small badge with the source format. A note imported from a PDF keeps a link to the original file so the editor can reopen the real layout; older notes can be re-linked once, and a start-up check drops links whose permission is gone.
-- **Open with.** Word, PDF, HTML, Markdown, plain text and ebooks are declared in the manifest, both by MIME type and by extension, so DocBox shows up in another app's *Open with* menu. Ebooks go to the reader, everything else is imported as a note; a `.docx` is recognised as a document rather than a zipped book.
+- **TXT and ebooks.** Import from the library or choose DocBox in another app’s **Open with** menu. DocBox reads TXT in sections, without converting it to Markdown. Supported encodings include UTF-8, GB18030 and UTF-16 with a byte order mark (BOM).
+- **PDF.** Android’s built-in PDF renderer displays the original layout. Older notes imported from PDFs can still open the original file if the link is valid.
+- **Word.** Open a `.docx` file, edit text in paragraphs and table cells, then save a new `.docx` copy. Legacy `.doc` files and full-page layout editing are unsupported.
+- **Markdown and HTML.** DocBox imports `.md`, `.markdown` and HTML files as notes. HTML conversion keeps headings, lists, links and code blocks.
 
 ### Library and reader
 
 - **Online sources.** No sources are bundled. In **Library → + → Add source**, paste an HTTPS subscription URL, an OPDS catalog URL or JSON, or import a JSON file. Submit once to import all supported entries. Manage them in **Settings → Library → Manage sources**. Turn on **Search first** to reserve a place in the default selection of up to 32 enabled sources. Search selected sources, read online and download ebooks, individual volumes, chapters or comics. See the [source guide and examples](docs/sources/README.md). Under **Manage sources**, select a source, tap **Sign in**, check the site address and tap **Verify in browser**. **Search in browser** carries over your search term. **Open homepage** opens the site without it. The browser and DocBox have separate sign-ins.
-- EPUB, MOBI and FB2 books on a home shelf, with reading progress kept per book.
+- TXT, EPUB, MOBI, AZW3 and FB2 books on a home shelf, with reading progress kept per book.
+- **PDF comics.** In Library, tap **＋ → Add folder** to select a series. With persistent folder access, DocBox reads PDFs in place. Keep the originals and the folder permission. Open the folder card to browse by volume number and tap refresh to add new volumes. Tap the center of a page and choose **Layout** for single pages, vertical or horizontal scrolling, or right-to-left reading. Each volume remembers its page and preferences. Set separate page modes and margins for PDFs and e-books in **Settings → Library → Reading defaults**. For manga, select **Pages**, enable **Right to left**, and set the margin to 0. Each volume keeps any options you changed while reading.
+- **Back to the library.** Both list and cover views keep your scroll position when you return from the reader.
 - Native reader with horizontal or vertical layout, paged or scrolled, adjustable font size, line height and margins, and a Monet-derived paper tint.
 - Imported fonts and note backgrounds apply to the reader as well.
+- **Reading preferences for each book.** Horizontal and vertical layouts remember their own font, text size, line spacing, margins, theme and page turning mode. Changing one book leaves the others untouched.
+- **Offline lookup.** Long-press an English word, tap **Look up** and select **EN–ZH**. The first lookup loads the updated dictionary automatically and keeps your imported dictionaries. Some entries include Chinese explanations or example sentences.
+- **Offline English–Chinese dictionary.** The built-in dictionary contains 405,538 entries. Look up `bank` to see Chinese explanations and bilingual examples for both 銀行 (a financial institution) and 河岸 (a riverbank). Some entries also show the base form, such as `run` for `ran`.
 - **Long-press to select.** Hold a book to enter selection; the top bar becomes a count with share and delete. Sharing sends the original file itself — no re-encoding and no temporary copy — and works for several books at once. Deleting always goes through selection, so cards keep the same height when you press them.
 - **Bookshelf layouts.** Switch between a grid and a list. Hiding covers preserves your chosen cover style for the next time you show them.
 
@@ -127,7 +132,9 @@ cd DocBox
 ./gradlew assembleDebug
 ```
 
-`./gradlew test` runs the JVM test suite. `./gradlew connectedDebugAndroidTest` runs the instrumentation tests, which include a rendering suite that writes sample PNG and PDF exports to the app's external files directory for visual inspection.
+Run `./gradlew check --continue` for formatting checks, Android Lint and unit tests. Use `./gradlew spotlessApply` to format Kotlin and Java. For preview changes, run `npm ci` and `npm test` in `preview-engine`. In the Windows frontend and ChromeOS directories, use `npm run lint` to check the code and `npm run format:fix` to format it.
+
+`./gradlew connectedDebugAndroidTest` runs the instrumentation tests, which include a rendering suite that writes sample PNG and PDF exports to the app's external files directory for visual inspection.
 
 A release build (`./gradlew assembleRelease`) is signed with the debug keystore named in `app/build.gradle.kts`. Point it at your own keystore before publishing anywhere else.
 
@@ -136,15 +143,17 @@ A release build (`./gradlew assembleRelease`) is signed with the debug keystore 
 | Category | Technology |
 |---|---|
 | Language | [Kotlin](https://kotlinlang.org) 2.2.10 |
-| UI | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Mochi Compose](https://github.com/feice11/mochi-compose) 0.5.0 |
+| UI | [Jetpack Compose](https://developer.android.com/develop/ui/compose) (BOM 2026.02.01) + [Mochi Compose](https://github.com/feice11/mochi-compose) 0.6.6 |
 | Navigation | MochiNavigator + MochiNavHost |
 | Architecture | MVVM, `ViewModel` + `StateFlow` |
 | Markdown rendering | [markdown-it](https://github.com/markdown-it/markdown-it) 14 + [highlight.js](https://highlightjs.org) + [MathJax](https://www.mathjax.org), bundled into a WebView preview engine |
 | File access | [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider) (DocumentFile) 1.0.1 |
 | Local data | [Room](https://developer.android.com/training/data-storage/room) 2.8.5, [DataStore](https://developer.android.com/topic/libraries/architecture/datastore) 1.1.7 |
 | PDF text extraction | [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) 2.0.27.0 |
-| Colour | [material-kolor](https://github.com/jordond/materialkolor) 4.0.5 |
-| Build | Gradle 9.4.1, AGP 9.2.1, KSP 2.2.10-2.0.2, version catalog |
+| PDF viewing | [Android PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer) |
+| Word editing | [Apache POI for Android](https://github.com/centic9/poi-on-android/releases/tag/5.2.5-4) 5.2.5-4 |
+| Colour | [material-kolor](https://github.com/jordond/materialkolor) 4.1.1 |
+| Build | Gradle 9.4.1, AGP 9.2.1, KSP 2.3.16, version catalog |
 
 ## Project layout
 
@@ -183,7 +192,7 @@ tools/                           # Helper scripts (test book generation)
 ## Data and privacy
 
 - Note bodies are `.md` files in the folder you picked. Removing the app does not remove them.
-- Titles, tags, layout, drafts, statistics and imported books live in the app's private directory.
+- Titles, tags, layout, drafts, statistics and books imported individually live in the app's private directory.
 - Manual update checks request the latest release tag from GitHub. Optional book sources use the network for URL imports, refreshes, searches, covers, reading and downloads. Source sign-in is optional. Check the displayed HTTPS origin before entering credentials. Each source keeps its session in memory only. Typing stays local. Submitting an online search or testing a source may send the query to the selected sites.
 
 ## License
