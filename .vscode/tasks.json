@@ -159,6 +159,49 @@
         "panel": "shared"
       },
       "problemMatcher": []
+    },
+    {
+      "label": "[8] 清空业务库数据 (保留表结构与默认设置)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\desktop-backend\\scripts\\reset-db.ps1",
+        "-Database",
+        "docbox",
+        "-Yes"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "[9] 彻底重置演示环境 (清库 + 清本地测试笔记与书库)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\desktop-backend\\scripts\\reset-db.ps1",
+        "-Database",
+        "docbox",
+        "-ClearLocalFiles",
+        "-Yes"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
     }
   ]
 }

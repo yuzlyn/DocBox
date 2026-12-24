@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     构建 DocBox 桌面前端，并可选等待后端 HTTP 服务（127.0.0.1:8765/api/health）就绪。
 #>
@@ -19,6 +19,17 @@ $frontendDir = (Resolve-Path (Join-Path $PSScriptRoot "..\..\desktop-frontend"))
 
 Push-Location $frontendDir
 try {
+    # Node 24 / npm 11 默认限制 install scripts，若 npm ci 后缺少 electron.exe 则自动补全
+    $electronExe = Join-Path $frontendDir "node_modules\electron\dist\electron.exe"
+    $electronInstaller = Join-Path $frontendDir "node_modules\electron\install.js"
+    if (-not (Test-Path $electronExe) -and (Test-Path $electronInstaller)) {
+        Write-Host "[DocBox-Frontend] 检测到缺少 Electron 二进制，正在从缓存补全..."
+        & node.exe $electronInstaller
+        if ($LASTEXITCODE -ne 0) {
+            throw "Electron 二进制补全失败（退出码 $LASTEXITCODE）。"
+        }
+    }
+
     $distIndex = Join-Path $frontendDir "dist\index.html"
     $needsBuild = -not (Test-Path $distIndex)
     if (-not $needsBuild) {

@@ -13,8 +13,9 @@
   "debug.toolBarLocation": "docked",
   "kotlin.java.home": "C:\\Users\\ch\\.jdks\\ms-21.0.11",
   "kotlin.debugAdapter.enabled": true,
+  "kotlin.debugAdapter.path": "C:\\Users\\ch\\AppData\\Roaming\\Code\\User\\globalStorage\\fwcd.kotlin\\debugAdapterInstall\\adapter\\bin\\kotlin-debug-adapter.bat",
   "kotlin.compiler.jvm.target": "21",
-  "kotlin.languageServer.enabled": true,
+  "kotlin.languageServer.enabled": false,
   "java.configuration.runtimes": [
     {
       "name": "JavaSE-21",

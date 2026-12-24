@@ -52,7 +52,8 @@
         "."
       ],
       "env": {
-        "PATH": "D:\\ProgramCode\\portable\\node-v24.24.0-win-x64;${env:PATH}"
+        "PATH": "D:\\ProgramCode\\portable\\node-v24.24.0-win-x64;${env:PATH}",
+        "ELECTRON_RUN_AS_NODE": null
       },
       "preLaunchTask": "[4] 构建桌面前端并等待后端就绪",
       "console": "integratedTerminal",
