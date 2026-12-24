@@ -1,0 +1,88 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "后端调试：Kotlin 断点附加 (5005)",
+      "type": "kotlin",
+      "request": "attach",
+      "projectRoot": "${workspaceFolder}/desktop-backend",
+      "hostName": "127.0.0.1",
+      "port": 5005,
+      "timeout": 30000,
+      "preLaunchTask": "[2] 构建并启动后端 (JDWP 5005, 即时连接)"
+    },
+    {
+      "name": "后端调试：JVM/Java 断点附加 (5005 备选)",
+      "type": "java",
+      "request": "attach",
+      "hostName": "127.0.0.1",
+      "port": 5005,
+      "sourcePaths": [
+        "${workspaceFolder}/desktop-backend/src/main/kotlin"
+      ],
+      "preLaunchTask": "[2] 构建并启动后端 (JDWP 5005, 即时连接)"
+    },
+    {
+      "name": "后端启动调试：bootstrap/migrate 挂起 (5005)",
+      "type": "kotlin",
+      "request": "attach",
+      "projectRoot": "${workspaceFolder}/desktop-backend",
+      "hostName": "127.0.0.1",
+      "port": 5005,
+      "timeout": 30000,
+      "preLaunchTask": "[3] 构建并启动后端 (JDWP 5005, 启动挂起)"
+    },
+    {
+      "name": "后端附加：连接到已运行的 5005 调试端口",
+      "type": "kotlin",
+      "request": "attach",
+      "projectRoot": "${workspaceFolder}/desktop-backend",
+      "hostName": "127.0.0.1",
+      "port": 5005,
+      "timeout": 30000
+    },
+    {
+      "name": "前端桌面端：启动 Electron 应用 (调试 main.cjs)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/desktop-frontend",
+      "runtimeExecutable": "${workspaceFolder}/desktop-frontend/node_modules/electron/dist/electron.exe",
+      "runtimeArgs": [
+        "--remote-debugging-port=9223",
+        "."
+      ],
+      "env": {
+        "PATH": "D:\\ProgramCode\\portable\\node-v24.24.0-win-x64;${env:PATH}"
+      },
+      "preLaunchTask": "[4] 构建桌面前端并等待后端就绪",
+      "console": "integratedTerminal",
+      "outputCapture": "std"
+    },
+    {
+      "name": "前端渲染层：附加 Electron 页面断点 (9223)",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9223,
+      "webRoot": "${workspaceFolder}/desktop-frontend/src",
+      "sourceMaps": true
+    }
+  ],
+  "compounds": [
+    {
+      "name": "★ F5 一键全栈演示调试 (Kotlin 后端断点 + Electron 前端)",
+      "configurations": [
+        "后端调试：Kotlin 断点附加 (5005)",
+        "前端桌面端：启动 Electron 应用 (调试 main.cjs)"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "F5 全栈演示调试 (JVM 备选调试器 + Electron 前端)",
+      "configurations": [
+        "后端调试：JVM/Java 断点附加 (5005 备选)",
+        "前端桌面端：启动 Electron 应用 (调试 main.cjs)"
+      ],
+      "stopAll": true
+    }
+  ]
+}

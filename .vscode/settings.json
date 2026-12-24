@@ -1,0 +1,38 @@
+{
+  "files.encoding": "utf8",
+  "files.exclude": {
+    "desktop-backend/bin": true
+  },
+  "search.exclude": {
+    "desktop-backend/bin": true,
+    "desktop-backend/build": true,
+    "desktop-frontend/dist": true
+  },
+  "debug.allowBreakpointsEverywhere": true,
+  "debug.openDebug": "openOnDebugBreak",
+  "debug.toolBarLocation": "docked",
+  "kotlin.java.home": "C:\\Users\\ch\\.jdks\\ms-21.0.11",
+  "kotlin.debugAdapter.enabled": true,
+  "kotlin.compiler.jvm.target": "21",
+  "kotlin.languageServer.enabled": true,
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-21",
+      "path": "C:\\Users\\ch\\.jdks\\ms-21.0.11",
+      "default": true
+    }
+  ],
+  "java.import.gradle.java.home": "C:\\Users\\ch\\.jdks\\ms-21.0.11",
+  "terminal.integrated.env.windows": {
+    "JAVA_HOME": "C:\\Users\\ch\\.jdks\\ms-21.0.11",
+    "PATH": "C:\\Users\\ch\\.jdks\\ms-21.0.11\\bin;D:\\ProgramCode\\portable\\node-v24.24.0-win-x64;D:\\ProgramCode\\portable\\mysql-8.0.28\\bin;${env:PATH}"
+  },
+  "database-client.autoGetTableCount": true,
+  "database-client.showTrigger": true,
+  "database-client.showComment": true,
+  "database-client.enableEditorCodeLens": true,
+  "database-client.highlightSQLBlock": true,
+  "database-client.defaultSelectLimit": 100,
+  "database-client.openResultsAsVertically": false,
+  "database-client.confirmWhenUpdateWithoutWhere": true
+}

@@ -1,0 +1,164 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "[1] 启动本地 MySQL 8.0",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\desktop-backend\\scripts\\start-mysql.ps1"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "[2] 构建并启动后端 (JDWP 5005, 即时连接)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\desktop-backend\\scripts\\start-backend-debug.ps1"
+      ],
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "docbox-backend",
+        "pattern": {
+          "regexp": "^(ERROR):\\s+(.*)$",
+          "file": 1,
+          "message": 2
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^\\[DocBox-Debug\\] Starting backend",
+          "endsPattern": "DocBox desktop backend"
+        }
+      }
+    },
+    {
+      "label": "[3] 构建并启动后端 (JDWP 5005, 启动挂起)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\desktop-backend\\scripts\\start-backend-debug.ps1",
+        "-Suspend"
+      ],
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "docbox-backend-suspend",
+        "pattern": {
+          "regexp": "^(ERROR):\\s+(.*)$",
+          "file": 1,
+          "message": 2
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^\\[DocBox-Debug\\] Starting backend",
+          "endsPattern": "Listening for transport dt_socket"
+        }
+      }
+    },
+    {
+      "label": "[4] 构建桌面前端并等待后端就绪",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\desktop-backend\\scripts\\prepare-frontend.ps1",
+        "-WaitForBackend"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "[5] 实时监控 MySQL 表项变动 (1.5s 刷新)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\desktop-backend\\scripts\\watch-db.ps1",
+        "-Database",
+        "docbox",
+        "-IntervalMs",
+        "1500"
+      ],
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "[6] 启动前端 Vite 热更新预览 (5173)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$env:PATH = 'D:\\ProgramCode\\portable\\node-v24.24.0-win-x64;' + $env:PATH; Set-Location '${workspaceFolder}\\desktop-frontend'; npm.cmd run dev"
+      ],
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "[7] 运行后端 JVM 单元测试",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "if (Test-Path 'C:\\Users\\ch\\.jdks\\ms-21.0.11') { $env:JAVA_HOME = 'C:\\Users\\ch\\.jdks\\ms-21.0.11' }; Set-Location '${workspaceFolder}\\desktop-backend'; .\\gradlew.bat test"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

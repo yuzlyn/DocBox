@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "cweijan.vscode-mysql-client2",
+    "cweijan.dbclient-jdbc",
+    "fwcd.kotlin",
+    "mathiasfrohlich.kotlin",
+    "vscjava.vscode-java-debug",
+    "redhat.java",
+    "vscjava.vscode-gradle"
+  ]
+}
