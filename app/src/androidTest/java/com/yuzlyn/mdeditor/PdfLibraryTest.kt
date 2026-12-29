@@ -15,12 +15,14 @@ import android.util.Log
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SdkSuppress
 import com.yuzlyn.mdeditor.data.book.BookLibrary
+import com.yuzlyn.mdeditor.data.book.BookOpener
 import com.yuzlyn.mdeditor.data.book.BookShare
 import com.yuzlyn.mdeditor.data.book.ReaderMode
 import com.yuzlyn.mdeditor.data.book.ReadingProgress
@@ -37,12 +39,14 @@ import com.yuzlyn.mdeditor.ui.component.rememberAppNavigator
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.library.BookCoverCache
 import com.yuzlyn.mdeditor.ui.library.LibraryScreen
+import com.yuzlyn.mdeditor.ui.library.LibraryShelf
 import com.yuzlyn.mdeditor.ui.library.rememberLibraryShelf
 import com.yuzlyn.mdeditor.ui.navigation.LibraryFolder
 import com.yuzlyn.mdeditor.ui.screen.PdfViewerScreen
 import com.yuzlyn.mdeditor.ui.theme.MDEditorTheme
 import java.io.File
 import kotlin.system.measureTimeMillis
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -123,6 +127,8 @@ class PdfLibraryTest {
     }
 
     private lateinit var navigator: MochiNavigator
+    private lateinit var shelf: LibraryShelf
+    private lateinit var scanningLabel: String
     private var opened = ""
     private var back = ""
 
@@ -137,7 +143,8 @@ class PdfLibraryTest {
                 MDEditorTheme(settings) {
                     back = LocalAppStrings.current.back
                     navigator = rememberAppNavigator()
-                    val shelf = rememberLibraryShelf(library)
+                    scanningLabel = LocalAppStrings.current.libraryScanning
+                    shelf = rememberLibraryShelf(library)
                     AppNavHost(navigator) { route ->
                         LibraryScreen(
                             shelf,
@@ -160,6 +167,31 @@ class PdfLibraryTest {
                 }
             }
         }
+    }
+
+    @Test fun scanShowsAnimatedProgressUntilFinished() = checkScanLoading(false)
+
+    @Test fun scanShowsStaticLabelWithReducedMotion() = checkScanLoading(true)
+
+    private fun checkScanLoading(reduced: Boolean) {
+        showFolderShelf(reduced)
+        val finish = CompletableDeferred<Unit>()
+        compose.runOnIdle { shelf.scan { finish.await() } }
+        val label = compose.onNodeWithText(scanningLabel)
+        val clock = compose.mainClock
+        clock.autoAdvance = false
+        try {
+            clock.advanceTimeBy(250)
+            val first = label.assertIsDisplayed().captureToImage().asAndroidBitmap()
+            clock.advanceTimeBy(250)
+            val second = label.assertIsDisplayed().captureToImage().asAndroidBitmap()
+            assertEquals(reduced, first.sameAs(second))
+        } finally {
+            finish.complete(Unit)
+            clock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        label.assertDoesNotExist()
     }
 
     @Test fun folderCardGroupsAndOrdersVolumesWithReducedMotion() = checkFolder(true)
@@ -217,6 +249,12 @@ class PdfLibraryTest {
     @Test
     fun scanIndexesLargeVolumesWithoutOpeningThem() = runBlocking {
         val source = volume("source", 360)
+        val comic = File(root, "combo.mobi")
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .context
+            .assets
+            .open("books/combo.mobi")
+            .use { input -> comic.outputStream().use { input.copyTo(it) } }
         var queries = 0
         var opens = 0
         var volumes = 500
@@ -243,7 +281,8 @@ class PdfLibraryTest {
 
                 override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
                     opens++
-                    return ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
+                    val file = if (uri.lastPathSegment == "mobi") comic else source
+                    return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 }
 
                 override fun query(
@@ -269,6 +308,14 @@ class PdfLibraryTest {
                             addRow(arrayOf<Any?>("other", "other", Document.MIME_TYPE_DIR, null))
                             addRow(arrayOf<Any?>("ignore", "unrelated.png", "image/png", 100))
                         } else {
+                            addRow(
+                                arrayOf<Any?>(
+                                    "mobi",
+                                    "combo.mobi",
+                                    "application/octet-stream",
+                                    comic.length(),
+                                )
+                            )
                             addRow(arrayOf<Any?>("extra", "0.PDF", "application/pdf", null))
                             addRow(arrayOf<Any?>("mime", "Extra", "application/pdf", 200))
                         }
@@ -283,13 +330,13 @@ class PdfLibraryTest {
             )
         }
         val folder = library.folders().single()
-        val ms = measureTimeMillis { assertEquals(502, library.scanFolder(folder)) }
-        Log.i("DocBoxScan", "502 PDF entries in $ms ms, $queries queries, $opens opens")
+        val ms = measureTimeMillis { assertEquals(503, library.scanFolder(folder)) }
+        Log.i("DocBoxScan", "503 PDF/MOBI entries in $ms ms, $queries queries, $opens opens")
         assertEquals(2, queries)
         assertEquals(0, opens)
         assertTrue(library.directory().listFiles()!!.isEmpty())
         val books = BookLibrary(context).books()
-        assertEquals(502, books.size)
+        assertEquals(503, books.size)
         assertEquals(2, books.count { it.displayName == "0.PDF" })
         val book = books.first { it.displayName == "1.PDF" }
         assertEquals(150_000_000L, book.documentSize)
@@ -298,6 +345,15 @@ class PdfLibraryTest {
         assertEquals(0, opens)
         assertNotNull(BookCoverCache(library).load(book))
         assertEquals(1, opens)
+        val linked = books.single { it.displayName == comic.name }
+        assertEquals("content", library.uriOf(linked).scheme)
+        assertNotNull(BookCoverCache(library).load(linked))
+        BookOpener.open(context, library.uriOf(linked), linked.displayName).use { book ->
+            assertEquals(2, book.chapterCount)
+            assertNotNull(book.readResource("embed:1"))
+        }
+        assertEquals(3, opens)
+        assertTrue(library.directory().listFiles()!!.isEmpty())
         assertEquals(
             library.uriOf(book),
             BookShare.intent(context, library, listOf(book)).clipData!!.getItemAt(0).uri,
@@ -307,7 +363,7 @@ class PdfLibraryTest {
         library.remove(book)
         volumes--
         assertEquals(0, library.scanFolder(folder))
-        assertEquals(500, library.booksIn(folder.id).size)
+        assertEquals(501, library.booksIn(folder.id).size)
         library.removeFolder(folder, keepPermission = true)
         assertEquals(book.displayName, library.books().single().displayName)
         assertTrue(source.isFile)

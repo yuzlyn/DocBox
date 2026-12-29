@@ -60,6 +60,7 @@ import com.yuzlyn.mdeditor.data.book.ReadingProgress
 import com.yuzlyn.mdeditor.data.book.ReadingProgressStore
 import com.yuzlyn.mdeditor.data.book.ReadingTheme
 import com.yuzlyn.mdeditor.data.book.TocEntry
+import com.yuzlyn.mdeditor.data.book.seekable
 import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.settings.ReaderSettings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
@@ -99,22 +100,8 @@ import ui.feice.mochi.effect.content.MochiBlurTransitions
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.theme.MochiTheme
 
-/** 聊天軟體可能只給管線。PdfRenderer 需要可跳讀的檔案描述符。 */
 internal fun openPdf(source: ParcelFileDescriptor, cacheDir: File): PdfRenderer {
-    val descriptor =
-        if (source.statSize >= 0) source
-        else {
-            ParcelFileDescriptor.AutoCloseInputStream(source).use { stream ->
-                val file = File.createTempFile("pdf-", ".pdf", cacheDir)
-                try {
-                    file.outputStream().use { stream.copyTo(it) }
-                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                } finally {
-                    // 已開啟的描述符仍能讀取，關閉後系統會回收空間。
-                    file.delete()
-                }
-            }
-        }
+    val descriptor = source.seekable(cacheDir)
     try {
         return PdfRenderer(descriptor)
     } catch (e: Exception) {

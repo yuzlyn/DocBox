@@ -67,6 +67,7 @@ import com.yuzlyn.mdeditor.ui.component.APPEAR_ITEM_LIMIT
 import com.yuzlyn.mdeditor.ui.component.APPEAR_WINDOW_MS
 import com.yuzlyn.mdeditor.ui.component.AddMenuButton
 import com.yuzlyn.mdeditor.ui.component.Appear
+import com.yuzlyn.mdeditor.ui.component.BookLoading
 import com.yuzlyn.mdeditor.ui.component.CARD_PRESSED_SCALE
 import com.yuzlyn.mdeditor.ui.component.CARD_RIPPLE_ALPHA
 import com.yuzlyn.mdeditor.ui.component.FabMenuEntry
@@ -155,6 +156,7 @@ internal fun LibraryScreen(
     val empty = books.isEmpty() && folders.isEmpty()
     val counts = remember(shelf.books) { shelf.books.groupingBy { it.folderId }.eachCount() }
     var busy by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     // 每次選擇排序都重播進場。
     var sortGeneration by remember { mutableIntStateOf(0) }
     var fabMenuOpen by remember { mutableStateOf(false) }
@@ -285,7 +287,8 @@ internal fun LibraryScreen(
     //
     // 也就是把這 500ms 從「使用者正在看的畫面」挪到「畫面已經靜止」之後。
     // 失敗一律吞掉——預熱只是加速，不能讓它影響書庫本身。
-    LaunchedEffect(Unit) {
+    LaunchedEffect(shelf.scanning, importing) {
+        if (shelf.scanning || importing) return@LaunchedEffect
         // 等第一帧真的上屏。
         androidx.compose.runtime.withFrameNanos {}
         // 讓進場動畫與縮圖解碼先過去。
@@ -312,7 +315,7 @@ internal fun LibraryScreen(
             uri: Uri? ->
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
-                busy = true
+                importing = true
                 val entry =
                     runCatching {
                             val name =
@@ -323,8 +326,8 @@ internal fun LibraryScreen(
                             message = it.bookMessage(strings, strings.libraryImportFailed)
                             null
                         }
-                reload()
-                busy = false
+                shelf.reloadAfterScan()
+                importing = false
                 // 刚导入的书没有卡片可点，所以没有源元素起点，明写 null。
                 if (entry != null)
                     onOpenBook(library.uriOf(entry).toString(), entry.displayName, null)
@@ -409,13 +412,13 @@ internal fun LibraryScreen(
         AppSurfaceFill {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (empty) {
-                    LibraryEmpty(
-                        title =
-                            if (shelf.scanning) "${strings.libraryScan}…"
-                            else if (folderId == null) strings.libraryEmpty
-                            else strings.libraryFolderEmpty,
-                        topPadding = topInset + Space.s200,
-                    )
+                    if (!shelf.scanning && !importing)
+                        LibraryEmpty(
+                            title =
+                                if (folderId == null) strings.libraryEmpty
+                                else strings.libraryFolderEmpty,
+                            topPadding = topInset + Space.s200,
+                        )
                 } else {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         // 側欄已經被 Row 減掉了，這裡量到的就是內容區實寬；
@@ -576,7 +579,7 @@ internal fun LibraryScreen(
 
                 // 覆蓋在頂欄下緣，不佔版面：掃描時版面不會跟著跳一下。
                 AnimatedVisibility(
-                    visible = busy || shelf.scanning,
+                    visible = busy && !shelf.scanning && !importing,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = topInset),
                     enter = fadeIn(AppMotion.defaultEffects()),
                     exit = fadeOut(AppMotion.fastEffects()),
@@ -666,7 +669,8 @@ internal fun LibraryScreen(
                 // 之前是多選時直接 `if` 條件不畫，等於硬切；現在用 AnimatedVisibility 讓它
                 // 沿著 Mochi 的 spatial spring 推出去，回來的方向也交代得清楚。
                 AnimatedVisibility(
-                    visible = folderId == null && selectedIds.isEmpty() && !shelf.scanning,
+                    visible =
+                        folderId == null && selectedIds.isEmpty() && !shelf.scanning && !importing,
                     // 位移只需要往外推一整条自己的宽度；给 Box 对齐与 padding 留着，
                     // 不外推时版面完全不动（缩下去的是绘制，不是版面）。
                     enter =
@@ -718,6 +722,8 @@ internal fun LibraryScreen(
                         }
                     }
                 }
+                BookLoading(visible = shelf.scanning, label = strings.libraryScanning)
+                BookLoading(visible = importing, label = strings.importing)
             }
         }
     }
@@ -819,6 +825,8 @@ private fun BookCard(
             Box(Modifier.fillMaxWidth().aspectRatio(aspect)) {
                 if (image != null) {
                     BookCover(image, Modifier.fillMaxSize(), book.title, crop = large)
+                } else if (entry == null) {
+                    MochiProgressRing(progress = null, modifier = Modifier.align(Alignment.Center))
                 }
                 if (selected) {
                     Box(Modifier.matchParentSize().background(container.copy(alpha = 0.55f)))

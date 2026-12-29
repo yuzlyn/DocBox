@@ -95,6 +95,7 @@ import com.yuzlyn.mdeditor.data.settings.AppLanguage
 import com.yuzlyn.mdeditor.data.settings.AppSettingsPreferences
 import com.yuzlyn.mdeditor.data.settings.ReaderSettings
 import com.yuzlyn.mdeditor.ui.component.BackNavigationIcon
+import com.yuzlyn.mdeditor.ui.component.BookLoading
 import com.yuzlyn.mdeditor.ui.component.pressRipple
 import com.yuzlyn.mdeditor.ui.i18n.AppStrings
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
@@ -128,7 +129,6 @@ import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiProgressBar
-import ui.feice.mochi.basic.MochiProgressRing
 import ui.feice.mochi.basic.MochiStepper
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.Text
@@ -177,8 +177,8 @@ fun ReaderScreen(
     // 載入中的兜底：`onLoaded` 由頁內腳本回呼，若某章腳本出錯就永遠收不到，
     // 使用者會卡在「正在開啟…」轉圈上。給一個上限，到點直接放行
     // （正文可能還沒排好，但至少不是無盡等待）。
-    LaunchedEffect(opening) {
-        if (!opening) return@LaunchedEffect
+    LaunchedEffect(opening, book) {
+        if (!opening || book == null) return@LaunchedEffect
         delay(OPENING_WATCHDOG_MS)
         opening = false
     }
@@ -317,19 +317,7 @@ fun ReaderScreen(
                     onBack = onBack,
                 )
 
-            current == null ->
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        MochiProgressRing(progress = null)
-                        Spacer(Modifier.height(Space.s200))
-                        Text(
-                            text = strings.readerOpening,
-                            color = ComposeColor(colors.foreground),
-                            style = MochiTheme.textStyles.bodyMedium,
-                        )
-                    }
-                }
-            else ->
+            current != null ->
                 BookReaderView(
                     book = current,
                     chapter = chapter,
@@ -413,35 +401,13 @@ fun ReaderScreen(
                 )
         }
 
-        // **書已解析、但正文還沒畫出來的這段，用指示層蓋住。**
-        //
-        // 沒有這層就是「打開書有一段白屏」：`current` 一到就切到 `BookReaderView`，
-        // 可是那邊還要組 HTML、初始化 WebView、載入內嵌腳本、跑第一次分頁，
-        // 中間那幾百毫秒 WebView 是一片空白，而上面那個轉圈已隨
-        // `current == null` 分支一起消失。
-        androidx.compose.animation.AnimatedVisibility(
-            visible = opening && current != null,
-            // 進場不要動畫（本來就在轉），退場走 fast 淡出，
-            // 讓書頁是「透出來」而不是硬切。
-            enter = androidx.compose.animation.EnterTransition.None,
-            exit = androidx.compose.animation.fadeOut(AppMotion.fastEffects<Float>()),
-            modifier = Modifier.align(Alignment.TopCenter),
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(background),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    MochiProgressRing(progress = null)
-                    Spacer(Modifier.height(Space.s200))
-                    Text(
-                        text = strings.readerOpening,
-                        color = ComposeColor(colors.foreground),
-                        style = MochiTheme.textStyles.bodyMedium,
-                    )
-                }
-            }
-        }
+        BookLoading(
+            visible = opening && error == null,
+            label = strings.readerOpening,
+            modifier = Modifier.background(background),
+            background = background,
+            foreground = ComposeColor(colors.foreground),
+        )
 
         ReaderBars(
             visible = chromeVisible && current != null,

@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTre
 import androidx.compose.runtime.*
 import androidx.core.net.toUri
 import com.yuzlyn.mdeditor.data.book.ShelfFolder
+import com.yuzlyn.mdeditor.ui.component.BookLoading
 import com.yuzlyn.mdeditor.ui.i18n.LocalAppStrings
 import com.yuzlyn.mdeditor.ui.library.LibraryShelf
 import com.yuzlyn.mdeditor.ui.theme.AppAlertDialog
@@ -115,16 +116,13 @@ internal fun FolderSettingsScreen(
             SegmentedListGroup(
                 null,
                 rows +
-                    SettingsRow(
-                        AppIcons.CreateNewFolder,
-                        if (busy) "${s.libraryScan}…" else s.libraryNewFolder,
-                        enabled = !busy,
-                    ) {
+                    SettingsRow(AppIcons.CreateNewFolder, s.libraryNewFolder, enabled = !busy) {
                         books.launch(null)
                     },
             )
         }
     }
+    BookLoading(visible = busy, label = s.libraryScanning)
     MochiToastHost(state = toast)
     AppAlertDialog(
         visible = pending != null,

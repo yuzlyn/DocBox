@@ -1,8 +1,9 @@
 package com.yuzlyn.mdeditor.data.book
 
 import java.io.File
-import java.io.RandomAccessFile
+import java.io.FileInputStream
 import java.nio.charset.Charset
+import org.jsoup.Jsoup
 
 /**
  * MOBI / AZW3(KF8) 原生解析。
@@ -14,9 +15,9 @@ import java.nio.charset.Charset
  *
  * 圖片不內嵌在正文，而是獨立記錄，正文用 `kindle:embed:0001` 這種編號引用； 這裡把它換成內部 key，讓上層不必知道編號規則。
  *
- * 全程用 [RandomAccessFile] 隨機讀取，只解真正要看的章節。
+ * 透過 [FileInputStream] 的通道隨機讀取，圖片按需載入。
  */
-class MobiBook private constructor(private val file: File, private val db: PalmDb) : Book {
+class MobiBook private constructor(fallbackTitle: String, private val db: PalmDb) : Book {
 
     /** 複合檔（MOBI + KF8）裡 KF8 那半的起始記錄；純 MOBI 是 0。 */
     private val start: Int
@@ -28,6 +29,7 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
     private val huffIndex: Int
     private val huffCount: Int
     private val isKf8: Boolean
+    private val comic: Boolean
 
     private val exth: Map<Int, List<ByteArray>>
     private val fullName: String?
@@ -55,45 +57,40 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
     init {
         val record0 = db.record(0)
         if (record0.size < 132) throw BookException(BookError.FILE_TOO_SMALL)
-        compression = Bytes.u16(record0, 0)
-        textRecordCount = Bytes.u16(record0, 8)
-        val encryption = Bytes.u16(record0, 12)
-        if (encryption != 0) {
-            throw BookException(BookError.DRM_PROTECTED)
-        }
-        if (textRecordCount <= 0) throw BookException(BookError.NO_CONTENT)
-
-        charset = charsetOf(Bytes.u32(record0, 28))
+        if (Bytes.u16(record0, 12) != 0) throw BookException(BookError.DRM_PROTECTED)
+        // 複合書的圖片沿用第一份標頭的絕對位置，文字和索引則以 KF8 標頭為起點。
         resourceStart = Bytes.u32(record0, 108)
-        huffIndex = Bytes.u32(record0, 112)
-        huffCount = Bytes.u32(record0, 116)
-        trailingFlags = Bytes.u32(record0, 240)
-        val indx = Bytes.u32(record0, 244)
-        exth = readExth(record0)
-        fullName = readFullName(record0)
-
-        // 先假設是純 MOBI；EXTH 帶 boundary 表示後面還有一份 KF8，優先讀 KF8。
-        var effectiveStart = 0
-        var effectiveVersion = Bytes.u32(record0, 36)
-        var kf8Record0 = record0
-        val boundary = exthInt(121)
-        if (effectiveVersion < 8 && boundary != null && boundary > 0 && boundary < db.recordCount) {
-            val candidate = runCatching { db.record(boundary) }.getOrNull()
-            if (
-                candidate != null &&
-                    candidate.size > 132 &&
-                    String(candidate, 16, 4, Charsets.ISO_8859_1) == "MOBI"
-            ) {
-                effectiveStart = boundary
-                effectiveVersion = Bytes.u32(candidate, 36)
-                kf8Record0 = candidate
-            }
+        val firstExth = readExth(record0)
+        val boundary = exthInt(121, firstExth) ?: -1
+        val header =
+            if (Bytes.u32(record0, 36) < 8 && boundary in 1 until db.recordCount) {
+                db.record(boundary).takeIf {
+                    it.size >= 256 &&
+                        String(it, 16, 4, Charsets.ISO_8859_1) == "MOBI" &&
+                        Bytes.u32(it, 36) >= 8
+                } ?: record0
+            } else record0
+        start = if (header === record0) 0 else boundary
+        if (Bytes.u16(header, 12) != 0) throw BookException(BookError.DRM_PROTECTED)
+        isKf8 = Bytes.u32(header, 36) >= 8
+        compression = Bytes.u16(header, 0)
+        textRecordCount = Bytes.u16(header, 8)
+        if (textRecordCount <= 0) throw BookException(BookError.NO_CONTENT)
+        charset = charsetOf(Bytes.u32(header, 28))
+        exth = if (start == 0) firstExth else firstExth + readExth(header)
+        comic = exthString(123).equals("comic", ignoreCase = true)
+        fullName = readFullName(header) ?: readFullName(record0)
+        trailingFlags = Bytes.u32(header, 240)
+        fun recordIndex(offset: Int): Int {
+            val relative = Bytes.u32(header, offset)
+            return if (relative in 1 until (db.recordCount - start)) start + relative else -1
         }
-        start = effectiveStart
-        isKf8 = effectiveVersion >= 8
-        kf8Fdst = if (isKf8) Bytes.u32(kf8Record0, 192) else -1
-        kf8Frag = if (isKf8) Bytes.u32(kf8Record0, 248) else -1
-        kf8Skel = if (isKf8) Bytes.u32(kf8Record0, 252) else -1
+        huffIndex = recordIndex(112)
+        huffCount = Bytes.u32(header, 116)
+        val indx = recordIndex(244)
+        kf8Fdst = recordIndex(192)
+        kf8Frag = recordIndex(248)
+        kf8Skel = recordIndex(252)
 
         if (textRecordCount + start >= db.recordCount) {
             throw BookException(BookError.CORRUPT_STRUCTURE, "text records")
@@ -121,9 +118,9 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
 
         metadata =
             BookMetadata(
-                title = exthString(503) ?: fullName ?: file.nameWithoutExtension,
+                title = exthString(503) ?: fullName ?: fallbackTitle,
                 author = exthStrings(100).takeIf { it.isNotEmpty() }?.joinToString("、"),
-                language = exthString(524) ?: languageTagOf(Bytes.u32(record0, 92)),
+                language = exthString(524) ?: languageTagOf(Bytes.u32(header, 92)),
                 publisher = exthString(101),
                 description = exthString(103),
                 format = if (isKf8) BookFormat.AZW3 else BookFormat.MOBI,
@@ -138,8 +135,20 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
         val section =
             sections.getOrNull(index)
                 ?: throw BookException(BookError.CHAPTER_NOT_FOUND, index.toString())
-        val html = readSection(section)
-        return ChapterContent(if (isKf8) html else normalizeMobi6(html), "")
+        val raw = readSection(section)
+        val html = if (isKf8) raw else normalizeMobi6(raw)
+        if (comic) {
+            // 單圖漫畫的固定像素外框會超出手機螢幕。交給閱讀器既有的單圖版面縮放。
+            val body = Jsoup.parse(html).body()
+            val image = body.select("img[src]").singleOrNull()
+            if (
+                image != null && !body.hasText() && body.selectFirst("svg, video, a[href]") == null
+            ) {
+                image.removeAttr("style").removeAttr("width").removeAttr("height")
+                return ChapterContent(image.outerHtml(), "")
+            }
+        }
+        return ChapterContent(html, "")
     }
 
     override fun resolveHref(basePath: String, href: String): String? {
@@ -187,7 +196,7 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
             key.startsWith(FLOW_PREFIX) -> {
                 val id = key.removePrefix(FLOW_PREFIX).toIntOrNull() ?: return null
                 val range = fdstTable.getOrNull(id) ?: return null
-                val css = Xml.decode(textAt(range[0], range[1]))
+                val css = Xml.decode(textAt(range[0], range[1] - range[0]))
                 val rewritten = CssRewriter.rewrite(css) { resolveHref("", it) }
                 BookResource(rewritten.toByteArray(Charsets.UTF_8), "text/css")
             }
@@ -307,7 +316,7 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
             RECINDEX.replace(html) { match ->
                 val before = match.groupValues[1]
                 val after = match.groupValues[3]
-                val id = match.groupValues[2].toIntOrNull(32) ?: 0
+                val id = match.groupValues[2].toIntOrNull() ?: 0
                 "<img$before src=\"$EMBED_PREFIX$id\"$after>"
             }
         result =
@@ -382,7 +391,7 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
         var cursor = 0
         skeletonSpans.forEach { span ->
             val numFrag = span[0]
-            if (numFrag > 0 && span[2] > 0) {
+            if (span[2] > 0) {
                 val slice = fragments.subList(cursor, minOf(fragments.size, cursor + numFrag))
                 val index = result.size
                 slice.forEach { if (it.fid >= 0) fidMap[it.fid] = index }
@@ -522,8 +531,8 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
             String(it, charset).trim().takeIf { s -> s.isNotEmpty() }
         }
 
-    private fun exthInt(type: Int): Int? =
-        exth[type]?.firstOrNull()?.takeIf { it.size >= 4 }?.let { Bytes.u32(it, 0) }
+    private fun exthInt(type: Int, fields: Map<Int, List<ByteArray>> = exth): Int? =
+        fields[type]?.firstOrNull()?.takeIf { it.size >= 4 }?.let { Bytes.u32(it, 0) }
 
     private fun readFullName(record0: ByteArray): String? {
         val offset = Bytes.u32(record0, 84)
@@ -605,22 +614,26 @@ class MobiBook private constructor(private val file: File, private val db: PalmD
         private val POS_FID = Regex("""fid:(\w+)""")
 
         fun open(file: File): MobiBook {
-            val raf =
+            val input =
                 try {
-                    RandomAccessFile(file, "r")
+                    file.inputStream()
                 } catch (e: Exception) {
                     throw BookException(BookError.OPEN_FAILED, e.message, e)
                 }
+            return open(input, file.nameWithoutExtension)
+        }
+
+        internal fun open(input: FileInputStream, fallbackTitle: String): MobiBook {
             val db =
                 try {
-                    PalmDb(raf)
+                    PalmDb(input)
                 } catch (e: Throwable) {
-                    runCatching { raf.close() }
+                    runCatching { input.close() }
                     if (e is BookException) throw e
                     throw BookException(BookError.NOT_MOBI, cause = e)
                 }
             return try {
-                MobiBook(file, db)
+                MobiBook(fallbackTitle, db)
             } catch (e: Throwable) {
                 db.close()
                 if (e is BookException) throw e

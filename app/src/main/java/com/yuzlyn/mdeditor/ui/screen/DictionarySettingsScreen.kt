@@ -242,7 +242,7 @@ fun DictionarySettingsScreen(onBack: () -> Unit) {
                     if (importing) {
                         MochiProgressRing(progress = null, modifier = Modifier.size(Space.s250))
                         Spacer(Modifier.width(Space.s150))
-                        Text(strings.dictionaryImporting)
+                        Text(strings.importing)
                     } else {
                         MochiIonicon(name = AppIcons.Add, contentDescription = null)
                         Spacer(Modifier.width(Space.s150))

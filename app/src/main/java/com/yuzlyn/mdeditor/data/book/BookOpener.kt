@@ -2,19 +2,27 @@ package com.yuzlyn.mdeditor.data.book
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import com.yuzlyn.mdeditor.data.source.OnlineBooks
 import java.io.File
 import java.security.MessageDigest
 
-/**
- * 把 `content://` 的書變成可隨機讀取的 [Book]。
- *
- * EPUB 要 `ZipFile`、AZW3 要 `RandomAccessFile`，兩者都只認檔案系統上的路徑， 而 SAF 給的是 content
- * Uri，所以第一次開啟時得先串流複製到快取目錄。 複製是一次性的：之後開啟同一本書直接命中快取。
- *
- * 注意這裡**不會**把整個檔案讀進記憶體，8KB 緩衝逐段搬，多大的書都不會爆。
- */
+/** PDF 與 MOBI 共用。一般文件直接跳讀，提供者只給管線時才暫存，關閉後回收。 */
+internal fun ParcelFileDescriptor.seekable(cacheDir: File): ParcelFileDescriptor {
+    if (statSize >= 0) return this
+    return ParcelFileDescriptor.AutoCloseInputStream(this).use { stream ->
+        val file = File.createTempFile("reader-", ".part", cacheDir)
+        try {
+            file.outputStream().use { stream.copyTo(it) }
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        } finally {
+            file.delete()
+        }
+    }
+}
+
+/** 路徑限定的解析器才需要先把 content Uri 複製到快取。 */
 object BookOpener {
 
     private const val CACHE_DIR = "books"
@@ -30,8 +38,16 @@ object BookOpener {
             )
         }
         val name = displayName ?: queryDisplayName(context, uri)
+        val known = BookFormat.fromFileName(name)
+        if (uri.scheme == "content" && known.isMobi) {
+            val source =
+                context.contentResolver.openFileDescriptor(uri, "r")
+                    ?: throw BookException(BookError.FILE_UNREADABLE)
+            val input = ParcelFileDescriptor.AutoCloseInputStream(source.seekable(context.cacheDir))
+            return MobiBook.open(input, name.orEmpty().substringBeforeLast('.'))
+        }
         val file = materialize(context, uri, name)
-        val format = BookFormat.fromFileName(name) ?: BookFormat.sniff(file)
+        val format = known ?: BookFormat.sniff(file)
         return when (format) {
             BookFormat.ONLINE -> throw BookException(BookError.INVALID_PATH)
             BookFormat.EPUB -> EpubBook.open(file)

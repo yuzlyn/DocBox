@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 單本匯入與舊書保留本機副本。已取得長期授權的資料夾 PDF 直接讀取原檔。 */
+/** 單本匯入與舊書保留本機副本。已取得長期授權的資料夾 PDF、MOBI 和 AZW3 直接讀取原檔。 */
 data class ShelfBook(
     val id: String,
     /** 本機副本的檔名，連結的文件沿用顯示名稱。 */
@@ -204,9 +204,9 @@ class BookLibrary(context: Context) {
         /** 拿不到資料夾名稱時用的名字；由介面按語言傳進來。 */
         fallbackName: String = "",
         onRegistered: suspend () -> Unit = {},
-        onPdfsReady: suspend () -> Unit = {},
+        onLinksReady: suspend () -> Unit = {},
     ): ShelfFolder {
-        val folder =
+        val (folder, canLink) =
             withContext(Dispatchers.IO) {
                 persistPermission(treeUri)
                 val document = DocumentFile.fromTreeUri(appContext, treeUri)
@@ -224,10 +224,10 @@ class BookLibrary(context: Context) {
                         addedAt = System.currentTimeMillis(),
                     )
                 writeFolders(folders().filterNot { it.id == folder.id } + folder)
-                folder
+                folder to canRead(folder)
             }
         onRegistered()
-        scanFolder(folder, linkPdfs = canRead(folder), onPdfsReady = onPdfsReady)
+        scanFolder(folder, linkDocuments = canLink, onLinksReady = onLinksReady)
         return folder
     }
 
@@ -263,8 +263,8 @@ class BookLibrary(context: Context) {
     /** 掃一個資料夾（遞迴、限深度與數量），回傳新收進來的本數。 */
     suspend fun scanFolder(
         folder: ShelfFolder,
-        linkPdfs: Boolean = true,
-        onPdfsReady: suspend () -> Unit = {},
+        linkDocuments: Boolean = true,
+        onLinksReady: suspend () -> Unit = {},
     ): Int =
         withContext(Dispatchers.IO) {
             val documents = appContext.contentResolver.shelfDocuments(folder.uri)
@@ -289,10 +289,11 @@ class BookLibrary(context: Context) {
                     val name = sanitize(file.name)
                     if (sourceId in ignored || name in ignored) continue
                     val previous = bySource[sourceId] ?: legacy.remove(name)
+                    val pdf = ImportFormat.fromFileName(name) == ImportFormat.PDF
                     if (previous != null && previous.documentUri == null) {
                         next[previous.id] = previous.copy(folderId = folder.id, sourceId = sourceId)
-                    } else if (linkPdfs && ImportFormat.fromFileName(name) == ImportFormat.PDF) {
-                        val id = "pdf-$sourceId"
+                    } else if (linkDocuments && (pdf || BookFormat.fromFileName(name).isMobi)) {
+                        val id = previous?.id ?: if (pdf) "pdf-$sourceId" else "mobi-$sourceId"
                         next[id] =
                             ShelfBook(
                                 id,
@@ -316,7 +317,7 @@ class BookLibrary(context: Context) {
                 val updated = next.values.toList()
                 if (updated != current) write(updated)
             }
-            if (added > 0 && copies.isNotEmpty()) onPdfsReady()
+            if (added > 0 && copies.isNotEmpty()) onLinksReady()
             var failure: Exception? = null
             for (file in copies) {
                 ensureActive()

@@ -247,7 +247,7 @@ class AppStrings {
     lateinit var dictionarySourceFreedictFrZh: String
     lateinit var dictionarySourceHandedict: String
     lateinit var dictionarySourceFreedictMore: String
-    lateinit var dictionaryImporting: String
+    lateinit var importing: String
     /** 詞庫列表第一次讀取（展開內建辭書）時的字樣。 */
     lateinit var dictionaryLoading: String
     lateinit var dictionaryImportedDone: (String) -> String
@@ -373,6 +373,7 @@ class AppStrings {
     lateinit var caretOutline: String
     /** 設定 → 書庫：手動掃描連結的資料夾。 */
     lateinit var libraryScan: String
+    lateinit var libraryScanning: String
     /** 掃描完一本新書都沒有。 */
     lateinit var libraryScanNothing: String
     /** 掃描失敗（資料夾授權被收回、雲端讀不到）。 */
@@ -838,7 +839,7 @@ val ZhTwStrings =
                 "漢法：CFDICT（CC BY-SA 3.0）\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
                 "授權全文：https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
                 "資料由社群維護，僅供參考。"
-        dictionaryImporting = "匯入中…"
+        importing = "匯入中…"
         dictionarySourcesTitle = "取得更多辭書"
         dictionarySourceFreedictEnZh = "FreeDict 英漢"
         dictionarySourceFreedictFrZh = "FreeDict 法漢"
@@ -951,6 +952,7 @@ val ZhTwStrings =
         caretFilled = "實心方塊"
         caretOutline = "空心方塊"
         libraryScan = "掃描資料夾"
+        libraryScanning = "正在掃描資料夾…"
         libraryScanNothing = "沒有新書"
         libraryScanFailed = "掃描失敗，資料夾授權可能已失效"
         libraryNoFolderYet = "還沒有登記資料夾"
@@ -964,7 +966,7 @@ val ZhTwStrings =
         sortRecent = "最近閱讀"
         sortByTitle = "書名"
         sortByAdded = "加入時間"
-        libraryRemoveFolderHint = "將移除資料夾及其 PDF 連結。原始檔和已匯入的本機副本都會保留。"
+        libraryRemoveFolderHint = "將移除資料夾及其書籍連結。原始檔和已匯入的本機副本都會保留。"
         stats = "統計"
         statsTitle = "閱讀統計"
         statsRange7 = "7 天"
@@ -1371,7 +1373,7 @@ val ZhCnStrings =
                 "汉法：CFDICT（CC BY-SA 3.0）\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
                 "许可全文：https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
                 "数据由社区维护，仅供参考。"
-        dictionaryImporting = "导入中…"
+        importing = "导入中…"
         dictionarySourcesTitle = "获取更多辞书"
         dictionarySourceFreedictEnZh = "FreeDict 英汉"
         dictionarySourceFreedictFrZh = "FreeDict 法汉"
@@ -1484,6 +1486,7 @@ val ZhCnStrings =
         caretFilled = "实心方块"
         caretOutline = "空心方块"
         libraryScan = "扫描文件夹"
+        libraryScanning = "正在扫描文件夹…"
         libraryScanNothing = "没有新书"
         libraryScanFailed = "扫描失败，文件夹授权可能已失效"
         libraryNoFolderYet = "还没有登记文件夹"
@@ -1497,7 +1500,7 @@ val ZhCnStrings =
         sortRecent = "最近阅读"
         sortByTitle = "书名"
         sortByAdded = "添加时间"
-        libraryRemoveFolderHint = "将移除文件夹及其中的 PDF 链接。原文件和已导入的本地副本都会保留。"
+        libraryRemoveFolderHint = "将移除文件夹及其中的书籍链接。原文件和已导入的本地副本都会保留。"
         stats = "统计"
         statsTitle = "阅读统计"
         statsRange7 = "7 天"
@@ -1907,7 +1910,7 @@ val EnUsStrings =
                 "ZH–FR: CFDICT (CC BY-SA 3.0)\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
                 "Licences: https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
                 "Community-maintained, for reference only."
-        dictionaryImporting = "Importing…"
+        importing = "Importing…"
         dictionarySourcesTitle = "Get more dictionaries"
         dictionarySourceFreedictEnZh = "FreeDict EN–ZH"
         dictionarySourceFreedictFrZh = "FreeDict FR–ZH"
@@ -2021,6 +2024,7 @@ val EnUsStrings =
         caretFilled = "Filled box"
         caretOutline = "Empty box"
         libraryScan = "Scan folders"
+        libraryScanning = "Scanning folders…"
         libraryScanNothing = "No new books"
         libraryScanFailed = "Scan failed. A folder permission may have expired"
         libraryNoFolderYet = "No folders added yet"
@@ -2035,7 +2039,7 @@ val EnUsStrings =
         sortByTitle = "Title"
         sortByAdded = "Date added"
         libraryRemoveFolderHint =
-            "Remove the folder and its PDF links? Original files and local copies will be kept."
+            "Remove the folder and its linked books? Original files and local copies will be kept."
         stats = "Stats"
         statsTitle = "Reading stats"
         statsRange7 = "7 days"
@@ -2453,7 +2457,7 @@ val FrFrStrings =
                 "CHI–FRA : CFDICT (CC BY-SA 3.0)\nhttps://chine.in/mandarin/dictionnaire/CFDICT/\n" +
                 "Licences : https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/\n" +
                 "Données communautaires, à titre indicatif."
-        dictionaryImporting = "Importation…"
+        importing = "Importation…"
         dictionarySourcesTitle = "Obtenir d’autres dictionnaires"
         dictionarySourceFreedictEnZh = "FreeDict ANG–CHI"
         dictionarySourceFreedictFrZh = "FreeDict FRA–CHI"
@@ -2569,6 +2573,7 @@ val FrFrStrings =
         caretFilled = "Bloc plein"
         caretOutline = "Bloc vide"
         libraryScan = "Analyser les dossiers"
+        libraryScanning = "Analyse des dossiers…"
         libraryScanNothing = "Aucun nouveau livre"
         libraryScanFailed = "Échec de l'analyse. Une autorisation a peut-être expiré"
         libraryNoFolderYet = "Aucun dossier ajouté"
@@ -2583,7 +2588,7 @@ val FrFrStrings =
         sortByTitle = "Titre"
         sortByAdded = "Date d'ajout"
         libraryRemoveFolderHint =
-            "Le dossier et ses liens PDF seront retirés. Les originaux et les copies locales seront conservés."
+            "Le dossier et les liens vers ses livres seront retirés. Les originaux et les copies locales seront conservés."
         stats = "Stats"
         statsTitle = "Statistiques de lecture"
         statsRange7 = "7 jours"

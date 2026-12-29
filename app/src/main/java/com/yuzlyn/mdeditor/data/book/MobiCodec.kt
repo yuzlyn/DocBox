@@ -1,39 +1,33 @@
 package com.yuzlyn.mdeditor.data.book
 
-import java.io.RandomAccessFile
+import java.io.DataInputStream
+import java.io.FileInputStream
 
 /**
  * PalmDB 容器（MOBI / AZW3 / PRC 的外殼）與 MOBI 的兩種壓縮。
  *
  * 這些格式沒有官方規格書，欄位全靠社群逆向（MobileRead wiki、KindleUnpack）； 這裡把「位移 + 語意」集中在一處，上層才不必到處散落魔數。
  */
-internal class PalmDb(private val raf: RandomAccessFile) {
-
+internal class PalmDb(input: FileInputStream) {
+    private val channel = input.channel
+    private val data = DataInputStream(input)
     val recordCount: Int
-    private val offsets: IntArray
-    private val fileLength: Long
+    private val offsets: LongArray
 
     init {
-        fileLength = raf.length()
-        val header = ByteArray(78)
-        raf.seek(0)
-        if (raf.read(header) < 78) throw BookException(BookError.FILE_TOO_SMALL)
-        recordCount = Bytes.u16(header, 76)
+        val length = channel.size()
+        if (length < 78) throw BookException(BookError.FILE_TOO_SMALL)
+        channel.position(76)
+        recordCount = data.readUnsignedShort()
         if (recordCount <= 0) throw BookException(BookError.CORRUPT_STRUCTURE, "no records")
         val table = ByteArray(recordCount * 8)
-        raf.seek(78)
-        var read = 0
-        while (read < table.size) {
-            val n = raf.read(table, read, table.size - read)
-            if (n <= 0) break
-            read += n
-        }
-        if (read < table.size) throw BookException(BookError.CORRUPT_STRUCTURE, "record table")
-        offsets = IntArray(recordCount + 1)
-        for (index in 0 until recordCount) {
-            offsets[index] = Bytes.u32(table, index * 8)
-        }
-        offsets[recordCount] = fileLength.toInt()
+        if (78 + table.size > length)
+            throw BookException(BookError.CORRUPT_STRUCTURE, "record table")
+        data.readFully(table)
+        offsets =
+            LongArray(recordCount + 1) {
+                if (it == recordCount) length else Bytes.u32Long(table, it * 8)
+            }
         for (index in 0 until recordCount) {
             if (offsets[index] <= 0 || offsets[index] > offsets[index + 1]) {
                 throw BookException(BookError.CORRUPT_STRUCTURE, "record offset")
@@ -43,38 +37,17 @@ internal class PalmDb(private val raf: RandomAccessFile) {
 
     @Synchronized
     fun record(index: Int): ByteArray {
-        if (index < 0 || index >= recordCount)
+        if (index !in 0 until recordCount)
             throw BookException(BookError.CORRUPT_STRUCTURE, "$index/$recordCount")
-        val start = offsets[index].toLong()
-        val end = offsets[index + 1].toLong().coerceAtMost(fileLength)
-        val size = (end - start).toInt()
-        if (size <= 0) return ByteArray(0)
-        val bytes = ByteArray(size)
-        raf.seek(start)
-        var read = 0
-        while (read < size) {
-            val n = raf.read(bytes, read, size - read)
-            if (n <= 0) break
-            read += n
-        }
-        return if (read == size) bytes else bytes.copyOf(read)
-    }
-
-    /** 只讀前 4 個位元組，用來判斷記錄是 `FONT` / `RESC` / `FDST` … */
-    @Synchronized
-    fun magic(index: Int): String {
-        if (index < 0 || index >= recordCount) return ""
-        val start = offsets[index].toLong()
-        val size = (offsets[index + 1].toLong().coerceAtMost(fileLength) - start).toInt()
-        if (size < 4) return ""
-        val bytes = ByteArray(4)
-        raf.seek(start)
-        return if (raf.read(bytes) == 4) String(bytes, Charsets.ISO_8859_1) else ""
+        val size = offsets[index + 1] - offsets[index]
+        if (size > Int.MAX_VALUE) throw BookException(BookError.CORRUPT_STRUCTURE, "record size")
+        channel.position(offsets[index])
+        return ByteArray(size.toInt()).also { data.readFully(it) }
     }
 
     @Synchronized
     fun close() {
-        runCatching { raf.close() }
+        runCatching { data.close() }
     }
 }
 

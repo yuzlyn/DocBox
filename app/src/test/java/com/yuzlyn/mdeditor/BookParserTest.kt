@@ -110,6 +110,22 @@ class BookParserTest {
     }
 
     @Test
+    fun `複合 MOBI 以第二份標頭定位文字及索引並從第一份讀圖`() = runBlocking {
+        MobiBook.open(sample("combo.mobi")).use { book ->
+            assertEquals(BookFormat.AZW3, book.metadata.format)
+            assertEquals(2, book.chapterCount)
+            assertNotNull(book.cover())
+            for (index in 0 until book.chapterCount) {
+                val page = book.readChapter(index)
+                val fragment = ChapterHtml.fragment(book, page, index)
+                assertTrue(fragment.contains("data-cover"))
+                assertTrue(fragment, fragment.contains(ReaderPaths.absoluteResource("embed:1")))
+                assertEquals("image/png", book.readResource("embed:1")?.mime)
+            }
+        }
+    }
+
+    @Test
     fun `AZW3 的骨架与碎片能拼回完整章节`() = runBlocking {
         MobiBook.open(sample("sample.azw3")).use { book ->
             assertEquals(BookFormat.AZW3, book.metadata.format)

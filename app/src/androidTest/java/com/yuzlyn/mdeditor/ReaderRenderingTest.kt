@@ -63,6 +63,13 @@ class ReaderRenderingTest {
         assertTrue("不該有 JS 錯誤：${result.console}", result.console.isEmpty())
     }
 
+    @Test
+    fun comboMobiRendersFullPageImage() {
+        val result = render("combo.mobi", vertical = false)
+        assertTrue(result.pages == 1 && result.imageWidth > 0)
+        assertTrue(result.console, result.console.isEmpty())
+    }
+
     private class Rendered(
         val pages: Int,
         val extent: Int,

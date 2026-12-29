@@ -146,3 +146,6 @@ enum class BookFormat(
                 .toTypedArray()
     }
 }
+
+internal val BookFormat?.isMobi: Boolean
+    get() = this == BookFormat.MOBI || this == BookFormat.AZW3

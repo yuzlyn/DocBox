@@ -465,7 +465,9 @@ object ChapterHtml {
             val bodyClass = bodyClassOf(raw)
             append("<section class=\"__ch")
             if (bodyClass.isNotBlank()) append(' ').append(escape(bodyClass))
-            append("\" data-c=\"").append(chapter).append("\"><div class=\"__cols\">")
+            append("\" data-c=\"").append(chapter).append('"')
+            if (withLinks && isCoverPage(raw)) append(" data-cover")
+            append("><div class=\"__cols\">")
             append(headStyle)
             append(quotedBody)
             append("</div></section>")
@@ -1220,16 +1222,14 @@ object ChapterHtml {
     stage.innerHTML = '';
     stage.appendChild(newSec);
     CUR = abs;
-    // 封面只對「只有一張圖的那一章」有意義；離開之後就是正文了。
-    if (COUNT > 1) {
-      COVER = false;
-      if (document.body.classList) document.body.classList.remove('rd-cover');
-    }
-
+    // 漫畫每一章都可能是單圖，返回封面時也要恢復同一個版面。
+    COVER = newSec.hasAttribute('data-cover');
+    document.body.classList.toggle('rd-cover', COVER);
     measure();
-    if (COVER) { report(); return true; }
-    if (PAGED) writePos(posOfPage(pageForFrac(clamp(f, 0, 1))));
-    else writePos(clamp(f, 0, 1) * posMax());
+    if (!COVER) {
+      if (PAGED) writePos(posOfPage(pageForFrac(clamp(f, 0, 1))));
+      else writePos(clamp(f, 0, 1) * posMax());
+    }
     // 定位完成才演：動畫只負責「從哪一側進來」，不負責位置。
     animateEnter(newSec, abs > from ? 1 : -1);
     report();
@@ -1412,9 +1412,10 @@ object ChapterHtml {
   // 讀者看到的就是「方向亂跳」。
   var FWD_SIGN = AXIS_X ? (V ? 1 : -1) : -1;
   var edge = null, edgeStamp = 0;
-  if (!PAGED) {
+  // 單圖頁也沿用章界手勢，分頁正文仍由上面的翻頁邏輯處理。
+  if (COUNT > 1) {
     document.addEventListener('touchstart', function (e) {
-      if (!e.touches || e.touches.length !== 1) { edge = null; return; }
+      if ((PAGED && !COVER) || !e.touches || e.touches.length !== 1) { edge = null; return; }
       var t = e.touches[0];
       edge = { x: t.clientX, y: t.clientY, end: atEndNow(), start: atStartNow() };
     }, { passive: true });
@@ -1431,7 +1432,8 @@ object ChapterHtml {
       if (Math.abs(main) < 44) return;
       var fwd = main * FWD_SIGN;
       var t1 = stamp();
-      if (t1 - edgeStamp < 600) return;
+      if (!COVER && t1 - edgeStamp < 600) return;
+      lastDragAt = t1;
       if (fwd > 0 && f.end) { edgeStamp = t1; switchTo(CUR + 1, 0); }
       else if (fwd < 0 && f.start) { edgeStamp = t1; switchTo(CUR - 1, 1); }
     }, { passive: true });
@@ -2079,17 +2081,16 @@ object ChapterHtml {
     // 而 chapter 的 CSS 又帶幾百條規則——掃一遍要把所有規則物件化，
     // 在主執行緒上很貴，而且這件事的答案在組 HTML 時就已經知道了。
     var hasCustomFont = $hasCustomFont;
-    if (hasCustomFont && document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () {
-        relayout(frac());
-        if (window.Android && Android.onReady) Android.onReady();
-      }).catch(function () {
-        if (window.Android && Android.onReady) Android.onReady();
-      });
-    } else if (window.Android && Android.onReady) {
-      // 沒有自訂字型：第一帧就是最終版面，直接收掉載入中。
-      window.Android.onReady();
+    function ready() {
+      if (window.Android && Android.onReady) Android.onReady();
     }
+    var image = COVER && stage.querySelector('img');
+    if (image && image.decode) {
+      // 單圖頁在圖片解碼前沒有可讀內容。文字章節仍可在 DOM 就緒時顯示。
+      image.decode().then(ready, ready);
+    } else if (hasCustomFont && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { relayout(frac()); }).then(ready, ready);
+    } else ready();
   }
 
   // **用 `DOMContentLoaded`，不要用 `load`。**

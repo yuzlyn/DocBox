@@ -311,7 +311,7 @@ def split_index(tags, entries):
     return bytes(main), bytes(data)
 
 
-def make_azw3(path):
+def make_azw3(path, comic=False):
     """KF8：骨架 + 碎片 + FDST + skel/frag 索引。"""
     skel0 = ('<?xml version="1.0" encoding="utf-8"?><html><head><title>第一章</title></head>'
              '<body><!--F0--></body></html>').encode("utf-8")
@@ -321,6 +321,8 @@ def make_azw3(path):
              '<body><!--F1--></body></html>').encode("utf-8")
     frag1 = "<h1>第二章</h1><p>第二章的内容。</p>".encode("utf-8")
 
+    if comic:
+        frag0 = frag1 = b'<div><img width="1500" height="1745" src="kindle:embed:0001"/></div>'
     insert0 = skel0.index(b"<!--F0-->") + len(b"<!--F0-->")
     insert1 = skel1.index(b"<!--F1-->") + len(b"<!--F1-->")
 
@@ -329,6 +331,8 @@ def make_azw3(path):
     frag0_off = len(raw) - len(skel0)   # 相对骨架末尾
     raw += frag0
     skel1_off = len(raw)
+    if comic:
+        insert1 += skel1_off
     raw += skel1
     frag1_off = len(raw) - (skel1_off + len(skel1))
     raw += frag1
@@ -354,6 +358,8 @@ def make_azw3(path):
     exth = [(503, "AZW3 样本".encode("utf-8")),
             (100, "样本作者".encode("utf-8")),
             (201, struct.pack(">I", 0))]
+    if comic:
+        exth.append((123, b"comic"))
     record0 = mobi_record0(
         len(raw), 1, exth, "AZW3 样本", 8,
         header_len=248,
@@ -363,6 +369,11 @@ def make_azw3(path):
     # 否则解压器会把明文当压缩流读，解出一堆乱码。
     records = [record0, palmdoc_compress(bytes(raw)), bytes(fdst), skel_main, skel_data,
                frag_main, frag_data, png()]
+    if comic:
+        # 舊版有兩段文字、共用圖片。新版僅一段文字，索引從第二份標頭相對定位。
+        legacy = bytearray(mobi_record0(2, 2, [(121, struct.pack(">I", 5))], "Legacy", 6))
+        struct.pack_into(">I", legacy, 108, 3)
+        records = [legacy, b"a", b"b", records.pop(), b"BOUNDARY"] + records
     with open(path, "wb") as f:
         f.write(pdb(records, name=b"Azw3Sample"))
 
@@ -372,7 +383,8 @@ def main():
     make_epub(os.path.join(OUT, "sample.epub"))
     make_mobi(os.path.join(OUT, "sample.mobi"))
     make_azw3(os.path.join(OUT, "sample.azw3"))
-    for name in ("sample.epub", "sample.mobi", "sample.azw3"):
+    make_azw3(os.path.join(OUT, "combo.mobi"), comic=True)
+    for name in ("sample.epub", "sample.mobi", "sample.azw3", "combo.mobi"):
         print(name, os.path.getsize(os.path.join(OUT, name)), "bytes")
 
 

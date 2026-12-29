@@ -133,13 +133,13 @@ internal class LibraryShelf(
                 homeMasonry.requestScrollToItem(0)
                 homeList.requestScrollToItem(0)
             },
-            onPdfsReady = ::publishPdfs,
+            onLinksReady = ::publishLinks,
         )
 
     suspend fun scanFolder(folder: ShelfFolder) =
-        library.scanFolder(folder, onPdfsReady = ::publishPdfs)
+        library.scanFolder(folder, onLinksReady = ::publishLinks)
 
-    private suspend fun publishPdfs() = withContext(Dispatchers.Main) { reloadAfterScan() }
+    private suspend fun publishLinks() = withContext(Dispatchers.Main) { reloadAfterScan() }
 
     suspend fun reloadAfterScan() {
         val (updatedFolders, updatedBooks) =
@@ -167,8 +167,7 @@ internal class LibraryShelf(
 
     // 最近開啟即時落盤。保留這次瀏覽的順序，Mochi 返回時仍能找到原卡。
     fun recordOpened(book: ShelfBook) {
-        if (book.documentUri == null) library.touch(book)
-        else scope.launch(Dispatchers.IO) { library.touch(book) }
+        scope.launch(Dispatchers.IO) { library.touch(book) }
     }
 }
 
