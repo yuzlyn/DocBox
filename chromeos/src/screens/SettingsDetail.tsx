@@ -58,6 +58,7 @@ import {
   ListHint,
   RadioRow,
   SegmentedListGroup,
+  BookLoading,
   Spinner,
   Switch,
   TopAppBar,
@@ -1785,7 +1786,7 @@ export function FolderSettingsScreen() {
           ]}
           hint={s.libraryScanHint}
         />
-        {busy && <Spinner size={20} />}
+        {busy && <BookLoading label={s.dictionaryImporting} />}
       </DetailSection>
       <Dialog
         open={!!pending}

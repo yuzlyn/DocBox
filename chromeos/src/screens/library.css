@@ -75,33 +75,6 @@
   height: 48px;
 }
 
-/* 匯入中的進度條：釘在頂欄下緣，高度 3px。
-   不用 M3 的 LinearProgress 元件是因為它會撐出一個 4px 的內距，
-   在「匯入 3 秒」這種短暫狀態下反而讓版面跳一下。 */
-.library-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--md-primary) 18%, transparent);
-}
-
-.library-progress::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 40%;
-  background: var(--md-primary);
-  animation: library-indeterminate 1.1s var(--ease-spatial) infinite;
-}
-
-@keyframes library-indeterminate {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(350%); }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .library-scroll { animation: fade-in var(--dur-fast) var(--ease-effects); }
 }
@@ -451,6 +424,11 @@
 .reader-stage.is-vertical {
   writing-mode: vertical-rl;
   text-orientation: mixed;
+}
+
+#content.reader-stage.singleImagePage {
+  padding: 0 !important;
+  box-sizing: border-box;
 }
 
 .reader-stage img {

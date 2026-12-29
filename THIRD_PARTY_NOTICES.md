@@ -22,6 +22,8 @@ relicense them.
 
 The prebuilt PWA includes [JSZip](https://github.com/Stuk/jszip) 3.10.2 for EPUB archives and [Papa Parse](https://github.com/mholt/PapaParse) 5.5.3 for CSV dictionaries. Their MIT notices ship in `dist/licenses/JSZip.txt` and `dist/licenses/PapaParse.txt`.
 
+[foliate-js](https://github.com/johnfactotum/foliate-js) 1.0.1 reads PalmDB and KF8 books with [fflate](https://github.com/101arrowz/fflate) 0.8.4 for zlib decompression. Their MIT notices are in [licenses/foliate-js.txt](licenses/foliate-js.txt) and [licenses/fflate.txt](licenses/fflate.txt).
+
 ## Runtime libraries (Android)
 
 | Component | Version | License |

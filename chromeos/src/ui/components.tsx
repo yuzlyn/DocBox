@@ -683,6 +683,15 @@ export function EmptyState({text, hint}: {text: string; hint?: string}) {
 }
 
 /** 進度圈。只在真的在等東西時出現。 */
+export function BookLoading({label}: {label: string}) {
+  return (
+    <div className="book-loading" role="status">
+      <Spinner size={28} />
+      <span>{label}</span>
+    </div>
+  );
+}
+
 export function Spinner({size = 20}: {size?: number}) {
   return (
     <span

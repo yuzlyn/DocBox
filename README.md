@@ -14,19 +14,19 @@ DocBox is a local Markdown notebook and ebook reader for Android, Windows, Chrom
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 8.0+ | [DocBox 2.4.11 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-2.4.11.apk) | Open the APK and choose **Update** to upgrade from 2.4.10 or any 2.4.11 test build. Keep the existing app installed. |
-| Windows x64 | [DocBox Desktop 0.1.14 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
-| ChromeOS / Linux | [DocBox PWA 2.4.11 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
+| Android 8.0+ | [DocBox 2.4.12 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-2.4.12.apk) | Open the APK and choose **Update** to upgrade from 2.4.11 or any 2.4.12 test build. Keep the existing app installed. |
+| Windows x64 | [DocBox Desktop 0.1.15 Setup](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-Setup-0.1.15-x64.exe) | Run Setup once, then search for **DocBox** in Start. The installer includes the local backend, Java runtime and H2 database. |
+| ChromeOS / Linux | [DocBox PWA 2.4.12 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz) | Requires Bash and Node.js 20+. Follow the steps below. |
 
-[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt)
+[Release notes](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.12) · [SHA-256 checksums](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/SHA256SUMS.txt)
 
-Android build 269 uses the same project debug certificate as 2.4.10. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe` with `SHA256SUMS.txt` on the release page.
+Android build 272 uses the same project debug certificate as 2.4.11. Windows uses a self-signed test certificate, so you may see an unknown publisher warning. Before installing, compare `Get-FileHash .\DocBox-Setup-0.1.15-x64.exe` with `SHA256SUMS.txt` on the release page.
 
-## What’s new in 2.4.11
+## What’s new in 2.4.12
 
-- **PDF comic series.** Add a folder to the library and open its card to browse volumes. The same cover setting applies inside and outside folders.
-- **Reading defaults.** Choose page turns, vertical or horizontal scrolling and margins. Enable right-to-left turning for manga. Adjust the layout of a single volume without changing the defaults.
-- **Android imports.** DocBox indexes files before loading covers. Keep the folder and its read permission available. Rescan after adding volumes.
+- **Large folders.** When you add a folder with persistent read access, DocBox links to the original MOBI and AZW3 files and lists the volumes before loading covers. Keep the files in place, retain read access and rescan after adding volumes.
+- **Comic pages.** Fixed opening comics that contain both legacy MOBI and KF8 editions. Single-image pages fit the screen without stretching. Tap either side to turn the page.
+- **Loading feedback.** Folder imports and book opening now show a loading indicator that respects reduced motion. You can open previously imported copies directly.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android online search with the Next page button">
@@ -38,8 +38,8 @@ Android build 269 uses the same project debug certificate as 2.4.10. Windows use
 On ChromeOS, enable the Linux development environment and copy the archive to **Linux files**. Install Node.js LTS, then run these commands in the directory containing the archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.12-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 

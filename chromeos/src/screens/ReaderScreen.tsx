@@ -41,6 +41,7 @@ import {
   Button,
   IconButton,
   RadioRow,
+  BookLoading,
   Spinner,
 } from '../ui/components';
 import {Icon} from '../ui/Icon';
@@ -256,9 +257,7 @@ function ChapterReader({bookId}: {bookId: string}) {
               ? err.message
               : s.readerOpenFailed,
         );
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
+        setLoading(false);
       });
 
     // 閱讀統計：只記「有在看」的時間，所以靠頁面可見性而不是開著就計時。
@@ -582,11 +581,7 @@ function ChapterReader({bookId}: {bookId: string}) {
 
       <div ref={hostRef} className="reader-viewport" />
 
-      {loading ? (
-        <div className="reader-loading">
-          <Spinner />
-        </div>
-      ) : null}
+      {loading && <BookLoading label={s.readerOpening} />}
 
       {error ? (
         <div className="reader-loading">

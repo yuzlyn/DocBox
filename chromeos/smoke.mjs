@@ -254,6 +254,73 @@ try {
     );
     console.log(ext, (await at('.reader-viewport').innerText()).slice(0, 60));
   }
+  await page.goto(url + '#/library');
+  await page.evaluate(
+    async bytes => {
+      const root = await navigator.storage.getDirectory();
+      const dir = await root.getDirectoryHandle('Combo', {create: true});
+      for (const title of ['A', 'B']) {
+        const part = await dir.getDirectoryHandle(title, {create: true});
+        const handle = await part.getFileHandle('01.mobi', {create: true});
+        const writer = await handle.createWritable();
+        await writer.write(new Uint8Array(bytes));
+        await writer.close();
+      }
+      window.showDirectoryPicker = () =>
+        new Promise(resolve => {
+          window.selectComicFolder = () => resolve(dir);
+        });
+    },
+    Array.from(await readFile('../app/src/test/resources/books/combo.mobi')),
+  );
+  await at('.library-fab-dock button').click();
+  await at('.library-fab-menu').getByText('匯入資料夾').click();
+  const loader = at('.book-loading[role=status] .spinner');
+  await loader.waitFor();
+  assert.equal(
+    await loader.evaluate(el => getComputedStyle(el).animationName),
+    'spin',
+  );
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  assert.equal(
+    await loader.evaluate(el => getComputedStyle(el).animationName),
+    'none',
+  );
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await page.evaluate(() => window.selectComicFolder());
+  const series = at('.series-card').filter({hasText: 'Combo2 本'});
+  await series.waitFor();
+  await page.reload();
+  await series.click();
+  assert.deepEqual(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('docbox.books'))
+        .filter(b => b.fileName === '01.mobi')
+        .map(b => b.sourcePath.join('/'))
+        .sort(),
+    ),
+    ['A/01.mobi', 'B/01.mobi'],
+  );
+  await at('.book-card').first().click();
+  const image = at('.reader-stage.singleImagePage > img');
+  await image.waitFor();
+  await image.evaluate(el => el.decode());
+  const meta = at('.reader-meta-row');
+  await meta.getByText('第 1 章 / 2').waitFor();
+  const firstImage = await image.elementHandle();
+  await at('.reader-viewport').click({
+    position: {
+      x: (await at('.reader-viewport').boundingBox()).width * 0.9,
+      y: 300,
+    },
+  });
+  // Both chapters reuse the same image resource. Check the rendered chapter and new element.
+  await meta.getByText('第 2 章 / 2').waitFor();
+  assert.equal(await firstImage.evaluate(el => el.isConnected), false);
+  await image.evaluate(el => el.decode());
+  console.log(
+    'OK linked dual-format MOBI, duplicate filenames, reload, image decode and page turn',
+  );
   await page.goto(url + '#/settings');
   await page.getByText('游標', {exact: true}).click();
   await page.getByText('空心方塊', {exact: true}).click();

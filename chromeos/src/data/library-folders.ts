@@ -1,23 +1,19 @@
-/**
- * 書庫資料夾。
- *
- * 對應 Android 的 `BookLibrary` 資料夾那一段（`ShelfFolder`／`addFolder`／
- * `scanFolder`／`removeFolder`）：資料夾**只登記**，裡面的書在掃描時收進書櫃，
- * 而書的位元組一律複製進 App 自己的儲存空間（見 `books.ts` 的 `importBook`）。
- * 所以資料夾被移除、授權過期、原檔被搬走，已經收進來的書都還在——這正是
- * Android 版 `removeFolder(removeBooks = false)` 的語意。
- *
- * 瀏覽器沒有 SAF，但有 File System Access API（`showDirectoryPicker`）：
- * 拿到的 handle 存進 IndexedDB，下次開啟時重新要一次讀取權限。
- *
- * **handle 存放刻意沿用 `folder.ts` 已經開好的 `docbox-fs` / `handles`**：
- * 那是筆記資料夾在用的 store，另外開一個只會讓「哪個 handle 在哪裡」變成
- * 兩份真相。`folder.ts` 沒有匯出它的 put/get（而且不在這次改動範圍內），
- * 所以這裡照它的形狀重寫一次——**共用的是 store，不是另一份資料**。
- */
-
-import {detachBooksFromFolder, importBook, loadShelf} from './books';
-
+/** 目錄授權與筆記共用 IndexedDB。MOBI 連結只記相對路徑，其他書沿用本機副本。 */
+import {
+  bookFolderKey,
+  delHandle,
+  getHandle,
+  putHandle,
+  hasDirectoryPicker,
+  ensurePermission,
+} from './folder';
+export {hasDirectoryPicker};
+import {
+  detachBooksFromFolder,
+  importBook,
+  loadShelf,
+  linkPalmBooks,
+} from './books';
 /** 書庫資料夾的中介資料。位元組與書目都在別的地方，這裡只記「有哪些資料夾」。 */
 export interface ShelfFolder {
   /** 資料夾名稱推導出來的穩定 id；handle 的 key 是 `book-folder:<id>`。 */
@@ -48,76 +44,12 @@ export class FolderError extends Error {
 }
 
 const FOLDERS_KEY = 'docbox.bookFolders';
-const HANDLE_PREFIX = 'book-folder:';
-
-/** 與 `folder.ts` 同一個資料庫與 store（見檔頭說明）。 */
-const DB_NAME = 'docbox-fs';
-const DB_VERSION = 1;
-const STORE = 'handles';
-
 /** 電子書與 PDF 均由書庫匯入，筆記匯入流程另行處理。 */
 const SCAN_EXT = /\.(epub|fb2|mobi|azw3|azw|prc|txt|md|markdown|pdf)$/i;
 
 /** 深度與數量上限，與 Android `BookLibrary` 同一組：再深多半是誤選了整個磁碟。 */
 const MAX_DEPTH = 4;
 const MAX_FILES = 3000;
-
-// ---------------------------------------------------------------- handle 存放
-
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      // 與 folder.ts 的升級路徑一致：不管誰先開這個資料庫，store 都會被建好。
-      if (!req.result.objectStoreNames.contains(STORE))
-        req.result.createObjectStore(STORE);
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function putHandle(
-  key: string,
-  handle: FileSystemDirectoryHandle,
-): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(handle, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
-}
-
-async function getHandle(
-  key: string,
-): Promise<FileSystemDirectoryHandle | null> {
-  const db = await openDb();
-  const out = await new Promise<FileSystemDirectoryHandle | null>(
-    (resolve, reject) => {
-      const tx = db.transaction(STORE, 'readonly');
-      const req = tx.objectStore(STORE).get(key);
-      req.onsuccess = () =>
-        resolve((req.result as FileSystemDirectoryHandle) ?? null);
-      req.onerror = () => reject(req.error);
-    },
-  );
-  db.close();
-  return out;
-}
-
-async function deleteHandle(key: string): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>(resolve => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).delete(key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-  });
-  db.close();
-}
 
 // ---------------------------------------------------------------- 資料夾清單
 
@@ -203,10 +135,8 @@ function touchScan(id: string): void {
 async function ensureReadPermission(
   handle: FileSystemDirectoryHandle,
 ): Promise<boolean> {
-  const options = {mode: 'read' as const};
   try {
-    if ((await handle.queryPermission(options)) === 'granted') return true;
-    return (await handle.requestPermission(options)) === 'granted';
+    return await ensurePermission(handle, 'read');
   } catch {
     return false;
   }
@@ -223,7 +153,7 @@ export type FolderPermission = 'granted' | 'denied' | 'missing';
 export async function folderPermission(id: string): Promise<FolderPermission> {
   const folder = findFolder(id);
   if (!folder || !folder.persistent) return 'missing';
-  const handle = await getHandle(`${HANDLE_PREFIX}${id}`);
+  const handle = await getHandle(bookFolderKey(id));
   if (!handle) return 'missing';
   try {
     return (await handle.queryPermission({mode: 'read'})) === 'granted'
@@ -239,25 +169,33 @@ export async function folderPermission(id: string): Promise<FolderPermission> {
 interface ScannedFile {
   name: string;
   file: File;
+  path?: string[];
 }
 
 /** 遞迴收集書檔。深度與數量都封頂，選到雲端硬碟根目錄也不會把整頁拖住。 */
 async function collectFiles(
   dir: FileSystemDirectoryHandle,
   out: ScannedFile[],
-  depth: number,
+  path: string[],
 ): Promise<void> {
-  if (depth > MAX_DEPTH || out.length >= MAX_FILES) return;
+  if (path.length > MAX_DEPTH || out.length >= MAX_FILES) return;
   for await (const [, entry] of dir) {
     if (out.length >= MAX_FILES) return;
     if (entry.kind === 'directory') {
-      await collectFiles(entry as FileSystemDirectoryHandle, out, depth + 1);
+      await collectFiles(entry as FileSystemDirectoryHandle, out, [
+        ...path,
+        entry.name,
+      ]);
       continue;
     }
     const fileHandle = entry as FileSystemFileHandle;
     if (!SCAN_EXT.test(fileHandle.name)) continue;
     try {
-      out.push({name: fileHandle.name, file: await fileHandle.getFile()});
+      out.push({
+        name: fileHandle.name,
+        file: await fileHandle.getFile(),
+        path: [...path, fileHandle.name],
+      });
     } catch {
       // 單一檔案讀不到（權限、被別處寫入）不該讓整批失敗。
     }
@@ -285,6 +223,8 @@ async function importScanned(
   fallbackTitle: string,
 ): Promise<ImportTally> {
   const tally: ImportTally = {added: 0, failed: 0, firstError: null};
+  const {added, remaining} = linkPalmBooks(files, folderIdValue, fallbackTitle);
+  tally.added = added;
   const shelf = loadShelf();
   const known = new Set(shelf.map(book => book.id));
   // 漫畫單卷可能有數百 MB，重掃只收新卷，避免重寫整套書。
@@ -293,7 +233,7 @@ async function importScanned(
       .filter(book => book.folderId === folderIdValue && book.format === 'pdf')
       .map(book => book.fileName),
   );
-  for (const item of files) {
+  for (const item of remaining) {
     if (volumes.has(item.name)) continue;
     try {
       const book = await importBook(item.file, folderIdValue, fallbackTitle);
@@ -320,12 +260,12 @@ export async function scanFolder(
 ): Promise<ImportTally> {
   const folder = findFolder(id);
   if (!folder?.persistent) throw new FolderError('missing');
-  const handle = await getHandle(`${HANDLE_PREFIX}${id}`);
+  const handle = await getHandle(bookFolderKey(id));
   if (!handle) throw new FolderError('missing');
   if (!(await ensureReadPermission(handle))) throw new FolderError('denied');
 
   const found: ScannedFile[] = [];
-  await collectFiles(handle, found, 0);
+  await collectFiles(handle, found, []);
   const tally = await importScanned(found, id, fallbackTitle);
   touchScan(id);
   return tally;
@@ -350,14 +290,6 @@ export async function scanAllFolders(fallbackTitle: string): Promise<number> {
 export interface FolderImport {
   folder: ShelfFolder;
   tally: ImportTally;
-}
-
-/** 這個瀏覽器有沒有真正的目錄選擇器（`http://127.0.0.1` 算 secure context）。 */
-export function hasDirectoryPicker(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.showDirectoryPicker === 'function'
-  );
 }
 
 /**
@@ -395,9 +327,9 @@ async function importFolderNative(
   if (!(await ensureReadPermission(handle))) throw new FolderError('denied');
   for (const folder of listFolders()) {
     if (!folder.persistent || folder.name !== handle.name) continue;
-    const previous = await getHandle(HANDLE_PREFIX + folder.id);
+    const previous = await getHandle(bookFolderKey(folder.id));
     if (previous && (await handle.isSameEntry(previous))) {
-      await putHandle(HANDLE_PREFIX + folder.id, handle);
+      await putHandle(bookFolderKey(folder.id), handle);
       return {folder, tally: await scanFolder(folder.id, fallbackTitle)};
     }
   }
@@ -410,11 +342,11 @@ async function importFolderNative(
     lastScanAt: 0,
     persistent: true,
   };
-  await putHandle(`${HANDLE_PREFIX}${folder.id}`, handle);
+  await putHandle(bookFolderKey(folder.id), handle);
   upsertFolder(folder);
 
   const found: ScannedFile[] = [];
-  await collectFiles(handle, found, 0);
+  await collectFiles(handle, found, []);
   const tally = await importScanned(found, folder.id, fallbackTitle);
   touchScan(folder.id);
   return {folder, tally};
@@ -475,16 +407,9 @@ function importFolderFromFiles(
 
 // ---------------------------------------------------------------- 移除
 
-/**
- * 移除資料夾登記。
- *
- * 書**留著**，只是回到本機書庫（`folderId` 清空）——這就是 Android
- * `removeFolder(removeBooks = false)` 的行為，也是介面上那句
- * 「只移除資料夾登記，書仍留在書庫裡」的依據。真刪書要走書櫃的多選刪除。
- */
 export async function removeFolder(id: string): Promise<number> {
   writeFolders(readFolders().filter(folder => folder.id !== id));
-  await deleteHandle(`${HANDLE_PREFIX}${id}`);
+  await delHandle(bookFolderKey(id));
   const detached = detachBooksFromFolder(id);
   return detached;
 }

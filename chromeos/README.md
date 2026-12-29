@@ -2,11 +2,13 @@
 
 在 Chromebook 的 Linux 終端執行 `docbox`，透過 Garcon 開啟 [文書匣子](http://127.0.0.1:4477/)。一般 Linux 桌面會開啟預設瀏覽器，建議使用 Chrome 或 Chromium。如果 Chrome 已開啟舊版，請重新整理。可由 Chrome 網址列安裝為應用程式。
 
-## 2.4.11 更新內容
+## 2.4.12 更新內容
 
-- **PDF 漫畫書庫。** 新增資料夾後，點開書庫首頁的系列卡片即可瀏覽各卷。資料夾內外使用同一套封面設定。
-- **閱讀預設。** 可選翻頁、上下或左右捲動，並調整頁邊留白。看日漫時可開啟由右向左翻頁。書內調整只套用到當前這一冊。
-- **操作。** 用左右方向鍵或點頁面兩側翻頁，拖動進度條可直接跳頁。請保留瀏覽器的網站資料。若使用資料夾授權，重新開啟時可能需要再次允許存取。
+- **大型資料夾。** 從書庫新增資料夾時，有持續讀取權限的 MOBI 和 AZW3 會直接連結原檔。先列出各卷，再載入封面。請保留原檔和讀取權限，加入新卷後重新掃描。
+- **漫畫閱讀。** 修正含有傳統 MOBI 和 KF8 兩種內容的漫畫無法開啟的問題。單張圖片會依畫面等比例縮放，點左右兩側即可翻頁。
+- **載入提示。** 匯入資料夾和開書時會顯示載入動畫，並遵循系統的減少動態效果設定。已匯入的副本可以直接開啟，不必重新匯入。
+
+MOBI 和 KF8 由 foliate-js 讀取，使用 fflate 解壓縮。請保留瀏覽器的網站資料，重開後如有提示，請再次允許讀取資料夾。瀏覽器無法保留資料夾權限時，匯入會儲存副本。 解除資料夾連結會移除該資料夾的 MOBI 和 AZW3 連結，原檔與已匯入的副本都會保留。
 
 在「設定 → 書庫 → 閱讀預設」分別設定 PDF 和電子書。要看日漫，請在「PDF 漫畫」開啟「由右向左翻頁」，並按需要將留白設為 0。閱讀時在排版面板按「跟隨閱讀預設」可清除單本調整。
 
@@ -24,11 +26,11 @@ ChromeOS 和 Linux 需透過 `docbox` 本機服務開啟，使用啟動時顯示
 
 ## 安裝發布版
 
-下載 [DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz)。執行 `sha256sum DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz`，與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt) 核對。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
+下載 [DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz)。執行 `sha256sum DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz`，與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/SHA256SUMS.txt) 核對。需要 Bash 和 Node.js 20 以上，建議使用 Node.js LTS。ChromeOS 請先啟用 Linux 開發環境，將壓縮檔複製到「Linux 檔案」。在檔案所在目錄執行下列指令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.12-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 

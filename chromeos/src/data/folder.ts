@@ -17,6 +17,7 @@
  * 前兩種模式都能做到，差別只在資料夾在哪。
  */
 
+export const bookFolderKey = (id: string) => 'book-folder:' + id;
 const HANDLE_KEY = 'docbox.folderHandle';
 const DB_NAME = 'docbox-fs';
 const STORE = 'handles';
@@ -58,7 +59,7 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-async function putHandle(
+export async function putHandle(
   name: string,
   handle: FileSystemDirectoryHandle,
 ): Promise<void> {
@@ -72,7 +73,7 @@ async function putHandle(
   db.close();
 }
 
-async function getHandle(
+export async function getHandle(
   name: string,
 ): Promise<FileSystemDirectoryHandle | null> {
   const db = await openDb();
@@ -89,7 +90,7 @@ async function getHandle(
   return out;
 }
 
-async function delHandle(name: string): Promise<void> {
+export async function delHandle(name: string): Promise<void> {
   const db = await openDb();
   await new Promise<void>(resolve => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -109,8 +110,9 @@ async function delHandle(name: string): Promise<void> {
  */
 export async function ensurePermission(
   handle: FileSystemDirectoryHandle,
+  mode: 'read' | 'readwrite' = 'readwrite',
 ): Promise<boolean> {
-  const opts = {mode: 'readwrite' as const};
+  const opts = {mode};
   if ((await handle.queryPermission(opts)) === 'granted') return true;
   return (await handle.requestPermission(opts)) === 'granted';
 }

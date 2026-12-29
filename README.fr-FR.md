@@ -14,19 +14,19 @@ DocBox est un carnet Markdown et une liseuse pour Android, Windows, ChromeOS et 
 
 | Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 8.0 ou version ultérieure | [DocBox 2.4.11 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-2.4.11.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.10 ou depuis une version de test de DocBox 2.4.11. Conservez l’application déjà installée. |
-| Windows x64 | [Programme d’installation de DocBox 0.1.14](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
-| ChromeOS / Linux | [DocBox PWA 2.4.11 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
+| Android 8.0 ou version ultérieure | [DocBox 2.4.12 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-2.4.12.apk) | Ouvrez l’APK et choisissez **Mettre à jour** depuis la version 2.4.11 ou depuis une version de test de DocBox 2.4.12. Conservez l’application déjà installée. |
+| Windows x64 | [Programme d’installation de DocBox 0.1.15](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-Setup-0.1.15-x64.exe) | Lancez le programme, puis recherchez **DocBox** dans le menu Démarrer. Le service local, Java et la base H2 sont inclus. |
+| ChromeOS / Linux | [DocBox PWA 2.4.12 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz) | Nécessite Bash et Node.js 20 ou une version ultérieure. Suivez les étapes ci-dessous. |
 
-[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt)
+[Notes de version](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.12) · [Sommes de contrôle SHA-256](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/SHA256SUMS.txt)
 
-La version Android 2.4.11 (code 269) utilise le même certificat de débogage que la version 2.4.10. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
+La version Android 2.4.12 (code 272) utilise le même certificat de débogage que la version 2.4.11. Sous Windows, le certificat de test autosigné peut déclencher un avertissement concernant un éditeur inconnu. Avant l’installation, comparez le résultat de `Get-FileHash .\DocBox-Setup-0.1.15-x64.exe` au fichier `SHA256SUMS.txt` publié avec la version.
 
-## Nouveautés de la version 2.4.11
+## Nouveautés de la version 2.4.12
 
-- **Séries de BD en PDF.** Ajoutez un dossier à la bibliothèque et ouvrez sa carte pour parcourir les tomes. Le même réglage des couvertures s’applique dans les dossiers.
-- **Lecture par défaut.** Choisissez les marges et la navigation par pages ou par défilement vertical ou horizontal. Pour les mangas, activez la lecture de droite à gauche. Les réglages effectués dans un livre restent propres à ce livre.
-- **Importation sur Android.** DocBox indexe les fichiers avant de charger les couvertures. Conservez le dossier et les droits de lecture. Relancez l’analyse après avoir ajouté des tomes.
+- **Dossiers volumineux.** Si l’accès en lecture au dossier est permanent, DocBox crée des liens vers les fichiers MOBI et AZW3 d’origine et affiche les tomes avant de charger les couvertures. Conservez les fichiers et les autorisations. Relancez l’analyse après avoir ajouté des tomes.
+- **Bandes dessinées.** Correction de l’ouverture des livres qui contiennent à la fois une version MOBI classique et une version KF8. Les pages composées d’une seule image s’adaptent à l’écran sans déformation. Touchez un bord pour tourner la page.
+- **Chargement.** Un indicateur apparaît à l’importation d’un dossier et à l’ouverture d’un livre. Il respecte le réglage de réduction des animations. Les copies déjà importées restent accessibles directement.
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Recherche en ligne et bouton Page suivante sur Android">
@@ -38,8 +38,8 @@ La version Android 2.4.11 (code 269) utilise le même certificat de débogage qu
 Sur ChromeOS, activez l’environnement de développement Linux et copiez l’archive dans **Fichiers Linux**. Installez Node.js LTS, puis exécutez ces commandes depuis le dossier contenant l’archive.
 
 ```sh
-tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.12-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 

@@ -19,6 +19,7 @@
  *    拖超過 0.28 頁或速度 ≥ 0.25 px/ms 的甩動才算翻頁。
  */
 
+import {fitSingleImage} from '../singleImage';
 import type {ReaderMode} from '../settings/model';
 
 export interface ReaderStyle {
@@ -176,10 +177,17 @@ export class ReaderEngine {
     if (needsLayout) this.repaginate();
   }
 
+  private get paged() {
+    return (
+      this.style.mode === 'paged' ||
+      this.stage.classList.contains('singleImagePage')
+    );
+  }
+
   private applyStyle(style: ReaderStyle): void {
     if (!this.host) return;
-    const reading = style.mode === 'paged';
-    this.host.dataset.mode = style.mode;
+    const reading = this.paged;
+    this.host.dataset.mode = reading ? 'paged' : 'scroll';
     this.host.classList.toggle('is-paged', reading);
     this.host.classList.toggle('is-scroll', !reading);
     this.host.classList.toggle('is-vertical', style.vertical);
@@ -231,9 +239,10 @@ export class ReaderEngine {
     this.cancelTurn();
     const keep = this.page;
 
-    if (this.style.mode === 'scroll') {
+    if (!this.paged) {
       this.pages = 1;
       this.step = 0;
+      this.wrap.style.paddingInline = '';
       this.stage.style.width = '';
       this.stage.style.height = '';
       this.stage.style.columnCount = '';
@@ -265,6 +274,17 @@ export class ReaderEngine {
     this.side = margin;
 
     const stage = this.stage;
+    if (stage.classList.contains('singleImagePage')) {
+      stage.style.width = `${span}px`;
+      stage.style.height = `${length}px`;
+      this.wrap.style.paddingInline = `${span}px`;
+      this.pages = 1;
+      this.side = this.page = 0;
+      this.origin = this.measureOrigin(span, 0);
+      this.scrollToPage(0, false);
+      this.publish();
+      return;
+    }
     stage.style.writingMode = this.style.vertical
       ? 'vertical-rl'
       : 'horizontal-tb';
@@ -372,10 +392,21 @@ export class ReaderEngine {
     if (renderer) renderer(this.stage, chapter, index);
     else this.stage.innerHTML = chapter.html;
 
-    if (this.style.mode === 'paged') this.repaginate();
-    else {
-      this.pages = 1;
-      this.scroller.scrollTo(0, 0);
+    const image = fitSingleImage(this.stage);
+    this.applyStyle(this.style);
+    this.repaginate();
+    if (!this.paged) this.scroller.scrollTo(0, 0);
+    if (image) {
+      try {
+        await image.decode();
+      } catch (error) {
+        if (!this.destroyed && token === this.loadingToken) {
+          opts.onLoadingChange?.(false);
+          opts.onChapterError?.(error, index);
+        }
+        return;
+      }
+      if (token !== this.loadingToken || this.destroyed || !this.host) return;
     }
 
     let target =
@@ -389,7 +420,7 @@ export class ReaderEngine {
     const restore = this.pendingFraction;
     if (restore !== null && index === (opts.initialChapter ?? 0)) {
       this.pendingFraction = null;
-      if (this.style.mode === 'scroll') {
+      if (!this.paged) {
         const scrollable = this.style.vertical
           ? this.scroller.scrollWidth - this.scroller.clientWidth
           : this.scroller.scrollHeight - this.scroller.clientHeight;
@@ -401,7 +432,7 @@ export class ReaderEngine {
       }
     }
 
-    if (this.style.mode === 'paged') this.scrollToPage(target, false);
+    if (this.paged) this.scrollToPage(target, false);
     opts.onLoadingChange?.(false);
     opts.onChapterChange?.(index, chapter.title);
     this.publish();
@@ -420,7 +451,7 @@ export class ReaderEngine {
 
   next(): void {
     if (!this.opts) return;
-    if (this.style.mode === 'scroll') {
+    if (!this.paged) {
       this.glideBy(this.style.vertical ? -1 : 1);
       return;
     }
@@ -431,7 +462,7 @@ export class ReaderEngine {
 
   prev(): void {
     if (!this.opts) return;
-    if (this.style.mode === 'scroll') {
+    if (!this.paged) {
       this.glideBy(this.style.vertical ? 1 : -1);
       return;
     }
@@ -459,7 +490,7 @@ export class ReaderEngine {
   }
 
   private fractionOf(): number {
-    if (this.style.mode === 'scroll') {
+    if (!this.paged) {
       const scrollable = this.style.vertical
         ? this.scroller.scrollWidth - this.scroller.clientWidth
         : this.scroller.scrollHeight - this.scroller.clientHeight;
@@ -650,7 +681,7 @@ export class ReaderEngine {
   }
 
   private onScroll = (): void => {
-    if (this.style.mode !== 'scroll') {
+    if (this.paged) {
       // 翻頁模式的捲動位置只有我們自己會改；但在 RTL／瀏覽器回彈時仍可能被動到，
       // 這裡只同步頁碼，不做任何版面工作。
       const index = this.indexFromOffset(this.currentOffset());
@@ -689,7 +720,7 @@ export class ReaderEngine {
       this.dragAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
     }
     if (this.dragAxis !== 'x') return;
-    if (this.style.mode !== 'paged') return;
+    if (!this.paged) return;
 
     this.dragging = true;
     this.wrap.style.transition = 'none';
@@ -729,7 +760,7 @@ export class ReaderEngine {
     this.dragStart = null;
     this.dragging = false;
     this.wrap.style.transform = '';
-    if (this.style.mode === 'paged') this.scrollToPage(this.page, false);
+    if (this.paged) this.scrollToPage(this.page, false);
   };
 
   private swipeTurn(dx: number): void {

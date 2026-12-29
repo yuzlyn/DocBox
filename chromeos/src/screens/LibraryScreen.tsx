@@ -23,6 +23,7 @@ import {
   useExpandedSideBar,
 } from '../theme/tokens';
 import {
+  BookLoading,
   BottomSheet,
   Button,
   Dialog,
@@ -421,7 +422,7 @@ function LibraryBody() {
     [s, snackbar],
   );
 
-  /** 確認移除：只解除登記，書回到本機書庫（`libraryRemoveFolderHint` 講的就是這件事）。 */
+  /** 確認移除：移除來源連結並保留本機副本。 */
   const confirmRemoveFolder = useCallback(async () => {
     const folder = pendingRemove;
     setPendingRemove(null);
@@ -518,6 +519,7 @@ function LibraryBody() {
 
   return (
     <div className="library-root">
+      {busy && <BookLoading label={s.dictionaryImporting} />}
       {/* 側欄由外殼（`App.List`）統一提供，這裡不再自己畫一份。 */}
 
       <div
@@ -631,7 +633,6 @@ function LibraryBody() {
                 onClick={() => void handleScanFolder(activeFolder)}
               />
             )}
-            {busy ? <div className="library-progress" /> : null}
           </header>
         )}
 
@@ -971,8 +972,8 @@ function Masonry({
   );
 }
 
-// 限制同時解碼的 PDF 數量，並在離開資料夾後跳過排隊中的封面。
-let pdfQueue = Promise.resolve();
+// 限制同時解碼的大型書籍數量，並在離開資料夾後跳過排隊中的封面。
+let coverQueue = Promise.resolve();
 function BookCard({
   book,
   folderName,
@@ -1013,17 +1014,16 @@ function BookCard({
       url = URL.createObjectURL(blob);
       setCover(url);
     };
-    const observer =
-      book.format === 'pdf'
-        ? new IntersectionObserver(
-            entries => {
-              if (!entries.some(entry => entry.isIntersecting)) return;
-              observer?.disconnect();
-              pdfQueue = pdfQueue.then(load, load);
-            },
-            {rootMargin: '240px'},
-          )
-        : undefined;
+    const observer = ['pdf', 'mobi', 'azw3'].includes(book.format)
+      ? new IntersectionObserver(
+          entries => {
+            if (!entries.some(entry => entry.isIntersecting)) return;
+            observer?.disconnect();
+            coverQueue = coverQueue.then(load, load);
+          },
+          {rootMargin: '240px'},
+        )
+      : undefined;
     if (observer && titleRef.current?.parentElement)
       observer.observe(titleRef.current.parentElement);
     else void load();

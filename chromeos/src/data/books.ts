@@ -1,15 +1,15 @@
 /**
  * 書櫃。
  *
- * 對應 Android 版的 `data/book/**`：匯入的書會**複製**進 App 自己的儲存空間，
- * 重開 App 之後還在，原檔被刪掉也不影響。PWA 版用同樣的心智模型：
- *
+ * 有目錄授權的 MOBI / AZW3 使用原始檔，其餘書籍保留本機副本。
  * - 書的位元組放 IndexedDB 的 `blobs`（key = `book:<id>`），跟筆記共用同一個資料庫。
  * - 書的**中介資料**（書名、作者、大小…）放 localStorage。
  *
  * EPUB 的中央目錄由 JSZip 讀取。匯入只讀封裝資訊，開書時才解壓各章節與圖片。
  */
 
+import type {MobiLink} from 'foliate-js/mobi.js';
+import {bookFolderKey, getHandle, ensurePermission} from './folder';
 import type JSZip from 'jszip';
 import {deleteBlob, getBlob, putBlob} from './db';
 
@@ -26,12 +26,8 @@ export interface ShelfBook {
   size: number;
   addedAt: number;
   lastOpenedAt: number;
-  /**
-   * 來源資料夾；空字串＝「本機書庫」。
-   *
-   * 書的位元組一律複製進 IndexedDB，所以資料夾被移除、授權過期都不影響已匯入的書
-   * ——與 Android 版 `removeFolder(removeBooks = false)` 同一個語意。
-   */
+  /** 只有連結的書需要從目錄控制代碼還原路徑。 */
+  sourcePath?: string[];
   folderId: string;
 }
 
@@ -1057,12 +1053,72 @@ async function loadPlainText(
 
 // ---------------------------------------------------------------- 對外 API
 
+/** 整批只更新一次書架，避免每卷觸發重新排序及封面讀取。 */
+export function linkPalmBooks<T extends {file: File; path?: string[]}>(
+  files: T[],
+  folderId: string,
+  fallback: string,
+) {
+  const shelf = readRawShelf();
+  const existing = new Map(shelf.map(book => [book.id, book]));
+  const copies = new Set(
+    shelf
+      .filter(book => book.folderId === folderId && !book.sourcePath)
+      .map(book => book.fileName),
+  );
+  const links: ShelfBook[] = [];
+  const remaining: T[] = [];
+  for (const entry of files) {
+    const {file, path} = entry;
+    const ext = extensionOf(file.name);
+    if (!path || !MOBI_EXTENSIONS.has(ext) || !file.size) {
+      remaining.push(entry);
+      continue;
+    }
+    const id = bookId(`mobi\u0000${folderId}\u0000${path.join('/')}`);
+    if (copies.has(file.name) || existing.has(id)) continue;
+    links.push({
+      id,
+      folderId,
+      sourcePath: path,
+      fileName: file.name,
+      title: titleFromFileName(file.name, fallback),
+      author: '',
+      format: ext === 'azw3' || ext === 'azw' ? 'azw3' : 'mobi',
+      size: file.size,
+      addedAt: Date.now(),
+      lastOpenedAt: 0,
+    });
+  }
+  if (links.length) writeRawShelf([...links, ...shelf]);
+  return {added: links.length, remaining};
+}
+
+async function sourceOf(book: ShelfBook, prompt = false) {
+  if (!book.sourcePath) return getBlob(BLOB_PREFIX + book.id);
+  const root = await getHandle(bookFolderKey(book.folderId));
+  if (!root) throw new BookError('fileNotFound', book.fileName);
+  try {
+    if (prompt && !(await ensurePermission(root, 'read')))
+      throw new BookError('fileUnreadable', book.fileName);
+    let dir = root;
+    for (const name of book.sourcePath.slice(0, -1))
+      dir = await dir.getDirectoryHandle(name);
+    return await (await dir.getFileHandle(book.fileName)).getFile();
+  } catch {
+    throw new BookError('fileUnreadable', book.fileName);
+  }
+}
+
 async function readFileBytes(file: File): Promise<Uint8Array> {
   let buffer: ArrayBuffer;
   try {
     // 整套漫畫可能有數 GB，辨識 PDF 只需要檔頭。
     buffer = await (
-      extensionOf(file.name) === 'pdf' ? file.slice(0, 1024) : file
+      extensionOf(file.name) === 'pdf' ||
+      MOBI_EXTENSIONS.has(extensionOf(file.name))
+        ? file.slice(0, 1024)
+        : file
     ).arrayBuffer();
   } catch {
     // 檔案被別的程式搬走／刪掉，或沙箱授權在讀的途中失效。
@@ -1110,11 +1166,11 @@ export async function importBook(
   let author = '';
   try {
     if (format === 'mobi' || format === 'azw3') {
-      const parsed = await palm(file, format);
+      const parsed = await palm(file);
       try {
-        const metadata = parsed.getMetadata();
+        const metadata = parsed.metadata;
         title = metadata.title || title;
-        author = metadata.author.join(', ');
+        author = metadata.author?.join(', ') ?? '';
       } finally {
         parsed.destroy();
       }
@@ -1153,9 +1209,12 @@ export async function importBook(
   const now = Date.now();
   // 直接儲存 File.slice() 可能保留外部檔案的參照。串流複製 PDF，確保來源搬走後仍可閱讀。
   const copy =
-    format === 'pdf'
+    format === 'pdf' || format === 'mobi' || format === 'azw3'
       ? await new Response(file.stream(), {
-          headers: {'Content-Type': 'application/pdf'},
+          headers: {
+            'Content-Type':
+              format === 'pdf' ? 'application/pdf' : mimeOf(file.name),
+          },
         }).blob()
       : file.slice(0, file.size, mimeOf(file.name));
   await putBlob(`${BLOB_PREFIX}${id}`, copy);
@@ -1192,20 +1251,16 @@ export async function removeBook(id: string): Promise<void> {
   }
 }
 
-/**
- * 「只移除資料夾登記」。
- *
- * 與 Android 的 `removeFolder(removeBooks = false)` 同一個語意：書留著，
- * 只是不再是「這個資料夾來的」，於是它們回到本機書庫（`folderId` = 空字串），
- * 不會因為使用者移除了一個資料夾就無聲無息地少掉幾十本。
- */
+/** 解除連結時只保留本機副本，來源檔案不受影響。 */
 export function detachBooksFromFolder(folderId: string): number {
   if (!folderId) return 0;
   const shelf = readRawShelf();
   const affected = shelf.filter(b => b.folderId === folderId);
   if (affected.length === 0) return 0;
   writeRawShelf(
-    shelf.map(b => (b.folderId === folderId ? {...b, folderId: ''} : b)),
+    shelf
+      .filter(b => b.folderId !== folderId || !b.sourcePath)
+      .map(b => (b.folderId === folderId ? {...b, folderId: ''} : b)),
   );
   return affected.length;
 }
@@ -1225,10 +1280,11 @@ export async function openBook(id: string): Promise<LoadedBook> {
   if (record.format === 'pdf')
     throw new BookError('unknownFormat', record.fileName);
 
-  const blob = await getBlob(`${BLOB_PREFIX}${id}`);
+  const blob = await sourceOf(record, true);
   if (!blob) throw new BookError('fileNotFound', record.fileName);
 
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const file = new File([blob], record.fileName);
+  const bytes = await readFileBytes(file);
   const {format, zip} = await inspectBook(record.fileName, bytes);
 
   let loaded: LoadedBook;
@@ -1236,7 +1292,7 @@ export async function openBook(id: string): Promise<LoadedBook> {
     if (format === 'epub') loaded = await loadEpub(zip);
     else if (format === 'fb2') loaded = await loadFb2(bytes);
     else if (format === 'mobi' || format === 'azw3')
-      loaded = await loadPalm(new File([blob], record.fileName), format);
+      loaded = await loadPalm(file);
     else if (format === 'pdf')
       throw new BookError('unknownFormat', record.fileName);
     else loaded = await loadPlainText(bytes, format, record.title);
@@ -1257,8 +1313,7 @@ export async function openBook(id: string): Promise<LoadedBook> {
   };
 
   // 開書就更新「最近開啟」，書櫃首屏才排得對。
-  const now = Date.now();
-  writeRawShelf(shelf.map(b => (b.id === id ? {...b, lastOpenedAt: now} : b)));
+  touchBook(id);
   return book;
 }
 
@@ -1271,18 +1326,16 @@ export function touchBook(id: string): void {
 
 // Resolve EPUB 3 and EPUB 2 covers from the original local copy, including old imports.
 export async function readCover(book: ShelfBook): Promise<Blob | undefined> {
-  const source = await getBlob(BLOB_PREFIX + book.id);
+  const source = await sourceOf(book);
   if (!source) return;
   if (book.format === 'pdf') return (await import('./pdf')).pdfCover(source);
   if (book.format === 'mobi' || book.format === 'azw3') {
-    const parsed = await palm(new File([source], book.fileName), book.format);
+    const parsed = await palm(source);
     try {
-      const url = parsed.getCoverImage();
-      if (url?.startsWith('blob:')) return await (await fetch(url)).blob();
+      return await parsed.getCover();
     } finally {
       parsed.destroy();
     }
-    return;
   }
   if (book.format === 'fb2') {
     const doc = parseXml(
@@ -1321,62 +1374,68 @@ export async function readCover(book: ShelfBook): Promise<Blob | undefined> {
     return new Blob([await file.async('arraybuffer')], {type: cover.mediaType});
 }
 
-async function palm(file: File, format: 'mobi' | 'azw3') {
-  const {initMobiFile, initKf8File} = await import('@lingo-reader/mobi-parser');
-  return format === 'azw3' ? initKf8File(file) : initMobiFile(file);
+// Foliate reads records with Blob.slice and selects the KF8 section in dual-format MOBI files.
+async function palm(file: Blob) {
+  const [{MOBI}, {unzlibSync}] = await Promise.all([
+    import('foliate-js/mobi.js'),
+    import('fflate'),
+  ]);
+  return new MOBI({unzlib: unzlibSync}).open(file);
 }
 
-async function loadPalm(
-  file: File,
-  format: 'mobi' | 'azw3',
-): Promise<LoadedBook> {
-  const parsed = await palm(file, format);
-  const spine = parsed.getSpine();
-  const meta = parsed.getMetadata();
-  const positions = new Map<(typeof spine)[number]['id'], number>();
-  spine.forEach(({id}, index) => {
-    if (!positions.has(id)) positions.set(id, index);
+async function loadPalm(file: File): Promise<LoadedBook> {
+  const parsed = await palm(file);
+  const spine: (() => Promise<string>)[] = [];
+  const positions = new Map<number, number>();
+  parsed.sections.forEach(({load}, index) => {
+    if (!load) return;
+    positions.set(index, spine.length);
+    spine.push(load);
   });
+  if (!spine.length) {
+    parsed.destroy();
+    throw new BookError('open', file.name);
+  }
   const resolve = (href: string) => {
-    const id = parsed.resolveHref(href)?.id;
-    const chapter = id === undefined ? undefined : positions.get(id);
-    return chapter === undefined ? null : {chapter};
+    if (!/^(filepos:|kindle:pos:)/.test(href)) return null;
+    try {
+      const chapter = positions.get(parsed.splitTOCHref(href)[0]);
+      return chapter === undefined ? null : {chapter};
+    } catch {
+      return null;
+    }
   };
   const toc: TocEntry[] = [];
   function add(items: MobiLink[], depth = 0) {
     for (const item of items) {
       const target = resolve(item.href);
       if (target) toc.push({...target, title: item.label, depth});
-      if (item.children) add(item.children, depth + 1);
+      if (item.subitems) add(item.subitems, depth + 1);
     }
   }
-  add(parsed.getToc() ?? []);
+  add(parsed.toc ?? []);
   const titles = indexTitles(toc);
+  const meta = parsed.metadata;
   return {
     id: '',
     metadata: {
-      title: meta.title,
-      author: meta.author.join(', '),
-      language: meta.language,
+      title: meta.title ?? '',
+      author: meta.author?.join(', ') ?? '',
+      language: meta.language ?? '',
     },
     chapterCount: spine.length,
     toc,
     dispose: () => parsed.destroy(),
     async readChapter(index) {
-      const item = parsed.loadChapter(spine[index].id);
-      if (!item) throw new BookError('open', file.name);
+      const url = await spine[index]();
+      const html = await (await fetch(url)).text();
       return {
-        html: sanitizeChapter(item.html, resolve),
-        title: titles.get(index) ?? meta.title,
+        html: sanitizeChapter(html, resolve),
+        title: titles.get(index) ?? meta.title ?? file.name,
       };
     },
     async readResource() {
       throw new BookError('fileNotFound');
     },
   };
-}
-interface MobiLink {
-  href: string;
-  label: string;
-  children?: MobiLink[];
 }
