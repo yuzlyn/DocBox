@@ -1,0 +1,14 @@
+.singleImagePage {
+  line-height: 0 !important;
+  column-count: auto !important;
+  column-width: auto !important;
+  text-indent: 0 !important;
+}
+.singleImagePage.singleImagePage > img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+  margin: 0 !important;
+  padding: 0 !important;
+}

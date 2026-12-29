@@ -17,6 +17,58 @@ class PdfLibraryTest {
     @get:Rule val temp = TemporaryFolder()
 
     @Test
+    fun linkedComicsSurviveRestartAndNeverDeleteOriginals() {
+        val data = temp.newFolder("data").toPath()
+        val config =
+            AppConfig(
+                "127.0.0.1",
+                0,
+                data,
+                temp.newFolder("notes").toPath(),
+                DatabaseConfig.embedded(data),
+            )
+        val root = temp.newFolder("漫畫").toPath()
+        val sources =
+            listOf("A", "B").map { series ->
+                val file = Files.createDirectories(root.resolve(series)).resolve("01.mobi")
+                javaClass.getResourceAsStream("/books/combo.mobi")!!.use { Files.copy(it, file) }
+                file
+            }
+        DocBoxApp(config).use { app ->
+            app.bootstrap()
+            val library = app.bookLibrary
+            val folder = library.addFolder(root)
+            assertEquals(0, library.scanFolder(folder))
+            assertEquals(sources.toSet(), library.books().map { library.fileOf(it) }.toSet())
+        }
+        DocBoxApp(config).use { app ->
+            app.bootstrap()
+            val library = app.bookLibrary
+            val folder = library.folders().single()
+            val book = library.books().first()
+            val server = ApiServer(app, config)
+            server.start()
+            try {
+                fun url(endpoint: String) =
+                    URI("http://127.0.0.1:${server.port}/api/books/$endpoint?id=${book.id}").toURL()
+                assertTrue(url("meta").readText().contains("\"chapterCount\":2"))
+                assertTrue(url("chapter").readText().contains("/reader/raw/"))
+                assertNotNull(ImageIO.read(url("cover")))
+            } finally {
+                server.stop()
+            }
+            library.remove(book)
+            assertEquals(0, library.scanFolder(folder))
+            assertEquals(1, library.books().size)
+            val single = library.import(sources.first())
+            library.removeFolder(folder)
+            assertEquals(single, library.books().single())
+            library.remove(single)
+            assertTrue(sources.all { Files.exists(it) })
+        }
+    }
+
+    @Test
     fun pdfFoldersSurviveRestartAndKeepIndependentCopies() {
         val data = temp.newFolder("data").toPath()
         val config =

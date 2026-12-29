@@ -267,7 +267,7 @@
   "nextLaunch": "On next launch",
   "scanFolder": "Scan folder",
   "folderScanned": "Book folder scanned",
-  "unlinkHint": "Unlinking a folder keeps imported books in the library.",
+  "unlinkHint": "Unlinking removes MOBI and AZW3 links. Original files and imported copies are kept.",
   "readerDefaults": "Reading defaults",
   "pdfComics": "PDF comics",
   "readerEbooks": "Ebooks",

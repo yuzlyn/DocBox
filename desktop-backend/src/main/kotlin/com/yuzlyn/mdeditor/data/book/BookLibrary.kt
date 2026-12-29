@@ -18,11 +18,11 @@ import org.apache.pdfbox.rendering.PDFRenderer
 /**
  * 书库里的一本书。
  *
- * 文件本体存在应用自己的目录（`dataDir/books`），而不是记着用户当初选的路径： 外部文件会被搬走、被删掉，只记路径的话“回到主页再点就开不起来”。
+ * 資料夾掃描的 MOBI、AZW3 直接讀取來源。既有副本及單本匯入仍由書庫管理。
  */
 data class ShelfBook(
     val id: String,
-    /** 书库目录里的档名（已去重）。 */
+    /** 本機副本為單一檔名，外部連結為完整路徑。 */
     val fileName: String,
     /** 导入当下的原始档名，用来显示书名、判断格式。 */
     val displayName: String,
@@ -31,6 +31,9 @@ data class ShelfBook(
     /** 这本书是从哪个文件夹收进来的；直接导入的单本书为 null。 */
     val folderId: String? = null,
 ) {
+    internal val linked: Boolean
+        get() = Path.of(fileName).isAbsolute
+
     /** 去掉副档名的书名。 */
     val title: String
         get() = displayName.substringBeforeLast('.', displayName)
@@ -68,6 +71,9 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
     fun directory(): Path = config.booksDir
 
     fun fileOf(book: ShelfBook): Path = config.booksDir.resolve(book.fileName)
+
+    fun find(id: String): ShelfBook? =
+        store.books(id).singleOrNull()?.takeIf { fileOf(it).isRegularFile() }
 
     fun books(): List<ShelfBook> =
         store
@@ -129,21 +135,26 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
     }
 
     fun removeFolder(folder: ShelfFolder, removeBooks: Boolean = false) {
-        if (removeBooks) {
-            booksIn(folder.id).forEach { remove(it, ignore = false) }
-        } else {
-            booksIn(folder.id).forEach { book -> store.setBookFolder(book.id, null) }
-        }
+        store
+            .books()
+            .filter { it.folderId == folder.id }
+            .forEach { book ->
+                if (removeBooks || book.linked) remove(book, ignore = false)
+                else store.setBookFolder(book.id, null)
+            }
         store.deleteFolder(folder.id)
     }
 
-    /** 扫描文件夹，把还没收进书库的电子书复制进来；回传新增本数。 */
+    /** 扫描文件夹，登記新書；回传新增本数。 */
     fun scanFolder(folder: ShelfFolder): Int {
         val root = folder.directory
         if (!canRead(folder)) return 0
         var added = 0
         var seenFiles = 0
-        val known = booksIn(folder.id).mapTo(mutableSetOf()) { it.displayName }
+        val existing = booksIn(folder.id)
+        val known = existing.filterNot { it.linked }.mapTo(mutableSetOf()) { it.displayName }
+        val linked = existing.filter { it.linked }.mapTo(mutableSetOf()) { it.fileName }
+        val ignored = store.ignored()
         Files.walk(root, MAX_DEPTH).use { stream ->
             val iterator = stream.iterator()
             while (iterator.hasNext()) {
@@ -152,14 +163,36 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
                 if (!path.isRegularFile()) continue
                 seenFiles++
                 val name = path.name
-                if (!isPdf(name) && BookFormat.fromFileName(name) == null) continue
-                if (name in known) continue
-                if (store.isIgnored(ignoreKey(folder.id, name))) continue
-                runCatching {
-                    import(path, displayName = name, folderId = folder.id, fallbackName = name)
+                val format = BookFormat.fromFileName(name)
+                if (!isPdf(name) && format == null) continue
+                if (name in known || ignoreKey(folder.id, name) in ignored) continue
+                if (format == BookFormat.MOBI || format == BookFormat.AZW3) {
+                    val source = path.toAbsolutePath().normalize().toString()
+                    if (source in linked || ignoreKey(folder.id, source) in ignored) continue
+                    if (Files.size(path) == 0L) continue
+                    store.upsertBook(
+                        ShelfBook(
+                            id = digest("${folder.id}\u0000$source"),
+                            fileName = source,
+                            displayName = name,
+                            addedAt = System.currentTimeMillis(),
+                            folderId = folder.id,
+                        )
+                    )
+                    linked.add(source)
+                } else {
+                    runCatching {
+                            import(
+                                path,
+                                displayName = name,
+                                folderId = folder.id,
+                                fallbackName = name,
+                            )
+                        }
+                        .getOrNull() ?: continue
                     known.add(name)
-                    added++
                 }
+                added++
             }
         }
         store.touchFolder(folder.id, System.currentTimeMillis())
@@ -249,17 +282,24 @@ class BookLibrary(private val config: AppConfig, private val store: LibraryStore
      * 从文件夹来源来的书会记进 ignored，避免下次扫描又把它收回来； 用户主动删除的书不该“自己长回来”。
      */
     fun remove(book: ShelfBook, ignore: Boolean = true) {
-        runCatching { Files.deleteIfExists(fileOf(book)) }
+        if (!book.linked) runCatching { Files.deleteIfExists(fileOf(book)) }
         store.deleteBook(book.id)
         if (ignore && book.folderId != null) {
-            store.addIgnored(ignoreKey(book.folderId, book.displayName))
+            store.addIgnored(
+                ignoreKey(book.folderId, if (book.linked) book.fileName else book.displayName)
+            )
         }
     }
 
     // ── 工具 ──────────────────────────────────────────────────────────────
 
     private fun ignoreKey(folderId: String?, name: String) =
-        if (folderId != null && isPdf(name)) "pdf:" + digest("$folderId\u0000$name") else name
+        when {
+            folderId == null -> name
+            isPdf(name) -> "pdf:" + digest("$folderId\u0000$name")
+            Path.of(name).isAbsolute -> "link:" + digest("$folderId\u0000$name")
+            else -> name
+        }
 
     private fun sanitize(name: String): String {
         val cleaned =

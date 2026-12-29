@@ -1,39 +1,33 @@
 package com.yuzlyn.mdeditor.data.book
 
-import java.io.RandomAccessFile
+import java.io.DataInputStream
+import java.io.FileInputStream
 
 /**
- * PalmDB 容器（MOBI / AZW3 / PRC 的外壳）与 MOBI 的两种压缩。
+ * PalmDB 容器（MOBI / AZW3 / PRC 的外殼）與 MOBI 的兩種壓縮。
  *
- * 这些格式没有官方规格书，字段全靠社群逆向（MobileRead wiki、KindleUnpack）； 这里把“位移 + 语意”集中在一处，上层才不必到处散落魔数。
+ * 這些格式沒有官方規格書，欄位全靠社群逆向（MobileRead wiki、KindleUnpack）； 這裡把「位移 + 語意」集中在一處，上層才不必到處散落魔數。
  */
-internal class PalmDb(private val raf: RandomAccessFile) {
-
+internal class PalmDb(input: FileInputStream) {
+    private val channel = input.channel
+    private val data = DataInputStream(input)
     val recordCount: Int
-    private val offsets: IntArray
-    private val fileLength: Long
+    private val offsets: LongArray
 
     init {
-        fileLength = raf.length()
-        val header = ByteArray(78)
-        raf.seek(0)
-        if (raf.read(header) < 78) throw BookException(BookError.FILE_TOO_SMALL)
-        recordCount = Bytes.u16(header, 76)
+        val length = channel.size()
+        if (length < 78) throw BookException(BookError.FILE_TOO_SMALL)
+        channel.position(76)
+        recordCount = data.readUnsignedShort()
         if (recordCount <= 0) throw BookException(BookError.CORRUPT_STRUCTURE, "no records")
         val table = ByteArray(recordCount * 8)
-        raf.seek(78)
-        var read = 0
-        while (read < table.size) {
-            val n = raf.read(table, read, table.size - read)
-            if (n <= 0) break
-            read += n
-        }
-        if (read < table.size) throw BookException(BookError.CORRUPT_STRUCTURE, "record table")
-        offsets = IntArray(recordCount + 1)
-        for (index in 0 until recordCount) {
-            offsets[index] = Bytes.u32(table, index * 8)
-        }
-        offsets[recordCount] = fileLength.toInt()
+        if (78 + table.size > length)
+            throw BookException(BookError.CORRUPT_STRUCTURE, "record table")
+        data.readFully(table)
+        offsets =
+            LongArray(recordCount + 1) {
+                if (it == recordCount) length else Bytes.u32Long(table, it * 8)
+            }
         for (index in 0 until recordCount) {
             if (offsets[index] <= 0 || offsets[index] > offsets[index + 1]) {
                 throw BookException(BookError.CORRUPT_STRUCTURE, "record offset")
@@ -43,42 +37,21 @@ internal class PalmDb(private val raf: RandomAccessFile) {
 
     @Synchronized
     fun record(index: Int): ByteArray {
-        if (index < 0 || index >= recordCount)
+        if (index !in 0 until recordCount)
             throw BookException(BookError.CORRUPT_STRUCTURE, "$index/$recordCount")
-        val start = offsets[index].toLong()
-        val end = offsets[index + 1].toLong().coerceAtMost(fileLength)
-        val size = (end - start).toInt()
-        if (size <= 0) return ByteArray(0)
-        val bytes = ByteArray(size)
-        raf.seek(start)
-        var read = 0
-        while (read < size) {
-            val n = raf.read(bytes, read, size - read)
-            if (n <= 0) break
-            read += n
-        }
-        return if (read == size) bytes else bytes.copyOf(read)
-    }
-
-    /** 只读前 4 个字节，用来判断记录是 `FONT` / `RESC` / `FDST` … */
-    @Synchronized
-    fun magic(index: Int): String {
-        if (index < 0 || index >= recordCount) return ""
-        val start = offsets[index].toLong()
-        val size = (offsets[index + 1].toLong().coerceAtMost(fileLength) - start).toInt()
-        if (size < 4) return ""
-        val bytes = ByteArray(4)
-        raf.seek(start)
-        return if (raf.read(bytes) == 4) String(bytes, Charsets.ISO_8859_1) else ""
+        val size = offsets[index + 1] - offsets[index]
+        if (size > Int.MAX_VALUE) throw BookException(BookError.CORRUPT_STRUCTURE, "record size")
+        channel.position(offsets[index])
+        return ByteArray(size.toInt()).also { data.readFully(it) }
     }
 
     @Synchronized
     fun close() {
-        runCatching { raf.close() }
+        runCatching { data.close() }
     }
 }
 
-/** 大端读取。整份格式都是 big-endian，独立成对象避免到处写位移计算。 */
+/** 大端讀取。整份格式都是 big-endian，獨立成物件避免到處寫位移計算。 */
 internal object Bytes {
 
     fun u8(bytes: ByteArray, offset: Int): Int =
@@ -97,10 +70,10 @@ internal object Bytes {
             (bytes[offset + 3].toInt() and 0xFF)
     }
 
-    /** 无号 32 位元；位移表用得到（超过 2GB 的文件虽然罕见，但字段本身是无号的）。 */
+    /** 無號 32 位元；位移表用得到（超過 2GB 的檔案雖然罕見，但欄位本身是無號的）。 */
     fun u32Long(bytes: ByteArray, offset: Int): Long = u32(bytes, offset).toLong() and 0xFFFFFFFFL
 
-    /** 可变长度整数：每 byte 取低 7 位，最高位为 1 表示结束。 */
+    /** 可變長度整數：每 byte 取低 7 位，最高位為 1 表示結束。 */
     fun varLen(bytes: ByteArray, start: Int): Int {
         var value = 0
         var index = start
@@ -127,15 +100,15 @@ internal object Bytes {
 
     fun popCount(value: Int): Int = Integer.bitCount(value)
 
-    /** 尾端连续 0 的位数，INDX 的遮罩换算用。 */
+    /** 尾端連續 0 的位數，INDX 的遮罩換算用。 */
     fun trailingZeros(value: Int): Int = if (value == 0) 0 else Integer.numberOfTrailingZeros(value)
 }
 
 /**
- * 可增长的字节缓冲。
+ * 可增長的位元組緩衝。
  *
- * PalmDOC 的回溯参照可能“来源还没写完就边读边写”（distance 小于 length）， 所以一定要逐字节往前复制，不能整段 arraycopy。 旧版每次回溯都
- * `toByteArray()` 复制整份输出，复杂度 O(n²) —— 一本 2MB 的书 要复制上百 GB，这就是“打开就卡死、甚至闪退”的真正原因。
+ * PalmDOC 的回溯參照可能「來源還沒寫完就邊讀邊寫」（distance 小於 length）， 所以一定要逐位元組往前複製，不能整段 arraycopy。 舊版每次回溯都
+ * `toByteArray()` 複製整份輸出，複雜度 O(n²) —— 一本 2MB 的書 要複製上百 GB，這就是「打開就卡死、甚至閃退」的真正原因。
  */
 internal class ByteSink(initialCapacity: Int = 8192) {
 
@@ -164,7 +137,7 @@ internal class ByteSink(initialCapacity: Int = 8192) {
 
     fun write(bytes: ByteArray) = write(bytes, 0, bytes.size)
 
-    /** LZ77 回溯：来源在已写入的区域，可能与目标重叠（逐字节复制即可）。 */
+    /** LZ77 回溯：來源在已寫入的區域，可能與目標重疊（逐位元組複製即可）。 */
     fun backReference(distance: Int, length: Int) {
         if (distance <= 0 || distance > size) return
         ensure(length)
@@ -177,13 +150,13 @@ internal class ByteSink(initialCapacity: Int = 8192) {
 
     fun toByteArray(): ByteArray = buffer.copyOf(size)
 
-    /** 清空但保留容量，重复组装章节时不必反复配置。 */
+    /** 清空但保留容量，重複組裝章節時不必反覆配置。 */
     fun reset() {
         size = 0
     }
 }
 
-/** PalmDOC（LZ77）解压。 */
+/** PalmDOC（LZ77）解壓。 */
 internal object PalmDocDecoder {
 
     fun decode(data: ByteArray): ByteArray {
@@ -193,7 +166,7 @@ internal object PalmDocDecoder {
             val value = data[index++].toInt() and 0xFF
             when {
                 value == 0x00 -> out.write(0)
-                // 0x01–0x08：后面跟着 N 个不压缩字节。
+                // 0x01–0x08：後面跟著 N 個不壓縮位元組。
                 value <= 0x08 -> {
                     val count = minOf(value, data.size - index)
                     out.write(data, index, count)
@@ -219,11 +192,11 @@ internal object PalmDocDecoder {
 }
 
 /**
- * HUFF/CDIC 解压（Kindle 的字典式 Huffman 编码）。
+ * HUFF/CDIC 解壓（Kindle 的字典式 Huffman 編碼）。
  *
- * 两段结构：
- * - `HUFF` 记录存 Huffman 表：table1 依“前 8 个位元”查起始码长，table2 依码长查码的最小值。
- * - `CDIC` 记录存字典本体，一条条 (长度, 内容) —— 字典项自己也可能还是压缩的，要递回解。
+ * 兩段結構：
+ * - `HUFF` 記錄存 Huffman 表：table1 依「前 8 個位元」查起始碼長，table2 依碼長查碼的最小值。
+ * - `CDIC` 記錄存字典本體，一條條 (長度, 內容) —— 字典項自己也可能還是壓縮的，要遞迴解。
  */
 internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
 
@@ -293,7 +266,7 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
             var codeLength = codeLength1[head]
             var value = value1[head]
             if (!found[head]) {
-                // 前 8 位不足以决定码长时，往更长的码找：比较“目前读到的前 N 位”与该长度的最小码。
+                // 前 8 位不足以決定碼長時，往更長的碼找：比較「目前讀到的前 N 位」與該長度的最小碼。
                 while (
                     codeLength <= 32 && (bits ushr (32 - codeLength)) < minCode[codeLength].toLong()
                 ) {
@@ -312,7 +285,7 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
                 if (entry.preDecompressed) entry.data
                 else
                     decode(entry.data).also {
-                        // 字典项自己也是压缩的，解一次就快取住，整本书会反复用到。
+                        // 字典項自己也是壓縮的，解一次就快取住，整本書會反覆用到。
                         dictionary[code.toInt()] = DictionaryEntry(it, true)
                     }
             out.write(bytes)
@@ -320,7 +293,7 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
         return out.toByteArray()
     }
 
-    /** 从位元位置读 32 位元（可能跨 5 个字节）。 */
+    /** 從位元位置讀 32 位元（可能跨 5 個位元組）。 */
     private fun readBits(data: ByteArray, from: Int): Long {
         val startByte = from shr 3
         val end = from + 32
@@ -338,15 +311,15 @@ internal class HuffCdicDecoder(db: PalmDb, huffIndex: Int, recordCount: Int) {
     private class DictionaryEntry(val data: ByteArray, val preDecompressed: Boolean)
 }
 
-/** INDX 表里的一笔：名称 + 标签值。 */
+/** INDX 表裡的一筆：名稱 + 標籤值。 */
 internal class IndexEntry(val name: String, val tags: Map<Int, IntArray>)
 
 internal class IndexData(val entries: List<IndexEntry>, val cncx: Map<Int, String>)
 
 /**
- * INDX 索引表解析（KF8 的骨架表、碎片表、NCX 都是这个结构）。
+ * INDX 索引表解析（KF8 的骨架表、碎片表、NCX 都是這個結構）。
  *
- * 三层：主记录放标签定义（TAGX）、后续记录放资料列（每列以 IDXT 的位移表定位）、 再后面是 CNCX 字符串池。
+ * 三層：主記錄放標籤定義（TAGX）、後續記錄放資料列（每列以 IDXT 的位移表定位）、 再後面是 CNCX 字串池。
  */
 internal object IndexReader {
 
@@ -437,7 +410,7 @@ internal object IndexReader {
                     count = 1
                 }
             } else {
-                // 控制字节直接编码“有几个值”。
+                // 控制位元組直接編碼「有幾個值」。
                 count = masked ushr Bytes.trailingZeros(spec.mask)
             }
             if (count <= 0) continue

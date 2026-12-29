@@ -10,7 +10,8 @@ import type {Listing} from './sources/engine';
 import type {Source} from './sources/transport';
 import {BookShelf, type ShelfItem, type ShelfSort} from './BookShelf';
 import {useText} from './sources/platform';
-import {Button, Modal} from './ui';
+import {BookLoading, Button, Modal} from './ui';
+import {fitSingleImage} from './singleImage';
 import {
   useFileImport,
   ManagementPage,
@@ -676,7 +677,7 @@ export function Library(
           <Button onClick={reload}>{sourceText.retry}</Button>
         </Empty>
       ) : !shelf ? (
-        <Empty>{ui.loading}</Empty>
+        <BookLoading />
       ) : !entries.length ? (
         <div className="libraryEmpty">
           <Empty>
@@ -815,7 +816,7 @@ function PdfReader({
         settings={settings}
         title={book.displayName}
         blocked={layoutOpen}
-        loading={<span>{ui.loading}</span>}
+        loading={<BookLoading />}
         fallback={<iframe title={book.displayName} src={file} />}
       />
     </motion.div>
@@ -1029,7 +1030,9 @@ function Reader({
             }),
           });
       })
-      .catch(e => notify(e.message));
+      .catch(e => {
+        if (live) setFailed(e.message);
+      });
     return () => {
       live = false;
     };
@@ -1151,12 +1154,14 @@ function Reader({
       view.addEventListener('load', restore, true);
       document.fonts.addEventListener('loadingdone', restore);
     }
+    const illustration = fitSingleImage(view);
     const resuming =
-      !ready && (progress.current.fraction > 0 || anchor.current);
+      !ready &&
+      (illustration || progress.current.fraction > 0 || anchor.current);
     const assets: Promise<unknown>[] = [];
     if (resuming) {
       for (const image of view.querySelectorAll('img')) {
-        if (image.complete) continue;
+        if (image.complete && !illustration) continue;
         image.loading = 'eager';
         assets.push(image.decode());
       }
@@ -1417,7 +1422,7 @@ function Reader({
               </Button>
             </div>
           ) : (
-            !ready && <span className="readerLoading">{ui.loading}</span>
+            !ready && <BookLoading />
           )}
           <div
             ref={viewport}

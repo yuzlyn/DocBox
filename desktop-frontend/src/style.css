@@ -688,14 +688,22 @@ footer button {
   user-select: text;
   z-index: 20;
 }
-.progress {
+.bookLoading {
+  position: fixed;
+  z-index: 30;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 192px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+}
+.readerPaper .bookLoading {
   position: absolute;
-  left: 0;
-  height: 2px;
-  background: var(--accent);
-  width: 100%;
-  bottom: 0;
-  animation: fade 180ms ease;
 }
 .editor {
   display: flex;

@@ -267,7 +267,7 @@
   "nextLaunch": "下次啟動時使用",
   "scanFolder": "掃描資料夾",
   "folderScanned": "已掃描書籍資料夾",
-  "unlinkHint": "解除連結後，已匯入的書仍會留在書庫。",
+  "unlinkHint": "解除連結會移除資料夾中的 MOBI 和 AZW3 連結。原檔及已匯入的副本都會保留。",
   "readerDefaults": "閱讀預設",
   "pdfComics": "PDF 漫畫",
   "readerEbooks": "電子書",

@@ -1,7 +1,7 @@
 import {labels} from './sources/labels';
 import {Manager} from './sources/Manager';
 import {Online, type OnlineRequest} from './sources/Online';
-import {Button} from './ui';
+import {BookLoading, Button} from './ui';
 import {HaloCard} from '@/components/ui/halo-card';
 import {HaloInput} from '@/components/ui/halo-input';
 import {motion} from 'motion/react';
@@ -572,8 +572,8 @@ function App() {
             )}
           </div>
         )}
-        {busy && <div className="progress" />}
       </motion.header>
+      {busy && ready && <BookLoading />}
       {!ready ? (
         <Empty>
           {busy ? (

@@ -2,11 +2,13 @@
 
 Electron、React、TypeScript 和 Fluent UI 圖示。`components/ui/` 透過 shadcn 安裝 [Cult UI](https://www.cult-ui.com/docs/components) 的 Halo Card（含按鈕）、Input、Select、Base Select、Switch 和 Progress，使用 Tailwind CSS v4 和 Motion。在「設定 → 外觀」可跟隨 Windows 深淺色及強調色，或選 Catppuccin Latte、Frappé、Macchiato、Mocha 及 14 種強調色。動畫尊重系統減少動態效果偏好。
 
-## 0.1.14 更新內容
+## 0.1.15 更新內容
 
-- **PDF 漫畫書庫。** 新增資料夾後，點開書庫首頁的系列卡片即可瀏覽各卷。資料夾內外使用同一套封面設定。
-- **閱讀預設。** 可選翻頁、上下或左右捲動，並調整頁邊留白。看日漫時可開啟由右向左翻頁。書內調整只套用到當前這一冊。
-- **操作。** 用左右方向鍵或點頁面兩側翻頁，拖動進度條可直接跳頁。閱讀時可按 F11 切換全螢幕。
+- **大型資料夾。** 從書庫新增資料夾時，有持續讀取權限的 MOBI 和 AZW3 會直接連結原檔。先列出各卷，再載入封面。請保留原檔和讀取權限，加入新卷後重新掃描。
+- **漫畫閱讀。** 修正含有傳統 MOBI 和 KF8 兩種內容的漫畫無法開啟的問題。單張圖片會依畫面等比例縮放，點左右兩側即可翻頁。
+- **載入提示。** 匯入資料夾和開書時會顯示載入動畫，並遵循系統的減少動態效果設定。已匯入的副本可以直接開啟，不必重新匯入。
+
+Windows 後端與 Android 共用 MOBI、KF8 解析程式。也可在檔案總管選擇「開啟方式」直接開書。 解除資料夾連結會移除該資料夾的 MOBI 和 AZW3 連結，原檔與已匯入的副本都會保留。
 
 在「設定 → 閱讀設定」分別設定 PDF 和電子書。要看日漫，請在「PDF 漫畫」開啟「由右向左翻頁」，並按需要將留白設為 0。閱讀時在排版面板按「跟隨閱讀預設」可清除單本調整。
 
@@ -22,9 +24,9 @@ Windows 需使用包含本機後端的安裝版，書籍檔案會匯入原本的
 
 執行 `npm run build` 後，以 `node source-test.mjs` 在 Playwright Chromium 驗證 40 個模擬來源的優先順序、停用、更新、手動選取及離線閱讀。
 
-## Windows 0.1.14 x64 安裝版
+## Windows 0.1.15 x64 安裝版
 
-下載 [DocBox-Setup-0.1.14-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe)，執行後可在開始功能表搜尋 `DocBox` 或 `文書匣子`。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。安裝前請用 `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt) 核對。
+下載 [DocBox-Setup-0.1.15-x64.exe](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-Setup-0.1.15-x64.exe)，執行後可在開始功能表搜尋 `DocBox` 或 `文書匣子`。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。安裝前請用 `Get-FileHash .\DocBox-Setup-0.1.15-x64.exe` 與 [SHA256SUMS.txt](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/SHA256SUMS.txt) 核對。
 
 在「設定 → 遊標」選擇細線、底線、實心方塊或空心方塊。可單獨開關閃爍，並將平滑移動設為即時、60、90 或 150 毫秒。開啟系統的減少動態效果選項後，遊標會即時移動並停止閃爍。
 

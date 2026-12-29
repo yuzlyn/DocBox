@@ -1,3 +1,4 @@
+import {HaloProgress} from '@/components/ui/halo-progress';
 import {Children, isValidElement} from 'react';
 import {
   HaloSelect,
@@ -149,5 +150,14 @@ export function Choice(props: {
         ))}
       </HaloSelectContent>
     </HaloSelect>
+  );
+}
+
+export function BookLoading() {
+  const ui = useStrings();
+  return (
+    <div className="bookLoading" role="status">
+      <HaloProgress value={null} label={ui.loading} />
+    </div>
   );
 }

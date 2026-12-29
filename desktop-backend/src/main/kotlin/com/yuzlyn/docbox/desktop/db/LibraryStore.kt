@@ -6,13 +6,15 @@ import com.yuzlyn.mdeditor.data.book.ShelfFolder
 /** `book_folders` / `books` / `book_ignored` 三张表。 */
 class LibraryStore(private val database: Database) {
 
-    fun books(): List<ShelfBook> =
+    fun books(id: String? = null): List<ShelfBook> =
         database.withConnection { connection ->
             connection
                 .prepareStatement(
-                    "SELECT id, file_name, display_name, added_at, last_opened_at, folder_id FROM books"
+                    "SELECT id, file_name, display_name, added_at, last_opened_at, folder_id FROM books" +
+                        if (id == null) "" else " WHERE id = ?"
                 )
                 .use { ps ->
+                    if (id != null) ps.setString(1, id)
                     ps.executeQuery().use { rs ->
                         buildList {
                             while (rs.next()) {
@@ -150,12 +152,12 @@ class LibraryStore(private val database: Database) {
 
     // ---- 忽略名单 ---------------------------------------------------------
 
-    fun isIgnored(fileName: String): Boolean =
+    fun ignored(): Set<String> =
         database.withConnection { connection ->
-            connection.prepareStatement("SELECT 1 FROM book_ignored WHERE file_name = ?").use { ps
-                ->
-                ps.setString(1, fileName)
-                ps.executeQuery().use { it.next() }
+            connection.prepareStatement("SELECT file_name FROM book_ignored").use { ps ->
+                ps.executeQuery().use { rows ->
+                    buildSet { while (rows.next()) add(rows.getString(1)) }
+                }
             }
         }
 

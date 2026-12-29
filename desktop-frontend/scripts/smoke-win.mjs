@@ -29,18 +29,19 @@ try {
     resolve('../desktop-backend/src/test/resources/books/sample.epub'),
     sample,
   );
-  for (const phase of ['create', 'reopen', 'open-with', 'pdf']) {
+  for (const phase of ['create', 'reopen', 'open-with', 'pdf', 'mobi']) {
     const first = phase === 'create';
+    const openFile = {
+      'open-with': sample,
+      pdf: join(root, 'comic.pdf'),
+      mobi: resolve('../desktop-backend/src/test/resources/books/combo.mobi'),
+    }[phase];
     const app = await _electron.launch({
       executablePath,
       env,
       args: [
         '--user-data-dir=' + join(root, 'profile'),
-        ...(phase === 'open-with'
-          ? [sample]
-          : phase === 'pdf'
-            ? [join(root, 'comic.pdf')]
-            : []),
+        ...(openFile ? [openFile] : []),
       ],
       timeout: 20000,
     });
@@ -60,6 +61,25 @@ try {
         });
         assert.equal(display, displayId);
         console.log(phase, 'display', display);
+      }
+      if (phase === 'mobi') {
+        const image = page.locator('.singleImagePage[data-ready="true"] > img');
+        await image.evaluate(el => el.decode());
+        const firstImage = await image.elementHandle();
+        await page.keyboard.press('ArrowRight');
+        await firstImage.waitForElementState('hidden');
+        await image.evaluate(el => el.decode());
+        assert.ok(
+          await image.evaluate(
+            el =>
+              el.naturalWidth > 0 &&
+              getComputedStyle(el).objectFit === 'contain',
+          ),
+        );
+        console.log(
+          'Dual-format MOBI opens, fits and turns to the second image',
+        );
+        continue;
       }
       if (phase === 'pdf') {
         page.on('console', msg => {

@@ -3,7 +3,7 @@
   "productName": "DocBox",
   "description": "Offline notes, e-book reader, and dictionaries",
   "author": "yuzlyn",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "homepage": "https://github.com/yuzlyn/DocBox",
   "private": true,
   "type": "module",

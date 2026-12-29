@@ -267,7 +267,7 @@
   "nextLaunch": "下次启动时使用",
   "scanFolder": "扫描文件夹",
   "folderScanned": "已扫描书籍文件夹",
-  "unlinkHint": "解除关联后，已导入的书仍会留在书库。",
+  "unlinkHint": "解除关联会移除文件夹中的 MOBI 和 AZW3 链接。原文件和已导入的副本都会保留。",
   "readerDefaults": "阅读默认设置",
   "pdfComics": "PDF 漫画",
   "readerEbooks": "电子书",

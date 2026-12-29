@@ -674,7 +674,7 @@ class ApiServer(private val app: DocBoxApp, private val config: AppConfig) {
 
     private fun shelfBook(id: String?): ShelfBook {
         val bookId = id ?: throw ApiException(400, "MISSING_ID", "缺少书籍 id")
-        return app.bookLibrary.books().firstOrNull { it.id == bookId }
+        return app.bookLibrary.find(bookId)
             ?: throw ApiException(404, "BOOK_NOT_FOUND", "书籍不存在：$bookId")
     }
 

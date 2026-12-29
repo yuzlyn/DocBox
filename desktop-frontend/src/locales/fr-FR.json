@@ -267,7 +267,7 @@
   "nextLaunch": "Au prochain démarrage",
   "scanFolder": "Analyser le dossier",
   "folderScanned": "Dossier des livres analysé",
-  "unlinkHint": "Les livres importés restent dans la bibliothèque après la dissociation du dossier.",
+  "unlinkHint": "Dissocier le dossier retire les liens MOBI et AZW3. Les originaux et les copies importées sont conservés.",
   "readerDefaults": "Réglages de lecture",
   "pdfComics": "BD en PDF",
   "readerEbooks": "Livres numériques",

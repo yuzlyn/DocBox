@@ -1,8 +1,16 @@
 # DocBox 桌面版
 
-[下載 Windows x64 安裝程式 0.1.14](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) · [版本說明與檢查碼](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [其他平台](https://github.com/yuzlyn/DocBox/blob/main/README.zh-TW.md)
+[下載 Windows x64 安裝程式 0.1.15](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-Setup-0.1.15-x64.exe) · [版本說明與檢查碼](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.12) · [其他平台](https://github.com/yuzlyn/DocBox/blob/main/README.zh-TW.md)
 
 儲存工作並關閉舊版，再執行安裝程式。安裝檔包含 Java 21、本機服務和 H2 資料庫。安裝程式使用自簽測試憑證，Windows 可能提示發行者不明。請先用 `Get-FileHash` 核對下載頁提供的 SHA-256。
+
+## 0.1.15 更新內容
+
+- **大型資料夾。** 從書庫新增資料夾時，有持續讀取權限的 MOBI 和 AZW3 會直接連結原檔。先列出各卷，再載入封面。請保留原檔和讀取權限，加入新卷後重新掃描。
+- **漫畫閱讀。** 修正含有傳統 MOBI 和 KF8 兩種內容的漫畫無法開啟的問題。單張圖片會依畫面等比例縮放，點左右兩側即可翻頁。
+- **載入提示。** 匯入資料夾和開書時會顯示載入動畫，並遵循系統的減少動態效果設定。已匯入的副本可以直接開啟，不必重新匯入。
+
+Windows 後端與 Android 共用 MOBI、KF8 解析程式。也可在檔案總管選擇「開啟方式」直接開書。 解除資料夾連結會移除該資料夾的 MOBI 和 AZW3 連結，原檔與已匯入的副本都會保留。
 
 ## 按系列閱讀 PDF 漫畫
 
