@@ -14,19 +14,19 @@ DocBox（文书匣子）是适用于 Android、Windows、ChromeOS 和 Linux 的�
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [DocBox 2.4.11 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-2.4.11.apk) | 打开 APK，按提示选择「更新」。从 2.4.10 或 2.4.11 测试版升级无需卸载。 |
-| Windows x64 | [DocBox 桌面版 0.1.14 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-Setup-0.1.14-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
-| ChromeOS / Linux | [DocBox PWA 2.4.11 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
+| Android 8.0 及以上 | [DocBox 2.4.12 APK](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-2.4.12.apk) | 打开 APK，按提示选择「更新」。从 2.4.11 或 2.4.12 测试版升级无需卸载。 |
+| Windows x64 | [DocBox 桌面版 0.1.15 安装程序](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-Setup-0.1.15-x64.exe) | 运行一次安装程序，即可在开始菜单搜索 **DocBox** 或 **文書匣子**。安装包已包含本地后端、Java 运行时和 H2 数据库。 |
+| ChromeOS / Linux | [DocBox PWA 2.4.12 (.tar.gz)](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz) | 需要 Bash 和 Node.js 20 及以上版本。安装命令见下方。 |
 
-[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.11) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.11/SHA256SUMS.txt)
+[更新说明](https://github.com/yuzlyn/DocBox/releases/tag/v2.4.12) · [SHA-256 校验值](https://github.com/yuzlyn/DocBox/releases/download/v2.4.12/SHA256SUMS.txt)
 
-Android 版本代码为 269，沿用 2.4.10 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.14-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
+Android 版本代码为 272，沿用 2.4.11 的项目调试证书。Windows 使用自签测试证书，系统仍可能提示发行者未知。安装前可用 PowerShell 执行 `Get-FileHash .\DocBox-Setup-0.1.15-x64.exe`，与发布页的 `SHA256SUMS.txt` 核对。
 
-## 2.4.11 更新内容
+## 2.4.12 更新内容
 
-- **PDF 漫画书库。** 添加文件夹后，点开书库首页的系列卡片即可浏览各卷。文件夹内外使用同一套封面设置。
-- **阅读默认设置。** 可选翻页、上下或左右滚动，并调整页边留白。看日漫时可开启从右向左翻页。书内调整只应用于当前这一册。
-- **手机导入。** Android 先建立文件索引，再加载封面。请保留原始文件夹及读取权限，加入新卷后可重新扫描。
+- **大型文件夹。** 从书库添加文件夹时，有持续读取权限的 MOBI 和 AZW3 会直接关联原文件。先列出各卷，再加载封面。请保留原文件和读取权限，添加新卷后重新扫描。
+- **漫画阅读。** 修复同时包含传统 MOBI 和 KF8 内容的漫画无法打开的问题。单张图片会按屏幕大小等比缩放，点击左右两侧即可翻页。
+- **加载提示。** 导入文件夹和打开书籍时会显示加载动画，并遵循系统的减少动态效果设置。已导入的副本可以直接打开，无需重新导入。
 
 <p align="center">
   <img src="docs/screenshots/android-online-search.png" width="21%" alt="Android 在线搜索和下一页按钮">
@@ -38,8 +38,8 @@ Android 版本代码为 269，沿用 2.4.10 的项目调试证书。Windows 使�
 在 ChromeOS 上先启用 Linux 开发环境，并将压缩包复制到「Linux 文件」。安装 Node.js LTS 后，在压缩包所在目录运行以下命令。
 
 ```sh
-tar -xzf DocBox-PWA-2.4.11-ChromeOS-Linux.tar.gz
-./DocBox-PWA-2.4.11-ChromeOS-Linux/install.sh
+tar -xzf DocBox-PWA-2.4.12-ChromeOS-Linux.tar.gz
+./DocBox-PWA-2.4.12-ChromeOS-Linux/install.sh
 ~/.local/bin/docbox
 ```
 
